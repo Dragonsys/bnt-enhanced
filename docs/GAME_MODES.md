@@ -13,6 +13,8 @@ Design for letting an admin start a round as one **game mode** on one **map topo
 | 5 | In score-based modes, does a team or a single player win? | **The team.** A team's score is the sum of its members'; a player without a team competes as a team of one. |
 | 6 | What does the Hall of Fame keep? | The winner and the round's **final top 10**, with each team's members, the mode, map and modifiers, and the dates. |
 | 7 | Is Smuggling part of Alignment & Bounties? | No, **Smuggling is its own modifier**, and can be switched on with or without Alignment & Bounties. |
+| 8 | Can humans recruit computer players into their teams? | An **admin setting** per round (`computer_players_join_humans`). |
+| 9 | Are players told that computer players exist? | An **admin setting** per round (`computer_players_disclosure`): one line on the round info and sign-up page, never saying which captains. |
 
 ## How it fits together
 
@@ -57,7 +59,7 @@ switch ($round['settings']['win_condition']) {
 
 Every mode also has a hard end time (`round_duration_hours`): if nobody has won by then, the highest score wins. "Net worth" is the existing `ships.score` that the rankings already use.
 
-**Teams win** (decision 5). Every score, timer and target counts per team: a team's score is the sum of its members' scores, and a player without a team competes as a team of one. Teams are frozen when the handler declares a winner, and a player who leaves a team during a Blitz countdown takes their score with them, which can cancel the countdown. NPCs never win; they are left out the same way they are left out of the rankings (`npc.show_in_rankings`).
+**Teams win** (decision 5). Every score, timer and target counts per team: a team's score is the sum of its members' scores, and a player without a team competes as a team of one. Teams are frozen when the handler declares a winner, and a player who leaves a team during a Blitz countdown takes their score with them, which can cancel the countdown. NPC faction ships never win (computer players do, see below); NPCs are left out the same way they are left out of the rankings (`npc.show_in_rankings`).
 
 ## Preset file
 
@@ -224,12 +226,41 @@ The modifier is stored with the round's settings rather than as a separate flag,
 
 New for Ironman, overall: the switch and its settings on the form, `ships.eliminated_at`, `ships.respawn_at`, `planets.derelict`, `sector_defence.rogue_since`, the `salvage` table, and the spectator page.
 
+## Computer Players
+
+Computer-controlled captains who play the game as ordinary players, so a round can run with few humans or a single one. They are separate from the Living Galaxy NPC factions, which stay as they are (openly labelled).
+
+### What they are
+- Ordinary ships driven by the NPC framework (`is_npc`, an `npc_profiles` row, no login) with a new archetype, `player`. They act through the same services as players, so they cannot break a rule.
+- **No tells:** ordinary names, no faction tag, no NPC badge; listed in rankings, news, milestones and the Hall of Fame; no NPC perks (no turn multiplier, home repair or wealth tax); they respawn, buy escape pods and die under Ironman exactly as players do. Only admins can see which captains are computer-controlled.
+- **They compete:** unlike NPC factions, computer players can win the round, alone or as a team.
+- **Settings for the round** (Create/Reset form): how many, and the mix of difficulty (easy / normal / hard) and personality (trader, pirate, builder, turtle). Admin -> Computer Players lists them with what each is doing, and adds or removes them during the round.
+
+### How they play
+- **Whole-game strategy.** A scripted brain covering the full game: trade routes and ship upgrades, colonising planets and building production and defences, the IGB, devices and genesis torpedoes, attacking weaker rivals and defending against attacks, placing and hunting bounties, forming and joining teams. The personality weights these choices; the difficulty sets how efficient it is and how many mistakes it makes. This is the largest piece of work.
+- **Human rhythm.** Each has a time zone and a daily schedule: it plays in sessions with gaps, sometimes skips a day, builds up turns and spends them the way players do, so its last-seen time looks normal.
+- **Chat.**
+  - Scripted: a quiet player. Rarely starts a conversation, replies late and briefly from a set of varied stock replies.
+  - LLM on: replies in character with a typing delay, within the per-captain and global daily budgets. The existing defences against instructions hidden in player messages apply.
+- **Single player.** The scheduler already runs on page loads, so the galaxy moves whenever the human plays, even without cron; computer players catch up for the time that passed.
+
+### Admin settings
+| Setting | Values | Default |
+|---------|--------|---------|
+| `computer_players` | number of computer players | 0 |
+| `computer_player_mix` | share of each difficulty and personality | even mix, normal difficulty |
+| `computer_players_llm` | on / off (LLM chat and decisions, within budgets) | off |
+| `computer_players_join_humans` | whether computer players accept invitations to human teams (decision 8) | on |
+| `computer_players_disclosure` | whether the round info and sign-up page say "Some captains in this galaxy are computer-controlled", without saying which (decision 9) | on |
+
+Admins may want `computer_players_join_humans` off on a busy server, where recruiting computer players could tip who wins, and `computer_players_disclosure` off for a private single-player game.
 ## Phases
 
 1. **Foundation:** preset file, `rounds` table, `GameRules`, the form fields on Admin -> Universe, the win-condition handler with round lock, Hall of Fame and results page, and the Standard and Blitz modes. The Living Galaxy, Alignment & Bounties and Smuggling modifiers as switches on the existing systems.
 2. **Topologies:** Concentric Rings, The Gauntlet and Dead-End Tycoon in `UniverseGenerator`, with the reachability tests.
 3. **Modes,** one PR each: Citadel Control, Xenobe Swarm, Cold War, Pirate Havens, Asymmetric Factions.
 4. **Modifiers:** Ironman, then the smuggling additions.
+5. **Computer players:** the `player` archetype and its admin page, then the whole-game strategy one area at a time (trading and upgrades, planets, combat, teams), then LLM chat.
 
 ## Open questions
 

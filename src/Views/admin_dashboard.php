@@ -54,6 +54,7 @@ ob_start();
     <a href="/admin/bans">Bans</a>
     <a href="/admin/announcements">Announcements</a>
     <a href="/admin/maintenance">Maintenance</a>
+    <a href="/admin/database">Database</a>
     <a href="/admin/settings">Settings</a>
     <a href="/admin/logs">Logs</a>
     <a href="/admin/statistics">Statistics</a>
@@ -64,6 +65,11 @@ ob_start();
 <div class="alert alert-error" style="margin-bottom: 20px;">
     <strong>No universe yet.</strong> Players cannot start until it exists: <a href="/admin/universe#universe-setup">create it on the Universe page</a>.
 </div>
+<?php endif; ?>
+<?php if (!empty($pendingMigrations)): ?>
+    <div class="alert alert-error" style="margin-bottom: 20px;">
+        <?= (int)$pendingMigrations ?> database migration<?= $pendingMigrations === 1 ? '' : 's' ?> pending. <a href="/admin/database">Apply in Admin &rarr; Database</a>
+    </div>
 <?php endif; ?>
 
 <h3>System Overview</h3>

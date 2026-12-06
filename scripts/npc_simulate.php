@@ -49,9 +49,9 @@ $admin = new PDO($dsn('postgres'), $base['username'], $base['password'], [PDO::A
 $admin->exec('CREATE DATABASE ' . $dbName);
 $pdo = new PDO($dsn($dbName), $base['username'], $base['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $files = [$root . '/database/schema.sql'];
-foreach (['add_api_tokens', 'add_attack_logs', 'add_planet_economy_news', 'add_port_colonists', 'add_scheduler', 'add_ship_types',
-    'add_skills', 'add_starbases', 'fix_database_setup', 'fix_planet_owner_nullable', 'add_alignment_npcs', 'add_contraband', 'add_protection_news_rumours', 'add_password_resets', 'add_trade_routes', 'add_special_devices', 'add_traderoute_planets', 'add_bounty_extras', 'add_game_events', 'add_milestones', 'add_team_treasury', 'add_admin_tools'] as $m) {
-    $files[] = $root . "/database/migrations/$m.sql";
+// Every migration, in the order Admin -> Database applies them (the Migrator lists files without touching the database).
+foreach ((new \BNT\Services\Migrator(new Database($config), $root))->files() as $file) {
+    $files[] = $file;
 }
 foreach ($files as $f) {
     try {

@@ -52,9 +52,9 @@ class WebSmokeTest extends DbTestCase
     }
 
     /** @return array{status: int, body: string, location: ?string} */
-    private function web(string $method, string $path, array $form = []): array
+    private function web(string $method, string $path, array $form = [], ?int $port = null): array
     {
-        $ch = curl_init('http://127.0.0.1:' . self::$port . $path);
+        $ch = curl_init('http://127.0.0.1:' . ($port ?? self::$port) . $path);
         curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_COOKIEJAR => self::$jar,
             CURLOPT_COOKIEFILE => self::$jar, CURLOPT_HEADER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 30]);
         if ($method === 'POST') {
@@ -73,9 +73,9 @@ class WebSmokeTest extends DbTestCase
         return new \BNT\Services\NpcSettings($this->db(), self::$config);
     }
 
-    private function csrf(string $path = '/'): string
+    private function csrf(string $path = '/', ?int $port = null): string
     {
-        $r = $this->web('GET', $path);
+        $r = $this->web('GET', $path, [], $port);
         preg_match('/name="csrf_token" value="([^"]+)"/', $r['body'], $m);
         $this->assertTrue(isset($m[1]), "csrf token on $path (status {$r['status']})");
         return $m[1];
@@ -653,5 +653,91 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(4242, (int)$this->ship($player)['credits']);
         $this->login($player);
         $this->assertPage($this->web('GET', '/main'), 'player after reset', ['Sector 1']);
+    }
+
+    public function testAdminDatabasePageListsAndAppliesMigrations(): void
+    {
+        $this->db()->execute('TRUNCATE schema_migrations');   // a server set up before migrations were tracked
+        $total = count(\BNT\Services\Migrator::ORDER);
+        $r = $this->web('GET', '/admin/database');
+        $this->assertSame(302, $r['status'], 'admin only');
+        $this->assertSame('/admin/login', $r['location']);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin'), 'dashboard', ["$total database migrations pending", '/admin/database']);
+        $this->assertPage($this->web('GET', '/admin/database'), 'database page',
+            ['add_admin_tools.sql', 'Pending', "Apply $total pending migrations", 'no record of applied migrations', 'add_schema_migrations.sql']);
+
+        // Bad CSRF changes nothing.
+        $this->web('POST', '/admin/database/migrate', ['csrf_token' => 'nope']);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM schema_migrations')['c']);
+
+        // One file on its own, then the rest.
+        $r = $this->web('POST', '/admin/database/migrate', ['csrf_token' => $this->csrf('/admin/database'), 'name' => 'add_admin_tools']);
+        $this->assertSame('/admin/database', $r['location']);
+        $page = $this->web('GET', '/admin/database');
+        $this->assertPage($page, 'one applied', ['Applied 1 migration.', 'migration-results', 'Apply ' . ($total - 1) . ' pending migrations']);
+        $this->web('POST', '/admin/database/migrate', ['csrf_token' => $this->csrf('/admin/database')]);
+        $page = $this->web('GET', '/admin/database');
+        $this->assertPage($page, 'all applied', ['Applied ' . ($total - 1) . ' migrations.', 'Up to date']);
+        $this->assertNotContains('Failed:', $page['body']);
+        $this->assertNotContains('Pending</span>', $page['body']);
+        $this->assertNotContains('database migration', $this->web('GET', '/admin')['body'], 'no reminder once up to date');
+        $this->assertSame($total, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM schema_migrations')['c']);
+        $this->login($this->makePlayer('Migrated'));
+        $this->assertPage($this->web('GET', '/main'), 'game still works after migrating');
+    }
+
+    public function testSetupPageInstallsTheSchemaIntoAnEmptyDatabase(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $pgBin = getenv('PG_BIN') ?: '';
+        $bin = fn(string $b) => ($pgBin ? rtrim($pgBin, '/') . '/' : '') . $b;
+        $name = self::$dbName . '_setup';
+        exec('LC_ALL=en_US.UTF-8 ' . escapeshellarg($bin('createdb')) . ' ' . escapeshellarg($name) . ' 2>&1');
+        $port = HttpServers::start($root . '/public', $root . '/public/router.php', [
+            'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
+            'DB_NAME' => $name, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x', 'display_errors' => '1',
+        ], $root);
+        $psql = fn(string $sql) => trim((string)shell_exec(escapeshellarg($bin('psql')) . ' -X -At -d ' . escapeshellarg($name) . ' -c ' . escapeshellarg($sql) . ' 2>&1'));
+        try {
+            // Every page sends a new install to the setup page; the API says so in JSON.
+            $this->assertSame('/setup', $this->web('GET', '/', [], $port)['location']);
+            $this->assertSame('/setup', $this->web('GET', '/admin/login', [], $port)['location']);
+            $api = $this->web('GET', '/api/v1/game/status', [], $port);
+            $this->assertSame(503, $api['status']);
+            $this->assertContains('NOT_INSTALLED', $api['body']);
+
+            $this->assertPage($this->web('GET', '/setup', [], $port), 'setup form', ['Set up the database', 'Install database schema', 'Create universe']);
+            $r = $this->web('POST', '/setup', ['csrf_token' => $this->csrf('/setup', $port), 'password' => 'wrong'], $port);
+            $this->assertSame('/setup', $r['location']);
+            $this->assertContains('Invalid admin password', $this->web('GET', '/setup', [], $port)['body']);
+            $this->assertSame('0', $psql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public'"), 'nothing installed');
+            $r = $this->web('POST', '/setup', ['csrf_token' => 'forged', 'password' => 'secret'], $port);
+            $this->assertSame('/setup', $r['location'], 'CSRF checked');
+
+            $r = $this->web('POST', '/setup', ['csrf_token' => $this->csrf('/setup', $port), 'password' => 'secret'], $port);
+            $this->assertPage($r, 'installed', ['Database ready', 'Schema installed', 'Admin &rarr; Universe', 'href="/admin/universe#universe-setup"']);
+            $this->assertSame('t', $psql("SELECT to_regclass('public.ships') IS NOT NULL"));
+            $this->assertSame((string)count(\BNT\Services\Migrator::ORDER), $psql('SELECT COUNT(*) FROM schema_migrations'));
+
+            // Signed in as admin by the setup password; nothing is pending on a fresh install.
+            $this->assertPage($this->web('GET', '/admin/database', [], $port), 'database page', ['Up to date']);
+            $universe = $this->web('GET', '/admin/universe', [], $port);   // the page itself says "Warning:", so no assertPage
+            $this->assertSame(200, $universe['status'], 'next step: the universe page opens');
+            $this->assertNotContains('Fatal error', $universe['body']);
+            $this->assertContains('Create universe', $universe['body'], 'an empty universe offers the create form');
+            $this->assertPage($this->web('GET', '/', [], $port), 'login page now');
+
+            // Refuses to run again.
+            $this->assertPage($this->web('GET', '/setup', [], $port), 'setup refused', ['Already set up', '/admin/database']);
+            $psql("INSERT INTO zones (zone_name) VALUES ('Keep me')");
+            $r = $this->web('POST', '/setup', ['csrf_token' => $this->csrf('/admin/maintenance', $port), 'password' => 'secret'], $port);
+            $this->assertSame(409, $r['status']);
+            $this->assertContains('Already set up', $r['body']);
+            $this->assertSame('1', $psql("SELECT COUNT(*) FROM zones WHERE zone_name = 'Keep me'"), 'existing data untouched');
+        } finally {
+            HttpServers::stop($port);
+            exec(escapeshellarg($bin('dropdb')) . ' --if-exists ' . escapeshellarg($name) . ' 2>&1');
+        }
     }
 }

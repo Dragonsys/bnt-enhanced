@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     CONSTRAINT fk_api_token_ship FOREIGN KEY (ship_id) REFERENCES ships(ship_id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_api_tokens_ship ON api_tokens(ship_id);
-CREATE INDEX idx_api_tokens_hash ON api_tokens(token_hash);
-CREATE INDEX idx_api_tokens_expires ON api_tokens(expires_at);
+CREATE INDEX IF NOT EXISTS idx_api_tokens_ship ON api_tokens(ship_id);
+CREATE INDEX IF NOT EXISTS idx_api_tokens_hash ON api_tokens(token_hash);
+CREATE INDEX IF NOT EXISTS idx_api_tokens_expires ON api_tokens(expires_at);
 

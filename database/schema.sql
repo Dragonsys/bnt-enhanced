@@ -944,3 +944,11 @@ CREATE TABLE IF NOT EXISTS announcements (
 );
 
 CREATE INDEX IF NOT EXISTS idx_announcements_live ON announcements (created_at DESC) WHERE ended_at IS NULL;
+
+-- Migration tracking (identical to database/migrations/add_schema_migrations.sql). The browser setup page and
+-- scripts/init_db.sh record every migration file as applied after loading this file, since it already contains them.
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  name       VARCHAR(100) PRIMARY KEY,   -- file name without .sql, e.g. add_admin_tools
+  checksum   CHAR(40) NOT NULL,          -- sha1 of the file when it was applied
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Database setup from the browser** - `/setup` installs `database/schema.sql` into an empty database after the
+  admin password is entered (one transaction; refused once any table exists; every page redirects there while the
+  game's tables are missing, and the API answers `503 NOT_INSTALLED`). **Admin -> Database** lists the migrations
+  in `database/migrations/` as applied or pending and applies them, all or one at a time, each in its own
+  transaction, stopping at the first failure and showing the result; the dashboard reminds the admin when any are
+  pending. Applied migrations are recorded in the new `schema_migrations` table
+  (`database/migrations/add_schema_migrations.sql`, also in `schema.sql`); `scripts/init_db.sh` records them all on a
+  fresh install. The migration order lives in `Migrator::ORDER`, used by the tests and `scripts/npc_simulate.php`.
 - **Alignment system** - per-ship alignment (-10,000..+10,000) with Paragon / Lawful / Neutral / Outlaw / Pirate
   tiers, every change recorded in `alignment_log`, daily drift toward zero, trading gains capped per day, tier
   display on profiles, rankings (new alignment sort), sector ship lists and combat logs; exact value only for the
@@ -106,6 +114,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Port access for starbases with no trading port (port_type = 'none')
+- `add_api_tokens.sql` and `add_attack_logs.sql` can be run again (`CREATE INDEX IF NOT EXISTS`); they failed on
+  databases that already had their indexes.
 - Undefined config variable in PortController
 - Missing mine display on combat screen
 - Players' own deployed mines now visible on combat screen

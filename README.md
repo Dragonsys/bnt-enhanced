@@ -322,7 +322,8 @@ blacknova/
 │   ├── index.php        # Application entry point
 │   └── .htaccess        # Apache rewrite rules
 ├── bin/
-│   └── npc-agent.php    # LLM NPC worker (OpenRouter), run under systemd or cron
+│   ├── npc-agent.php    # LLM NPC worker (OpenRouter), run under systemd or cron
+│   └── scheduler.php    # Runs the game's timed tasks from cron (every minute)
 ├── scripts/             # Utility scripts
 │   ├── create_universe.php  # Universe generator
 │   ├── npc_spawn.php    # Create NPC accounts and issue their API tokens
@@ -434,7 +435,7 @@ blacknova/
   - Combat statistics and achievements
 
 #### Background Systems
-- **Automatic Scheduler**: Background task automation without cron
+- **Automatic Scheduler**: Background task automation on page loads, or from cron with `bin/scheduler.php` so a quiet galaxy keeps moving ([SCHEDULER.md](SCHEDULER.md#running-from-cron))
   - Turn generation every 2 minutes
   - Port production cycles
   - Planet production cycles

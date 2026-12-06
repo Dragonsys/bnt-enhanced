@@ -9,8 +9,6 @@ use BNT\Core\Database;
 use BNT\Core\Router;
 use BNT\Core\Session;
 use BNT\Core\AdminAuth;
-use BNT\Core\Scheduler;
-use BNT\Core\SchedulerTasks;
 use BNT\Core\ApiAuth;
 use BNT\Core\ApiMiddleware;
 use BNT\Core\RateLimiter;
@@ -132,41 +130,13 @@ $ibankModel->setProtection($protectionService);
 $teamModel->setProtection($protectionService);
 $teamModel->setTreasury($teamTreasuryService);
 
-// Initialize scheduler
-$scheduler = new Scheduler($db, $config);
-$schedulerTasks = new SchedulerTasks($db, $config);
-$schedulerTasks->setEvents($eventService);
-
-// Register scheduled tasks
-$scheduler->registerTask('turn_generation', [$schedulerTasks, 'generateTurns'], 2);
-$scheduler->registerTask('port_production', [$schedulerTasks, 'portProduction'], 2);
-$scheduler->registerTask('planet_production', [$schedulerTasks, 'planetProduction'], $config['scheduler']['planets']);
-$scheduler->registerTask('igb_interest', [$schedulerTasks, 'igbInterest'], 2);
-$scheduler->registerTask('ranking_update', [$schedulerTasks, 'updateRankings'], 30);
-$scheduler->registerTask('news_generation', [$schedulerTasks, 'generateNews'], $config['scheduler']['news']);
-$scheduler->registerTask('fighter_degradation', [$schedulerTasks, 'degradeFighters'], 6);
-$scheduler->registerTask('tow_large_ships', [$schedulerTasks, 'towLargeShips'], 2);
-$scheduler->registerTask('cleanup', [$schedulerTasks, 'cleanup'], 60);
-$scheduler->registerTask('npc_population', [$npcTasks, 'population'], 10);
-$scheduler->registerTask('npc_scripted_tick', [$npcTasks, 'scriptedTick'], 2);
-$scheduler->registerTask('police_dispatch', [$npcTasks, 'policeDispatch'], 2);
-$scheduler->registerTask('alignment_drift', [$npcTasks, 'alignmentDrift'], 1440);
-$scheduler->registerTask('protection_tick', [$contentTasks, 'protectionTick'], 10);
-$scheduler->registerTask('news_candidates', [$contentTasks, 'newsCandidates'], 30);
-$scheduler->registerTask('rumour_seeds', [$contentTasks, 'rumourSeeds'], 60);
-$scheduler->registerTask('random_events', [$eventService, 'tick'], 60);
-$scheduler->registerTask('milestone_news', function () use ($milestoneService) {
-    $r = $milestoneService->scan();
-    return $milestoneService->enabled() ? "Milestones reached {$r['reached']}, announced {$r['announced']}" . ($r['baseline'] ? ' (baseline)' : '') : 'milestones disabled';
-}, 30);
-
 // Maintenance mode and bans: blocked requests stop here (admin pages always pass).
 (new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth))->check($_SERVER['REQUEST_URI'] ?? '/');
 
-// Run scheduler (executes only tasks that are due)
-// This runs on every page load but only executes tasks when their interval has elapsed. Paused during maintenance.
-if (!$maintenanceMode->enabled()) {
-    $scheduler->run();
+// Run the game's timed tasks that are due (the same list bin/scheduler.php runs from cron). Paused during maintenance;
+// skipped when cron runs them (see GameSchedule::runOnPageLoad).
+if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $config)) {
+    \BNT\Core\GameSchedule::build($db, $config, compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService'))->run();
 }
 \BNT\Services\EventService::$banner = $eventService->active();
 \BNT\Services\AnnouncementService::$banner = $announcementService->active();

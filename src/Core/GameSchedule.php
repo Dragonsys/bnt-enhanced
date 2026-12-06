@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace BNT\Core;
+
+/**
+ * The game's timed tasks, in one place for both ways of running them: page loads (public/index.php) and the cron
+ * runner (bin/scheduler.php). Also decides whether a page load should run them, see runOnPageLoad().
+ */
+final class GameSchedule
+{
+    /** npc_settings key the cron runner stamps after every run. */
+    public const CRON_KEY = 'scheduler.cron_last_run';
+
+    /** @param array $services what Services::create() returned */
+    public static function build(Database $db, array $config, array $services): Scheduler
+    {
+        $scheduler = new Scheduler($db, $config);
+        $tasks = new SchedulerTasks($db, $config);
+        $tasks->setEvents($services['eventService']);
+        $npc = $services['npcTasks'];
+        $content = $services['contentTasks'];
+        $milestones = $services['milestoneService'];
+
+        $scheduler->registerTask('turn_generation', [$tasks, 'generateTurns'], 2);
+        $scheduler->registerTask('port_production', [$tasks, 'portProduction'], 2);
+        $scheduler->registerTask('planet_production', [$tasks, 'planetProduction'], $config['scheduler']['planets']);
+        $scheduler->registerTask('igb_interest', [$tasks, 'igbInterest'], 2);
+        $scheduler->registerTask('ranking_update', [$tasks, 'updateRankings'], 30);
+        $scheduler->registerTask('news_generation', [$tasks, 'generateNews'], $config['scheduler']['news']);
+        $scheduler->registerTask('fighter_degradation', [$tasks, 'degradeFighters'], 6);
+        $scheduler->registerTask('tow_large_ships', [$tasks, 'towLargeShips'], 2);
+        $scheduler->registerTask('cleanup', [$tasks, 'cleanup'], 60);
+        $scheduler->registerTask('npc_population', [$npc, 'population'], 10);
+        $scheduler->registerTask('npc_scripted_tick', [$npc, 'scriptedTick'], 2);
+        $scheduler->registerTask('police_dispatch', [$npc, 'policeDispatch'], 2);
+        $scheduler->registerTask('alignment_drift', [$npc, 'alignmentDrift'], 1440);
+        $scheduler->registerTask('protection_tick', [$content, 'protectionTick'], 10);
+        $scheduler->registerTask('news_candidates', [$content, 'newsCandidates'], 30);
+        $scheduler->registerTask('rumour_seeds', [$content, 'rumourSeeds'], 60);
+        $scheduler->registerTask('random_events', [$services['eventService'], 'tick'], 60);
+        $scheduler->registerTask('milestone_news', function () use ($milestones) {
+            $r = $milestones->scan();
+            return $milestones->enabled() ? "Milestones reached {$r['reached']}, announced {$r['announced']}" . ($r['baseline'] ? ' (baseline)' : '') : 'milestones disabled';
+        }, 30);
+
+        return $scheduler;
+    }
+
+    /**
+     * Should this page load run the scheduler? Always, unless scheduler.run_on_page_load is off; then only while the
+     * cron runner has been silent for longer than scheduler.cron_fallback_minutes (0 = never), so a stopped cron job
+     * does not freeze the galaxy.
+     */
+    public static function runOnPageLoad(Database $db, array $config): bool
+    {
+        if ($config['scheduler']['run_on_page_load'] ?? true) {
+            return true;
+        }
+        $fallback = (int)($config['scheduler']['cron_fallback_minutes'] ?? 10);
+        if ($fallback <= 0) {
+            return false;
+        }
+        $age = self::cronAge($db);
+        return $age === null || $age > $fallback * 60;
+    }
+
+    /** Seconds since the cron runner last ran, or null if it never has. */
+    public static function cronAge(Database $db): ?int
+    {
+        try {
+            $row = $db->fetchOne('SELECT EXTRACT(EPOCH FROM now() - updated_at) AS age FROM npc_settings WHERE key = :k', ['k' => self::CRON_KEY]);
+        } catch (\Throwable) {
+            return null;
+        }
+        return $row ? max(0, (int)$row['age']) : null;
+    }
+
+    public static function markCronRun(Database $db): void
+    {
+        $db->execute(
+            'INSERT INTO npc_settings (key, value, updated_at) VALUES (:k, :v, now())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()',
+            ['k' => self::CRON_KEY, 'v' => date('c')]
+        );
+    }
+}

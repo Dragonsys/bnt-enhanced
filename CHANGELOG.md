@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Cron runner for the scheduler** - `bin/scheduler.php` runs the game's timed tasks (turns, ports, planets, interest,
+  NPCs, events, news...) from cron, so the galaxy keeps moving when nobody visits; `--list` shows every task and when
+  cron last ran, `--task=NAME` runs one now, `--quiet` prints errors only. The task list moved from `public/index.php`
+  to `src/Core/GameSchedule.php`, shared by both. New settings `scheduler.run_on_page_load` (env
+  `SCHEDULER_ON_PAGE_LOAD`, default on) and `scheduler.cron_fallback_minutes` (10): with page loads off, they take over
+  again whenever cron has been silent that long. Set-up for crontab and Synology Task Scheduler in `SCHEDULER.md`.
 - **Realspace navigation** - every sector now has a position in space (`universe.x/y/z`, light-years, sector 1 at the
   centre; `database/migrations/add_realspace.sql`, also in `schema.sql`). New universes are laid out along their warp
   links; an existing galaxy gets positions the first time they are needed, and a sector added later is placed beside
@@ -50,6 +56,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Migration `add_contraband.sql`, `scripts/mark_blackmarkets.php`.
 
 ### Changed
+- The `ranking_update` scheduler task now recalculates every ship's score, so the rankings board is current for
+  players who have not logged in. It used to fill a `rankings` table that never existed and failed on every run.
+- Three more scheduler tasks that failed on every run now work: bank interest (`igb_interest`, 0.1% per cycle on
+  deposits) and fighter decay (`fighter_degradation`, 1% per cycle) passed their rates where PostgreSQL wanted whole
+  numbers, and `cleanup` deleted from a `sessions` table that does not exist (PHP clears its own sessions) and used the
+  wrong column for old logs.
 - Ship/planet combat, defence deployment, movement and port trading now live in shared services
   (`CombatService`, `MovementService`, `TradeService`) used by the web UI, the API and NPCs.
 - Sector mines no longer hit their own owner or the owner's team; they follow the FedSpace rules.

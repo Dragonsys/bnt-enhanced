@@ -248,7 +248,7 @@ class SchedulerTasks
 
         $result = $this->db->execute(
             "UPDATE ibank_accounts
-             SET balance = balance + FLOOR(balance * :rate)
+             SET balance = balance + FLOOR(balance * CAST(:rate AS NUMERIC))
              WHERE balance > 0",
             ['rate' => $interestRate]
         );
@@ -265,37 +265,15 @@ class SchedulerTasks
      */
     public function updateRankings(): string
     {
-        // Clear existing rankings
-        $this->db->execute('DELETE FROM rankings');
-
-        // Get top 100 players by score
-        $players = $this->db->fetchAll(
-            "SELECT ship_id, character_name, score, credits, ship_fighters, team
-             FROM ships
-             WHERE ship_destroyed = FALSE
-             ORDER BY score DESC
-             LIMIT 100"
-        );
-
-        $rank = 1;
-        foreach ($players as $player) {
-            $this->db->execute(
-                "INSERT INTO rankings (rank, ship_id, character_name, score, credits, fighters, team, updated_at)
-                 VALUES (:rank, :ship_id, :name, :score, :credits, :fighters, :team, NOW())",
-                [
-                    'rank' => $rank,
-                    'ship_id' => $player['ship_id'],
-                    'name' => $player['character_name'],
-                    'score' => $player['score'],
-                    'credits' => $player['credits'],
-                    'fighters' => $player['ship_fighters'],
-                    'team' => $player['team']
-                ]
-            );
-            $rank++;
+        // The rankings page sorts on ships.score, which a player's own status page also refreshes; recalculating it
+        // here keeps the board current for players who have not logged in. (This used to fill a "rankings" table
+        // that never existed, so the task failed on every run.)
+        $ships = new \BNT\Models\Ship($this->db);
+        $ids = $this->db->fetchAll('SELECT ship_id FROM ships WHERE ship_destroyed = FALSE ORDER BY ship_id');
+        foreach ($ids as $row) {
+            $ships->calculateScore((int)$row['ship_id']);
         }
-
-        return "Updated rankings with " . count($players) . " players";
+        return 'Recalculated scores for ' . count($ids) . ' ships';
     }
 
     /**
@@ -315,7 +293,7 @@ class SchedulerTasks
 
         $result = $this->db->execute(
             "UPDATE sector_defence
-             SET quantity = GREATEST(FLOOR(quantity * :rate), 0)
+             SET quantity = GREATEST(FLOOR(quantity * CAST(:rate AS NUMERIC)), 0)
              WHERE defence_type = 'F'
              AND quantity > 0",
             ['rate' => (1 - $degradeRate)]
@@ -342,12 +320,8 @@ class SchedulerTasks
         $this->db->execute("DELETE FROM password_resets WHERE expires_at < NOW() - INTERVAL '7 days'");
         $actions[] = "cleaned password resets";
 
-        // Remove old session data (older than 7 days)
-        $this->db->execute("DELETE FROM sessions WHERE last_activity < NOW() - INTERVAL '7 days'");
-        $actions[] = "cleaned sessions";
-
         // Clear old logs (keep last 30 days)
-        $this->db->execute("DELETE FROM logs WHERE created_at < NOW() - INTERVAL '30 days'");
+        $this->db->execute("DELETE FROM logs WHERE logged_at < NOW() - INTERVAL '30 days'");
         $actions[] = "cleaned old logs";
 
         // Clear old team invitations (older than 7 days)

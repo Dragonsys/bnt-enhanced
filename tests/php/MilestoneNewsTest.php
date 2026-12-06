@@ -171,7 +171,8 @@ class MilestoneNewsTest extends DbTestCase
     {
         $migration = (string)file_get_contents(__DIR__ . '/../../database/migrations/add_milestones.sql');
         $this->assertContains("('milestone_news', 30,", $migration);
-        $this->assertContains("registerTask('milestone_news'", (string)file_get_contents(__DIR__ . '/../../public/index.php'));
+        $tasks = \BNT\Core\GameSchedule::build($this->db(), self::$config, self::$svc)->getStatus();
+        $this->assertSame('30 minutes', $tasks['milestone_news']['interval'] ?? null, 'registered for page loads and cron');
         $this->baseline();
         $this->makePlayer('Famous', ['score' => 3_000]);
         $this->ms()->scan();

@@ -10,6 +10,9 @@ Design for letting an admin start a round as one **game mode** on one **map topo
 | 2 | Ironman: what happens to a player whose ship is destroyed? | The admin chooses per round: **permadeath** (spectator for the rest of the round) or **cooldown reset** (start over from zero after a cooldown). Either way their planets turn derelict, their sector defences go rogue, and part of the ship drops as salvage. |
 | 3 | Can the mode, map or modifiers change during a round? | No. They are **fixed for the round**, chosen when the universe is created or reset (Admin -> Universe), and shown read-only until the next reset. |
 | 4 | Do topologies replace today's map generator? | Yes. Today's map becomes the default topology, renamed for admins (see below), and it stays exactly as it is: every link two-way, 2-5 random links per sector, about 57% of sectors with a port. |
+| 5 | In score-based modes, does a team or a single player win? | **The team.** A team's score is the sum of its members'; a player without a team competes as a team of one. |
+| 6 | What does the Hall of Fame keep? | The winner and the round's **final top 10**, with each team's members, the mode, map and modifiers, and the dates. |
+| 7 | Is Smuggling part of Alignment & Bounties? | No, **Smuggling is its own modifier**, and can be switched on with or without Alignment & Bounties. |
 
 ## How it fits together
 
@@ -27,13 +30,13 @@ GameRules service          one place the game asks "what are this round's settin
         v
 Scheduler                  ... turns, production, NPCs ... then WinConditions::check()
         |
-round ends                 universe locked (no movement, trading or combat), Hall of Fame row
+round ends                 universe locked (no movement, trading or combat), Hall of Fame entry
                            written, every page shows the round results
 ```
 
 - **Presets are a starting point, not a cage.** Choosing a mode fills in its settings; the admin can change any value before pressing Create or Reset. What was used is stored with the round.
 - **One source of truth.** Code that today reads `config['game']['max_turns']` and the like goes through `GameRules`, so a round's settings win over `config.php`.
-- **Hall of Fame survives "Start a new game".** The `wipe_all` reset keeps it, the same way it keeps IP bans and announcements.
+- **Hall of Fame:** one entry per round with the winner and the final top 10 (decision 6). It **survives "Start a new game".** The `wipe_all` reset keeps it, the same way it keeps IP bans and announcements.
 - **Round lock.** When a round ends, game actions refuse with a "The round is over" message (API code `ROUND_OVER`); players can still log in, read the results, news and Hall of Fame. Admins can still use the admin pages, and start the next round from Admin -> Universe.
 
 ### Win-condition handler
@@ -52,7 +55,9 @@ switch ($round['settings']['win_condition']) {
 }
 ```
 
-Every mode also has a hard end time (`round_duration_hours`): if nobody has won by then, the highest score wins. "Net worth" is the existing `ships.score` that the rankings already use. NPCs never win; they are left out the same way they are left out of the rankings (`npc.show_in_rankings`).
+Every mode also has a hard end time (`round_duration_hours`): if nobody has won by then, the highest score wins. "Net worth" is the existing `ships.score` that the rankings already use.
+
+**Teams win** (decision 5). Every score, timer and target counts per team: a team's score is the sum of its members' scores, and a player without a team competes as a team of one. Teams are frozen when the handler declares a winner, and a player who leaves a team during a Blitz countdown takes their score with them, which can cancel the countdown. NPCs never win; they are left out the same way they are left out of the rankings (`npc.show_in_rankings`).
 
 ## Preset file
 
@@ -113,12 +118,12 @@ Today's generator: a chain through every sector closed into a loop, plus 2-5 ran
 Each mode lists its preset (recommended topology and modifiers), its win condition, and what has to be built. "Exists" points at code already in the game.
 
 ### Standard
-- Win: highest score when the round ends (`net_worth_timer`). 30 days by default.
+- Win: the highest team score when the round ends (`net_worth_timer`). 30 days by default.
 - Builds on: rankings (`ships.score`). New: rounds, the handler, Hall of Fame, results page. **Phase 1.**
 
 ### Blitz / Weekend War ("First to the Billions")
 - Settings: 1-minute turns, 250 max turns, 5x production, 50,000 starting credits, 48-hour round.
-- Win: the first player to reach the target score (10 billion) starts a 60-minute countdown, announced to everyone. If their score drops below the target before it ends, the countdown is cancelled. If nobody wins by the deadline, the highest score wins.
+- Win: the first team to reach the target score (10 billion) starts a 60-minute countdown, announced to everyone. If its score drops below the target before it ends, the countdown is cancelled. If nobody wins by the deadline, the highest team score wins.
 - New: the countdown state on the round, banner and news for "countdown started / broken". **Phase 1.**
 
 ### Citadel Control (King of the Hill)
@@ -133,12 +138,12 @@ Each mode lists its preset (recommended topology and modifiers), its win conditi
 
 ### Cold War ("Ascension / Wonder Project")
 - Settings: no combat between players for the first half of the round (`ceasefire_percent`), upgrade costs raised. Recommended map: Dead-End Tycoon.
-- Win: the first planet to complete a **Stellar Gate** at tier 10. Each tier costs ore, organics, goods, energy and credits; starting a tier announces the planet's sector to everyone.
+- Win: the team owning the first planet to complete a **Stellar Gate** at tier 10. Each tier costs ore, organics, goods, energy and credits; starting a tier announces the planet's sector to everyone.
 - Builds on: newbie protection (exists) for the ceasefire. New: `planets.wonder_tier`, the build screen, the announcements.
 
 ### Pirate Havens ("Infamy")
-- Settings: ports at 10% of sectors, production x3. Recommended modifiers: Living Galaxy, Alignment & Smuggling.
-- Win: the first player to the target **Infamy** score. Infamy comes only from destroying ships, raiding planets and claiming bounties; trading gives none. Every player carries a bounty that grows with their score.
+- Settings: ports at 10% of sectors, production x3. Recommended modifiers: Living Galaxy, Alignment & Bounties, Smuggling.
+- Win: the first team to the target **Infamy** score (the sum of its members'). Infamy comes only from destroying ships, raiding planets and claiming bounties; trading gives none. Every player carries a bounty that grows with their score.
 - Builds on: bounties and the bounty board (exist). New: `ships.infamy`, points in combat, a "Most Wanted" board.
 
 ### Asymmetric Factions (Empire vs. Rebels: "Capital Siege")
@@ -155,16 +160,22 @@ Can be switched on with any mode. Each maps onto settings that already exist whe
 - **Exists:** the whole NPC framework (`npc.enabled`, factions, scripted or LLM decisions, faction leaderboard).
 - New: the switch per round, and a population setting (`count_per_1000` multiplier) and LLM on/off on the form.
 
-### Alignment, Smuggling & Bounties
-- **Exists:** alignment (-10,000 to +10,000, tiers Paragon / Lawful / Neutral / Outlaw), Wanted, Federation and player bounties, the bounty board, Void Relics contraband (`contraband.enabled`), black-market ports, confiscation at starbases, Wanted in FedSpace, loot from kills, starbase discounts and surcharges by alignment.
+### Alignment & Bounties
+- **Exists:** alignment (-10,000 to +10,000, tiers Paragon / Lawful / Neutral / Outlaw), Wanted, Federation and player bounties, the bounty board, starbase discounts and surcharges by alignment. Switched by `alignment.enabled` today.
+- New: the switch per round on the form. Thresholds from the notes (+250, -100, ±1000) map onto the existing tiers (Lawful +100, Paragon +1,000, Outlaw -999).
+
+### Smuggling
+Its own modifier (decision 7), usable with or without Alignment & Bounties.
+- **Exists:** Void Relics contraband (`contraband.enabled`, off by default), black-market ports, confiscation and a fine at starbases, Wanted in FedSpace (only when alignment is on), loot from kills.
+- **Without Alignment & Bounties:** getting caught means confiscation, fines and bribes only. There is no alignment, Wanted or Federation bounty, and Lawful-only options are open to everyone.
+- **With it:** the full cat-and-mouse loop from the notes: Outlaw smugglers against Lawful bounty hunters.
 - New, from the smuggling notes:
   - **Scan roll** instead of today's certain detection: sector sensors vs. the ship's cloak and shielded holds.
   - **Customs choice** when caught: submit (confiscation and fine), bribe (a share of credits, alignment down), or flee / fight (Wanted and a Federation bounty).
   - **Shielded cargo holds** upgrade: hides part of the hold from scans.
   - Scans by **Federation Police** NPCs sharing the sector, not only at starbases and FedSpace.
   - **Last seen** sector and time for Wanted ships, shown on the bounty board.
-  - **Customs drop-off** at starbases: Lawful players turn in seized contraband for credits and alignment.
-  - Thresholds from the notes (+250, -100, ±1000) mapped onto the existing tiers (Lawful +100, Paragon +1,000, Outlaw -999).
+  - **Customs drop-off** at starbases: Lawful players turn in seized contraband for credits and alignment (with Alignment & Bounties; without it, anyone can turn it in for credits).
 
 ### Sudden Death / Ironman
 - Escape pods and emergency warp are not sold at starbases, and new ships start without them.
@@ -215,13 +226,11 @@ New for Ironman, overall: the switch and its settings on the form, `ships.elimin
 
 ## Phases
 
-1. **Foundation:** preset file, `rounds` table, `GameRules`, the form fields on Admin -> Universe, the win-condition handler with round lock, Hall of Fame and results page, and the Standard and Blitz modes. The Living Galaxy and Alignment modifiers as switches on existing systems.
+1. **Foundation:** preset file, `rounds` table, `GameRules`, the form fields on Admin -> Universe, the win-condition handler with round lock, Hall of Fame and results page, and the Standard and Blitz modes. The Living Galaxy, Alignment & Bounties and Smuggling modifiers as switches on the existing systems.
 2. **Topologies:** Concentric Rings, The Gauntlet and Dead-End Tycoon in `UniverseGenerator`, with the reachability tests.
 3. **Modes,** one PR each: Citadel Control, Xenobe Swarm, Cold War, Pirate Havens, Asymmetric Factions.
 4. **Modifiers:** Ironman, then the smuggling additions.
 
 ## Open questions
 
-- Team wins: in score-based modes, does a team win (sum of members) or a single player? The notes say "player (or team)".
-- Should the Hall of Fame keep a copy of the round's final top 10, or only the winner?
-- Smuggling has its own modifier in the comparison doc, but the notes fold it into Alignment & Bounties. One modifier (as above) or two?
+None at the moment.

@@ -16,6 +16,7 @@ final class GameSchedule
     /** @param array $services what Services::create() returned */
     public static function build(Database $db, array $config, array $services): Scheduler
     {
+        $config = $services['config'] ?? $config;   // with the admin's changes from /admin/settings
         $scheduler = new Scheduler($db, $config);
         $tasks = new SchedulerTasks($db, $config);
         $tasks->setEvents($services['eventService']);

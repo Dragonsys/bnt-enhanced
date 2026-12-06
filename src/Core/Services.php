@@ -19,7 +19,7 @@ use BNT\Services\ContentValidator;
 use BNT\Services\ContrabandService;
 use BNT\Services\DeviceService;
 use BNT\Services\EventService;
-use BNT\Services\FeatureSettings;
+use BNT\Services\GameSettings;
 use BNT\Services\Mailer;
 use BNT\Services\MilestoneService;
 use BNT\Services\NavigationService;
@@ -58,7 +58,7 @@ class Services
     /** @return array<string,object> keyed by the variable names public/index.php uses */
     public static function create(array $config, Database $db): array
     {
-        $config = FeatureSettings::apply($db, $config);   // admin overrides for protection / news / rumours switches
+        $config = GameSettings::apply($db, $config);   // changes an admin made on /admin/settings (and the feature switches)
         $s = ['config' => $config];
         $s['shipModel'] = $ship = new Ship($db);
         $s['universeModel'] = $universe = new Universe($db);

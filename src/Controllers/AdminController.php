@@ -692,23 +692,6 @@ class AdminController
     }
 
     /**
-     * Game settings
-     */
-    public function settings(): void
-    {
-        $this->adminAuth->requireAuth();
-
-        $session = $this->session;
-        $config = $this->config;
-        $title = 'Settings - Admin - BlackNova Traders';
-        $showHeader = false;
-
-        ob_start();
-        include __DIR__ . '/../Views/admin_settings.php';
-        echo ob_get_clean();
-    }
-
-    /**
      * System logs
      */
     public function logs(): void

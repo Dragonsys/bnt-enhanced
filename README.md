@@ -451,7 +451,7 @@ blacknova/
 The original game had additional features that could be added:
 
 - Terraforming
-- More admin panel features (a settings editor for gameplay values)
+- More admin panel features (server performance metrics, backup and restore)
 - Tournament modes
 
 ## Feature Guide
@@ -858,6 +858,14 @@ All configuration is in `config/config.php`:
 - Trading configuration
 - Scheduler settings
 - Security settings
+
+About 70 gameplay settings can also be changed from the browser: **Admin -> Settings** (`/admin/settings`). They are
+grouped (features, new players, turns, starbase prices, bank, planets, law and bounties, newbie protection, travel,
+trade routes, events and combat, communication), checked against a range, and take effect on the next page load. A
+change is stored in the database (`npc_settings`, key `section.name`) and applied over `config/config.php`, which stays
+the default; setting a value back to its default, or pressing **reset**, removes the change. The list lives in
+`src/Services/GameSettings.php`. NPC settings have their own page (Admin -> NPC Controls); database, mail, universe
+size and other start-up settings are only in `config/config.php`.
 
 ## Performance Tips
 

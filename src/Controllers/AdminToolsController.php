@@ -9,9 +9,10 @@ use BNT\Core\Database;
 use BNT\Core\Session;
 use BNT\Services\AnnouncementService;
 use BNT\Services\BanService;
+use BNT\Services\GameSettings;
 use BNT\Services\MaintenanceMode;
 
-/** Admin pages for bans, announcements and maintenance mode. */
+/** Admin pages for bans, announcements, maintenance mode and game settings. */
 class AdminToolsController
 {
     public function __construct(
@@ -110,6 +111,79 @@ class AdminToolsController
             ? $this->maintenance->enable((string)($_POST['message'] ?? ''), (string)($_POST['until'] ?? ''))
             : $this->maintenance->disable();
         $this->back('/admin/maintenance', $result);
+    }
+
+    // ------------------------------------------------------------------ settings
+
+    public function settings(): void
+    {
+        $this->adminAuth->requireAuth();
+        $this->render('admin_settings', [
+            'groups' => GameSettings::GROUPS, 'overrides' => GameSettings::overrides($this->db),
+            'defaults' => $this->defaults(), 'title' => 'Settings - Admin',
+        ]);
+    }
+
+    /** Save one group of settings. A value equal to the config file's default removes the change. */
+    public function saveSettings(): void
+    {
+        $this->adminAuth->requireAuth();
+        $this->csrf('/admin/settings');
+        $group = (string)($_POST['group'] ?? '');
+        $posted = is_array($_POST['s'] ?? null) ? $_POST['s'] : [];
+        $back = '/admin/settings#' . rawurlencode($group);
+        $specs = GameSettings::specs();
+        $defaults = $this->defaults();
+        $values = [];
+        $errors = [];
+        foreach ($posted as $key => $input) {
+            if (!isset($specs[$key]) || $specs[$key]['group'] !== $group) {
+                continue;
+            }
+            $check = GameSettings::validate((string)$key, $input);
+            if ($check['ok']) {
+                $values[$key] = $check['value'];
+            } else {
+                $errors[] = $check['error'];
+            }
+        }
+        if ($errors) {
+            $this->back($back, ['success' => false, 'error' => 'Nothing saved. ' . implode('. ', $errors) . '.']);
+        }
+        $changed = [];
+        foreach ($values as $key => $value) {
+            if (GameSettings::display($key, $value) === GameSettings::display($key, GameSettings::get($this->config, $key))) {
+                continue;   // unchanged
+            }
+            if (GameSettings::display($key, $value) === GameSettings::display($key, GameSettings::get($defaults, $key))) {
+                GameSettings::reset($this->db, $key);
+            } else {
+                GameSettings::set($this->db, $key, $value);
+            }
+            $changed[] = $specs[$key]['label'] . ' = ' . GameSettings::display($key, $value) . ($specs[$key]['type'] === 'pct' ? '%' : '');
+        }
+        $this->back($back, $changed
+            ? ['success' => true, 'message' => 'Saved: ' . implode('; ', $changed)]
+            : ['success' => true, 'message' => 'No changes']);
+    }
+
+    public function resetSetting(): void
+    {
+        $this->adminAuth->requireAuth();
+        $this->csrf('/admin/settings');
+        $key = (string)($_POST['reset'] ?? '');
+        $spec = GameSettings::specs()[$key] ?? null;
+        if ($spec === null) {
+            $this->back('/admin/settings', ['success' => false, 'error' => 'Unknown setting']);
+        }
+        GameSettings::reset($this->db, $key);
+        $this->back('/admin/settings#' . rawurlencode($spec['group']), ['success' => true, 'message' => "{$spec['label']} is back to its default"]);
+    }
+
+    /** The config file's values, before any change made here. */
+    private function defaults(): array
+    {
+        return require dirname(__DIR__, 2) . '/config/config.php';
     }
 
     // ------------------------------------------------------------------ helpers

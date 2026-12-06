@@ -1,0 +1,254 @@
+<?php
+
+declare(strict_types=1);
+
+namespace BNT\Services;
+
+use BNT\Core\Database;
+
+/**
+ * Game settings an admin can change from /admin/settings. The config file holds the defaults; a change is stored as a
+ * row in npc_settings (key "section.name") and applied over the config on every request (Services::create), so it
+ * takes effect on the next page load and survives code updates. Resetting a setting deletes its row.
+ *
+ * Only settings read while the game runs are listed: those used once (universe creation, database, mail, secrets)
+ * stay in config/config.php, and NPC settings have their own page (/admin/npcs/global).
+ *
+ * Types: bool, int, float, and pct (stored as a fraction, e.g. 0.0003, edited as a percentage, e.g. 0.03).
+ */
+final class GameSettings
+{
+    /** group => [key => [type, label, min, max]] */
+    public const GROUPS = [
+        'Features' => [
+            'protection.enabled' => ['bool', 'Newbie protection'],
+            'events.enabled' => ['bool', 'Random and server-wide events'],
+            'realspace.enabled' => ['bool', 'Realspace navigation'],
+            'navigation.lrscan_enabled' => ['bool', 'Long-range scan'],
+            'combat.sofa_enabled' => ['bool', 'SOFA planet bombing'],
+            'teams.treasury_enabled' => ['bool', 'Team treasury'],
+            'trade_routes.team_planets' => ['bool', 'Team planets as trade route ends'],
+            'milestones.enabled' => ['bool', 'Milestone news'],
+            'rumours.enabled' => ['bool', 'Rumours at ports'],
+            'rumours.require_line_approval' => ['bool', 'New rumour lines wait for an admin'],
+            'news.journalist_enabled' => ['bool', 'News journalist (LLM stories)'],
+            'news.review_mode' => ['bool', 'Journalist stories wait for an admin'],
+        ],
+        'New players' => [
+            'game.start_turns' => ['int', 'Starting turns', 0, 1000000],
+            'game.start_credits' => ['int', 'Starting credits', 0, 1000000000000],
+            'game.start_energy' => ['int', 'Starting energy', 0, 1000000],
+            'game.start_fighters' => ['int', 'Starting fighters', 0, 1000000],
+            'game.start_armor' => ['int', 'Starting armour points', 0, 1000000],
+        ],
+        'Turns' => [
+            'game.max_turns' => ['int', 'Most turns a ship can bank', 1, 1000000],
+            'scheduler.turns' => ['int', 'Turns added every 2 minutes', 0, 1000],
+        ],
+        'Starbase prices' => [
+            'starbase.fighter_price' => ['int', 'Fighter', 0, 1000000000],
+            'starbase.torpedo_price' => ['int', 'Torpedo', 0, 1000000000],
+            'starbase.emergency_warp_price' => ['int', 'Emergency warp drive', 0, 1000000000000],
+            'starbase.mine_deflector_price' => ['int', 'Mine deflector', 0, 1000000000000],
+            'starbase.escape_pod_price' => ['int', 'Escape pod', 0, 1000000000000],
+            'starbase.fuel_scoop_price' => ['int', 'Fuel scoop', 0, 1000000000000],
+            'starbase.lssd_price' => ['int', 'Long-range ship detector', 0, 1000000000000],
+            'starbase.warp_editor_price' => ['int', 'Warp editor', 0, 1000000000000],
+            'starbase.beacon_price' => ['int', 'Space beacon', 0, 1000000000000],
+            'starbase.genesis_price' => ['int', 'Genesis torpedo', 0, 1000000000000],
+            'starbase.max_hull_level' => ['int', 'Ships with hull above this level are towed out of sector 1', 0, 100],
+        ],
+        'Bank' => [
+            'ibank.interest' => ['pct', 'Interest on deposits, per tick', 0, 10],
+            'ibank.loan_interest' => ['pct', 'Interest on loans, per tick', 0, 10],
+            'ibank.transfer_fee' => ['pct', 'Fee on player-to-player transfers', 0, 100],
+            'ibank.loan_fee' => ['pct', 'Fee kept back from a new loan', 0, 100],
+            'ibank.loan_limit' => ['pct', 'Most a ship may owe, as a share of net worth', 0, 1000],
+            'ibank.min_net_worth' => ['int', 'Net worth assumed for the loan limit when a ship has less', 0, 1000000000000],
+        ],
+        'Planets' => [
+            'planet_economy.production_rate' => ['pct', 'Production per colonist, per tick', 0, 100],
+            'planet_economy.growth_rate' => ['pct', 'Population growth, per tick', 0, 100],
+            'planet_economy.starvation_rate' => ['pct', 'Population lost when starving, per tick', 0, 100],
+            'planet_economy.interest_rate' => ['pct', 'Interest on planet credits, per tick', 0, 10],
+            'planet_economy.food_per_colonist' => ['float', 'Organics eaten per colonist, per tick', 0, 1],
+            'planet_economy.tax_per_colonist' => ['float', 'Credits taxed per colonist, per tick', 0, 1000],
+        ],
+        'Law and bounties' => [
+            'alignment.wanted_days' => ['int', 'Days a Wanted status lasts', 1, 365],
+            'alignment.fine_credits_per_point' => ['int', 'Fine per alignment point below zero', 0, 1000000000],
+            'alignment.fine_minimum' => ['int', 'Smallest fine', 0, 1000000000000],
+            'alignment.player_bounty_minimum' => ['int', 'Smallest player bounty', 0, 1000000000000],
+            'alignment.player_bounty_days' => ['int', 'Days before a player bounty expires (0 = never)', 0, 3650],
+            'alignment.player_bounty_expiry_refund_pct' => ['int', 'Share of an expired bounty refunded, %', 0, 100],
+            'alignment.anonymous_bounty_fee_pct' => ['int', 'Extra charge for an anonymous bounty, %', 0, 1000],
+        ],
+        'Newbie protection' => [
+            'protection.score_floor' => ['int', 'Protection always lasts until at least this score', 0, 1000000000000],
+            'protection.score_fraction' => ['pct', 'Protection ends at this share of the median active score', 0, 1000],
+            'protection.max_planets' => ['int', 'Planets covered by protection', 0, 1000],
+            'protection.grace_hours' => ['int', 'Warning period before protection ends, hours', 0, 720],
+            'protection.respawn_shield_hours' => ['int', 'Shield after being destroyed, hours', 0, 720],
+            'protection.transfer_cap' => ['int', 'Credits a day between protected and other accounts', 0, 1000000000000],
+        ],
+        'Travel' => [
+            'navigation.lrscan_turns' => ['int', 'Turns a long-range scan costs', 0, 100],
+            'realspace.base_speed' => ['float', 'Realspace light-years per turn at engines 0', 0.1, 100000],
+            'realspace.engine_factor' => ['float', 'Realspace speed multiplier per engine level', 1, 10],
+            'realspace.cost_multiplier' => ['float', 'Realspace turn cost multiplier', 0.01, 100],
+            'devices.fuel_scoop_energy' => ['int', 'Fuel scoop energy per warp jump', 0, 1000000],
+        ],
+        'Trade routes' => [
+            'trade_routes.max_routes' => ['int', 'Routes a player can keep', 0, 1000],
+            'trade_routes.max_runs_per_request' => ['int', 'Runs one click can make', 1, 1000],
+        ],
+        'Events and combat' => [
+            'events.random_chance_pct' => ['int', 'Chance of a local event each hour, %', 0, 100],
+            'events.global_chance_pct' => ['int', 'Chance a server-wide event starts each hour, %', 0, 100],
+            'combat.sofa_turn_cost' => ['int', 'Turns per SOFA bombing run', 0, 100],
+        ],
+        'Communication' => [
+            'api.player_message_limit_per_hour' => ['int', 'Messages a player can send per hour', 0, 10000],
+            'admin_tools.banner_limit' => ['int', 'Announcements shown on game pages at once', 0, 20],
+        ],
+    ];
+
+    private const TRUE = ['1', 't', 'true', 'yes', 'on'];
+
+    /** @return array<string, array{type: string, label: string, min: int|float|null, max: int|float|null, group: string}> */
+    public static function specs(): array
+    {
+        static $specs = null;
+        if ($specs === null) {
+            $specs = [];
+            foreach (self::GROUPS as $group => $items) {
+                foreach ($items as $key => $s) {
+                    $specs[$key] = ['type' => $s[0], 'label' => $s[1], 'min' => $s[2] ?? null, 'max' => $s[3] ?? null, 'group' => $group];
+                }
+            }
+        }
+        return $specs;
+    }
+
+    /** @return array the config with the admin's changes applied */
+    public static function apply(Database $db, array $config): array
+    {
+        $specs = self::specs();
+        foreach (self::overrides($db) as $key => $row) {
+            [$section, $name] = explode('.', $key, 2);
+            $config[$section][$name] = self::parse($specs[$key]['type'], $row['value']);
+        }
+        return $config;
+    }
+
+    /** @return array<string, array{value: string, updated_at: string}> stored changes, for listed settings only */
+    public static function overrides(Database $db): array
+    {
+        try {
+            $rows = $db->fetchAll('SELECT key, value, updated_at FROM npc_settings');
+        } catch (\Throwable) {
+            return [];   // table not there yet
+        }
+        $specs = self::specs();
+        $out = [];
+        foreach ($rows as $r) {
+            if (isset($specs[$r['key']])) {
+                $out[$r['key']] = ['value' => (string)$r['value'], 'updated_at' => (string)$r['updated_at']];
+            }
+        }
+        return $out;
+    }
+
+    /** The value in a config array (with or without overrides). */
+    public static function get(array $config, string $key): mixed
+    {
+        [$section, $name] = explode('.', $key, 2);
+        return $config[$section][$name] ?? null;
+    }
+
+    /**
+     * Check a value typed into the form. Percentages are entered as percent.
+     * @return array{ok: true, value: bool|int|float}|array{ok: false, error: string}
+     */
+    public static function validate(string $key, mixed $input): array
+    {
+        $spec = self::specs()[$key] ?? null;
+        if ($spec === null) {
+            return ['ok' => false, 'error' => "$key cannot be changed here"];
+        }
+        if ($spec['type'] === 'bool') {
+            return ['ok' => true, 'value' => in_array(strtolower(trim((string)$input)), self::TRUE, true)];
+        }
+        $text = str_replace([',', ' ', '%'], '', trim((string)$input));
+        if ($text === '' || !is_numeric($text)) {
+            return ['ok' => false, 'error' => "{$spec['label']}: enter a number"];
+        }
+        $number = (float)$text;
+        if ($spec['type'] === 'int' && floor($number) != $number) {
+            return ['ok' => false, 'error' => "{$spec['label']}: enter a whole number"];
+        }
+        if (($spec['min'] !== null && $number < $spec['min']) || ($spec['max'] !== null && $number > $spec['max'])) {
+            $unit = $spec['type'] === 'pct' ? '%' : '';
+            return ['ok' => false, 'error' => sprintf('%s: must be between %s%s and %s%s', $spec['label'],
+                self::number($spec['min']), $unit, self::number($spec['max']), $unit)];
+        }
+        return ['ok' => true, 'value' => match ($spec['type']) {
+            'int' => (int)$number,
+            'pct' => round($number / 100, 12),
+            default => $number,
+        }];
+    }
+
+    /** The value as the form shows it (percentages in percent). */
+    public static function display(string $key, mixed $value): string
+    {
+        $type = self::specs()[$key]['type'];
+        return match ($type) {
+            'bool' => $value ? 'on' : 'off',
+            'pct' => self::number(round((float)$value * 100, 10)),
+            default => self::number($value),
+        };
+    }
+
+    public static function set(Database $db, string $key, bool|int|float $value): void
+    {
+        if (!isset(self::specs()[$key])) {
+            throw new \InvalidArgumentException("$key cannot be changed at runtime");
+        }
+        $stored = is_bool($value) ? ($value ? 'true' : 'false') : self::number($value);
+        // Straight PDO: Database::query() would turn the strings 'true'/'false' into booleans.
+        $db->getConnection()->prepare(
+            'INSERT INTO npc_settings (key, value, updated_at) VALUES (:k, :v, now())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()'
+        )->execute(['k' => $key, 'v' => $stored]);
+    }
+
+    /** Back to the config file's value. */
+    public static function reset(Database $db, string $key): void
+    {
+        if (isset(self::specs()[$key])) {
+            $db->execute('DELETE FROM npc_settings WHERE key = :k', ['k' => $key]);
+        }
+    }
+
+    private static function parse(string $type, string $raw): bool|int|float
+    {
+        return match ($type) {
+            'bool' => in_array(strtolower($raw), self::TRUE, true),
+            'int' => (int)$raw,
+            default => (float)$raw,
+        };
+    }
+
+    /** Plain decimal text: no exponent, no trailing zeros. */
+    private static function number(int|float|null $n): string
+    {
+        if ($n === null) {
+            return '';
+        }
+        if (is_int($n) || (floor($n) == $n && abs($n) < 1e15)) {
+            return (string)(int)$n;
+        }
+        return rtrim(rtrim(sprintf('%.12F', $n), '0'), '.');
+    }
+}

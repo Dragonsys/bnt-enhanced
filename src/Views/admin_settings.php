@@ -1,124 +1,92 @@
 <?php
-$title = 'Settings - Admin - BlackNova Traders';
+/**
+ * @var array $groups    GameSettings::GROUPS
+ * @var array $overrides key => [value, updated_at] for settings changed here
+ * @var array $defaults  the config file's values
+ * @var array $config    the values in force
+ */
+use BNT\Services\GameSettings;
+
+$title = $title ?? 'Settings - Admin';
 $showHeader = false;
+$heading = 'Game Settings';
 ob_start();
+include __DIR__ . '/admin_npc_nav.php';
+$csrf = htmlspecialchars($session->getCsrfToken());
 ?>
-
 <style>
-    .admin-nav {
-        background: rgba(231, 76, 60, 0.2);
-        padding: 15px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-        border: 1px solid rgba(231, 76, 60, 0.5);
-    }
-
-    .admin-nav a {
-        color: #e74c3c;
-        margin-right: 15px;
-        text-decoration: none;
-        padding: 8px 15px;
-        border-radius: 5px;
-        transition: background 0.3s;
-    }
-
-    .admin-nav a:hover {
-        background: rgba(231, 76, 60, 0.3);
-    }
+    .settings-jump a { margin-right: 12px; font-size: 13px; }
+    .settings-group { background: rgba(0, 0, 0, .25); border: 1px solid rgba(255, 255, 255, .08); border-radius: 8px; padding: 15px; margin-bottom: 20px; }
+    .settings-group h3 { margin-top: 0; }
+    .settings-group table { width: 100%; }
+    .settings-group td { vertical-align: middle; }
+    .settings-group input[type=text] { width: 160px; text-align: right; }
+    .settings-default { color: #95a5a6; font-size: 13px; }
+    .settings-changed { color: #f39c12; font-size: 12px; }
+    .settings-reset { background: none; border: none; color: #3498db; cursor: pointer; padding: 0 0 0 6px; font-size: 12px; text-decoration: underline; }
 </style>
 
-<h2 style="color: #e74c3c;">🛡️ Game Settings</h2>
+<p style="color:#95a5a6; margin-bottom: 10px;">
+    Changes take effect on the next page load and are kept in the database, so they survive code updates.
+    <code>config/config.php</code> holds the defaults; putting a value back to its default (or "reset") removes the change.
+    NPC settings are under <a href="/admin/npcs/global">NPC Controls</a>; database, mail, universe size and the other
+    start-up settings stay in <code>config/config.php</code>.
+</p>
+<p class="settings-jump">
+    <?php foreach (array_keys($groups) as $group): ?>
+        <a href="#<?= htmlspecialchars(rawurlencode($group)) ?>"><?= htmlspecialchars($group) ?></a>
+    <?php endforeach; ?>
+    <span class="settings-changed"><?= count($overrides) ?> changed from the defaults</span>
+</p>
 
-<div class="admin-nav">
-    <a href="/admin">Dashboard</a>
-    <a href="/admin/players">Players</a>
-    <a href="/admin/teams">Teams</a>
-    <a href="/admin/universe">Universe</a>
-    <a href="/admin/npcs">NPCs</a>
-    <a href="/admin/news">News</a>
-    <a href="/admin/rumours">Rumours</a>
-    <a href="/admin/protection">Protection</a>
-    <a href="/admin/events">Events</a>
-    <a href="/admin/bans">Bans</a>
-    <a href="/admin/announcements">Announcements</a>
-    <a href="/admin/maintenance">Maintenance</a>
-    <a href="/admin/database">Database</a>
-    <a href="/admin/settings"><strong>Settings</strong></a>
-    <a href="/admin/logs">Logs</a>
-    <a href="/admin/statistics">Statistics</a>
-</div>
-
-<div class="alert alert-info">
-    Game settings are configured in <code>config/config.php</code>. Edit that file to change game parameters.
-</div>
-
-<h3>Current Game Configuration</h3>
-<table>
-    <tr>
-        <th>Setting</th>
-        <th>Value</th>
-    </tr>
-    <tr>
-        <td>Game Name</td>
-        <td><?= htmlspecialchars($config['game']['name']) ?></td>
-    </tr>
-    <tr>
-        <td>Version</td>
-        <td><?= htmlspecialchars($config['game']['version']) ?></td>
-    </tr>
-    <tr>
-        <td>Max Turns</td>
-        <td><?= number_format($config['game']['max_turns']) ?></td>
-    </tr>
-    <tr>
-        <td>Start Turns</td>
-        <td><?= number_format($config['game']['start_turns']) ?></td>
-    </tr>
-    <tr>
-        <td>Start Credits</td>
-        <td><?= number_format($config['game']['start_credits']) ?></td>
-    </tr>
-    <tr>
-        <td>Universe Size (Max Sectors)</td>
-        <td><?= number_format($config['game']['sector_max']) ?></td>
-    </tr>
-    <tr>
-        <td>Session Lifetime</td>
-        <td><?= $config['security']['session_lifetime'] ?> seconds (<?= round($config['security']['session_lifetime'] / 3600, 1) ?> hours)</td>
-    </tr>
-</table>
-
-<h3 style="margin-top: 30px;">Scheduler Configuration</h3>
-<table>
-    <tr>
-        <th>Task</th>
-        <th>Interval (minutes)</th>
-    </tr>
-    <tr>
-        <td>Turn Generation</td>
-        <td><?= $config['scheduler']['turns'] ?></td>
-    </tr>
-    <tr>
-        <td>Port Production</td>
-        <td><?= $config['scheduler']['ports'] ?></td>
-    </tr>
-    <tr>
-        <td>Planet Production</td>
-        <td><?= $config['scheduler']['planets'] ?></td>
-    </tr>
-    <tr>
-        <td>IGB Interest</td>
-        <td><?= $config['scheduler']['igb'] ?></td>
-    </tr>
-    <tr>
-        <td>Rankings Update</td>
-        <td><?= $config['scheduler']['ranking'] ?></td>
-    </tr>
-</table>
-
-<div style="margin-top: 30px;">
-    <a href="/admin" class="btn">Back to Dashboard</a>
-</div>
+<?php foreach ($groups as $group => $items): ?>
+    <form method="POST" action="/admin/settings" class="settings-group" id="<?= htmlspecialchars(rawurlencode($group)) ?>">
+        <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+        <input type="hidden" name="group" value="<?= htmlspecialchars($group) ?>">
+        <!-- Enter in a field saves: the first submit button is the form's default -->
+        <button type="submit" tabindex="-1" aria-hidden="true" style="position:absolute; left:-9999px;">Save</button>
+        <h3><?= htmlspecialchars($group) ?></h3>
+        <table>
+            <tr><th>Setting</th><th>Value</th><th>Default</th></tr>
+            <?php foreach ($items as $key => $spec):
+                $type = $spec[0];
+                $value = GameSettings::get($config, $key);
+                $unit = $type === 'pct' ? '%' : '';
+                $changed = $overrides[$key] ?? null;
+                $field = 's[' . htmlspecialchars($key) . ']';
+                ?>
+                <tr>
+                    <td>
+                        <label for="set-<?= htmlspecialchars($key) ?>"><?= htmlspecialchars($spec[1]) ?></label>
+                        <div class="settings-default"><code><?= htmlspecialchars($key) ?></code></div>
+                    </td>
+                    <td>
+                        <?php if ($type === 'bool'): ?>
+                            <select name="<?= $field ?>" id="set-<?= htmlspecialchars($key) ?>">
+                                <option value="1"<?= $value ? ' selected' : '' ?>>On</option>
+                                <option value="0"<?= $value ? '' : ' selected' ?>>Off</option>
+                            </select>
+                        <?php else: ?>
+                            <input type="text" inputmode="decimal" name="<?= $field ?>" id="set-<?= htmlspecialchars($key) ?>"
+                                   value="<?= htmlspecialchars(GameSettings::display($key, $value)) ?>"> <?= $unit ?>
+                        <?php endif; ?>
+                    </td>
+                    <td class="settings-default">
+                        <?= htmlspecialchars(GameSettings::display($key, GameSettings::get($defaults, $key)) . $unit) ?>
+                        <?php if ($changed): ?>
+                            <div class="settings-changed">
+                                changed <?= htmlspecialchars(date('M j, g:i A', strtotime($changed['updated_at']))) ?>
+                                <button type="submit" class="settings-reset" formaction="/admin/settings/reset" name="reset"
+                                        value="<?= htmlspecialchars($key) ?>">reset</button>
+                            </div>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+        <button class="btn" type="submit" style="margin-top: 10px;">Save <?= htmlspecialchars(strtolower($group)) ?></button>
+    </form>
+<?php endforeach; ?>
 
 <?php
 $content = ob_get_clean();

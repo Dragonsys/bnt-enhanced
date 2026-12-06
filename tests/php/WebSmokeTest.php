@@ -532,4 +532,26 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame($turns - 1, (int)$this->ship($me)['turns']);
         $this->assertPage($this->web('GET', '/scan/long-range'), 'long-range results', ['Scan from sector 9', '4 sectors within 2 jumps', 'Plot course']);
     }
+    public function testSharingAPlanetForTeamTradeRoutes(): void
+    {
+        $owner = $this->makePlayer('Planet Keeper', ['sector' => 5]);
+        $member = $this->makePlayer('Route Runner', ['sector' => 5]);
+        $teams = new \BNT\Models\Team($this->db());
+        $teamId = (int)$teams->create($owner, 'Supply Line');
+        $teams->addMember($member, $teamId);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, ore) VALUES ('Depot', 5, :o, 300)", ['o' => $owner]);
+        $planetId = (int)$this->db()->fetchOne("SELECT planet_id FROM planets WHERE planet_name = 'Depot'")['planet_id'];
+        $this->db()->execute('UPDATE ships SET on_planet = TRUE, planet_id = :p WHERE ship_id = :id', ['p' => $planetId, 'id' => $owner]);
+
+        $this->login($owner);
+        $this->assertPage($this->web('GET', "/planet/manage/$planetId"), 'planet manage', ['Share with your team', 'Share with Supply Line']);
+        $r = $this->web('POST', "/planet/share/$planetId", ['csrf_token' => $this->csrf("/planet/manage/$planetId"), 'shared' => '1']);
+        $this->assertSame("/planet/manage/$planetId", $r['location']);
+        $this->assertPage($this->web('GET', "/planet/manage/$planetId"), 'planet shared', ['Shared with Supply Line', 'Stop sharing']);
+        $this->assertSame($teamId, (int)$this->db()->fetchOne('SELECT corp FROM planets WHERE planet_id = :p', ['p' => $planetId])['corp']);
+
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->login($member);
+        $this->assertPage($this->web('GET', '/traderoutes'), 'trade routes', ['Depot', 'team, Planet Keeper']);
+    }
 }

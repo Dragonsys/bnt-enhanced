@@ -100,18 +100,61 @@ class TradeRouteService
         return $row ?: null;
     }
 
-    /** The ship's planets, for choosing a planet end. */
+    /** The ship's planets, then planets teammates share with the team (planets.corp), for choosing a planet end. */
     public function ownPlanets(array $ship): array
     {
-        return $this->db->fetchAll('SELECT planet_id, planet_name, sector_id FROM planets WHERE owner = :o ORDER BY planet_name, planet_id',
-            ['o' => (int)$ship['ship_id']]);
+        return array_map(function ($p) {
+            $p['shared'] = (bool)$p['shared'];
+            return $p;
+        }, $this->db->fetchAll(
+            'SELECT p.planet_id, p.planet_name, p.sector_id, p.owner, o.character_name AS owner_name, (p.owner <> :me) AS shared
+             FROM planets p JOIN ships o ON o.ship_id = p.owner
+             WHERE ' . $this->usableSql('p', 'o') . '
+             ORDER BY (p.owner <> :me2), p.planet_name, p.planet_id',
+            ['me' => (int)$ship['ship_id'], 'me2' => (int)$ship['ship_id']] + $this->usableParams((int)$ship['ship_id'])
+        ));
     }
 
+    /** Whether team-shared planets may be route ends (config trade_routes.team_planets). */
+    public function teamPlanetsAllowed(): bool
+    {
+        return (bool)($this->config['trade_routes']['team_planets'] ?? true);
+    }
+
+    /**
+     * A planet a route may use: the ship's own, or one whose owner shares it with the team the ship is in
+     * (planets.corp = that team, and the owner is still a member).
+     */
+    private function usableSql(string $p, string $o): string
+    {
+        $own = "$p.owner = :u_me";
+        if (!$this->teamPlanetsAllowed()) {
+            return "($own)";
+        }
+        return "($own OR ($p.corp > 0 AND $p.corp = $o.team AND $p.corp = (SELECT team FROM ships WHERE ship_id = :u_me2)))";
+    }
+
+    private function usableParams(int $shipId): array
+    {
+        return $this->teamPlanetsAllowed() ? ['u_me' => $shipId, 'u_me2' => $shipId] : ['u_me' => $shipId];
+    }
+
+    /** The planet row if the ship may use it as a route end (optionally locked), else null. */
+    private function usablePlanet(int $shipId, int $planetId, bool $lock = false): ?array
+    {
+        $row = $this->db->fetchOne(
+            'SELECT p.* FROM planets p JOIN ships o ON o.ship_id = p.owner WHERE p.planet_id = :p AND ' . $this->usableSql('p', 'o')
+            . ($lock ? ' FOR UPDATE OF p' : ''),
+            ['p' => $planetId] + $this->usableParams($shipId)
+        );
+        return $row ?: null;
+    }
     // ------------------------------------------------------------ create / delete
 
     /**
      * Create a route. Each end is a trading port in a sector, or, when a planet id is given, one of the ship's
-     * own planets (the sector is then taken from the planet). At least one end must be a port.
+     * own planets or a planet a teammate shares with the team (the sector is then taken from the planet).
+     * At least one end must be a port.
      * $supply: on the way to a planet, buy the port's product and unload it there.
      *
      * @return array{success: bool, error?: string, code?: string, route_id?: int, message?: string}
@@ -131,9 +174,9 @@ class TradeRouteService
         $ends = [];
         foreach (['source' => [$source, $sourcePlanet], 'destination' => [$dest, $destPlanet]] as $label => [$sector, $planetId]) {
             if ($planetId) {
-                $planet = $this->db->fetchOne('SELECT planet_id, planet_name, sector_id, owner FROM planets WHERE planet_id = :p', ['p' => $planetId]);
-                if (!$planet || (int)$planet['owner'] !== $shipId) {
-                    return $this->fail("The $label planet is not one of yours", 'NOT_OWNER');
+                $planet = $this->usablePlanet($shipId, (int)$planetId);
+                if (!$planet) {
+                    return $this->fail("The $label planet is not one of yours or shared with your team", 'NOT_OWNER');
                 }
                 $ends[$label] = ['type' => 'planet', 'sector' => (int)$planet['sector_id'], 'planet_id' => (int)$planet['planet_id'],
                     'label' => 'planet ' . $planet['planet_name']];
@@ -297,8 +340,8 @@ class TradeRouteService
             if ($e['type'] === 'port' && !in_array($e['product'], TradeService::COMMODITIES, true)) {
                 return $this->stop($out, 'port_changed', "The port in sector {$e['sector']} no longer trades");
             }
-            if ($e['type'] === 'planet' && !$this->ownsPlanet($shipId, (int)$e['planet_id'])) {
-                return $this->stop($out, 'planet_lost', "The planet in sector {$e['sector']} is no longer yours");
+            if ($e['type'] === 'planet' && !$this->usablePlanet($shipId, (int)$e['planet_id'])) {
+                return $this->stop($out, 'planet_lost', "The planet in sector {$e['sector']} is no longer yours or shared with your team");
             }
         }
         if ($h['type'] === 'port' && $t['type'] === 'port' && $h['product'] === $t['product']) {
@@ -348,18 +391,13 @@ class TradeRouteService
                 $this->sellIfCarried($shipId, $c, $out);
             }
         } elseif ($supply) {
-            if (!$this->ownsPlanet($shipId, (int)$t['planet_id'])) {
-                return $this->stop($out, 'planet_lost', "The planet in sector $there is no longer yours");
+            if (!$this->usablePlanet($shipId, (int)$t['planet_id'])) {
+                return $this->stop($out, 'planet_lost', "The planet in sector $there is no longer yours or shared with your team");
             }
             $this->unloadToPlanet($shipId, (int)$t['planet_id'], $h['product'], $out);
         }
         $out['completed'] = true;
         return $out;
-    }
-
-    private function ownsPlanet(int $shipId, int $planetId): bool
-    {
-        return (bool)$this->db->fetchOne('SELECT 1 AS x FROM planets WHERE planet_id = :p AND owner = :o', ['p' => $planetId, 'o' => $shipId]);
     }
 
     /** Port -> planet supply run: fill free holds with this port's product (no profit check: it is for the planet). */
@@ -393,7 +431,7 @@ class TradeRouteService
         try {
             $ship = $this->db->fetchOne('SELECT sector, ship_' . $commodity . ' AS n FROM ships WHERE ship_id = :id FOR UPDATE', ['id' => $shipId]);
             $have = (int)($ship['n'] ?? 0);
-            if ($have > 0 && $this->db->fetchOne('SELECT 1 AS x FROM planets WHERE planet_id = :p AND owner = :o FOR UPDATE', ['p' => $planetId, 'o' => $shipId])) {
+            if ($have > 0 && $this->usablePlanet($shipId, $planetId, true)) {
                 $this->db->execute("UPDATE planets SET $commodity = $commodity + :n WHERE planet_id = :p", ['n' => $have, 'p' => $planetId]);
                 $this->db->execute("UPDATE ships SET ship_$commodity = ship_$commodity - :n WHERE ship_id = :id", ['n' => $have, 'id' => $shipId]);
                 $out['trades'][] = ['sector' => (int)$ship['sector'], 'action' => 'unload', 'commodity' => $commodity,
@@ -421,7 +459,7 @@ class TradeRouteService
         $this->db->beginTransaction();
         try {
             $ship = $this->db->fetchOne('SELECT * FROM ships WHERE ship_id = :id FOR UPDATE', ['id' => $shipId]);
-            $planet = $this->db->fetchOne('SELECT * FROM planets WHERE planet_id = :p AND owner = :o FOR UPDATE', ['p' => $planetId, 'o' => $shipId]);
+            $planet = $this->usablePlanet($shipId, $planetId, true);
             $free = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
             foreach ($planet ? $commodities : [] as $c) {
                 $n = min($free, (int)$planet[$c]);
@@ -511,7 +549,7 @@ class TradeRouteService
             'insufficient_turns' => 'You ran out of turns' . $at,
             'defences_block_protected' => 'Hostile defences block your protected ship' . $at,
             'no_route' => 'No warp route to the other end',
-            'planet_lost' => 'The route\'s planet is no longer yours',
+            'planet_lost' => 'The route\'s planet is no longer yours or shared with your team',
             default => ($trip['error'] ?? 'Travel stopped') . $at,
         };
     }

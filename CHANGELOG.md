@@ -308,3 +308,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   like a normal scan. New `NavigationService`; API: `GET /api/v1/game/navigation/plot/:sector`,
   `POST /api/v1/game/navigation/go/:sector`, `POST /api/v1/game/scan/long-range`. Config `navigation.*`. The sector scan
   page is now titled "Sector Scan" (it only ever covered the current sector).
+- **Team planets as trade route ends** - a planet owner can share a planet with their team from its management page
+  (`POST /planet/share/:id`, API `POST /api/v1/game/planet/:id/share`); teammates can then pick it as a trade route end,
+  loading its goods for sale or supplying it. Sharing uses the existing `planets.corp` column and lasts only while the
+  owner and the route's ship are in that team; capturing or recolonizing a planet clears it, and a route whose planet is
+  no longer usable stops with `PLANET_LOST`. `GET /api/v1/game/traderoutes` now lists the usable `planets`. Config
+  `trade_routes.team_planets` (on by default).

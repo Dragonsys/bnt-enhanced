@@ -325,4 +325,82 @@ class TradeRouteTest extends DbTestCase
         $this->db()->execute('DELETE FROM planets WHERE planet_id = :p', ['p' => $planetId]);
         $this->assertNull($this->routes()->find($id, $routeId), 'a destroyed planet takes its routes with it');
     }
+    // ------------------------------------------------------------ team planets
+
+    /** Owner and member in one team; returns [owner, member, team id]. */
+    private function team(array $memberOver = []): array
+    {
+        $owner = $this->trader();
+        $member = $this->trader($memberOver);
+        $teams = new \BNT\Models\Team($this->db());
+        $teamId = (int)$teams->create($owner, 'Route Guild ' . $owner);
+        $teams->addMember($member, $teamId);
+        return [$owner, $member, $teamId];
+    }
+
+    public function testTeamPlanetsMustBeSharedByTheirOwner(): void
+    {
+        [$owner, $member, $teamId] = $this->team(['sector' => 8]);
+        $planetId = $this->planet($owner, 8, ['ore' => 50, 'organics' => 20]);
+        $planets = new \BNT\Models\Planet($this->db());
+
+        $this->assertSame('NOT_OWNER', $this->routes()->create($this->ship($member), 0, 5, '', $planetId)['code'], 'not shared yet');
+        $this->assertSame([], $this->routes()->ownPlanets($this->ship($member)));
+        $this->assertSame('NOT_OWNER', $planets->setShared($planetId, $member, true)['code'], 'only the owner shares it');
+        $loner = $this->trader();
+        $lonerPlanet = $this->planet($loner, 9);
+        $this->assertSame('NOT_IN_TEAM', $planets->setShared($lonerPlanet, $loner, true)['code']);
+
+        $r = $planets->setShared($planetId, $owner, true);
+        $this->assertTrue($r['success'], $r['error'] ?? '');
+        $this->assertSame($teamId, (int)$this->planetRow($planetId)['corp']);
+        $listed = $this->routes()->ownPlanets($this->ship($member));
+        $this->assertSame([$planetId], array_map('intval', array_column($listed, 'planet_id')));
+        $this->assertTrue($listed[0]['shared']);
+        $this->assertSame($this->ship($owner)['character_name'], $listed[0]['owner_name']);
+        $this->assertFalse($this->routes()->ownPlanets($this->ship($owner))[0]['shared'], 'the owner sees it as their own');
+
+        $create = $this->routes()->create($this->ship($member), 0, 5, 'Team run', $planetId);
+        $this->assertTrue($create['success'], $create['error'] ?? '');
+        $run = $this->routes()->run($member, $create['route_id'], 1);
+        $this->assertSame(1, $run['completed']);
+        $this->assertGreaterThan(0, $run['profit'], 'the member sells the planet\'s goods');
+        $this->assertSame(0, (int)$this->planetRow($planetId)['ore']);
+
+        $this->assertTrue($planets->setShared($planetId, $owner, false)['success']);
+        $this->assertSame(0, (int)$this->planetRow($planetId)['corp']);
+        $this->db()->execute('UPDATE ships SET sector = 8 WHERE ship_id = :id', ['id' => $member]);
+        $this->db()->execute('UPDATE planets SET ore = 40 WHERE planet_id = :p', ['p' => $planetId]);
+        $this->assertSame('PLANET_LOST', $this->routes()->run($member, $create['route_id'], 1)['code'], 'unsharing stops the route');
+        $this->assertSame(40, (int)$this->planetRow($planetId)['ore'], 'nothing taken');
+    }
+
+    public function testSharingEndsWithTheTeamOrThePlanet(): void
+    {
+        [$owner, $member] = $this->team(['sector' => 8]);
+        $planetId = $this->planet($owner, 8, ['ore' => 50]);
+        $planets = new \BNT\Models\Planet($this->db());
+        $planets->setShared($planetId, $owner, true);
+        $routeId = $this->routes()->create($this->ship($member), 0, 5, '', $planetId)['route_id'];
+        $teams = new \BNT\Models\Team($this->db());
+
+        $teams->removeMember($member);
+        $this->assertSame('PLANET_LOST', $this->routes()->run($member, $routeId, 1)['code'], 'a member who left loses access');
+        $this->db()->execute('UPDATE ships SET team = :t WHERE ship_id = :id', ['t' => (int)$this->ship($owner)['team'], 'id' => $member]);
+        $this->db()->execute('UPDATE ships SET team = 0 WHERE ship_id = :id', ['id' => $owner]);
+        $this->assertSame('PLANET_LOST', $this->routes()->run($member, $routeId, 1)['code'], 'an owner who left takes the planet along');
+        $this->db()->execute('UPDATE ships SET team = :t WHERE ship_id = :id', ['t' => (int)$this->ship($member)['team'], 'id' => $owner]);
+        $this->assertSame(1, $this->routes()->run($member, $routeId, 1)['completed'], 'both back in the team');
+
+        $planets->capture($planetId, $this->trader());
+        $this->assertSame(0, (int)$this->planetRow($planetId)['corp'], 'capture ends sharing');
+
+        self::$config['trade_routes']['team_planets'] = false;
+        self::$svc = \BNT\Core\Services::create(self::$config, self::$db);
+        $other = $this->planet($owner, 9);
+        $planets->setShared($other, $owner, true);
+        $this->assertSame([], $this->routes()->ownPlanets($this->ship($member)), 'switched off');
+        $this->assertSame('NOT_OWNER', $this->routes()->create($this->ship($member), 0, 5, '', $other)['code']);
+        self::$config['trade_routes']['team_planets'] = true;
+    }
 }

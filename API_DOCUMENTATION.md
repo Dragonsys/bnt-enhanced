@@ -462,9 +462,15 @@ the port buys (all but its own product, best price first, up to free holds) and 
 flies back empty, or, when the route has `supply_planet`, buys the port's product and unloads it at the planet. Trades of
 action `load` / `unload` are planet transfers (no credits).
 
+A teammate's planet can be an end as well once its owner shares it (`POST /api/v1/game/planet/:id/share`). The run checks
+again at every stop: the planet must still be shared, its owner still in the ship's team. Off with config
+`trade_routes.team_planets`.
+
 - `GET /api/v1/game/traderoutes` - `{routes: [{id, name, source, destination, supply_planet, hops_out, hops_back,
   turns_out, turns_back, at_endpoint, times_run, total_profit, last_run_at}], max_routes, max_runs_per_request, max_hops}`.
   Each end is `{type: "port", sector, port}` or `{type: "planet", sector, planet_id, planet_name}`.
+  `planets` lists the planets usable as an end: `[{planet_id, planet_name, sector, shared, owner_name}]`, where `shared`
+  marks a teammate's planet.
 - `POST /api/v1/game/traderoutes` - body `{"source": 3, "destination": 5, "name": "optional"}`, returns `route_id`.
   For a planet end give `source_planet` or `destination_planet` (a planet id; its sector is used), and optionally
   `"supply": true`. At least one end must be a port.
@@ -517,6 +523,11 @@ Deploy sector defences. Body: `{"fighters": 20, "mines": 5}` (either or both). M
 ### POST `/api/v1/game/planet/:id/transfer`
 Move cargo between your ship and a planet you own and are landed on. Body:
 `{"commodity": "ore|organics|goods|energy|colonists|fighters|credits", "amount": 10, "direction": "to_planet|to_ship"}`.
+
+### POST `/api/v1/game/planet/:id/share`
+Share one of your planets with your team, or stop sharing it: body `{"shared": true}` or `{"shared": false}`. Teammates can
+then use it as a trade route end. Returns `{shared, team_id}`. Errors: `PLANET_NOT_FOUND`, `NOT_OWNER` (403),
+`NOT_IN_TEAM` (403).
 
 ### POST `/api/v1/game/upgrade/:component`
 Buy one upgrade level (`hull`, `engines`, `power`, `computer`, `sensors`, `beams`, `torp_launchers`, `shields`, `armor`,

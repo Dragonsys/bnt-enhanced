@@ -503,4 +503,33 @@ class ApiIntegrationTest extends DbTestCase
         $this->db()->execute('UPDATE ships SET turns = 0 WHERE ship_id = :id', ['id' => $id]);
         $this->assertSame('INSUFFICIENT_TURNS', $this->http('POST', '/api/v1/game/scan/long-range', $t)['json']['error']['code']);
     }
+    public function testSharingAPlanetWithTheTeam(): void
+    {
+        [$owner, $to] = $this->player('Depot Owner', ['sector' => 5]);
+        [$member, $tm] = $this->player('Depot User', ['sector' => 5]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, ore) VALUES ('Depot', 5, :o, 300)", ['o' => $owner]);
+        $planetId = (int)$this->db()->fetchOne("SELECT planet_id FROM planets WHERE planet_name = 'Depot'")['planet_id'];
+
+        $r = $this->http('POST', "/api/v1/game/planet/$planetId/share", $to, ['shared' => true]);
+        $this->assertSame(403, $r['status']);
+        $this->assertSame('NOT_IN_TEAM', $r['json']['error']['code']);
+
+        $teams = new \BNT\Models\Team($this->db());
+        $teamId = (int)$teams->create($owner, 'Depot Crew');
+        $teams->addMember($member, $teamId);
+        $this->assertSame('NOT_OWNER', $this->http('POST', "/api/v1/game/planet/$planetId/share", $tm, ['shared' => true])['json']['error']['code']);
+        $r = $this->http('POST', "/api/v1/game/planet/$planetId/share", $to, ['shared' => true]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertTrue($r['json']['data']['shared']);
+        $this->assertSame($teamId, $r['json']['data']['team_id']);
+
+        $planets = $this->http('GET', '/api/v1/game/traderoutes', $tm)['json']['data']['planets'];
+        $this->assertCount(1, $planets);
+        $this->assertSame($planetId, (int)$planets[0]['planet_id']);
+        $this->assertTrue($planets[0]['shared']);
+        $this->assertSame('Depot Owner', $planets[0]['owner_name']);
+
+        $this->assertFalse($this->http('POST', "/api/v1/game/planet/$planetId/share", $to, ['shared' => false])['json']['data']['shared']);
+        $this->assertSame([], $this->http('GET', '/api/v1/game/traderoutes', $tm)['json']['data']['planets']);
+    }
 }

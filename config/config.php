@@ -327,6 +327,7 @@ return [
         'max_routes' => 10,             // routes a player can keep
         'max_runs_per_request' => 10,   // runs one click (or API call) can make
         'max_hops' => 20,               // longest allowed route in jumps (also capped by npc.max_path_depth)
+        'team_planets' => true,         // planets a teammate shares with the team can be route ends
     ],
 
     // Navigation computer and long-range scanner (NavigationService).

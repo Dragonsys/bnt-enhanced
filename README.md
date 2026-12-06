@@ -317,7 +317,7 @@ blacknova/
 - **Sector Navigation**: Real-time movement through the universe with turn management
 - **Port Trading**: Buy/sell commodities (ore, organics, goods, energy) with dynamic pricing
 - **Trade Routes**: Save port-to-port routes and run them several times per click (Routes in the menu)
-- **Special Devices**: Escape pod, fuel scoop, long-range ship detector, warp editors, space beacons, emergency warp and mine deflectors (bought at starbases, used under Devices)
+- **Special Devices**: Escape pod, fuel scoop, long-range ship detector, warp editors, space beacons, genesis torpedoes, emergency warp and mine deflectors (bought at starbases, used under Devices)
 - **Planet System**:
   - Planet viewing and scanning
   - Planet colonization with colonist management
@@ -393,7 +393,7 @@ blacknova/
 
 The original game had additional features that could be added:
 
-- Genesis torpedoes and terraforming
+- Terraforming
 - Enhanced news system with more event types
 - Advanced admin panel features
 - Tournament modes
@@ -532,7 +532,9 @@ your ship is destroyed (your other devices are lost with the ship). A fuel scoop
 (not on trade-route runs). A long-range ship detector shows on Scan and Devices the last other ship to enter your sector and
 each linked one. Under Devices, a space beacon leaves a message in the current sector and a warp editor creates or destroys a
 warp link (one or both ways) between your sector and another; neither works in Federation space or at a starbase, a sector
-keeps at least one link out and has at most `game.max_links` links.
+keeps at least one link out and has at most `game.max_links` links. A genesis torpedo creates a new, empty planet you own in the
+current sector (not in Federation space, at a starbase, where another player has sector defences, or past
+`devices.max_planets_per_sector` planets); bring colonists to make it produce.
 
 **Intergalactic Bank (IGB)**: Access from the main menu
 - Deposit credits for safekeeping

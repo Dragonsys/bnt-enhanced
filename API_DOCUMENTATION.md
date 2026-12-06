@@ -471,7 +471,7 @@ there; the next run flies back. Only the route's two goods are traded.
 The same rules as the port shop and the web `/devices` page.
 
 - `GET /api/v1/game/devices` - `{devices: [{device, name, description, kind: count|flag, owned, max, price, can_buy}], sector,
-  usable_here, beacon_max_length}`. Devices: `emergency_warp`, `mine_deflector`, `escape_pod`, `fuel_scoop`, `lssd`, `warp_editor`, `beacon`.
+  usable_here, beacon_max_length}`. Devices: `emergency_warp`, `mine_deflector`, `escape_pod`, `fuel_scoop`, `lssd`, `warp_editor`, `beacon`, `genesis`.
 - `POST /api/v1/game/devices/buy` - body `{"device": "escape_pod"}`, at a starbase. Returns the updated `ship`.
   Errors: `NOT_STARBASE`, `SERVICE_REFUSED`, `INVALID_DEVICE`, `ALREADY_OWNED`, `DEVICE_LIMIT`, `INSUFFICIENT_CREDITS`.
 - `POST /api/v1/game/devices/beacon` - body `{"text": "..."}`: uses one beacon to set the current sector's beacon.
@@ -479,6 +479,11 @@ The same rules as the port shop and the web `/devices` page.
 - `POST /api/v1/game/devices/warp-edit` - body `{"target": 42, "action": "create|destroy", "both_ways": true}`: uses one warp
   editor on the link between the current sector and `target`. Errors: `NO_DEVICE`, `RESTRICTED_SECTOR`, `INVALID_ACTION`,
   `INVALID_SECTOR`, `NOT_FOUND`, `ALREADY_LINKED`, `NOT_LINKED`, `TOO_MANY_LINKS`, `LAST_LINK`.
+- `POST /api/v1/game/devices/genesis` - body `{"name": "New Eden"}`: uses one genesis torpedo to create an empty planet owned
+  by the ship in its sector. Returns `planet_id`, `sector`, `name` and the updated `ship`. Errors: `NO_DEVICE`,
+  `RESTRICTED_SECTOR` (403), `SECTOR_DEFENDED` (403, another player's sector defences), `TOO_MANY_PLANETS`, `INVALID_NAME`.
+  `GET /api/v1/game/devices` also returns `genesis_blocked` (null, or `{error, code}`), `max_planets_per_sector` and
+  `planet_name_max_length`.
 
 With a fuel scoop, `POST /api/v1/game/move/:sector` reports `movement.fuel_scooped` (energy gathered). With a long-range ship
 detector, `GET /api/v1/game/scan` adds `last_ship_seen`: `{sector_id: {character_name, ship_name, time}}` for the current and linked sectors.

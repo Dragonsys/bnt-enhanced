@@ -8,7 +8,7 @@ $editors = (int)($ship['dev_warpedit'] ?? 0);
 <h2>Special Devices</h2>
 
 <p style="color:#95a5a6; margin-bottom: 20px;">
-    Devices are bought at a starbase port. Space beacons and warp editors are used here;
+    Devices are bought at a starbase port. Space beacons, warp editors and genesis torpedoes are used here;
     the others work on their own.
 </p>
 
@@ -34,7 +34,7 @@ $editors = (int)($ship['dev_warpedit'] ?? 0);
 </div>
 
 <?php if ($restriction): ?>
-<div class="alert alert-info">Sector <?= $here ?> is <?= htmlspecialchars(preg_replace('/^(in|at) /', '', $restriction)) ?>: beacons and warp editors cannot be used here.</div>
+<div class="alert alert-info">Sector <?= $here ?> is <?= htmlspecialchars(preg_replace('/^(in|at) /', '', $restriction)) ?>: beacons, warp editors and genesis torpedoes cannot be used here.</div>
 <?php endif; ?>
 
 <h3>Space Beacon</h3>
@@ -73,6 +73,21 @@ $editors = (int)($ship['dev_warpedit'] ?? 0);
     <label>from sector <?= $here ?> to sector <input type="number" name="target" min="1" required style="width: 110px;"></label>
     <label><input type="checkbox" name="both_ways" value="1" checked> both ways</label>
     <button type="submit" class="btn">Use warp editor</button>
+</form>
+<?php endif; ?>
+
+<h3>Genesis Torpedo</h3>
+<p style="color:#95a5a6; margin-bottom: 10px;">
+    Sector <?= $here ?> has <?= $planetsHere ?> of at most <?= $maxPlanets ?> planets. A new planet is yours and starts empty:
+    bring colonists from a port to make it produce.
+</p>
+<?php if ($genesisBlocked): ?>
+    <p style="color:#95a5a6; margin-bottom: 25px;"><?= htmlspecialchars($genesisBlocked[0]) ?><?= $genesisBlocked[1] === 'NO_DEVICE' ? '. Buy them at a starbase.' : '.' ?></p>
+<?php else: ?>
+<form method="POST" action="/devices/genesis" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 25px; align-items:center;">
+    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+    <input type="text" name="name" required maxlength="<?= $planetNameMax ?>" placeholder="New planet name" style="min-width: 220px;">
+    <button type="submit" class="btn" onclick="return confirm('Launch a genesis torpedo in sector <?= $here ?>?');">Launch genesis torpedo</button>
 </form>
 <?php endif; ?>
 

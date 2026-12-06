@@ -61,13 +61,17 @@ class DeviceController
         $links = $this->universeModel->getLinkedSectors($here);
         $maxLinks = (int)($this->config['game']['max_links'] ?? 10);
         $beaconMax = $this->devices->beaconMaxLength();
+        $genesisBlocked = $this->devices->genesisBlocked($ship);
+        $planetNameMax = $this->devices->planetNameMaxLength();
+        $planetsHere = (int)($this->shipModel->getDb()->fetchOne('SELECT COUNT(*) AS n FROM planets WHERE sector_id = :s', ['s' => $here])['n'] ?? 0);
+        $maxPlanets = $this->devices->maxPlanetsPerSector();
         $lastSeen = $this->devices->lastShipsSeen($ship, array_merge([$here], array_map(fn($l) => (int)$l['sector_id'], $links)));
         $session = $this->session;
         $title = 'Devices - BlackNova Traders';
         $showHeader = true;
         $config = $this->config;
 
-        extract(compact('ship', 'sector', 'catalogue', 'restriction', 'links', 'maxLinks', 'beaconMax', 'lastSeen', 'session', 'title', 'showHeader', 'config'));
+        extract(compact('ship', 'sector', 'catalogue', 'restriction', 'links', 'maxLinks', 'beaconMax', 'genesisBlocked', 'planetNameMax', 'planetsHere', 'maxPlanets', 'lastSeen', 'session', 'title', 'showHeader', 'config'));
         ob_start();
         include __DIR__ . '/../Views/devices.php';
         $content = ob_get_clean();
@@ -79,6 +83,19 @@ class DeviceController
     {
         $ship = $this->requirePost();
         $this->back($this->devices->setBeacon($ship, (string)($_POST['text'] ?? '')));
+    }
+
+    /** POST /devices/genesis  name: creates a planet and opens it */
+    public function genesis(): void
+    {
+        $ship = $this->requirePost();
+        $result = $this->devices->launchGenesis($ship, (string)($_POST['name'] ?? ''));
+        if (!$result['success']) {
+            $this->back($result);
+        }
+        $this->session->set('message', $result['message']);
+        header('Location: /planet/' . (int)$result['planet_id']);
+        exit;
     }
 
     /** POST /devices/warp-edit  target, action (create|destroy), both_ways */

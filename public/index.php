@@ -212,6 +212,7 @@ $router->post('/traderoutes/:id/delete', fn($id) => $tradeRouteController->delet
 $router->get('/devices', fn() => $deviceController->index());
 $router->post('/devices/beacon', fn() => $deviceController->beacon());
 $router->post('/devices/warp-edit', fn() => $deviceController->warpEdit());
+$router->post('/devices/genesis', fn() => $deviceController->genesis());
 
 $router->post('/protection/opt-out', fn() => $contentWebController->optOut());
 $router->post('/settings/interviews', fn() => $contentWebController->interviews());
@@ -353,6 +354,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/devices/buy', fn() => $apiDeviceController->buy());
     $router->post('/api/v1/game/devices/beacon', fn() => $apiDeviceController->beacon());
     $router->post('/api/v1/game/devices/warp-edit', fn() => $apiDeviceController->warpEdit());
+    $router->post('/api/v1/game/devices/genesis', fn() => $apiDeviceController->genesis());
     $router->post('/api/v1/game/attack/ship/:id', fn($id) => $apiActionController->attackShip((int)$id));
     $router->post('/api/v1/game/attack/planet/:id', fn($id) => $apiActionController->attackPlanet((int)$id));
     $router->post('/api/v1/game/defences', fn() => $apiActionController->defences());

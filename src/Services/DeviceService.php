@@ -39,6 +39,9 @@ class DeviceService
         'beacon' => ['column' => 'dev_beacon', 'kind' => 'count', 'max' => 'max_beacons',
             'price' => 'beacon_price', 'default_price' => 100, 'name' => 'Space Beacon',
             'description' => 'Leaves a message in the current sector for everyone who passes through. Not usable in Federation space or at a starbase. Single use.'],
+        'genesis' => ['column' => 'dev_genesis', 'kind' => 'count', 'max' => 'max_genesis',
+            'price' => 'genesis_price', 'default_price' => 1000000, 'name' => 'Genesis Torpedo',
+            'description' => 'Creates a new, empty planet that you own in the current sector. Not usable in Federation space, at a starbase, where another player has sector defences, or in a sector that already has the most planets allowed. Single use.'],
     ];
 
     public function __construct(
@@ -252,6 +255,96 @@ class DeviceService
         $verb = $action === 'create' ? 'created' : 'destroyed';
         return ['success' => true, 'action' => $action, 'from' => $from, 'to' => $target, 'both_ways' => $bothWays,
             'message' => "Warp link $from $dir $target $verb"];
+    }
+
+    public function maxPlanetsPerSector(): int
+    {
+        return (int)($this->config['devices']['max_planets_per_sector'] ?? 5);
+    }
+
+    public function planetNameMaxLength(): int
+    {
+        return (int)($this->config['devices']['planet_name_max_length'] ?? 40);
+    }
+
+    /** Why a genesis torpedo cannot be launched by this ship in its sector, as [message, code], or null when it can. */
+    public function genesisBlocked(array $ship): ?array
+    {
+        $sector = (int)$ship['sector'];
+        if ((int)($ship['dev_genesis'] ?? 0) < 1) {
+            return ['You have no genesis torpedoes', 'NO_DEVICE'];
+        }
+        if ($why = $this->restricted($sector)) {
+            return ["Planets cannot be created $why", 'RESTRICTED_SECTOR'];
+        }
+        $max = $this->maxPlanetsPerSector();
+        if ($this->planetCount($sector) >= $max) {
+            return ["Sector $sector already has the most planets allowed ($max)", 'TOO_MANY_PLANETS'];
+        }
+        // Another player's (not a team-mate's) mines or fighters claim the sector.
+        if ($this->db->fetchOne(
+            'SELECT 1 AS x FROM sector_defence sd JOIN ships s ON s.ship_id = sd.ship_id
+             WHERE sd.sector_id = :sector AND sd.quantity > 0 AND sd.ship_id <> :me AND (:team = 0 OR s.team <> :team2) LIMIT 1',
+            ['sector' => $sector, 'me' => (int)$ship['ship_id'], 'team' => (int)($ship['team'] ?? 0), 'team2' => (int)($ship['team'] ?? 0)]
+        )) {
+            return ['Another player\'s sector defences block the genesis torpedo', 'SECTOR_DEFENDED'];
+        }
+        return null;
+    }
+
+    /**
+     * Launch a genesis torpedo: create a new empty planet owned by the ship in its current sector.
+     * The planet starts with no colonists, goods or defences; bring colonists to make it produce.
+     */
+    public function launchGenesis(array $ship, string $name): array
+    {
+        if ($blocked = $this->genesisBlocked($ship)) {
+            return $this->fail($blocked[0], $blocked[1]);
+        }
+        $name = trim((string)preg_replace('/\s+/u', ' ', (string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $name)));
+        $max = $this->planetNameMaxLength();
+        if ($name === '') {
+            return $this->fail('Name your new planet', 'INVALID_NAME');
+        }
+        if (mb_strlen($name) > $max) {
+            return $this->fail("Planet names are at most $max characters", 'INVALID_NAME');
+        }
+        if ($this->filter->hasProfanity($name)) {
+            return $this->fail('That name is not allowed', 'INVALID_NAME');
+        }
+
+        $sector = (int)$ship['sector'];
+        $this->db->beginTransaction();
+        try {
+            // Lock the sector so two launches cannot both take its last planet slot.
+            $this->db->fetchOne('SELECT sector_id FROM universe WHERE sector_id = :s FOR UPDATE', ['s' => $sector]);
+            if ($this->planetCount($sector) >= $this->maxPlanetsPerSector()) {
+                $this->db->rollback();
+                return $this->fail("Sector $sector already has the most planets allowed", 'TOO_MANY_PLANETS');
+            }
+            if (!$this->db->execute('UPDATE ships SET dev_genesis = dev_genesis - 1 WHERE ship_id = :id AND dev_genesis > 0',
+                ['id' => (int)$ship['ship_id']])) {
+                $this->db->rollback();
+                return $this->fail('You have no genesis torpedoes', 'NO_DEVICE');
+            }
+            $row = $this->db->fetchOne(
+                'INSERT INTO planets (planet_name, sector_id, owner, organics, ore, goods, energy, credits, colonists)
+                 VALUES (:n, :s, :o, 0, 0, 0, 0, 0, 0) RETURNING planet_id',
+                ['n' => $name, 's' => $sector, 'o' => (int)$ship['ship_id']]
+            );
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+        $planetId = (int)$row['planet_id'];
+        return ['success' => true, 'planet_id' => $planetId, 'sector' => $sector, 'name' => $name,
+            'message' => "Genesis torpedo launched: planet $name formed in sector $sector"];
+    }
+
+    private function planetCount(int $sector): int
+    {
+        return (int)($this->db->fetchOne('SELECT COUNT(*) AS n FROM planets WHERE sector_id = :s', ['s' => $sector])['n'] ?? 0);
     }
 
     /**

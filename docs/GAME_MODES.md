@@ -7,7 +7,7 @@ Design for letting an admin start a round as one **game mode** on one **map topo
 | # | Question | Decision |
 |---|----------|----------|
 | 1 | Is "Galactic Hegemony / Faction Dominance" a mode with its own win condition? | No. It is the **Living Galaxy** modifier only (NPC factions on); faction dominance is ordinary play, not a way to win. |
-| 2 | Ironman: what happens to a player whose ship is destroyed? | The admin chooses per round: **eliminated** for the rest of the round (spectator), or **restart from zero** after a cooldown. |
+| 2 | Ironman: what happens to a player whose ship is destroyed? | The admin chooses per round: **permadeath** (spectator for the rest of the round) or **cooldown reset** (start over from zero after a cooldown). Either way their planets turn derelict, their sector defences go rogue, and part of the ship drops as salvage. |
 | 3 | Can the mode, map or modifiers change during a round? | No. They are **fixed for the round**, chosen when the universe is created or reset (Admin -> Universe), and shown read-only until the next reset. |
 | 4 | Do topologies replace today's map generator? | Yes. Today's map becomes the default topology, renamed for admins (see below), and it stays exactly as it is: every link two-way, 2-5 random links per sector, about 57% of sectors with a port. |
 
@@ -167,11 +167,51 @@ Can be switched on with any mode. Each maps onto settings that already exist whe
   - Thresholds from the notes (+250, -100, ±1000) mapped onto the existing tiers (Lawful +100, Paragon +1,000, Outlaw -999).
 
 ### Sudden Death / Ironman
-- Escape pods and emergency warp are not sold and new ships start without them.
-- When a ship is destroyed, depending on the admin's choice (decision 2):
-  - **Eliminated:** credits and ship zeroed, planets become unowned, the player sees a "Fallen Commander" page and can only watch until the next round.
-  - **Restart:** the player starts over from zero after a cooldown (hours, set on the form).
-- New: the switch and its two settings, `ships.eliminated_at`, the spectator page.
+- Escape pods and emergency warp are not sold at starbases, and new ships start without them.
+- When a player's ship is destroyed, the admin's choice for the round decides what happens to the player (decision 2):
+  - **`permadeath_spectator`:** they are out for the rest of the round and see a "Fallen Commander" page. They can still read the news, rankings and results.
+  - **`cooldown_reset`:** after the cooldown they start over as a new ship with the starting credits and equipment.
+
+In both cases, what they leave behind stays in the galaxy:
+
+1. **Derelict planets.** Every planet they owned becomes a **derelict** planet. It keeps its fighters, shields, torpedoes and stored goods, but has no owner and produces nothing.
+   - Anyone, NPC raiders included, must fight through its defences to claim it. Today an unowned planet can be colonised with no fight, so colonising is refused while a derelict planet still has fighters or shields.
+   - Attacking a derelict planet carries no alignment penalty and does not end newbie protection.
+   - A player restarting under `cooldown_reset` gets no claim on their old planets; they have to take them back like anyone else.
+2. **Rogue sector defences.** Their deployed sector fighters and mines become **rogue** hazards that attack everyone, former teammates included. The new ship of a restarting player is not their owner either.
+   - After `rogue_defence_hours` (24 by default) they are cleared, so no sector stays locked to a player who is gone. 0 means they stay until destroyed.
+   - New: `sector_defence.rogue_since`. The rows stay tied to the old ship for the record. Movement and sector-defence combat treat rogue rows as hostile to all.
+3. **Salvage.** A share of the ship (`salvage_percent`, 35% by default, 25-50% suggested) drops as **salvage** in the sector where it died: cargo (ore, organics, goods, energy, colonists, contraband), credits, and the value of its upgrades and devices paid out as credits.
+   - The attacker has the first claim for `salvage_claim_minutes` (30 by default). After that, anyone in the sector can scoop it.
+   - Unclaimed salvage disappears after `salvage_hours` (48 by default).
+   - Scooping costs one turn and is limited by free holds. Credits always fit.
+   - New: a `salvage` table, a Salvage line on the sector page, `POST /api/v1/salvage/{id}/claim`.
+   - Today's kill reward (`awardKillCredits`) and bounty collection stay as they are. Salvage comes on top, and only in Ironman.
+
+NPC ships destroyed in Ironman also leave salvage. Their planets (NPCs rarely own any) follow the same rules. The NPCs themselves keep their normal respawn.
+
+Preset:
+
+```php
+'ironman' => [
+    'label'       => 'Sudden Death / Ironman',
+    'description' => 'Disables escape pods and emergency warps. Ship destruction triggers permadeath or a respawn lockout.',
+    'defaults'    => [
+        'allow_escape_pods'     => 0,
+        'allow_ewarp'           => 0,
+        'ironman_death_penalty' => 'cooldown_reset', // 'cooldown_reset' or 'permadeath_spectator'
+        'ironman_cooldown_hrs'  => 24,
+        'salvage_percent'       => 35,   // share of cargo, credits and tech value dropped as salvage
+        'salvage_claim_minutes' => 30,   // the attacker's exclusive claim
+        'salvage_hours'         => 48,   // unclaimed salvage disappears after this
+        'rogue_defence_hours'   => 24,   // rogue fighters and mines cleared after this; 0 = until destroyed
+    ],
+],
+```
+
+The modifier is stored with the round's settings rather than as a separate flag, so `db_flag` is not needed.
+
+New for Ironman, overall: the switch and its settings on the form, `ships.eliminated_at`, `ships.respawn_at`, `planets.derelict`, `sector_defence.rogue_since`, the `salvage` table, and the spectator page.
 
 ## Phases
 

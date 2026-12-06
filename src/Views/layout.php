@@ -402,6 +402,7 @@
                 <a href="/status">Status</a>
                 <a href="/scan">Scan</a>
                 <a href="/galaxy">Galaxy</a>
+                <a href="/traderoutes">Routes</a>
                 <a href="/combat">Combat</a>
                 <a href="/defenses">Defenses</a>
                 <a href="/logs">Logs</a>

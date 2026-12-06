@@ -272,6 +272,11 @@ CREATE TABLE IF NOT EXISTS traderoutes (
     source_type VARCHAR(20),
     dest_type VARCHAR(20),
     move_type VARCHAR(20),
+    name VARCHAR(40),
+    times_run INTEGER NOT NULL DEFAULT 0,
+    total_profit BIGINT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    last_run_at TIMESTAMP,
 
     CONSTRAINT fk_traderoute_ship FOREIGN KEY (ship_id) REFERENCES ships(ship_id) ON DELETE CASCADE,
     CONSTRAINT fk_traderoute_source FOREIGN KEY (source_sector) REFERENCES universe(sector_id) ON DELETE CASCADE,

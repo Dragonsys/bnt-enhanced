@@ -40,6 +40,7 @@ use BNT\Services\ProtectionService;
 use BNT\Services\SectorGraph;
 use BNT\Services\SectorRules;
 use BNT\Services\TextFilter;
+use BNT\Services\TradeRouteService;
 use BNT\Services\TradeService;
 
 /**
@@ -83,6 +84,7 @@ class Services
             $skill, $alignment, $sectors, $events, $config, $monitor, $contraband, $protection);
         $s['movementService'] = $movement = new MovementService($db, $ship, $universe, $combat, $alignment,
             $sectors, $trade, $events, $graph, $config, $contraband, $protection);
+        $s['tradeRouteService'] = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config);
         $s['policeService'] = $police = new PoliceService($db, $alignment, $npcs, $graph, $config);
         $s['combatRating'] = $rating = new CombatRating($combat);
         $s['npcBrain'] = $brain = new NpcScriptedBrain($db, $ship, $movement, $trade, $combatService,

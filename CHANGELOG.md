@@ -255,3 +255,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   where another player's (non-team) sector defences sit, or once the sector has `devices.max_planets_per_sector` (5) planets;
   names are up to 40 characters and profanity-filtered. API: `POST /api/v1/game/devices/genesis`. Config `starbase.genesis_price`,
   `devices.max_genesis`, `devices.max_planets_per_sector`, `devices.planet_name_max_length`.
+- **Trade routes with planet ends** - one end of a route can be one of your own planets. Leaving the planet, a run loads the
+  planet's ore, organics, goods and energy that the port buys (all but its own product, best price first, up to free holds)
+  and sells them at the port; leaving the port it flies back empty, or, with "supply the planet", buys the port's product and
+  unloads it at the planet. A route stops (`planet_lost`) if the planet changes hands, and is deleted with the planet.
+  API: `source_planet`, `destination_planet` and `supply` when creating; ends are listed as `{type: port|planet, ...}`.
+  Migration `database/migrations/add_traderoute_planets.sql`.

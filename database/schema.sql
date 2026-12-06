@@ -277,6 +277,9 @@ CREATE TABLE IF NOT EXISTS traderoutes (
     total_profit BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     last_run_at TIMESTAMP,
+    source_planet_id INTEGER REFERENCES planets(planet_id) ON DELETE CASCADE,
+    dest_planet_id INTEGER REFERENCES planets(planet_id) ON DELETE CASCADE,
+    supply_planet BOOLEAN NOT NULL DEFAULT FALSE,
 
     CONSTRAINT fk_traderoute_ship FOREIGN KEY (ship_id) REFERENCES ships(ship_id) ON DELETE CASCADE,
     CONSTRAINT fk_traderoute_source FOREIGN KEY (source_sector) REFERENCES universe(sector_id) ON DELETE CASCADE,

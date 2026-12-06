@@ -82,16 +82,8 @@ abstract class DbTestCase extends TestCase
 
     protected static function migrations(string $root): array
     {
-        $order = ['add_api_tokens', 'add_attack_logs', 'add_planet_economy_news', 'add_port_colonists', 'add_scheduler',
-            'add_ship_types', 'add_skills', 'add_starbases', 'fix_database_setup', 'fix_planet_owner_nullable', 'add_alignment_npcs', 'add_contraband', 'add_protection_news_rumours', 'add_password_resets', 'add_trade_routes', 'add_special_devices', 'add_traderoute_planets', 'add_bounty_extras', 'add_game_events', 'add_milestones', 'add_team_treasury', 'add_admin_tools'];
-        $files = [];
-        foreach ($order as $m) {
-            $f = "$root/database/migrations/$m.sql";
-            if (is_file($f)) {
-                $files[] = $f;
-            }
-        }
-        return $files;
+        // The order Admin -> Database applies them in.
+        return array_values((new \BNT\Services\Migrator(self::$db ?? new Database(self::$config), $root))->files());
     }
 
     // ------------------------------------------------------------ fixtures

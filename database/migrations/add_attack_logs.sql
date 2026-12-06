@@ -17,6 +17,6 @@ CREATE TABLE IF NOT EXISTS attack_logs (
     CONSTRAINT chk_result CHECK (result IN ('success', 'failure', 'destroyed', 'escaped'))
 );
 
-CREATE INDEX idx_attack_logs_attacker ON attack_logs(attacker_id);
-CREATE INDEX idx_attack_logs_defender ON attack_logs(defender_id);
-CREATE INDEX idx_attack_logs_timestamp ON attack_logs(timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_attack_logs_attacker ON attack_logs(attacker_id);
+CREATE INDEX IF NOT EXISTS idx_attack_logs_defender ON attack_logs(defender_id);
+CREATE INDEX IF NOT EXISTS idx_attack_logs_timestamp ON attack_logs(timestamp DESC);

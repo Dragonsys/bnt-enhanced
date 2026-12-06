@@ -104,6 +104,13 @@ class AdminController
              LIMIT 10'
         );
 
+        // Pending migrations after an upgrade: shown as a reminder with a link to Admin -> Database.
+        try {
+            $pendingMigrations = count((new \BNT\Services\Migrator($this->shipModel->getDb()))->pending());
+        } catch (\Throwable) {
+            $pendingMigrations = 0;
+        }
+
         $session = $this->session;
         $config = $this->config;
         $title = 'Admin Dashboard - BlackNova Traders';

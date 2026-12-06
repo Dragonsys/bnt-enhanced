@@ -135,6 +135,27 @@ For existing installations adding planetary economy and Galactic News, apply
 `database/migrations/add_planet_economy_news.sql` with `psql -v ON_ERROR_STOP=1 --single-transaction`.
 See [economy rules and upgrade instructions](SCHEDULER.md#planet-economy-defaults).
 
+#### No terminal on the server?
+
+Both steps work from the browser. Create the (empty) database in your hosting control panel and set the `DB_*`
+settings and `ADMIN_PASSWORD_HASH` (see [Change Admin Password](#change-admin-password)), then:
+
+- **New install:** open `http://your-server/setup` (any page sends you there while the database is empty), enter the
+  admin password and click **Install database schema**. It loads `database/schema.sql` in one transaction and signs
+  you in as admin. The page refuses to run once the database has any table, so it cannot damage a running game.
+  Next, create the universe in **Admin -> Universe -> Create universe** (step 6).
+- **Upgrades:** after installing a new version, open **Admin -> Database** (the dashboard reminds you when
+  migrations are pending). It lists every file in `database/migrations/` as applied or pending; **Apply** runs the
+  pending ones in order, each in its own transaction, and shows the result. If one fails it is rolled back, the
+  ones after it are not run, and the error is shown. A single file can also be applied on its own.
+
+Applied migrations are recorded in the `schema_migrations` table. A server installed before that table existed
+shows every migration as pending the first time: applying them all is safe, because every migration can be run
+again without changing anything that is already there. `scripts/init_db.sh` and the setup page record all
+migrations as applied, since `schema.sql` already contains them. New migrations must be re-runnable
+(`IF NOT EXISTS`) and are added to the end of `Migrator::ORDER` in `src/Services/Migrator.php`, and to
+`schema.sql` (`SchemaTest` checks both).
+
 ### 6. Create Universe
 
 Generate sectors and planets:

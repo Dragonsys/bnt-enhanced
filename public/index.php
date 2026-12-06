@@ -96,6 +96,29 @@ $session = new Session();
 $router = new Router();
 $adminAuth = new AdminAuth($session, $config);
 
+// Database setup without a terminal: /setup installs the schema into an empty database (Admin -> Database applies
+// migrations later). Handled before anything else touches the game's tables.
+$migrator = new \BNT\Services\Migrator($db);
+$databaseAdminController = new \BNT\Controllers\DatabaseAdminController($migrator, $session, $adminAuth, $config);
+$requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if ($requestPath === '/setup') {
+    ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' ? $databaseAdminController->install() : $databaseAdminController->setup();
+    exit;
+}
+try {
+    $needsSetup = $migrator->gameTablesMissing();
+} catch (\Throwable) {
+    $needsSetup = false;  // cannot connect: leave the error to the page that needs the database
+}
+if ($needsSetup) {
+    if (str_starts_with($requestPath, '/api/')) {
+        \BNT\Core\ApiResponse::error('The game database has not been set up yet', 'NOT_INSTALLED', 503);
+        exit;
+    }
+    header('Location: /setup');
+    exit;
+}
+
 // Initialize models
 extract(Services::create($config, $db));
 $bountyModel = new Bounty($db);
@@ -372,6 +395,8 @@ $router->post('/admin/maintenance', fn() => $adminToolsController->setMaintenanc
 $router->get('/admin/settings', fn() => $adminController->settings());
 $router->get('/admin/logs', fn() => $adminController->logs());
 $router->get('/admin/statistics', fn() => $adminController->statistics());
+$router->get('/admin/database', fn() => $databaseAdminController->index());
+$router->post('/admin/database/migrate', fn() => $databaseAdminController->migrate());
 
 // Add CORS middleware for API routes
 $router->addMiddleware(function() use ($apiMiddleware) {

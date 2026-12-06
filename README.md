@@ -367,6 +367,7 @@ blacknova/
 - **Ship/Player Management**: Full ship status, equipment tracking, and character management
 - **Sector Navigation**: Real-time movement through the universe with turn management
 - **Navigation Computer**: Plot the shortest course to any sector with its turn cost, then fly it on autopilot (`/navigation`)
+- **Realspace Navigation**: Jump straight to any sector, linked or not, for turns set by the distance and your engines
 - **Long-Range Scan**: Look at every sector within a few jumps for ports, planets, ships and defences (`/scan/long-range`)
 - **Port Trading**: Buy/sell commodities (ore, organics, goods, energy) with dynamic pricing
 - **Trade Routes**: Save port-to-port or port-to-planet routes (your planets or ones a teammate shares) and run them several times per click (Routes in the menu)
@@ -591,6 +592,15 @@ a route through it then stops with "planet lost". Admins can switch team planets
 navigation computer shows the shortest warp route, every stop on it and the turns it costs your ship. "Engage autopilot"
 flies it jump by jump; it drops out of warp early if mines or sector fighters hit you, a hostile ship is waiting on the way
 or your turns run out. Courses are limited to `navigation.max_hops` (20) jumps.
+
+**Realspace**: Every sector has a place in space, measured in light-years from sector 1 at the centre; the galaxy map
+draws them there. Instead of following warp links you can jump straight to any sector: the navigation computer and the
+galaxy map show the distance and the turns it costs (distance divided by your speed, rounded up; every engine level makes
+you 20% faster), and "Jump through realspace" pays them all at once and puts you there, where mines, sector fighters and
+inspections wait as usual. Close by, warp is usually cheaper; across the galaxy, with good engines, realspace wins. A fuel
+scoop gathers 1 energy per light-year flown. Trade routes can travel by realspace too. Settings are under `realspace.*`;
+admins can switch it off with `realspace.enabled` (env `REALSPACE_ENABLED`). Galaxies created before realspace get their
+positions automatically the first time they are needed.
 
 **Long-range scan**: From Scan or the main page, a long-range scan costs 1 turn and lists every sector within 2 jumps,
 nearest first, with its port, planets, ships and whether defences are deployed there. Every 10 levels of sensors add a

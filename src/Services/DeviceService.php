@@ -348,15 +348,16 @@ class DeviceService
     }
 
     /**
-     * Fuel scoop: energy gathered on a warp jump, limited by free holds. Returns the amount added.
+     * Fuel scoop: energy gathered on a jump (warp: devices.fuel_scoop_energy; realspace: by distance), limited by free
+     * holds. Returns the amount added.
      */
-    public function scoopFuel(array $ship): int
+    public function scoopFuel(array $ship, ?int $energy = null): int
     {
         if (empty($ship['dev_fuelscoop'])) {
             return 0;
         }
         $free = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
-        $amount = min((int)($this->config['devices']['fuel_scoop_energy'] ?? 100), $free);
+        $amount = min($energy ?? (int)($this->config['devices']['fuel_scoop_energy'] ?? 100), $free);
         if ($amount <= 0) {
             return 0;
         }

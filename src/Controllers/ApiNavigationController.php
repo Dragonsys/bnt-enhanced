@@ -49,6 +49,50 @@ class ApiNavigationController extends ApiBaseController
         ], $r['message']);
     }
 
+    private function realspaceStatus(string $code): int
+    {
+        return match ($code) {
+            'SECTOR_NOT_FOUND' => 404,
+            'REALSPACE_DISABLED' => 403,
+            default => 400,
+        };
+    }
+
+    /** GET /game/navigation/realspace/:sector  - distance and turn cost of a realspace jump; moves nothing */
+    public function realspaceQuote(int $sector): void
+    {
+        $ship = $this->requireAuth();
+        $r = $this->nav->realspaceQuote($ship, $sector);
+        if (!$r['success']) {
+            ApiResponse::error($r['error'], $r['code'], $this->realspaceStatus($r['code']));
+        }
+        unset($r['success']);
+        ApiResponse::success(['jump' => $r]);
+    }
+
+    /** POST /game/navigation/realspace/:sector  - jump straight there; all turns paid up front, defences there still apply */
+    public function realspace(int $sector): void
+    {
+        $ship = $this->requireAuth();
+        $r = $this->nav->jump($ship, $sector);
+        if (!$r['success']) {
+            ApiResponse::error($r['error'], $r['code'], $this->realspaceStatus($r['code']));
+        }
+        ApiResponse::success([
+            'arrived' => $r['arrived'],
+            'destroyed' => $r['destroyed'],
+            'destroyed_by' => $r['destroyed_by'],
+            'sector' => $r['sector'],
+            'distance' => $r['distance'],
+            'turns_used' => $r['turns_used'],
+            'mine' => $r['mine'],
+            'fighter' => $r['fighter'],
+            'fuel_scooped' => $r['fuel_scooped'] ?? 0,
+            'contraband' => $r['contraband'] ?? null,
+            'ship' => $this->cleanShip($r['ship']),
+        ], $r['message']);
+    }
+
     /** POST /game/scan/long-range  - spends navigation.lrscan_turns; sectors within range with what they hold */
     public function longRange(): void
     {

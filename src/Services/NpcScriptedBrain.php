@@ -6,6 +6,7 @@ namespace BNT\Services;
 
 use BNT\Core\Database;
 use BNT\Models\Ship;
+use BNT\Models\ShipType;
 
 /**
  * Deterministic state machines for every NPC archetype. These are the only
@@ -104,10 +105,28 @@ class NpcScriptedBrain
         return $rows;
     }
 
-    /** Move one hop toward a sector. @return array|null move result, null if no route/step possible */
+    private ?RealspaceService $realspace = null;
+
+    public function setRealspace(RealspaceService $realspace): void
+    {
+        $this->realspace = $realspace;
+    }
+
+    /**
+     * Move toward a sector: one warp hop along the shortest route, or a realspace jump straight there when that
+     * costs fewer turns than the whole warp route (or there is no warp route).
+     * @return array|null move result, null if no route/step possible
+     */
     private function stepToward(array $ship, int $target, array $avoid = []): ?array
     {
         $path = $this->graph->path((int)$ship['sector'], $target, (int)$this->config['npc']['max_path_depth'], $avoid);
+        if ($this->realspace?->enabled() && $target !== (int)$ship['sector']) {
+            $warpTurns = $path === null ? PHP_INT_MAX : (count($path) - 1) * ShipType::getTurnCost((string)$ship['ship_type']);
+            $quote = $this->realspace->quote($ship, $target);
+            if ($quote['success'] && $quote['enough_turns'] && $quote['turns_needed'] < $warpTurns) {
+                return $this->movement->realspace($ship, $target);
+            }
+        }
         if ($path === null || count($path) < 2) {
             return null;
         }

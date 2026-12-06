@@ -63,6 +63,7 @@ class TradeRouteController
         $maxRuns = $this->routes->maxRunsPerRequest();
         $maxHops = $this->routes->maxHops();
         $planets = $this->routes->ownPlanets($ship);
+        $realspaceOn = $this->routes->realspaceEnabled();
         $session = $this->session;
         $title = 'Trade Routes - BlackNova Traders';
         $showHeader = true;
@@ -79,7 +80,8 @@ class TradeRouteController
     {
         $ship = $this->requirePost();
         $result = $this->routes->create($ship, (int)($_POST['source'] ?? 0), (int)($_POST['destination'] ?? 0), (string)($_POST['name'] ?? ''),
-            (int)($_POST['source_planet'] ?? 0) ?: null, (int)($_POST['destination_planet'] ?? 0) ?: null, !empty($_POST['supply']));
+            (int)($_POST['source_planet'] ?? 0) ?: null, (int)($_POST['destination_planet'] ?? 0) ?: null, !empty($_POST['supply']),
+            (string)($_POST['move_type'] ?? 'warp'));
         $result['success'] ? $this->back('message', $result['message']) : $this->back('error', $result['error']);
     }
 

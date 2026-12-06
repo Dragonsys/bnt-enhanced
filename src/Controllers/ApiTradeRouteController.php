@@ -32,6 +32,8 @@ class ApiTradeRouteController extends ApiBaseController
                 'source' => $this->end($r, 'source'),
                 'destination' => $this->end($r, 'dest'),
                 'supply_planet' => (bool)$r['supply_planet'],
+                'move_type' => $r['move_type'],
+                'distance' => $r['distance'] ?? null,
                 'hops_out' => $r['hops_out'], 'hops_back' => $r['hops_back'],
                 'turns_out' => $r['turns_out'], 'turns_back' => $r['turns_back'],
                 'at_endpoint' => $r['at_endpoint'],
@@ -55,13 +57,14 @@ class ApiTradeRouteController extends ApiBaseController
         return ['type' => 'port', 'sector' => (int)$r[$p . '_sector'], 'port' => $r[$p . '_port']];
     }
 
-    /** POST /game/traderoutes  {source, destination, name?, source_planet?, destination_planet?, supply?} */
+    /** POST /game/traderoutes  {source, destination, name?, source_planet?, destination_planet?, supply?, move_type? (warp|realspace)} */
     public function create(): void
     {
         $ship = $this->requireAuth();
         $b = $this->body();
         $result = $this->routes->create($ship, $this->intParam($b, 'source'), $this->intParam($b, 'destination'), (string)($b['name'] ?? ''),
-            $this->intParam($b, 'source_planet') ?: null, $this->intParam($b, 'destination_planet') ?: null, $this->flag('supply'));
+            $this->intParam($b, 'source_planet') ?: null, $this->intParam($b, 'destination_planet') ?: null, $this->flag('supply'),
+            (string)($b['move_type'] ?? 'warp'));
         $this->respond($result, null, $result['success'] ? ['route_id' => $result['route_id']] : []);
     }
 

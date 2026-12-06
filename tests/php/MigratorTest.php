@@ -58,7 +58,7 @@ class MigratorTest extends DbTestCase
         $ordered = Migrator::ORDER;
         sort($ordered);
         $this->assertSame($ordered, $names, 'Migrator::ORDER lists exactly the files in database/migrations/');
-        $this->assertSame('add_schema_migrations', array_key_last($this->migrator()->files()));
+        $this->assertSame(Migrator::ORDER[count(Migrator::ORDER) - 1], array_key_last($this->migrator()->files()), 'new migrations go at the end');
     }
 
     public function testInstallLoadsTheSchemaIntoAnEmptyDatabaseOnlyOnce(): void

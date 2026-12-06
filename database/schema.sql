@@ -952,3 +952,8 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
   checksum   CHAR(40) NOT NULL,          -- sha1 of the file when it was applied
   applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Realspace navigation (identical to database/migrations/add_realspace.sql): sector positions in light-years.
+ALTER TABLE universe ADD COLUMN IF NOT EXISTS x DOUBLE PRECISION;
+ALTER TABLE universe ADD COLUMN IF NOT EXISTS y DOUBLE PRECISION;
+ALTER TABLE universe ADD COLUMN IF NOT EXISTS z DOUBLE PRECISION;

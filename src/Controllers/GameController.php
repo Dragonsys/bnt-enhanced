@@ -136,10 +136,25 @@ class GameController
         exit;
     }
 
+    private ?\BNT\Services\RealspaceService $realspace = null;
+
+    public function setRealspace(\BNT\Services\RealspaceService $realspace): void
+    {
+        $this->realspace = $realspace;
+    }
+
     public function galaxy(): void
     {
         $ship = $this->requireAuth();
+        $this->realspace?->ensureCoordinates();
         $galaxy = $this->universeModel->getGalaxyMap();
+        // What the map needs to price a realspace jump to the selected sector (RealspaceService::turnsFor).
+        $galaxy['realspace'] = $this->realspace?->enabled() ? [
+            'speed' => $this->realspace->speed($ship),
+            'cost_multiplier' => (float)($this->config['realspace']['cost_multiplier'] ?? 1.0),
+            'type_multiplier' => (float)\BNT\Models\ShipType::getInfo((string)$ship['ship_type'])['turn_cost_multiplier'],
+            'turns' => (int)$ship['turns'],
+        ] : null;
         $currentSector = (int)$ship['sector'];
         $selectedId = max(1, (int)($_GET['sector'] ?? $currentSector));
         $sectorsById = array_column($galaxy['sectors'], null, 'id');

@@ -475,15 +475,20 @@ A teammate's planet can be an end as well once its owner shares it (`POST /api/v
 again at every stop: the planet must still be shared, its owner still in the ship's team. Off with config
 `trade_routes.team_planets`.
 
-- `GET /api/v1/game/traderoutes` - `{routes: [{id, name, source, destination, supply_planet, hops_out, hops_back,
+A route travels by `warp` (the shortest warp path, at most `max_hops` jumps) or by `realspace` (straight between the two
+ends, priced like a realspace jump; no warp path needed). Neither kind scoops fuel, since that would fill the holds.
+
+- `GET /api/v1/game/traderoutes` - `{routes: [{id, name, source, destination, supply_planet, move_type, distance, hops_out, hops_back,
   turns_out, turns_back, at_endpoint, times_run, total_profit, last_run_at}], max_routes, max_runs_per_request, max_hops}`.
+  For a realspace route `distance` is in light-years, `hops_*` are null and `turns_out`/`turns_back` are the jump's turns.
   Each end is `{type: "port", sector, port}` or `{type: "planet", sector, planet_id, planet_name}`.
   `planets` lists the planets usable as an end: `[{planet_id, planet_name, sector, shared, owner_name}]`, where `shared`
   marks a teammate's planet.
 - `POST /api/v1/game/traderoutes` - body `{"source": 3, "destination": 5, "name": "optional"}`, returns `route_id`.
   For a planet end give `source_planet` or `destination_planet` (a planet id; its sector is used), and optionally
-  `"supply": true`. At least one end must be a port.
-  Errors: `SAME_SECTOR`, `SECTOR_NOT_FOUND`, `NO_TRADING_PORT`, `SAME_PRODUCT`, `NO_ROUTE`, `DUPLICATE_ROUTE`, `ROUTE_LIMIT`, `INVALID_NAME`, `NOT_OWNER`.
+  `"supply": true`. At least one end must be a port. `"move_type": "realspace"` makes a realspace route (default `warp`).
+  Errors: `SAME_SECTOR`, `SECTOR_NOT_FOUND`, `NO_TRADING_PORT`, `SAME_PRODUCT`, `NO_ROUTE`, `DUPLICATE_ROUTE`, `ROUTE_LIMIT`, `INVALID_NAME`, `NOT_OWNER`,
+  `INVALID_MOVE_TYPE`, `REALSPACE_DISABLED`.
 - `POST /api/v1/game/traderoutes/:id/run` - body `{"times": 3}` (1 to `max_runs_per_request`). Returns `completed`,
   `stopped_because` (null, or `defences`, `destroyed`, `hostile_ship`, `insufficient_turns`, `nothing_to_carry`, ...), `profit`,
   `turns_used`, per-run `runs` with every trade, and the updated `ship`. If the first run cannot start at all the call fails with
@@ -597,6 +602,8 @@ payments. They show up in the normal port, alignment and fine responses while th
 | --- | --- |
 | `GET /api/v1/game/navigation/plot/:sector` | Shortest course, moves nothing: `course` = `{target, path: [{sector_id, name, port_type, starbase, federation}], hops, turns_per_hop, turns_needed, turns_available, enough_turns}`. 404 `SECTOR_NOT_FOUND`, 400 `NO_ROUTE` (more than `navigation.max_hops` jumps) |
 | `POST /api/v1/game/navigation/go/:sector` | Fly it: `{arrived, stopped_because, sector, turns_used, path, steps, ship}`. `stopped_because` is `arrived`, `already_there`, `defences`, `hostile_ship`, `insufficient_turns`, `defences_block_protected` or `destroyed`; each step carries its `mine` and `fighter` results |
+| `GET /api/v1/game/navigation/realspace/:sector` | Price a realspace jump straight to the sector, moves nothing: `jump` = `{target, distance, speed, turns_needed, turns_available, enough_turns, scoop_energy}`. `distance` and `speed` (per turn) are in light-years; turns = ceil(distance / speed), times the ship type's turn cost and `realspace.cost_multiplier`, at least 1; speed = `realspace.base_speed` x `realspace.engine_factor` ^ engines. 404 `SECTOR_NOT_FOUND`, 400 `ALREADY_THERE`, 403 `REALSPACE_DISABLED` |
+| `POST /api/v1/game/navigation/realspace/:sector` | Jump there: `{arrived, destroyed, destroyed_by, sector, distance, turns_used, mine, fighter, fuel_scooped, contraband, ship}`. All turns are paid up front (400 `INSUFFICIENT_TURNS` otherwise, nothing spent); arrival is the same as a warp jump (mines, sector fighters, inspections, protected ships turned back with `DEFENCES_BLOCK_PROTECTED`). A fuel scoop gathers `realspace.scoop_energy_per_ly` energy per light-year, up to free holds |
 | `POST /api/v1/game/scan/long-range` | Costs `navigation.lrscan_turns` (1). `scan` = `{origin, range, turns_used, at, sectors: [{sector_id, name, jumps, port_type, starbase, federation, planets, ships, defended, links, beacon}]}`, nearest first. Ships cloaked beyond your sensors are not counted. 400 `INSUFFICIENT_TURNS`, 403 `LRSCAN_DISABLED` |
 
 ### GET `/api/v1/game/team`  ·  team treasury

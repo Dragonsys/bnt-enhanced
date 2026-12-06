@@ -70,7 +70,7 @@ $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n
 <?php else: ?>
 <div class="table-wrapper">
 <table style="margin-bottom: 25px;">
-    <thead><tr><th>Route</th><th>Ends</th><th>Jumps (turns)</th><th>Runs</th><th>Total profit</th><th></th></tr></thead>
+    <thead><tr><th>Route</th><th>Ends</th><th>Travel (turns)</th><th>Runs</th><th>Total profit</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($routes as $r): ?>
         <?php
@@ -87,7 +87,13 @@ $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n
                 <?php if (!empty($r['supply_planet'])): ?><div><small style="color:#95a5a6;">Supplies the planet</small></div><?php endif; ?>
             </td>
             <td>
-                <?php if ($r['hops_out'] === null || $r['hops_back'] === null): ?>
+                <?php if ($r['move_type'] === 'realspace'): ?>
+                    <?php if ($r['turns_out'] === null): ?>
+                        <span style="color:#e74c3c;">Realspace off</span>
+                    <?php else: ?>
+                        Realspace, <?= number_format((float)$r['distance'], 1) ?> ly (<?= (int)$r['turns_out'] ?> each way)
+                    <?php endif; ?>
+                <?php elseif ($r['hops_out'] === null || $r['hops_back'] === null): ?>
                     <span style="color:#e74c3c;">No warp path</span>
                 <?php else: ?>
                     <?= (int)$r['hops_out'] ?> out (<?= (int)$r['turns_out'] ?>), <?= (int)$r['hops_back'] ?> back (<?= (int)$r['turns_back'] ?>)
@@ -140,6 +146,7 @@ $planetSelect = function (string $name) use ($planets): string {
 <p style="color:#95a5a6; margin-bottom: 10px;">
     Pick two sectors with trading ports that sell different goods, or a port and a planet (yours, or one shared with your team), at most <?= $maxHops ?> jumps apart.
     Team planets are shared by their owners from the planet's management page.
+    <?php if ($realspaceOn): ?>A realspace route flies straight between its ends, whatever the warp links, for turns set by the distance and your engines.<?php endif; ?>
     Port types are shown on the <a href="/galaxy" style="color:#3498db;">galaxy map</a>.
 </p>
 <form method="POST" action="/traderoutes" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 30px; align-items:center;">
@@ -147,6 +154,9 @@ $planetSelect = function (string $name) use ($planets): string {
     <label>From <?= $planetSelect('source_planet') ?> sector <input type="number" name="source" min="1" value="<?= $here ?>" style="width: 110px;"></label>
     <label>To <?= $planetSelect('destination_planet') ?> sector <input type="number" name="destination" min="1" style="width: 110px;"></label>
     <?php if ($planets): ?><label title="On the way to the planet, buy the port's product and unload it at the planet"><input type="checkbox" name="supply" value="1"> supply the planet</label><?php endif; ?>
+    <?php if ($realspaceOn): ?>
+    <label>by <select name="move_type"><option value="warp">warp</option><option value="realspace">realspace</option></select></label>
+    <?php endif; ?>
     <input type="text" name="name" placeholder="Name (optional)" maxlength="40">
     <button type="submit" class="btn">Create route</button>
 </form>

@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `76dc844` (after PR #17). The first version of this document (2025-12-02) was written against `5a25ffa`; 61 commits have landed since, and the statuses below have been re-checked against the code.
+**Last updated:** 2026-12-06, against `main` at `e902eae` (after PR #20, trade routes). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -15,13 +15,14 @@ This document compares the features of the original [BlackNova Traders](https://
 
 | Area | Then | Now |
 |------|------|-----|
+| Trade routes | 📋 table only | ✅ save port-to-port routes and run them up to 10 times per click, on the web and over the API (PR #20) |
 | Emergency warp | 📋 column only | ✅ bought at starbases, fires automatically when attacked |
 | Mine deflector | 📋 column only | ✅ bought at starbases, absorbs a minefield hit (hull 8+) |
 | Escape pod | 📋 column only | 🚧 respawn works if owned, but it cannot be bought |
 | Xenobe / NPC enemies | ❌ | ✅ replaced by an NPC framework: four factions (traders, raiders, police, free captains), scripted behaviour, optional LLM control |
 | Bounty system | 📋 table only | ✅ player and Federation bounties, payout on kill |
 | Enhanced news | ❌ | 🚧 NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review; no trade or team milestones |
-| Pathfinding | ❌ | 🚧 shortest-path travel exists (`MovementService::goTo`) but only through the NPC agent API, not for players |
+| Pathfinding | ❌ | 🚧 shortest-path travel exists (`MovementService::goTo`); players use it only inside trade routes, with no "plot course" of their own |
 | Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles; still no ban UI, announcements or maintenance mode |
 
 New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
@@ -76,7 +77,7 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 ### Advanced Navigation
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Navigation computer | 🚧 | Shortest-path logic exists (`SectorGraph`, `MovementService::goTo`, multi-hop, stops at hazards) but is only exposed as `POST /api/v1/agent/go_to/:sector` for NPC agents. No player UI. |
+| Navigation computer | 🚧 | Shortest-path logic exists (`SectorGraph`, `MovementService::goTo`, multi-hop, stops at hazards) and is used by NPC agents (`POST /api/v1/agent/go_to/:sector`) and trade routes. No player "plot course" UI. |
 | Long-range scan | 🚧 | `/scan` shows the current sector in detail (defences, ships, links); it does not look beyond adjacent sectors |
 | Realspace navigation | ❌ | **MISSING** - Alternative movement mode |
 
@@ -110,22 +111,21 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 | Contraband (Void Relics) | ✅ 🆕 | Illegal good at black-market sectors; alignment cost, confiscation, salvage. Off by default |
 | Cargo management | ✅ | Based on ship type |
 
-### Trade Routes (Missing - HIGH PRIORITY)
+### Trade Routes (Done)
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Automated trade routes | 📋 | **Table exists** (`traderoutes` in `schema.sql`); no PHP code references it |
-| Create trade routes (start/end) | ❌ | **MISSING** - No UI or logic |
-| Circuit/loop routes | ❌ | **MISSING** |
-| Move type selection | ❌ | **MISSING** |
-| Route execution | ❌ | **MISSING** |
+| Create trade routes (start/end) | ✅ 🆕 | `/traderoutes` ("Routes" in the menu): two trading ports with different products, up to 20 jumps apart; up to 10 routes per player, optional names |
+| Route execution | ✅ 🆕 | Run 1-10 times per click. Each run sells what was brought from the other end, buys this port's product, flies the shortest warp path and sells there |
+| Circuit/loop routes | ✅ 🆕 | Runs alternate direction, so two runs make a round trip |
+| Turn consumption | ✅ 🆕 | Normal movement turns; a run checks it has enough turns for the whole trip before buying |
+| Safety stops | ✅ 🆕 | Stops for mines, sector fighters, hostile ships or an unprofitable load; only the route's two goods are traded |
+| Profit tracking and reporting | ✅ 🆕 | Per-run trade log; runs completed and total profit per route |
+| API | ✅ 🆕 | `GET/POST /api/v1/game/traderoutes`, `POST .../:id/run`, `POST .../:id/delete` |
+| Planet endpoints | ❌ | **MISSING** - original BlackNova could load and unload at your own planets |
+| Move type selection (realspace) | ❌ | **MISSING** - warp only; realspace travel does not exist in BNT yet |
+| Background (scheduled) runs | ❌ | Not planned: runs are started by the player, as in the original |
 
-**Work Required:**
-1. Create `TradeRouteController.php` with CRUD operations
-2. Reuse `SectorGraph` / `MovementService::goTo` for the route path (now available)
-3. Execute each leg through `TradeService` so routes follow the same pricing, alignment and contraband rules as manual trades
-4. Create UI views for route management
-5. Add turn consumption for automated trading
-6. Implement profit tracking and reporting
+Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so prices, alignment, protection and defences apply as in manual play. Config `trade_routes.*`; tests in `tests/php/TradeRouteTest.php`.
 
 ### Intergalactic Bank (IGB)
 | Feature | Status | Notes |
@@ -543,11 +543,10 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: emergency warp, mine deflector, NPC enemies (as NPC factions), bounty system, most of the enhanced news.
+Completed since the first comparison: trade routes, emergency warp, mine deflector, NPC enemies (as NPC factions), bounty system, most of the enhanced news.
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
-1. **Trade Routes System** - Major feature, table exists; pathfinding now available to reuse
-2. **Remaining Special Devices** - 5 devices with database support
+1. **Remaining Special Devices** - 5 devices with database support
    - Escape pod (only the purchase is missing)
    - Warp editor
    - Space beacon
@@ -555,13 +554,14 @@ Completed since the first comparison: emergency warp, mine deflector, NPC enemie
    - LSSD
 
 ### 🟡 MEDIUM PRIORITY (Enhanced Gameplay)
-3. **Genesis Torpedoes** - Planet creation functionality
-4. **Team Treasury** - Stubbed code exists
-5. **SOFA Planet Bombing** - Enhanced combat
-6. **Navigation Computer for players** - Pathfinding done; needs player UI
-7. **Random / server-wide events** - Rumours are a start
+2. **Genesis Torpedoes** - Planet creation functionality
+3. **Team Treasury** - Stubbed code exists
+4. **SOFA Planet Bombing** - Enhanced combat
+5. **Navigation Computer for players** - Pathfinding done and used by trade routes; needs a "plot course" UI
+6. **Random / server-wide events** - Rumours are a start
 
 ### 🟢 LOW PRIORITY (Nice to Have)
+7. **Trade route extras** - Planet endpoints; realspace once it exists
 8. **Bounty extras** - Public board, anonymous bounties, expiry
 9. **News extras** - Trade and team milestones, filtering
 10. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
@@ -576,20 +576,20 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 
 | Feature | Complexity | Estimated Hours | Files to Create/Modify |
 |---------|-----------|-----------------|------------------------|
-| Trade Routes | High | 20-30h | `TradeRouteController.php`, views, scheduler, `TradeService` |
 | Remaining Special Devices (5) | High | 25-35h | `PortController` device shop, `MovementService`, `GameController`, views |
 | Genesis Torpedoes | Medium | 8-12h | `PlanetController.php`, device shop |
 | Team Treasury | Low | 4-6h | `Team.php`, `TeamController.php`, views, migration |
 | SOFA Bombing | Medium | 6-8h | `CombatService`, `CombatController.php`, views |
 | Navigation Computer (player UI) | Low | 3-5h | `GameController`, main/galaxy views |
 | Random / Server-wide Events | Medium | 8-12h | Scheduler tasks, news |
+| Trade Route Extras (planet endpoints) | Low | 6-10h | `TradeRouteService`, `Planet` model, traderoutes view |
 | Bounty Extras | Low | 3-5h | `BountyService`, views |
 | News Extras | Low | 4-6h | `NewsService`, news view |
 | Long-range Scan | Low | 4-6h | Scan logic, UI |
 | Admin Enhancements | Medium | 10-15h | Admin controllers, views |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 135-200 hours (down from 184-258 hours in the first comparison)
+**Total Estimated Remaining Effort:** 121-180 hours (down from 184-258 hours in the first comparison, and 135-200 before trade routes)
 
 ---
 
@@ -611,4 +611,4 @@ This comparison was compiled from:
 
 ---
 
-*First generated: 2025-12-02. Updated: 2026-12-06 against `main` at `76dc844`.*
+*First generated: 2025-12-02. Updated: 2026-12-06 against `main` at `e902eae` (trade routes added).*

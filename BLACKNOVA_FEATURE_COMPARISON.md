@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `0b47de6` (after PR #28, team treasury). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `c50bfa0` (after PR #29, navigation computer and long-range scan). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -28,7 +28,8 @@ This document compares the features of the original [BlackNova Traders](https://
 | Random / server-wide events | ❌ | ✅ hourly random local events and timed galaxy-wide events, with an Events page, banner, news and admin controls (PR #26) |
 | Enhanced news | ❌ | ✅ NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review, trade, player and team milestones, and filters by type (PR #27) |
 | Team treasury | 📋 stubs only | ✅ shared team balance with member deposits, founder withdrawals, a founder-set daily limit for members and a transaction log; the team pages were repaired at the same time (PR #28) |
-| Pathfinding | ❌ | 🚧 shortest-path travel exists (`MovementService::goTo`); players use it only inside trade routes, with no "plot course" of their own |
+| Pathfinding | ❌ | ✅ navigation computer: players plot the shortest course with its turn cost and fly it on autopilot; also used by trade routes and NPCs (PR #29) |
+| Long-range scan | ❌ | ✅ a turn buys a look at every sector within 2-4 jumps: ports, planets, ships and defences (PR #29) |
 | Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles; still no ban UI, announcements or maintenance mode |
 
 New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
@@ -83,11 +84,11 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 ### Advanced Navigation
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Navigation computer | 🚧 | Shortest-path logic exists (`SectorGraph`, `MovementService::goTo`, multi-hop, stops at hazards) and is used by NPC agents (`POST /api/v1/agent/go_to/:sector`) and trade routes. No player "plot course" UI. |
-| Long-range scan | 🚧 | `/scan` shows the current sector in detail (defences, ships, links); it does not look beyond adjacent sectors |
-| Realspace navigation | ❌ | **MISSING** - Alternative movement mode |
+| Navigation computer | ✅ 🆕 | `/navigation` (from the main page and the galaxy map): shortest warp course up to `navigation.max_hops` (20) jumps, every stop with its port and Federation status, and its turn cost for your ship. "Engage autopilot" flies it with `MovementService::goTo`, dropping out early on mines, sector fighters, a hostile ship or when turns run out. API `GET /api/v1/game/navigation/plot/:sector`, `POST /api/v1/game/navigation/go/:sector` (PR #29) |
+| Long-range scan | ✅ 🆕 | `/scan/long-range`, 1 turn: every sector within 2 jumps (+1 per 10 sensor levels, up to 4) with port, planets, ships, defences, links and beacon; ships cloaked beyond your sensors stay hidden. API `POST /api/v1/game/scan/long-range` (PR #29). `/scan` is now "Sector Scan" |
+| Realspace navigation | ❌ | **MISSING** - Alternative movement mode by distance; needs sector coordinates first |
 
-**Work Required (navigation computer):** add a "plot course" form on the main or galaxy page that calls `MovementService::goTo` for the player's ship, with turn-cost preview. The pathfinding and hazard stops are already done.
+**Work Required (realspace):** give sectors coordinates (new columns plus a backfill for existing galaxies), price a realspace jump by distance and engine level, and add it as a second move type next to warp links (and to trade routes).
 
 ### Sector Hazards & Defenses
 | Feature | Status | Notes |
@@ -504,19 +505,19 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury.
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury, the navigation computer and the long-range scan.
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
 None left: every core gameplay item from the original game is now in.
 
 ### 🟡 MEDIUM PRIORITY (Enhanced Gameplay)
-1. **Navigation Computer for players** - Pathfinding done and used by trade routes; needs a "plot course" UI
+None left.
 
 ### 🟢 LOW PRIORITY (Nice to Have)
-2. **Trade route extras** - Team planets as ends; realspace once it exists
-3. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
+1. **Trade route extras** - Team planets as ends; realspace once it exists
+2. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
+3. **Realspace Navigation** - Movement by distance instead of warp links; needs sector coordinates
 4. **Tournament Modes** - Special game modes
-5. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
 
 ---
 
@@ -526,13 +527,12 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 
 | Feature | Complexity | Estimated Hours | Files to Create/Modify |
 |---------|-----------|-----------------|------------------------|
-| Navigation Computer (player UI) | Low | 3-5h | `GameController`, main/galaxy views |
 | Trade Route Extras (team planets) | Low | 2-4h | `TradeRouteService`, traderoutes view |
-| Long-range Scan | Low | 4-6h | Scan logic, UI |
+| Realspace Navigation | Medium | 10-15h | Universe generator and migration (coordinates), `MovementService`, galaxy map, trade routes |
 | Admin Enhancements | Medium | 10-15h | Admin controllers, views |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 59-90 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news and 63-96 before the team treasury)
+**Total Estimated Remaining Effort:** 62-94 hours, of which 10-15 are realspace navigation, estimated for the first time here; without it 52-79 (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news, 63-96 before the team treasury and 59-90 before the navigation computer and long-range scan)
 
 ---
 

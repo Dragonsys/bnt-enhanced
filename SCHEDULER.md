@@ -392,7 +392,7 @@ history in batches. Existing manually created news is not matched to old events.
 
 ## Regression tests
 
-With PHP, Composer autoloading, PostgreSQL client tools, and a disposable server:
+With PHP, the bundled autoloader, PostgreSQL client tools, and a disposable server:
 
 ```bash
 PGHOST=localhost PGPORT=5432 PGUSER=bnt python3 -m unittest discover -s tests -v

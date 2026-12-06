@@ -17,7 +17,7 @@ declare(strict_types=1);
  * Usage: php bin/npc-agent.php [--once] [--max-loops=N] [--poll=SECONDS]
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../src/autoload.php';
 
 use BNT\NpcAgent\ApiClient;
 use BNT\NpcAgent\OpenRouterClient;

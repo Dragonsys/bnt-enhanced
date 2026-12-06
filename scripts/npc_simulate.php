@@ -18,7 +18,7 @@ declare(strict_types=1);
  * Exit status is non-zero if any rule violation was found or a scripted tick exceeded 200 ms.
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../src/autoload.php';
 
 use BNT\Core\Database;
 use BNT\Core\SchedulerTasks;

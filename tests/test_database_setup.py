@@ -1,4 +1,4 @@
-"""Integration tests: requires PHP, Composer autoloading, and PostgreSQL client tools.
+"""Integration tests: requires PHP, the bundled autoloader, and PostgreSQL client tools.
 
 Run with PGHOST, PGPORT, PGUSER pointing to a disposable PostgreSQL server:
     python3 -m unittest discover -s tests -v

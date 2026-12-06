@@ -535,8 +535,28 @@ Your exact alignment, tier, Wanted status, open bounty on you, fine quote and th
   "recent_changes": [ { "delta": -100, "new_value": -320, "reason": "attacked_lawful", "related_ship_id": 77, "created_at": "..." } ] } }
 ```
 
+### GET `/api/v1/game/bounties`
+The public bounty board and your own bounties:
+
+```json
+{ "success": true, "data": {
+  "board": [ { "target_id": 12, "character_name": "Mark", "ship_name": "Kestrel", "tier": "Outlaw", "total": 45000,
+               "federation": 15000, "player": 30000, "count": 3, "placers": ["Funder"], "anonymous": 1,
+               "expires_at": "2027-01-05 10:00:00+00" } ],
+  "on_you": [ { "id": 7, "amount": 20000, "source": "player", "anonymous": true, "placed_by": null, "placed_by_name": null,
+               "created_at": "...", "expires_at": "..." } ],
+  "placed_by_you": [ { "id": 9, "target_id": 12, "target_name": "Mark", "amount": 20000, "anonymous": false,
+               "state": "open|claimed|expired", "expires_at": "...", "claimed_by_name": null, "refunded": 0 } ],
+  "rules": { "minimum": 10000, "lifetime_days": 30, "expiry_refund_pct": 50, "anonymous_fee_pct": 10 } } }
+```
+
+The board lists up to 50 ships that are not destroyed, largest total first; `expires_at` is the soonest-expiring player bounty.
+
 ### POST `/api/v1/game/bounty`  ·  POST `/api/v1/game/fine`
-`{"target_id": 12, "amount": 20000}` funds a bounty from your IGB balance (min 10,000, non-refundable).
+`{"target_id": 12, "amount": 20000, "anonymous": false}` funds a bounty from your IGB balance (min 10,000). Returns
+`{amount, fee, anonymous, expires_at}`: an anonymous bounty costs `alignment.anonymous_bounty_fee_pct` (10%) on top and never
+shows your name to players. Player bounties expire after `alignment.player_bounty_days` (30; `expires_at` null = never) and
+`alignment.player_bounty_expiry_refund_pct` (50%) is paid back to your IGB account by the daily `alignment_drift` task.
 `/fine` pays the Federation fine at a starbase (clears Wanted, alignment restored to -99; Pirates cannot pay).
 
 Other players appear in `ships_in_sector` with `alignment_tier` and `wanted` only - never the number. NPCs are

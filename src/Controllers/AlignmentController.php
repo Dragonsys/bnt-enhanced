@@ -55,7 +55,39 @@ class AlignmentController
         include __DIR__ . '/../Views/layout.php';
     }
 
-    /** POST /alignment/bounty: fund a bounty from your IGB balance (non-refundable). */
+    /** GET /bounties: the public bounty board, bounties on you and the ones you placed. */
+    public function board(): void
+    {
+        if (!$this->session->isLoggedIn()) {
+            header('Location: /');
+            exit;
+        }
+        $ship = $this->shipModel->find($this->session->getUserId());
+        if (!$ship) {
+            header('Location: /');
+            exit;
+        }
+        $id = (int)$ship['ship_id'];
+        $board = $this->bounties->board();
+        $onMe = $this->bounties->openOn($id);
+        $mine = $this->bounties->placedBy($id);
+        $rules = $this->alignment->rules();
+        $bountyService = $this->bounties;
+        $bank = $this->shipModel->getDb()->fetchOne('SELECT balance FROM ibank_accounts WHERE ship_id = :id', ['id' => $id]);
+        $igbBalance = $bank ? (int)$bank['balance'] : null;
+        $prefill = trim((string)($_GET['target'] ?? ''));
+        $session = $this->session;
+        $title = 'Bounties - BlackNova Traders';
+        $showHeader = true;
+
+        extract(compact('ship', 'board', 'onMe', 'mine', 'rules', 'bountyService', 'igbBalance', 'prefill', 'session', 'title', 'showHeader'));
+        ob_start();
+        include __DIR__ . '/../Views/bounties.php';
+        $content = ob_get_clean();
+        include __DIR__ . '/../Views/layout.php';
+    }
+
+    /** POST /alignment/bounty (also /bounties): fund a bounty from your IGB balance. */
     public function placeBounty(): void
     {
         if (!$this->session->isLoggedIn()) {
@@ -64,22 +96,25 @@ class AlignmentController
         }
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
             $this->session->set('error', 'Invalid request');
-            header('Location: /alignment');
+            header('Location: /bounties');
             exit;
         }
         $target = $this->shipModel->findByName(trim((string)($_POST['target'] ?? '')));
         if (!$target) {
             $this->session->set('error', 'Player not found');
-            header('Location: /alignment');
+            header('Location: /bounties');
             exit;
         }
-        $result = $this->bounties->place((int)$this->session->getUserId(), (int)$target['ship_id'], (int)($_POST['amount'] ?? 0));
+        $result = $this->bounties->place((int)$this->session->getUserId(), (int)$target['ship_id'], (int)($_POST['amount'] ?? 0), !empty($_POST['anonymous']));
         if ($result['success']) {
-            $this->session->set('message', 'Bounty of ' . number_format($result['amount']) . ' credits placed on ' . $target['character_name'] . '.');
+            $this->session->set('message', ($result['anonymous'] ? 'Anonymous bounty' : 'Bounty') . ' of ' . number_format($result['amount'])
+                . ' credits placed on ' . $target['character_name']
+                . ($result['fee'] > 0 ? ' (plus a ' . number_format($result['fee']) . ' credit fee)' : '')
+                . ($result['expires_at'] ? '. It expires on ' . date('M j, Y', strtotime((string)$result['expires_at'])) : '') . '.');
         } else {
             $this->session->set('error', $result['error']);
         }
-        header('Location: /alignment');
+        header('Location: /bounties');
         exit;
     }
 }

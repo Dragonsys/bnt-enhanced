@@ -173,6 +173,8 @@ class NpcSchedulerTasks
             $r = $this->alignment->dailyDrift();
             $out[] = "drifted {$r['drifted']}, wanted expired {$r['expired']}, pirates renewed {$r['renewed']}";
         }
+        $b = $this->alignment->bounties()->expireDue();
+        $out[] = "bounties expired {$b['expired']} (refunded {$b['refunded']} cr)";
         $days = (int)$this->config['npc']['log_retention_days'];
         $deleted = $this->db->query(
             'DELETE FROM npc_action_log WHERE created_at < now() - make_interval(days => :d)', ['d' => $days]

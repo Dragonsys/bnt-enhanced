@@ -260,8 +260,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and sells them at the port; leaving the port it flies back empty, or, with "supply the planet", buys the port's product and
   unloads it at the planet. A route stops (`planet_lost`) if the planet changes hands, and is deleted with the planet.
   API: `source_planet`, `destination_planet` and `supply` when creating; ends are listed as `{type: port|planet, ...}`.
+  Migration `database/migrations/add_traderoute_planets.sql`.
 - **SOFA bombing** - a "Bomb" action on the Combat page launches fighters at another player's planet for 1 turn. Planet
   beams (100, or 500 with a base, one energy each) shoot some down, the rest destroy planet fighters one for one and survivors
   return; no capture, no base or ship damage. Same refusals as planet attacks, logged as a planet attack, NPC owners are told.
   API: `POST /api/v1/game/bomb/planet/:id`. Config `combat.sofa_enabled`, `sofa_turn_cost`, `sofa_planet_beams`, `sofa_base_beams`.
-  Migration `database/migrations/add_traderoute_planets.sql`.
+- **Bounty board, anonymous bounties and expiry** - a new Bounties page (`/bounties`, in the menu; linked from player
+  profiles) lists every captain with an open bounty, largest first, with Federation and player shares, named placers and the
+  next expiry, plus the bounties on you and the ones you placed. Bounties can be placed anonymously for a 10% fee and never show
+  the placer's name. Player bounties expire after 30 days; the daily `alignment_drift` task pays 50% back to the placer's IGB
+  account, and expired bounties are never paid out. Federation bounties do not expire. API: `GET /api/v1/game/bounties`,
+  `anonymous` on `POST /api/v1/game/bounty`. Config `alignment.player_bounty_days`, `player_bounty_expiry_refund_pct`,
+  `anonymous_bounty_fee_pct`. Migration `database/migrations/add_bounty_extras.sql`.

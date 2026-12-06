@@ -33,6 +33,11 @@ class AlignmentService
         return $this->rules;
     }
 
+    public function bounties(): BountyService
+    {
+        return $this->bounties;
+    }
+
     public function enabled(): bool
     {
         return (bool)($this->config['alignment']['enabled'] ?? true);

@@ -220,6 +220,8 @@ $router->post('/rumours/buy', fn() => $contentWebController->rumourBuy());
 
 $router->get('/alignment', fn() => $alignmentController->show());
 $router->post('/alignment/bounty', fn() => $alignmentController->placeBounty());
+$router->get('/bounties', fn() => $alignmentController->board());
+$router->post('/bounties', fn() => $alignmentController->placeBounty());
 
 $router->get('/combat', fn() => $combatController->show());
 $router->post('/combat/attack/ship/:id', fn($id) => $combatController->attackShip((int)$id));
@@ -366,6 +368,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/messages', fn() => $apiActionController->messagesSend());
     $router->get('/api/v1/game/alignment', fn() => $apiActionController->alignment());
     $router->post('/api/v1/game/bounty', fn() => $apiActionController->placeBounty());
+    $router->get('/api/v1/game/bounties', fn() => $apiActionController->bounties());
     $router->post('/api/v1/game/fine', fn() => $apiActionController->payFine());
     $router->get('/api/v1/game/protection', fn() => $apiContentController->protection());
     $router->post('/api/v1/game/protection/opt-out', fn() => $apiContentController->optOut());

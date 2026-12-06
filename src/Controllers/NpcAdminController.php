@@ -252,7 +252,7 @@ class NpcAdminController
             'wanted' => $this->alignment->isWanted($ship),
             'bounties' => $this->db->fetchAll(
                 'SELECT b.*, s.character_name AS placed_by_name FROM bounties b LEFT JOIN ships s ON s.ship_id = b.placed_by
-                 WHERE b.target_id = :id AND b.claimed_by IS NULL', ['id' => $shipId]),
+                 WHERE b.target_id = :id AND ' . \BNT\Services\BountyService::OPEN, ['id' => $shipId]),
             'title' => 'Alignment - Admin',
         ]);
     }

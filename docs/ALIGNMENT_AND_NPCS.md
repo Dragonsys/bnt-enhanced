@@ -61,8 +61,11 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
   removed when Wanted ends. Galactic News announces it when first set.
 * Fines: pay at a starbase (`/port`, `POST /api/v1/game/fine`). Restores alignment to -99 and clears Wanted. The
   amount scales with depth (100 credits per point below 0, minimum 10,000). Pirates cannot pay.
-* Player bounties: `/alignment` page or `POST /api/v1/game/bounty`; paid from the IGB balance, minimum 10,000,
-  non-refundable, never by NPCs. **There is one payout path:** `BountyService::claim()` (called by
+* Player bounties: `/bounties` page or `POST /api/v1/game/bounty`; paid from the IGB balance, minimum 10,000,
+  never by NPCs. They can be anonymous (10% fee, name hidden from players) and expire after 30 days, when
+  `BountyService::expireDue()` (daily `alignment_drift` task) pays 50% back to the placer's IGB account; an expired
+  bounty is never paid out, even before the sweep. Federation bounties do not expire. The public board is
+  `BountyService::board()` (`/bounties`, `GET /api/v1/game/bounties`). **There is one payout path:** `BountyService::claim()` (called by
   `Combat::collectBounty`). Only Neutral-or-better killers can claim, never on a team-mate; Paragons get 125%.
 * Police: the `police_dispatch` task assigns idle police to Wanted ships (one per 500 points below 0, min 1, cap 5),
   nearest first. For human offenders it spawns temporary police if none are idle (they stand down in FedSpace once

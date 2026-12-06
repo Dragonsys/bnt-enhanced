@@ -167,13 +167,32 @@ class ApiActionController extends ApiBaseController
         ]);
     }
 
-    /** POST /game/bounty  {target_id, amount}  (paid from the IGB balance, non-refundable) */
+    /** POST /game/bounty  {target_id, amount, anonymous?}  (paid from the IGB balance; partly refunded if it expires) */
     public function placeBounty(): void
     {
         $ship = $this->requireAuth();
         $b = $this->body();
-        $result = $this->bounties->place((int)$ship['ship_id'], $this->intParam($b, 'target_id'), $this->intParam($b, 'amount'));
-        $this->respond($result, 'Bounty placed', ['amount' => $result['amount'] ?? null]);
+        $result = $this->bounties->place((int)$ship['ship_id'], $this->intParam($b, 'target_id'), $this->intParam($b, 'amount'), $this->flag('anonymous'));
+        $this->respond($result, 'Bounty placed', ['amount' => $result['amount'] ?? null, 'fee' => $result['fee'] ?? 0,
+            'anonymous' => $result['anonymous'] ?? false, 'expires_at' => $result['expires_at'] ?? null]);
+    }
+
+    /** GET /game/bounties  - the public board, open bounties on you and the bounties you placed */
+    public function bounties(): void
+    {
+        $ship = $this->requireAuth();
+        $id = (int)$ship['ship_id'];
+        ApiResponse::success([
+            'board' => $this->bounties->board(),
+            'on_you' => $this->bounties->openOn($id),
+            'placed_by_you' => $this->bounties->placedBy($id),
+            'rules' => [
+                'minimum' => (int)$this->alignment->rules()->config('player_bounty_minimum', 10000),
+                'lifetime_days' => $this->bounties->lifetimeDays(),
+                'expiry_refund_pct' => $this->bounties->refundPct(),
+                'anonymous_fee_pct' => $this->bounties->anonymousFeePct(),
+            ],
+        ]);
     }
 
     /** POST /game/fine  (pay the Federation fine at a starbase) */

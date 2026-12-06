@@ -115,7 +115,7 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/combat'), 'combat', ['Hostile Pete']);
         $this->assertPage($this->web('GET', '/status'), 'status');
         $this->assertPage($this->web('GET', '/news'), 'news', ['Federation declares ship Wanted']);
-        $this->assertPage($this->web('GET', '/alignment'), 'alignment', ['Tier', 'Place a bounty', 'How tiers work']);
+        $this->assertPage($this->web('GET', '/alignment'), 'alignment', ['Tier', 'bounty board', 'How tiers work']);
         $rank = $this->web('GET', '/ranking?sort=alignment');
         $this->assertPage($rank, 'ranking', ['Alignment', 'Faction Rankings']);
         $this->assertNotContains('Trader Joe', $rank['body'], 'NPCs are not in the player top 100');
@@ -145,7 +145,7 @@ class WebSmokeTest extends DbTestCase
         // Starbase block through the web UI keeps its message.
         $this->db()->execute('UPDATE ships SET sector = 1 WHERE ship_id = :id', ['id' => $me]);
         $other = $this->makePlayer('Docked', ['sector' => 1]);
-        $this->web('POST', '/combat/attack/ship/' . $other, ['csrf_token' => $this->csrf('/alignment')]);
+        $this->web('POST', '/combat/attack/ship/' . $other, ['csrf_token' => $this->csrf('/bounties')]);
         $this->assertContains('Combat is not allowed in starbase sectors', $this->web('GET', '/combat')['body']);
     }
 
@@ -169,10 +169,16 @@ class WebSmokeTest extends DbTestCase
 
         $target = $this->makePlayer('Mark', ['sector' => 5]);
         $this->db()->execute('UPDATE ibank_accounts SET balance = 90000 WHERE ship_id = :id', ['id' => $me]);
-        $this->web('POST', '/alignment/bounty', ['csrf_token' => $this->csrf('/alignment'), 'target' => 'Mark', 'amount' => '25000']);
+        $this->web('POST', '/alignment/bounty', ['csrf_token' => $this->csrf('/bounties'), 'target' => 'Mark', 'amount' => '25000']);
         $this->assertSame(25000, $this->svc('bountyService')->openTotal($target));
         $this->assertContains('Bounty of 25,000', $this->web('GET', '/alignment')['body']);
         $this->assertSame(65000, (int)$this->db()->fetchOne('SELECT balance FROM ibank_accounts WHERE ship_id = :id', ['id' => $me])['balance']);
+        // The bounty board: anonymous bounties from the board's own form hide the placer.
+        $this->web('POST', '/bounties', ['csrf_token' => $this->csrf('/bounties'), 'target' => 'Mark', 'amount' => '10000', 'anonymous' => '1']);
+        $this->assertSame(35000, $this->svc('bountyService')->openTotal($target));
+        $this->assertSame(54000, (int)$this->db()->fetchOne('SELECT balance FROM ibank_accounts WHERE ship_id = :id', ['id' => $me])['balance'], '10,000 + 10% fee');
+        $board = $this->web('GET', '/bounties');
+        $this->assertPage($board, 'bounty board', ['Bounty Board', 'Mark', '35,000', '1 anonymous', 'Bounties you placed', 'Open until']);
     }
 
     public function testBlackMarketPageAndWebTrade(): void

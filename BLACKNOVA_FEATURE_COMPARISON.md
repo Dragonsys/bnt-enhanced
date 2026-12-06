@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `1d01256` (after PR #31, admin bans, announcements and maintenance mode). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `a13a214` (after PR #32, universe creation and reset from the browser). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -30,7 +30,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Team treasury | 📋 stubs only | ✅ shared team balance with member deposits, founder withdrawals, a founder-set daily limit for members and a transaction log; the team pages were repaired at the same time (PR #28) |
 | Pathfinding | ❌ | ✅ navigation computer: players plot the shortest course with its turn cost and fly it on autopilot; also used by trade routes and NPCs (PR #29) |
 | Long-range scan | ❌ | ✅ a turn buys a look at every sector within 2-4 jumps: ports, planets, ships and defences (PR #29) |
-| Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31); still no full settings editor |
+| Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31), universe creation and reset from the browser (PR #32); still no full settings editor |
 
 New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
 
@@ -420,7 +420,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Team management | ✅ | View, delete |
 | View game statistics | ✅ | Dashboard |
 | System logs | ✅ | Event tracking |
-| Universe regeneration | ✅ | Reset universe |
+| Universe creation and reset | ✅ 🆕 | Create the universe on a fresh install and reset it from Admin -> Universe, no terminal needed: keep the players (new map, everyone to sector 1) or start a new game; the reset asks for the admin password and a typed `RESET` (PR #32). The old Regenerate button was broken. `scripts/create_universe.php` shares the code and gained `--reset` |
 | Sector editor | ✅ 🆕 | Name, zone, port type and stock, beacon, starbase, black market, links, unowned planets |
 | NPC management | ✅ 🆕 | NPC list, per-NPC pages, wake replay, global controls and alerts |
 | Content moderation | ✅ 🆕 | News review, rumour line approval, protection overrides |
@@ -540,7 +540,7 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury, the navigation computer, the long-range scan, team planets as trade route ends, and admin bans, announcements and maintenance mode.
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury, the navigation computer, the long-range scan, team planets as trade route ends, admin bans, announcements and maintenance mode, and universe creation and reset from the browser.
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
 None left: every core gameplay item from the original game is now in.

@@ -13,13 +13,13 @@ use BNT\Core\Database;
 class FeatureSettings
 {
     /** Keys an admin may change at runtime. */
-    public const KEYS = ['protection.enabled', 'news.journalist_enabled', 'news.review_mode', 'rumours.enabled', 'rumours.require_line_approval'];
+    public const KEYS = ['protection.enabled', 'news.journalist_enabled', 'news.review_mode', 'rumours.enabled', 'rumours.require_line_approval', 'events.enabled'];
 
     /** @return array the config with overrides applied */
     public static function apply(Database $db, array $config): array
     {
         try {
-            $rows = $db->fetchAll("SELECT key, value FROM npc_settings WHERE key LIKE 'news.%' OR key LIKE 'rumours.%' OR key LIKE 'protection.%'");
+            $rows = $db->fetchAll("SELECT key, value FROM npc_settings WHERE key LIKE 'news.%' OR key LIKE 'rumours.%' OR key LIKE 'protection.%' OR key LIKE 'events.%'");
         } catch (\Throwable) {
             return $config;   // table not there yet
         }

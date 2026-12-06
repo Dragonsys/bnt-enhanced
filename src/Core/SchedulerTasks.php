@@ -13,6 +13,14 @@ class SchedulerTasks
         private array $config
     ) {}
 
+    private ?\BNT\Services\EventService $events = null;
+
+    /** Server-wide events (turn surge, harvest season). */
+    public function setEvents(\BNT\Services\EventService $events): void
+    {
+        $this->events = $events;
+    }
+
     /**
      * Generate new turns for all active players
      * 
@@ -30,6 +38,9 @@ class SchedulerTasks
         // (assuming 2 minute intervals, that's 720 cycles = 1440 turns max)
         $maxTurnsPerUpdate = $turnsPerCycle * 720; // 24 hours worth
         $turnsToAdd = min($turnsToAdd, $maxTurnsPerUpdate);
+        if ($this->events) {
+            $turnsToAdd = (int)round($turnsToAdd * max(0.0, $this->events->modifier('turn_multiplier', 1.0)));
+        }
 
         $result = $this->db->execute(
             "UPDATE ships
@@ -188,7 +199,13 @@ class SchedulerTasks
     public function planetProduction(int $cycles = 1): string
     {
         $cycles = max(1, min($cycles, 720));
-        $economy = new PlanetEconomy($this->config['planet_economy'] ?? []);
+        $settings = $this->config['planet_economy'] ?? [];
+        $boost = $this->events ? max(0.0, $this->events->modifier('production_multiplier', 1.0)) : 1.0;
+        if ($boost !== 1.0) {
+            $rate = (float)($settings['production_rate'] ?? PlanetEconomy::DEFAULTS['production_rate']);
+            $settings['production_rate'] = min(1.0, $rate * $boost);
+        }
+        $economy = new PlanetEconomy($settings);
         $pdo = $this->db->getConnection();
         $ownsTransaction = !$pdo->inTransaction();
         if ($ownsTransaction) {

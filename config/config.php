@@ -329,6 +329,19 @@ return [
         'max_hops' => 20,               // longest allowed route in jumps (also capped by npc.max_path_depth)
     ],
 
+    // Random and server-wide events (EventService, hourly random_events task). Admins can also start them.
+    'events' => [
+        'enabled' => filter_var(getenv('EVENTS_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'random_chance_pct' => 25,      // chance each hour that a random local event happens somewhere
+        'global_chance_pct' => 4,       // chance each hour that a server-wide event starts (when none is running)
+        'global_hours' => [12, 48],     // length of a server-wide event, picked at random
+        // Per-kind overrides, e.g. 'random' => ['space_plague' => ['weight' => 0]] turns one kind off,
+        // 'global' => ['trade_boom' => ['effects' => ['sell_bonus_pct' => 30]]] changes an effect.
+        // Kinds and defaults: EventService::RANDOM and EventService::GLOBAL.
+        'random' => [],
+        'global' => [],
+    ],
+
     // Planet combat extras (CombatService).
     'combat' => [
         'sofa_enabled' => true,         // SOFA: bomb a planet's fighters with your own fighters

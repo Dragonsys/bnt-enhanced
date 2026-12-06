@@ -81,6 +81,8 @@ use BNT\Controllers\TradeRouteController;
 use BNT\Controllers\ApiTradeRouteController;
 use BNT\Controllers\DeviceController;
 use BNT\Controllers\ApiDeviceController;
+use BNT\Controllers\EventController;
+use BNT\Controllers\ApiEventController;
 
 // Load configuration
 $config = require __DIR__ . '/../config/config.php';
@@ -106,6 +108,7 @@ $teamModel->setProtection($protectionService);
 // Initialize scheduler
 $scheduler = new Scheduler($db, $config);
 $schedulerTasks = new SchedulerTasks($db, $config);
+$schedulerTasks->setEvents($eventService);
 
 // Register scheduled tasks
 $scheduler->registerTask('turn_generation', [$schedulerTasks, 'generateTurns'], 2);
@@ -124,10 +127,12 @@ $scheduler->registerTask('alignment_drift', [$npcTasks, 'alignmentDrift'], 1440)
 $scheduler->registerTask('protection_tick', [$contentTasks, 'protectionTick'], 10);
 $scheduler->registerTask('news_candidates', [$contentTasks, 'newsCandidates'], 30);
 $scheduler->registerTask('rumour_seeds', [$contentTasks, 'rumourSeeds'], 60);
+$scheduler->registerTask('random_events', [$eventService, 'tick'], 60);
 
 // Run scheduler (executes only tasks that are due)
 // This runs on every page load but only executes tasks when their interval has elapsed
 $scheduler->run();
+\BNT\Services\EventService::$banner = $eventService->active();
 
 // Keep "Online" accurate: a logged-in player counts as active on every page load (written at most once a minute).
 if ($session->isLoggedIn() && $session->getUserId()) {
@@ -170,6 +175,8 @@ $passwordResetController = new PasswordResetController($passwordResetService, $s
 $apiPasswordController = new ApiPasswordController($passwordResetService);
 $apiTradeRouteController = new ApiTradeRouteController($shipModel, $tradeRouteService, $apiMiddleware);
 $apiDeviceController = new ApiDeviceController($shipModel, $deviceService, $apiMiddleware);
+$eventController = new EventController($shipModel, $eventService, $session, $adminAuth, $config);
+$apiEventController = new ApiEventController($eventService, $apiMiddleware);
 $contentWebController = new ContentWebController($shipModel, $protectionService, $rumourService, $session);
 $alignmentController = new AlignmentController($shipModel, $alignmentService, $bountyService, $session, $config);
 $npcAdminController = new NpcAdminController($db, $npcService, $npcSettings, $npcControl, $npcMonitor, $npcEvents,
@@ -210,6 +217,7 @@ $router->post('/traderoutes/:id/run', fn($id) => $tradeRouteController->run((int
 $router->post('/traderoutes/:id/delete', fn($id) => $tradeRouteController->delete((int)$id));
 
 $router->get('/devices', fn() => $deviceController->index());
+$router->get('/events', fn() => $eventController->index());
 $router->post('/devices/beacon', fn() => $deviceController->beacon());
 $router->post('/devices/warp-edit', fn() => $deviceController->warpEdit());
 $router->post('/devices/genesis', fn() => $deviceController->genesis());
@@ -312,6 +320,8 @@ $router->get('/admin/rumours', fn() => $contentAdminController->rumours());
 $router->post('/admin/rumours/lines/:id/:action', fn($id, $action) => $contentAdminController->lineAction((int)$id, $action));
 $router->post('/admin/content/toggle', fn() => $contentAdminController->toggle());
 $router->get('/admin/protection', fn() => $contentAdminController->protection());
+$router->get('/admin/events', fn() => $eventController->admin());
+$router->post('/admin/events/:action', fn($action) => $eventController->adminAction($action));
 $router->post('/admin/protection/:id/:action', fn($id, $action) => $contentAdminController->protectionAction((int)$id, $action));
 $router->get('/admin/npcs', fn() => $npcAdminController->index());
 $router->get('/admin/npcs/global', fn() => $npcAdminController->global());
@@ -354,6 +364,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/traderoutes/:id/run', fn($id) => $apiTradeRouteController->run((int)$id));
     $router->post('/api/v1/game/traderoutes/:id/delete', fn($id) => $apiTradeRouteController->delete((int)$id));
     $router->get('/api/v1/game/devices', fn() => $apiDeviceController->index());
+    $router->get('/api/v1/game/events', fn() => $apiEventController->index());
     $router->post('/api/v1/game/devices/buy', fn() => $apiDeviceController->buy());
     $router->post('/api/v1/game/devices/beacon', fn() => $apiDeviceController->beacon());
     $router->post('/api/v1/game/devices/warp-edit', fn() => $apiDeviceController->warpEdit());

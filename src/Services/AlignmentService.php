@@ -20,6 +20,21 @@ class AlignmentService
     ) {}
 
     private ?ProtectionRules $protection = null;
+    private ?EventService $events = null;
+
+    /** Server-wide events (a Federation amnesty discounts fines). */
+    public function setEvents(EventService $events): void
+    {
+        $this->events = $events;
+    }
+
+    /** Fine for an alignment, after any amnesty discount. */
+    private function fineFor(int $alignment): int
+    {
+        $fine = $this->rules->fineAmount($alignment);
+        $discount = $this->events ? min(100.0, max(0.0, $this->events->modifier('fine_discount_pct', 0.0))) : 0.0;
+        return $discount > 0 ? (int)ceil($fine * (1 - $discount / 100)) : $fine;
+    }
 
     /** Is this ship row under newbie protection? (rows need protection_state / respawn_shield_until) */
     public function isProtectedRow(array $row): bool
@@ -330,7 +345,7 @@ class AlignmentService
             if ($alignment >= $target && !$wanted) {
                 throw new \DomainException('You have nothing to pay: you are not wanted and your record is clean enough');
             }
-            $fine = $this->rules->fineAmount($alignment);
+            $fine = $this->fineFor($alignment);
             if ((int)$ship['credits'] < $fine) {
                 throw new \DomainException('Fine is ' . number_format($fine) . ' credits; you cannot afford it');
             }
@@ -358,7 +373,7 @@ class AlignmentService
     {
         $alignment = (int)$ship['alignment'];
         return [
-            'fine' => $this->rules->fineAmount($alignment),
+            'fine' => $this->fineFor($alignment),
             'restores_to' => $this->rules->fineTarget($alignment),
             'pirate_blocked' => $this->rules->isPirate($alignment),
             'applicable' => $alignment < $this->rules->fineTarget($alignment)

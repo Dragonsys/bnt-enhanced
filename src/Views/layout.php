@@ -408,6 +408,7 @@
                 <a href="/defenses">Defenses</a>
                 <a href="/logs">Logs</a>
                 <a href="/news">News</a>
+                <a href="/events">Events</a>
                 <a href="/planets">Planets</a>
                 <a href="/teams">Teams</a>
                 <a href="/messages">Messages</a>
@@ -438,6 +439,12 @@
             }
             ?>
 
+            <?php if (!empty($showHeader) && ($galacticEvent = \BNT\Services\EventService::$banner)): ?>
+                <div class="alert alert-info" style="margin-bottom: 15px;">
+                    <strong><?= htmlspecialchars($galacticEvent['label']) ?>:</strong> <?= htmlspecialchars($galacticEvent['description']) ?>
+                    Ends <?= htmlspecialchars(date('M j, g:i A', strtotime((string)$galacticEvent['ends_at']))) ?>. <a href="/events">Events</a>
+                </div>
+            <?php endif; ?>
             <?= $content ?? '' ?>
         </div>
 

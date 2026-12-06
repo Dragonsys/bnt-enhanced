@@ -408,6 +408,22 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertTrue($r['status'] >= 400);
     }
 
+    public function testEventsEndpoint(): void
+    {
+        [, $t] = $this->player('Watcher', ['sector' => 5]);
+        $d = $this->http('GET', '/api/v1/game/events', $t)['json']['data'];
+        $this->assertTrue($d['enabled']);
+        $this->assertNull($d['active']);
+        $this->assertSame([], $d['recent']);
+        $this->assertCount(5, $d['kinds']['random']);
+        $this->svc('eventService')->startGlobal('federation_amnesty', 3);
+        $d = $this->http('GET', '/api/v1/game/events', $t)['json']['data'];
+        $this->assertSame('federation_amnesty', $d['active']['kind']);
+        $this->assertSame(50, $d['active']['effects']['fine_discount_pct']);
+        $this->assertSame('Federation amnesty', $d['recent'][0]['label']);
+        $this->svc('eventService')->endGlobal();
+    }
+
     public function testBountyAndFineEndpoints(): void
     {
         [$a, $ta] = $this->player('Funder', ['sector' => 5]);

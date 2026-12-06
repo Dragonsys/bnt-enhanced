@@ -30,6 +30,14 @@ class TradeService
         private ?ContrabandService $contraband = null
     ) {}
 
+    private ?EventService $events = null;
+
+    /** Server-wide events (a trade boom raises what ports pay). */
+    public function setEvents(EventService $events): void
+    {
+        $this->events = $events;
+    }
+
     // ------------------------------------------------------------ port maths
 
     public static function portSells(string $portType): array
@@ -71,6 +79,7 @@ class TradeService
         $portType = $sector['port_type'];
         $canSell = self::portSells($portType);
         $canBuy = self::portBuys($portType);
+        $sellBonus = $this->events ? max(0.0, $this->events->modifier('sell_bonus_pct', 0.0)) : 0.0;
         $prices = [];
         foreach (self::COMMODITIES as $commodity) {
             $cfg = $this->config['trading'][$commodity];
@@ -91,6 +100,9 @@ class TradeService
                 $sell = (int)$base;
                 if ($tradingBonus > 0) {
                     $sell = (int)($sell * (1.0 + $tradingBonus / 100));
+                }
+                if ($sellBonus > 0) {
+                    $sell = (int)($sell * (1.0 + $sellBonus / 100));
                 }
                 $sell = max(1, $sell);
             }

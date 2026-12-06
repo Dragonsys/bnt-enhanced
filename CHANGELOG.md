@@ -272,3 +272,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   account, and expired bounties are never paid out. Federation bounties do not expire. API: `GET /api/v1/game/bounties`,
   `anonymous` on `POST /api/v1/game/bounty`. Config `alignment.player_bounty_days`, `player_bounty_expiry_refund_pct`,
   `anonymous_bounty_fee_pct`. Migration `database/migrations/add_bounty_extras.sql`.
+- **Random and server-wide events** - a new hourly `random_events` task (25% chance) hits one place: space plague
+  (colonists), plasma storm (planet energy), meteor swarm (sector defences), colonist boom, or port windfall; harmful events
+  skip players under newbie protection and owners get a message. With a 4% chance an hour (one at a time) a server-wide
+  event runs for 12-48 hours: trade boom (ports pay 20% more), turn surge (1.5x turns), harvest season (1.5x planet
+  production) or Federation amnesty (half-price fines). Every event is logged in `game_events` and reported in the news;
+  a banner shows the active one on game pages, and the new Events page (`/events`) lists them. Admin -> Events has an
+  on/off switch, start/end for server-wide events and a button to fire a random one. New `EventService`; API:
+  `GET /api/v1/game/events`. Config `events.*` (odds, lengths, per-kind weights and effects). Migration
+  `database/migrations/add_game_events.sql`.

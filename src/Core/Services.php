@@ -18,6 +18,7 @@ use BNT\Services\CombatRating;
 use BNT\Services\ContentValidator;
 use BNT\Services\ContrabandService;
 use BNT\Services\DeviceService;
+use BNT\Services\EventService;
 use BNT\Services\FeatureSettings;
 use BNT\Services\Mailer;
 use BNT\Services\NewsService;
@@ -76,9 +77,12 @@ class Services
         $s['npcService'] = $npcs = new NpcService($db, $alignment, $apiAuth, $sectors, $config);
         $s['pressService'] = $press = new PressService($db, $npcs, $config);
         $s['protectionService'] = $protection = new ProtectionService($db, $protRules, $ship, $press, $config);
+        $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
+        $alignment->setEvents($gameEvents);
         $s['textFilter'] = $filter = new TextFilter($config);
         $s['contrabandService'] = $contraband = new ContrabandService($db, $alignment, $sectors, $config);
         $s['tradeService'] = $trade = new TradeService($db, $ship, $universe, $skill, $alignment, $sectors, $config, $contraband);
+        $trade->setEvents($gameEvents);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);
         $s['combatService'] = $combatService = new CombatService($db, $ship, $universe, $planet, $combat, $attackLog,

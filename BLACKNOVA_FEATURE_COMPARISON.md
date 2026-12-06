@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `e902eae` (after PR #20, trade routes). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `8edf54c` (after PR #21, special devices). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -18,7 +18,8 @@ This document compares the features of the original [BlackNova Traders](https://
 | Trade routes | 📋 table only | ✅ save port-to-port routes and run them up to 10 times per click, on the web and over the API (PR #20) |
 | Emergency warp | 📋 column only | ✅ bought at starbases, fires automatically when attacked |
 | Mine deflector | 📋 column only | ✅ bought at starbases, absorbs a minefield hit (hull 8+) |
-| Escape pod | 📋 column only | 🚧 respawn works if owned, but it cannot be bought |
+| Escape pod | 📋 column only | ✅ bought at starbases; a destroyed ship respawns in sector 1 at the next login (PR #21) |
+| Warp editor, space beacon, fuel scoop, LSSD | 📋 columns only | ✅ bought at starbases and usable from the Devices page or passively, on the web and over the API (PR #21) |
 | Xenobe / NPC enemies | ❌ | ✅ replaced by an NPC framework: four factions (traders, raiders, police, free captains), scripted behaviour, optional LLM control |
 | Bounty system | 📋 table only | ✅ player and Federation bounties, payout on kill |
 | Enhanced news | ❌ | 🚧 NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review; no trade or team milestones |
@@ -206,7 +207,7 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Base destruction | ✅ | On successful attack |
 | Sector ownership tracking | ✅ | Based on bases |
 
-### Genesis Torpedoes & Terraforming (Missing - MEDIUM PRIORITY)
+### Genesis Torpedoes & Terraforming (Missing - HIGH PRIORITY)
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Genesis torpedo device | 📋 | **Column exists** (`dev_genesis`); shown on the status page and counted in score only |
@@ -219,7 +220,7 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 1. Implement genesis torpedo usage in `PlanetController.php`
 2. Add planet generation logic for empty sectors
 3. Implement device consumption (use 1 torpedo)
-4. Add genesis torpedoes to the starbase device shop (the pattern exists for emergency warp and mine deflector in `PortController`)
+4. Add genesis torpedoes to the starbase device shop (one entry in `DeviceService::DEVICES`; the shop and API list it automatically)
 5. Create UI for genesis torpedo usage
 6. Add validation (sector must be empty; decide whether FedSpace is allowed)
 
@@ -245,44 +246,19 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Upgrade/downgrade | ✅ | Refunds on downgrade |
 | Upgrades at starbases | ✅ 🆕 | Upgrades and fighters/torpedoes sold at starbases |
 
-### Special Devices (Partly Done - HIGH PRIORITY)
+### Special Devices (Done)
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Emergency warp | ✅ 🆕 | Bought at starbases (default 50,000 cr); auto-fires when attacked, warps to a random sector, single use |
 | Mine deflector | ✅ 🆕 | Bought at starbases (default 25,000 cr); absorbs a minefield hit, single use, hull 8+ only |
-| Escape pod | 🚧 | Login respawns a destroyed ship with a stripped hull if `dev_escapepod` is set, but nothing sells or grants the pod |
-| Warp editor | 📋 | **Column exists** (`dev_warpedit`) - shown and scored, not functional |
-| Space beacon | 📋 | **Column exists** (`dev_beacon`) - not functional. Admins can set a sector's beacon text in the sector editor |
-| Fuel scoop | 📋 | **Column exists** (`dev_fuelscoop`) - not functional |
-| LSSD device | 📋 | **Column exists** (`dev_lssd`) - not functional |
+| Escape pod | ✅ 🆕 | Bought at starbases (100,000 cr, one per ship); a destroyed ship respawns stripped in sector 1 at the next login, losing its other devices; the pod is used up |
+| Warp editor | ✅ 🆕 | Bought at starbases (100,000 cr, up to 10); creates or destroys a link from the current sector, one or both ways. Not in FedSpace or at starbases, respects `game.max_links`, never strands a sector |
+| Space beacon | ✅ 🆕 | Bought at starbases (100 cr, up to 10); sets the current sector's beacon text (100 characters, profanity-filtered). Not in FedSpace or at starbases |
+| Fuel scoop | ✅ 🆕 | Bought at starbases (100,000 cr); passive, gathers 100 energy per jump into free holds (not on trade-route runs, as there is no realspace) |
+| LSSD device | ✅ 🆕 | Bought at starbases (10,000,000 cr); passive, Scan, the Devices page and the scan API show the last other ship to enter the current and each linked sector |
+| Device API | ✅ 🆕 | `GET /api/v1/game/devices`, `POST .../devices/buy`, `/beacon`, `/warp-edit` |
 
-**Work Required for the Remaining Devices:**
-
-#### 1. Escape Pod
-- Add it to the starbase device shop
-- Decide what the pod keeps (alignment is already kept, per `docs/ALIGNMENT_AND_NPCS.md`) and where it respawns
-- Consume the pod on use
-
-#### 2. Warp Editor
-- Add functionality to create/remove sector links (admin link editing already exists to borrow from)
-- Create UI for warp editing
-- Add device consumption logic and max limit (10 devices)
-- Sell it at starbases or special ports
-
-#### 3. Space Beacon
-- Let players set the sector beacon text that admins can already edit
-- Consume a beacon on use
-- Sell it at starbases or special ports
-
-#### 4. Fuel Scoop
-- Implement energy collection while moving
-- Passive device (always active when owned)
-- Purchase system
-
-#### 5. LSSD (Long-range Sensor Suite Device)
-- Extend `/scan` to show ships in adjacent or further sectors
-- Passive device
-- Purchase system
+All devices go through `DeviceService`, so the web shop, the Devices page and the API share the same rules.
 
 ---
 
@@ -543,30 +519,24 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: trade routes, emergency warp, mine deflector, NPC enemies (as NPC factions), bounty system, most of the enhanced news.
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), NPC enemies (as NPC factions), bounty system, most of the enhanced news.
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
-1. **Remaining Special Devices** - 5 devices with database support
-   - Escape pod (only the purchase is missing)
-   - Warp editor
-   - Space beacon
-   - Fuel scoop
-   - LSSD
+1. **Genesis Torpedoes** - Planet creation; the last device without a use (the shop pattern is ready in `DeviceService`)
 
 ### 🟡 MEDIUM PRIORITY (Enhanced Gameplay)
-2. **Genesis Torpedoes** - Planet creation functionality
-3. **Team Treasury** - Stubbed code exists
-4. **SOFA Planet Bombing** - Enhanced combat
-5. **Navigation Computer for players** - Pathfinding done and used by trade routes; needs a "plot course" UI
-6. **Random / server-wide events** - Rumours are a start
+2. **Team Treasury** - Stubbed code exists
+3. **SOFA Planet Bombing** - Enhanced combat
+4. **Navigation Computer for players** - Pathfinding done and used by trade routes; needs a "plot course" UI
+5. **Random / server-wide events** - Rumours are a start
 
 ### 🟢 LOW PRIORITY (Nice to Have)
-7. **Trade route extras** - Planet endpoints; realspace once it exists
-8. **Bounty extras** - Public board, anonymous bounties, expiry
-9. **News extras** - Trade and team milestones, filtering
-10. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
-11. **Tournament Modes** - Special game modes
-12. **Long-range Scan** - Scan beyond the current sector (ties in with LSSD)
+6. **Trade route extras** - Planet endpoints; realspace once it exists
+7. **Bounty extras** - Public board, anonymous bounties, expiry
+8. **News extras** - Trade and team milestones, filtering
+9. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
+10. **Tournament Modes** - Special game modes
+11. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
 
 ---
 
@@ -576,8 +546,7 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 
 | Feature | Complexity | Estimated Hours | Files to Create/Modify |
 |---------|-----------|-----------------|------------------------|
-| Remaining Special Devices (5) | High | 25-35h | `PortController` device shop, `MovementService`, `GameController`, views |
-| Genesis Torpedoes | Medium | 8-12h | `PlanetController.php`, device shop |
+| Genesis Torpedoes | Medium | 8-12h | `PlanetController.php`, `DeviceService` |
 | Team Treasury | Low | 4-6h | `Team.php`, `TeamController.php`, views, migration |
 | SOFA Bombing | Medium | 6-8h | `CombatService`, `CombatController.php`, views |
 | Navigation Computer (player UI) | Low | 3-5h | `GameController`, main/galaxy views |
@@ -589,7 +558,7 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 | Admin Enhancements | Medium | 10-15h | Admin controllers, views |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 121-180 hours (down from 184-258 hours in the first comparison, and 135-200 before trade routes)
+**Total Estimated Remaining Effort:** 96-145 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes and 121-180 before special devices)
 
 ---
 

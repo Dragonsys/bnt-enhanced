@@ -2,11 +2,29 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
+**Last updated:** 2026-12-06, against `main` at `76dc844` (after PR #17). The first version of this document (2025-12-02) was written against `5a25ffa`; 61 commits have landed since, and the statuses below have been re-checked against the code.
+
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
 - 🚧 **Partially Implemented** - Feature exists but incomplete
 - ❌ **Not Implemented** - Feature missing or only has database schema
 - 📋 **Planned** - Feature documented in schema/TODOs
+- 🆕 **New since the first comparison** - landed after 2025-12-02
+
+## What Changed Since the First Comparison
+
+| Area | Then | Now |
+|------|------|-----|
+| Emergency warp | 📋 column only | ✅ bought at starbases, fires automatically when attacked |
+| Mine deflector | 📋 column only | ✅ bought at starbases, absorbs a minefield hit (hull 8+) |
+| Escape pod | 📋 column only | 🚧 respawn works if owned, but it cannot be bought |
+| Xenobe / NPC enemies | ❌ | ✅ replaced by an NPC framework: four factions (traders, raiders, police, free captains), scripted behaviour, optional LLM control |
+| Bounty system | 📋 table only | ✅ player and Federation bounties, payout on kill |
+| Enhanced news | ❌ | 🚧 NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review; no trade or team milestones |
+| Pathfinding | ❌ | 🚧 shortest-path travel exists (`MovementService::goTo`) but only through the NPC agent API, not for players |
+| Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles; still no ban UI, announcements or maintenance mode |
+
+New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
 
 ---
 
@@ -19,6 +37,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Login/logout functionality | ✅ | With CSRF protection |
 | Session management | ✅ | Secure sessions |
 | Character creation | ✅ | Ship naming and customization |
+| API token login | ✅ 🆕 | `/api/v1/auth/*`, per-token rate limiting |
 
 ### Ship Types & Progression
 | Feature | Status | Notes |
@@ -46,24 +65,28 @@ This document compares the features of the original [BlackNova Traders](https://
 ### Sector Navigation
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Move between linked sectors | ✅ | Turn-based movement |
+| Move between linked sectors | ✅ | Turn-based movement (`MovementService`) |
 | Turn costs based on ship type | ✅ | Scout uses fewer turns |
 | Sector information display | ✅ | Shows ports, planets, ships |
-| Safe zone (Sector 1 - Starbase) | ✅ | No combat allowed |
+| Safe zones | ✅ | FedSpace (`zones.is_federation`) protects Neutral-or-better ships; starbases prohibit combat |
+| Large-ship towing from Sector 1 | ✅ 🆕 | Hull > 5 is towed out |
+| Galaxy map | ✅ 🆕 | `/galaxy`: pan/zoom map of every sector and warp link |
 | Movement logging | ✅ | Track player movements |
 
-### Advanced Navigation (Missing)
+### Advanced Navigation
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Navigation computer | ❌ | **MISSING** - Auto-pathfinding feature |
-| Long-range scan | ❌ | **MISSING** - Scan multiple sectors ahead |
+| Navigation computer | 🚧 | Shortest-path logic exists (`SectorGraph`, `MovementService::goTo`, multi-hop, stops at hazards) but is only exposed as `POST /api/v1/agent/go_to/:sector` for NPC agents. No player UI. |
+| Long-range scan | 🚧 | `/scan` shows the current sector in detail (defences, ships, links); it does not look beyond adjacent sectors |
 | Realspace navigation | ❌ | **MISSING** - Alternative movement mode |
+
+**Work Required (navigation computer):** add a "plot course" form on the main or galaxy page that calls `MovementService::goTo` for the player's ship, with turn-cost preview. The pathfinding and hazard stops are already done.
 
 ### Sector Hazards & Defenses
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Mine deployment | ✅ | Players can deploy mines |
-| Mine detection on entry | ✅ | Automatic damage |
+| Mine detection on entry | ✅ | Automatic damage; mines no longer hit their owner or the owner's team |
 | Fighter deployment | ✅ | Sector defense fighters |
 | Fighter attacks on entry | ✅ | Automatic combat |
 | Defense degradation | ✅ | 1% per cycle |
@@ -78,16 +101,19 @@ This document compares the features of the original [BlackNova Traders](https://
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Five port types | ✅ | Ore, organics, goods, energy, special |
+| Port specialization | ✅ 🆕 | Each port sells its own good and buys the others |
 | Dynamic supply & demand pricing | ✅ | Price adjustments based on stock |
-| Port production cycles | ✅ | Every 2 minutes |
+| Port regeneration and consumption | ✅ 🆕 | Exports refill, imports are consumed; realistic stock caps (PR #16) |
 | Trading skill bonus | ✅ | Reduces buy prices, increases sell |
 | Four commodities | ✅ | Ore, organics, goods, energy |
+| Port colonists | ✅ 🆕 | Load/unload colonists at ports for colonizing; they regenerate over time |
+| Contraband (Void Relics) | ✅ 🆕 | Illegal good at black-market sectors; alignment cost, confiscation, salvage. Off by default |
 | Cargo management | ✅ | Based on ship type |
 
 ### Trade Routes (Missing - HIGH PRIORITY)
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Automated trade routes | 📋 | **Table exists**, no implementation in `src/Controllers/TradeRouteController.php` |
+| Automated trade routes | 📋 | **Table exists** (`traderoutes` in `schema.sql`); no PHP code references it |
 | Create trade routes (start/end) | ❌ | **MISSING** - No UI or logic |
 | Circuit/loop routes | ❌ | **MISSING** |
 | Move type selection | ❌ | **MISSING** |
@@ -95,8 +121,8 @@ This document compares the features of the original [BlackNova Traders](https://
 
 **Work Required:**
 1. Create `TradeRouteController.php` with CRUD operations
-2. Implement route pathfinding using sector links
-3. Add route execution logic to scheduler
+2. Reuse `SectorGraph` / `MovementService::goTo` for the route path (now available)
+3. Execute each leg through `TradeService` so routes follow the same pricing, alignment and contraband rules as manual trades
 4. Create UI views for route management
 5. Add turn consumption for automated trading
 6. Implement profit tracking and reporting
@@ -117,13 +143,15 @@ This document compares the features of the original [BlackNova Traders](https://
 ### Ship-to-Ship Combat
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Attack other ships | ✅ | Full combat system |
+| Attack other ships | ✅ | Shared `CombatService` used by web UI, API and NPCs |
 | Beam weapons | ✅ | Damage calculation |
 | Torpedo weapons | ✅ | Consumption tracking |
 | Combat skill multipliers | ✅ | 1% per level |
 | Ship type multipliers | ✅ | Warship gets 150% damage |
 | Escape mechanics | ✅ | Based on ship stats |
 | Fighter vs fighter combat | ✅ | Automatic resolution |
+| Alignment consequences | ✅ 🆕 | Attacks shift alignment; FedSpace violations make you Wanted |
+| Newbie protection | ✅ 🆕 | New players are shielded until thresholds are met; can opt out |
 | Combat logging | ✅ | All outcomes tracked |
 
 ### Planet Attacks
@@ -133,7 +161,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Attack enemy planets | ✅ | 5 turns required |
 | Planetary base destruction | ✅ | Bases can be destroyed |
 | Planet defense (fighters/torps) | ✅ | Defensive capabilities |
-| Planet capture | ✅ | Transfer ownership |
+| Planet capture | ✅ | Transfer ownership; now generates news |
 
 ### Planet Bombing (Missing)
 | Feature | Status | Notes |
@@ -141,7 +169,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | SOFA (fighter bombing) | ❌ | **MISSING** - Soften defenses with fighters before ship attack |
 
 **Work Required:**
-1. Add SOFA attack option in `CombatController.php`
+1. Add a SOFA attack option in `CombatService` (so the API and NPCs get it too) and `CombatController.php`
 2. Implement fighter-based planet damage
 3. Add fighter consumption during bombing
 4. Create UI for bombing interface
@@ -155,8 +183,9 @@ This document compares the features of the original [BlackNova Traders](https://
 | Feature | Status | Notes |
 |---------|--------|-------|
 | View planets in sector | ✅ | Complete planet display |
-| Colonize unowned planets | ✅ | With 100+ colonists |
+| Colonize unowned planets | ✅ | With 100+ colonists (now carried from ports) |
 | Claim ownership | ✅ | Transfer resources |
+| Planet transfers | ✅ 🆕 | `PlanetTransferService`, also over the API |
 | Planet information display | ✅ | Detailed stats |
 
 ### Planetary Production
@@ -166,6 +195,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Adjustable production allocation | ✅ | Must total 100% |
 | Production cycles | ✅ | Every 2 minutes |
 | Colonist-based production | ✅ | More colonists = more production |
+| Planetary economy | ✅ 🆕 | `PlanetEconomy` (PR #6) |
 | Resource accumulation | ✅ | Stored on planet |
 
 ### Planetary Bases
@@ -179,7 +209,7 @@ This document compares the features of the original [BlackNova Traders](https://
 ### Genesis Torpedoes & Terraforming (Missing - MEDIUM PRIORITY)
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Genesis torpedo device | 📋 | **Column exists** (`dev_genesis` in ships table) |
+| Genesis torpedo device | 📋 | **Column exists** (`dev_genesis`); shown on the status page and counted in score only |
 | Create new planets | ❌ | **MISSING** - Function to generate planet in empty sector |
 | Terraforming mechanics | ❌ | **MISSING** - Modify planet types |
 | Genesis device limits | 📋 | Schema supports max 10 devices |
@@ -189,10 +219,9 @@ This document compares the features of the original [BlackNova Traders](https://
 1. Implement genesis torpedo usage in `PlanetController.php`
 2. Add planet generation logic for empty sectors
 3. Implement device consumption (use 1 torpedo)
-4. Add purchase/trade mechanics for genesis devices
+4. Add genesis torpedoes to the starbase device shop (the pattern exists for emergency warp and mine deflector in `PortController`)
 5. Create UI for genesis torpedo usage
-6. Add validation (sector must be empty)
-7. Update score calculation to include genesis devices
+6. Add validation (sector must be empty; decide whether FedSpace is allowed)
 
 ---
 
@@ -214,65 +243,44 @@ This document compares the features of the original [BlackNova Traders](https://
 | Exponential cost scaling | ✅ | Gets expensive |
 | Engineering skill discount | ✅ | Up to 40% |
 | Upgrade/downgrade | ✅ | Refunds on downgrade |
+| Upgrades at starbases | ✅ 🆕 | Upgrades and fighters/torpedoes sold at starbases |
 
-### Special Devices (Missing - HIGH PRIORITY)
+### Special Devices (Partly Done - HIGH PRIORITY)
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Warp editor | 📋 | **Column exists** (`dev_warpedit`) - Not functional |
-| Space beacon | 📋 | **Column exists** (`dev_beacon`) - Not functional |
-| Emergency warp | 📋 | **Column exists** (`dev_emerwarp`) - Not functional |
-| Mine deflector | 📋 | **Column exists** (`dev_minedeflector`) - Not functional |
-| Escape pod | 📋 | **Column exists** (`dev_escapepod`) - Not functional |
-| Fuel scoop | 📋 | **Column exists** (`dev_fuelscoop`) - Not functional |
-| LSSD device | 📋 | **Column exists** (`dev_lssd`) - Not functional |
+| Emergency warp | ✅ 🆕 | Bought at starbases (default 50,000 cr); auto-fires when attacked, warps to a random sector, single use |
+| Mine deflector | ✅ 🆕 | Bought at starbases (default 25,000 cr); absorbs a minefield hit, single use, hull 8+ only |
+| Escape pod | 🚧 | Login respawns a destroyed ship with a stripped hull if `dev_escapepod` is set, but nothing sells or grants the pod |
+| Warp editor | 📋 | **Column exists** (`dev_warpedit`) - shown and scored, not functional |
+| Space beacon | 📋 | **Column exists** (`dev_beacon`) - not functional. Admins can set a sector's beacon text in the sector editor |
+| Fuel scoop | 📋 | **Column exists** (`dev_fuelscoop`) - not functional |
+| LSSD device | 📋 | **Column exists** (`dev_lssd`) - not functional |
 
-**Work Required for Each Device:**
+**Work Required for the Remaining Devices:**
 
-#### 1. Warp Editor
-- Add functionality to modify sector links
+#### 1. Escape Pod
+- Add it to the starbase device shop
+- Decide what the pod keeps (alignment is already kept, per `docs/ALIGNMENT_AND_NPCS.md`) and where it respawns
+- Consume the pod on use
+
+#### 2. Warp Editor
+- Add functionality to create/remove sector links (admin link editing already exists to borrow from)
 - Create UI for warp editing
-- Add device consumption logic
-- Implement in special ports purchase system
-- Add max limit (10 devices)
+- Add device consumption logic and max limit (10 devices)
+- Sell it at starbases or special ports
 
-#### 2. Space Beacon
-- Add beacon deployment in sectors
-- Create beacon tracking table or extend sector_defence
-- Display beacons to team members
-- Add navigation aid functionality
-- Purchase system in special ports
+#### 3. Space Beacon
+- Let players set the sector beacon text that admins can already edit
+- Consume a beacon on use
+- Sell it at starbases or special ports
 
-#### 3. Emergency Warp
-- Implement instant warp to safe zone (Sector 1)
-- Add device consumption (one-time use)
-- Add cooldown or limitations
-- Purchase system in special ports
-- UI button in navigation
-
-#### 4. Mine Deflector
-- Add mine deflection logic in sector entry
-- Prevent mine damage when device active
-- Add device degradation/consumption
-- Purchase system
-- Status display on ship info
-
-#### 5. Escape Pod
-- Implement ship survival on destruction
-- Save percentage of resources
-- Respawn at Sector 1
-- One-time use, then must repurchase
-- Toggle on/off
-
-#### 6. Fuel Scoop
-- Implement fuel/energy collection mechanic
-- Add energy regeneration in specific sectors
+#### 4. Fuel Scoop
+- Implement energy collection while moving
 - Passive device (always active when owned)
 - Purchase system
 
-#### 7. LSSD (Long-range Sensor Suite Device)
-- Add long-range scanning capability
-- Display multiple sectors ahead
-- Show detailed sector info remotely
+#### 5. LSSD (Long-range Sensor Suite Device)
+- Extend `/scan` to show ships in adjacent or further sectors
 - Passive device
 - Purchase system
 
@@ -302,24 +310,23 @@ This document compares the features of the original [BlackNova Traders](https://
 ### Team Treasury (Missing - MEDIUM PRIORITY)
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Team credit storage | 🚧 | **Methods stubbed** - TODOs in `Team.php:219,233` |
+| Team credit storage | 🚧 | **Methods stubbed** - commented out with TODOs in `src/Models/Team.php` (around lines 135 and 234-260) |
 | Deposit to team bank | 🚧 | Code exists but not functional |
 | Withdraw from team bank | 🚧 | Requires implementation |
 | Team financial tracking | ❌ | **MISSING** |
 
 **Work Required:**
 1. Add `team_credits` column to teams table
-2. Complete `addCredits()` method in `Team.php`
-3. Complete `withdrawCredits()` method in `Team.php`
-4. Add permission system (founder vs members)
-5. Create UI for team banking
-6. Add transaction logging
-7. Update team statistics to include treasury
+2. Complete the credit deposit and withdrawal methods in `Team.php`
+3. Add permission system (founder vs members)
+4. Create UI for team banking
+5. Add transaction logging
+6. Update team statistics to include treasury
 
 ### Player Messaging
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Send private messages | ✅ | Player to player |
+| Send private messages | ✅ | Player to player (also via API) |
 | Inbox/sent folders | ✅ | Message organization |
 | Read/unread tracking | ✅ | Status tracking |
 | Reply to messages | ✅ | Full functionality |
@@ -330,11 +337,12 @@ This document compares the features of the original [BlackNova Traders](https://
 ### Player Profiles & Search
 | Feature | Status | Notes |
 |---------|--------|-------|
-| View player profiles | ✅ | Detailed info |
+| View player profiles | ✅ | Repaired against the current schema |
 | Search players by name | ✅ | Search function |
 | View team affiliation | ✅ | Team display |
+| Alignment tier | ✅ 🆕 | Tier shown to everyone; exact value only to the owner and admins |
 | Combat statistics | ✅ | Win/loss tracking |
-| Online status | ✅ | Activity indicator |
+| Online status | ✅ | Activity indicator (fixed in PR #17) |
 
 ---
 
@@ -344,17 +352,18 @@ This document compares the features of the original [BlackNova Traders](https://
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Score rankings | ✅ | Top 100 leaderboard |
-| Multiple sort options | ✅ | 7 different sorts |
+| Multiple sort options | ✅ | Now includes an alignment sort |
 | Turn count ranking | ✅ | Activity tracking |
 | Efficiency rating | ✅ | Performance metric |
 | Rank position display | ✅ | Current rank |
 
-### Team Rankings
+### Team & Faction Rankings
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Team rankings | ✅ | Top 20 teams |
 | Aggregate statistics | ✅ | Team totals |
 | Member count | ✅ | Team size |
+| NPC faction leaderboard | ✅ 🆕 | `ranking_factions` view |
 
 ### Combat Statistics & Logging
 | Feature | Status | Notes |
@@ -375,23 +384,22 @@ This document compares the features of the original [BlackNova Traders](https://
 | News from combat | ✅ | Automated |
 | News display | ✅ | Recent events |
 
-### Enhanced News System (Missing - LOW PRIORITY)
+### Enhanced News System (Partly Done - LOW PRIORITY)
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Planet capture news | ❌ | **MISSING** |
+| Planet capture news | ✅ 🆕 | Scored and written up by the journalist |
+| Bounty and Wanted news | ✅ 🆕 | `bounty_claimed`, `wanted_set` |
+| Rank change news | ✅ 🆕 | From the rankings |
+| NPC journalist (Galactic Courier) | ✅ 🆕 | Newsworthiness scoring, interviews, digests; the LLM only writes prose around game-supplied facts. Off by default |
+| Admin review / retractions | ✅ 🆕 | `/admin/news`, review mode toggle |
+| NPC attack news | ✅ 🆕 | Combat news covers NPC raiders and police (the Xenobe role) |
 | Trade milestone news | ❌ | **MISSING** |
 | Team achievement news | ❌ | **MISSING** |
-| Xenobe attack news | ❌ | **MISSING** - Requires Xenobe implementation |
-| Player milestone news | ❌ | **MISSING** |
+| Player milestone news | 🚧 | Rank changes only |
 
 **Work Required:**
-1. Extend news generation in scheduler
-2. Add news triggers for planet captures
-3. Add news for major trades
-4. Add team achievement tracking
-5. Create news categories/types
-6. Add news filtering by type
-7. Implement news importance levels
+1. Add trade-milestone and team events as new event sources in `NewsService::scan()`
+2. Add news filtering by type on the news page
 
 ---
 
@@ -401,73 +409,65 @@ This document compares the features of the original [BlackNova Traders](https://
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Turn generation | ✅ | Every 2 minutes |
-| Missed cycle support | ✅ | Server downtime handling |
+| Missed cycle support | ✅ | Server downtime handling, 24-hour cap |
 | Port production | ✅ | Every 2 minutes |
 | Planet production | ✅ | Every 2 minutes |
 | IGB interest | ✅ | Every 2 minutes |
 | Rankings update | ✅ | Every 30 minutes |
 | News generation | ✅ | Every 15 minutes |
 | Fighter degradation | ✅ | Every 6 minutes (1% decay) |
+| Alignment drift / Wanted expiry | ✅ 🆕 | Daily |
+| NPC population and scripted ticks | ✅ 🆕 | `npc_population`, `npc_scripted_tick` |
+| Police dispatch | ✅ 🆕 | `police_dispatch` |
+| Rumour seeds | ✅ 🆕 | Hourly |
 | Cleanup tasks | ✅ | Every 60 minutes |
-| No external cron needed | ✅ | Runs on page load |
+| No external cron needed | ✅ | Runs on page load (the LLM worker is a separate process) |
 
-### Scheduled Events (Missing - MEDIUM PRIORITY)
+### NPCs & Scheduled Events
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Xenobe attacks | ❌ | **MISSING** - NPC enemy ships |
+| NPC enemy ships (Xenobe) | ✅ 🆕 | Replaced by NPC factions: traders, raiders, police, free captains, with respawn cooldowns. Optional LLM-driven NPCs via `bin/npc-agent.php` with budgets and a kill switch. See `docs/ALIGNMENT_AND_NPCS.md` |
+| Federation police | ✅ 🆕 | Police NPCs hunt Wanted ships |
+| Rumours | ✅ 🆕 | Buy tips at ports; true, stale or false by design. Off by default |
 | Random events | ❌ | **MISSING** |
 | Server-wide events | ❌ | **MISSING** |
 | Timed tournaments | ❌ | **MISSING** |
 
-**Work Required for Xenobe (NPC Enemies):**
-1. Create `Xenobe` model
-2. Add xenobe spawn logic to scheduler
-3. Implement xenobe AI (attack nearby players)
-4. Add xenobe combat mechanics
-5. Implement xenobe rewards (credits, items)
-6. Create xenobe difficulty scaling
-7. Add xenobe kill tracking
-8. Add xenobe news events
-
 ---
 
-## Bounty System (Missing - LOW PRIORITY)
+## Bounty System (Done)
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Place bounties on players | 📋 | **Table exists** - No implementation |
-| Bounty collection | ❌ | **MISSING** |
-| Bounty board display | ❌ | **MISSING** |
+| Place bounties on players | ✅ 🆕 | `/alignment/bounty` and `POST /api/v1/game/bounty` |
+| Bounty collection | ✅ 🆕 | Paid on kill to Neutral-or-better ships; Paragons get 125% |
+| Federation bounties | ✅ 🆕 | Set automatically on Wanted ships |
+| Bounty display | 🚧 | Open bounty shown to the target on `/alignment`; no public bounty board |
 | Anonymous bounties | ❌ | **MISSING** |
 | Bounty expiration | ❌ | **MISSING** |
-
-**Work Required:**
-1. Create `BountyController.php`
-2. Implement place bounty functionality
-3. Add bounty collection on kill
-4. Create bounty board UI
-5. Add bounty notifications
-6. Implement bounty expiration logic
-7. Add bounty statistics to player profiles
 
 ---
 
 ## Admin Functionality
 
-### Admin Panel (Basic)
+### Admin Panel
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Admin login | ✅ | Password authentication |
-| Player management | ✅ | View, edit, delete |
+| Player management | ✅ | View, edit, delete; alignment log/adjust, clear Wanted |
 | Team management | ✅ | View, delete |
 | View game statistics | ✅ | Dashboard |
 | System logs | ✅ | Event tracking |
 | Universe regeneration | ✅ | Reset universe |
+| Sector editor | ✅ 🆕 | Name, zone, port type and stock, beacon, starbase, black market, links, unowned planets |
+| NPC management | ✅ 🆕 | NPC list, per-NPC pages, wake replay, global controls and alerts |
+| Content moderation | ✅ 🆕 | News review, rumour line approval, protection overrides |
+| Feature toggles | ✅ 🆕 | Protection, journalist, review mode, rumours (`/admin/content/toggle`) |
 
 ### Advanced Admin Panel (Missing - LOW PRIORITY)
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Game settings editor | ❌ | **MISSING** - Currently read-only |
+| Game settings editor | 🚧 | Five feature toggles are editable; `/admin/settings` is otherwise read-only |
 | Ban management | 📋 | **Table exists** (`ip_bans`) - No UI |
 | Announcement system | ❌ | **MISSING** |
 | Maintenance mode | ❌ | **MISSING** |
@@ -475,7 +475,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Backup/restore tools | ❌ | **MISSING** |
 
 **Work Required:**
-1. Create settings editor UI and backend
+1. Extend the settings editor beyond the feature toggles
 2. Implement ban management CRUD
 3. Add global announcements system
 4. Create maintenance mode toggle
@@ -505,6 +505,26 @@ This document compares the features of the original [BlackNova Traders](https://
 
 ---
 
+## New BNT Systems (Not in the Original Comparison)
+
+These go beyond the original BlackNova feature set.
+
+| System | Notes |
+|--------|-------|
+| Alignment | -10,000..+10,000 per ship, five tiers (Paragon to Pirate), full audit log, daily drift |
+| Federation law | FedSpace protection by tier, Wanted status, fines, starbase pricing by tier |
+| Starbases | Configurable share of ports; safe zones that sell upgrades, equipment and devices |
+| Contraband | Void Relics at black-market sectors |
+| Newbie protection | Shields new players; admin overrides and opt-out |
+| Rumours | Paid tips with designed truthfulness |
+| NPC framework + LLM agents | Scripted factions, optional LLM control with prompt-injection defences and spend budgets |
+| REST API | `/api/v1/*` for game state, trading, combat, planets, messaging, bounties; built for an iPhone app |
+| Galaxy map and artwork | Interactive map, ship/planet/station art |
+| Mobile layout | Responsive design |
+| Test suite | `php tests/run.php` (unit, database, API, worker, injection) plus `scripts/npc_simulate.php` |
+
+---
+
 ## Security & Infrastructure
 
 ### Security Features (Implemented)
@@ -516,56 +536,60 @@ This document compares the features of the original [BlackNova Traders](https://
 | CSRF protection | ✅ | Token validation |
 | Session management | ✅ | Secure sessions |
 | Admin authentication | ✅ | Separate system |
+| API rate limiting | ✅ 🆕 | Per token, `429` + `Retry-After` |
+| LLM prompt-injection defences | ✅ 🆕 | Untrusted text wrapping, content validation, injection test suite |
 
 ---
 
 ## Summary: Priority Work Items
 
+Completed since the first comparison: emergency warp, mine deflector, NPC enemies (as NPC factions), bounty system, most of the enhanced news.
+
 ### 🔴 HIGH PRIORITY (Core Gameplay)
-1. **Trade Routes System** - Major feature, table exists
-2. **Special Devices** - 7 devices with database support
+1. **Trade Routes System** - Major feature, table exists; pathfinding now available to reuse
+2. **Remaining Special Devices** - 5 devices with database support
+   - Escape pod (only the purchase is missing)
    - Warp editor
    - Space beacon
-   - Emergency warp
-   - Mine deflector
-   - Escape pod
    - Fuel scoop
    - LSSD
 
 ### 🟡 MEDIUM PRIORITY (Enhanced Gameplay)
 3. **Genesis Torpedoes** - Planet creation functionality
 4. **Team Treasury** - Stubbed code exists
-5. **Xenobe/NPC Enemies** - Scheduled events system
-6. **SOFA Planet Bombing** - Enhanced combat
-7. **Navigation Computer** - Quality of life
+5. **SOFA Planet Bombing** - Enhanced combat
+6. **Navigation Computer for players** - Pathfinding done; needs player UI
+7. **Random / server-wide events** - Rumours are a start
 
 ### 🟢 LOW PRIORITY (Nice to Have)
-8. **Bounty System** - Table exists
-9. **Enhanced News System** - More event types
-10. **Advanced Admin Panel** - Settings editor, ban management
+8. **Bounty extras** - Public board, anonymous bounties, expiry
+9. **News extras** - Trade and team milestones, filtering
+10. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
 11. **Tournament Modes** - Special game modes
-12. **Long-range Scan** - Extended scanning
+12. **Long-range Scan** - Scan beyond the current sector (ties in with LSSD)
 
 ---
 
 ## Estimated Development Effort
 
+Remaining work only. Estimates are rough and assume the existing service layer (`CombatService`, `MovementService`, `TradeService`) is reused so the web UI, API and NPCs stay consistent.
+
 | Feature | Complexity | Estimated Hours | Files to Create/Modify |
 |---------|-----------|-----------------|------------------------|
-| Trade Routes | High | 20-30h | `TradeRouteController.php`, views, scheduler |
-| All Special Devices | High | 40-50h | Device logic in multiple controllers, purchase system |
-| Genesis Torpedoes | Medium | 8-12h | `PlanetController.php`, device purchase |
-| Team Treasury | Low | 4-6h | `TeamController.php`, views |
-| Xenobe System | High | 24-32h | `Xenobe.php`, AI logic, scheduler |
-| SOFA Bombing | Medium | 6-8h | `CombatController.php`, views |
-| Bounty System | Medium | 12-16h | `BountyController.php`, views |
-| Enhanced News | Low | 6-8h | Scheduler tasks |
-| Navigation Computer | Medium | 10-15h | Pathfinding algorithm, UI |
+| Trade Routes | High | 20-30h | `TradeRouteController.php`, views, scheduler, `TradeService` |
+| Remaining Special Devices (5) | High | 25-35h | `PortController` device shop, `MovementService`, `GameController`, views |
+| Genesis Torpedoes | Medium | 8-12h | `PlanetController.php`, device shop |
+| Team Treasury | Low | 4-6h | `Team.php`, `TeamController.php`, views, migration |
+| SOFA Bombing | Medium | 6-8h | `CombatService`, `CombatController.php`, views |
+| Navigation Computer (player UI) | Low | 3-5h | `GameController`, main/galaxy views |
+| Random / Server-wide Events | Medium | 8-12h | Scheduler tasks, news |
+| Bounty Extras | Low | 3-5h | `BountyService`, views |
+| News Extras | Low | 4-6h | `NewsService`, news view |
 | Long-range Scan | Low | 4-6h | Scan logic, UI |
 | Admin Enhancements | Medium | 10-15h | Admin controllers, views |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Effort:** 184-258 hours
+**Total Estimated Remaining Effort:** 135-200 hours (down from 184-258 hours in the first comparison)
 
 ---
 
@@ -581,10 +605,10 @@ This comparison was compiled from:
 
 ### BNT (Current Implementation)
 - [BNT GitHub Repository](https://github.com/upperdarkness/bnt)
-- BNT README.md, MIGRATION.md, SCHEDULER.md
+- BNT README.md, CHANGELOG.md, MIGRATION.md, SCHEDULER.md, docs/ALIGNMENT_AND_NPCS.md
 - Database schema analysis (`/database/schema.sql`)
-- Codebase exploration of controllers and models
+- Codebase review of controllers, services and routes (`public/index.php`)
 
 ---
 
-*Document generated: 2025-12-02*
+*First generated: 2025-12-02. Updated: 2026-12-06 against `main` at `76dc844`.*

@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `fab4da0` (after PR #27, milestone news). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `0b47de6` (after PR #28, team treasury). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -27,6 +27,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Bounty system | 📋 table only | ✅ player and Federation bounties, payout on kill, public bounty board, anonymous bounties and expiry (PR #25) |
 | Random / server-wide events | ❌ | ✅ hourly random local events and timed galaxy-wide events, with an Events page, banner, news and admin controls (PR #26) |
 | Enhanced news | ❌ | ✅ NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review, trade, player and team milestones, and filters by type (PR #27) |
+| Team treasury | 📋 stubs only | ✅ shared team balance with member deposits, founder withdrawals, a founder-set daily limit for members and a transaction log; the team pages were repaired at the same time (PR #28) |
 | Pathfinding | ❌ | 🚧 shortest-path travel exists (`MovementService::goTo`); players use it only inside trade routes, with no "plot course" of their own |
 | Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles; still no ban UI, announcements or maintenance mode |
 
@@ -262,12 +263,12 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Create and join teams | ✅ | Full team system |
-| Team invitations | ✅ | Accept/decline |
+| Team invitations | ✅ | Accept/decline (the invitation and team chat tables were missing until PR #28) |
 | Team membership management | ✅ | Kick members |
 | Leave team | ✅ | Voluntary departure |
-| Team descriptions | ✅ | Customizable |
+| Team descriptions | ✅ | Public description plus members-only notes (PR #28) |
 | Prevent same-team combat | ✅ | Safety check |
-| Team dissolution | ✅ | Founder can delete |
+| Team dissolution | ✅ | Founder can delete; the treasury is paid to the founder |
 
 ### Team Communication
 | Feature | Status | Notes |
@@ -277,21 +278,14 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Timestamps | ✅ | All messages |
 | Member-only posting | ✅ | Security |
 
-### Team Treasury (Missing - MEDIUM PRIORITY)
+### Team Treasury (Done)
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Team credit storage | 🚧 | **Methods stubbed** - commented out with TODOs in `src/Models/Team.php` (around lines 135 and 234-260) |
-| Deposit to team bank | 🚧 | Code exists but not functional |
-| Withdraw from team bank | 🚧 | Requires implementation |
-| Team financial tracking | ❌ | **MISSING** |
-
-**Work Required:**
-1. Add `team_credits` column to teams table
-2. Complete the credit deposit and withdrawal methods in `Team.php`
-3. Add permission system (founder vs members)
-4. Create UI for team banking
-5. Add transaction logging
-6. Update team statistics to include treasury
+| Team credit storage | ✅ 🆕 | `teams.team_credits`, moved only by `TeamTreasuryService` (PR #28) |
+| Deposit to team bank | ✅ 🆕 | Any member, from the credits on their ship (PR #28) |
+| Withdraw from team bank | ✅ 🆕 | Founder: any amount. Other members: up to a founder-set daily limit, 0 = founder only (PR #28) |
+| Team financial tracking | ✅ 🆕 | `team_treasury_log`: recent activity and per-member contributions on the team page; treasury in the team statistics (members only). Disbanding pays the balance to the founder (PR #28) |
+| API | ✅ 🆕 | `GET /api/v1/game/team`, `POST /api/v1/game/team/treasury/deposit`, `/withdraw`, `/limit` (PR #28) |
 
 ### Player Messaging
 | Feature | Status | Notes |
@@ -510,20 +504,19 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters).
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury.
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
 None left: every core gameplay item from the original game is now in.
 
 ### 🟡 MEDIUM PRIORITY (Enhanced Gameplay)
-1. **Team Treasury** - Stubbed code exists
-2. **Navigation Computer for players** - Pathfinding done and used by trade routes; needs a "plot course" UI
+1. **Navigation Computer for players** - Pathfinding done and used by trade routes; needs a "plot course" UI
 
 ### 🟢 LOW PRIORITY (Nice to Have)
-3. **Trade route extras** - Team planets as ends; realspace once it exists
-4. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
-5. **Tournament Modes** - Special game modes
-6. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
+2. **Trade route extras** - Team planets as ends; realspace once it exists
+3. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
+4. **Tournament Modes** - Special game modes
+5. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
 
 ---
 
@@ -533,14 +526,13 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 
 | Feature | Complexity | Estimated Hours | Files to Create/Modify |
 |---------|-----------|-----------------|------------------------|
-| Team Treasury | Low | 4-6h | `Team.php`, `TeamController.php`, views, migration |
 | Navigation Computer (player UI) | Low | 3-5h | `GameController`, main/galaxy views |
 | Trade Route Extras (team planets) | Low | 2-4h | `TradeRouteService`, traderoutes view |
 | Long-range Scan | Low | 4-6h | Scan logic, UI |
 | Admin Enhancements | Medium | 10-15h | Admin controllers, views |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 63-96 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events and 67-102 before milestone news)
+**Total Estimated Remaining Effort:** 59-90 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news and 63-96 before the team treasury)
 
 ---
 

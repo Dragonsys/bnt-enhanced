@@ -2,13 +2,14 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `8edf54c` (after PR #21, special devices). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `3ecfce7` (after PR #22, genesis torpedoes). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
 - 🚧 **Partially Implemented** - Feature exists but incomplete
 - ❌ **Not Implemented** - Feature missing or only has database schema
 - 📋 **Planned** - Feature documented in schema/TODOs
+- ➖ **Not applicable / left out on purpose** - see the notes
 - 🆕 **New since the first comparison** - landed after 2025-12-02
 
 ## What Changed Since the First Comparison
@@ -20,6 +21,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Mine deflector | 📋 column only | ✅ bought at starbases, absorbs a minefield hit (hull 8+) |
 | Escape pod | 📋 column only | ✅ bought at starbases; a destroyed ship respawns in sector 1 at the next login (PR #21) |
 | Warp editor, space beacon, fuel scoop, LSSD | 📋 columns only | ✅ bought at starbases and usable from the Devices page or passively, on the web and over the API (PR #21) |
+| Genesis torpedoes | 📋 column only | ✅ bought at starbases, create an empty owned planet in the current sector (PR #22) |
 | Xenobe / NPC enemies | ❌ | ✅ replaced by an NPC framework: four factions (traders, raiders, police, free captains), scripted behaviour, optional LLM control |
 | Bounty system | 📋 table only | ✅ player and Federation bounties, payout on kill |
 | Enhanced news | ❌ | 🚧 NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review; no trade or team milestones |
@@ -207,22 +209,14 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Base destruction | ✅ | On successful attack |
 | Sector ownership tracking | ✅ | Based on bases |
 
-### Genesis Torpedoes & Terraforming (Missing - HIGH PRIORITY)
+### Genesis Torpedoes & Terraforming (Done)
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Genesis torpedo device | 📋 | **Column exists** (`dev_genesis`); shown on the status page and counted in score only |
-| Create new planets | ❌ | **MISSING** - Function to generate planet in empty sector |
-| Terraforming mechanics | ❌ | **MISSING** - Modify planet types |
-| Genesis device limits | 📋 | Schema supports max 10 devices |
-| Starting genesis torps | ❌ | **MISSING** - Players should start with 1 |
-
-**Work Required:**
-1. Implement genesis torpedo usage in `PlanetController.php`
-2. Add planet generation logic for empty sectors
-3. Implement device consumption (use 1 torpedo)
-4. Add genesis torpedoes to the starbase device shop (one entry in `DeviceService::DEVICES`; the shop and API list it automatically)
-5. Create UI for genesis torpedo usage
-6. Add validation (sector must be empty; decide whether FedSpace is allowed)
+| Genesis torpedo device | ✅ 🆕 | Bought at starbases (1,000,000 cr, up to 10); launched from the Devices page or `POST /api/v1/game/devices/genesis` (PR #22) |
+| Create new planets | ✅ 🆕 | One torpedo creates an empty planet (no colonists, goods or defences) owned by the launcher in the current sector, named by the player (40 characters, profanity-filtered) |
+| Placement rules | ✅ 🆕 | Not in FedSpace or at starbases, not where another player's (non-team) sector defences sit, and at most `devices.max_planets_per_sector` (5) planets per sector |
+| Terraforming mechanics | ➖ | Not applicable: planets here have no types to change |
+| Starting genesis torps | ➖ | Left out on purpose: it would hand every new account a 1,000,000-credit item. Could be a config option if wanted |
 
 ---
 
@@ -519,24 +513,24 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), NPC enemies (as NPC factions), bounty system, most of the enhanced news.
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, NPC enemies (as NPC factions), bounty system, most of the enhanced news.
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
-1. **Genesis Torpedoes** - Planet creation; the last device without a use (the shop pattern is ready in `DeviceService`)
+None left: every core gameplay item from the original game is now in.
 
 ### 🟡 MEDIUM PRIORITY (Enhanced Gameplay)
-2. **Team Treasury** - Stubbed code exists
-3. **SOFA Planet Bombing** - Enhanced combat
-4. **Navigation Computer for players** - Pathfinding done and used by trade routes; needs a "plot course" UI
-5. **Random / server-wide events** - Rumours are a start
+1. **Team Treasury** - Stubbed code exists
+2. **SOFA Planet Bombing** - Enhanced combat
+3. **Navigation Computer for players** - Pathfinding done and used by trade routes; needs a "plot course" UI
+4. **Random / server-wide events** - Rumours are a start
 
 ### 🟢 LOW PRIORITY (Nice to Have)
-6. **Trade route extras** - Planet endpoints; realspace once it exists
-7. **Bounty extras** - Public board, anonymous bounties, expiry
-8. **News extras** - Trade and team milestones, filtering
-9. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
-10. **Tournament Modes** - Special game modes
-11. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
+5. **Trade route extras** - Planet endpoints; realspace once it exists
+6. **Bounty extras** - Public board, anonymous bounties, expiry
+7. **News extras** - Trade and team milestones, filtering
+8. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
+9. **Tournament Modes** - Special game modes
+10. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
 
 ---
 
@@ -546,7 +540,6 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 
 | Feature | Complexity | Estimated Hours | Files to Create/Modify |
 |---------|-----------|-----------------|------------------------|
-| Genesis Torpedoes | Medium | 8-12h | `PlanetController.php`, `DeviceService` |
 | Team Treasury | Low | 4-6h | `Team.php`, `TeamController.php`, views, migration |
 | SOFA Bombing | Medium | 6-8h | `CombatService`, `CombatController.php`, views |
 | Navigation Computer (player UI) | Low | 3-5h | `GameController`, main/galaxy views |
@@ -558,7 +551,7 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 | Admin Enhancements | Medium | 10-15h | Admin controllers, views |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 96-145 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes and 121-180 before special devices)
+**Total Estimated Remaining Effort:** 88-133 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices and 96-145 before genesis torpedoes)
 
 ---
 

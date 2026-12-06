@@ -62,7 +62,7 @@ The scheduler handles the following tasks:
 ### IGB Interest
 - **Interval**: Every 2 minutes
 - **Function**: Applies interest to Interplanetary Galactic Bank accounts
-- **Details**: 0.1% interest per cycle on positive balances
+- **Details**: Pays `ibank.interest` (0.03%) per cycle on positive balances and charges `ibank.loan_interest` (0.1%) on outstanding loans; missed cycles compound
 - **Method**: `SchedulerTasks::igbInterest()`
 
 ### Rankings Update

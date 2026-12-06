@@ -58,10 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The `ranking_update` scheduler task now recalculates every ship's score, so the rankings board is current for
   players who have not logged in. It used to fill a `rankings` table that never existed and failed on every run.
-- Three more scheduler tasks that failed on every run now work: bank interest (`igb_interest`, 0.1% per cycle on
-  deposits) and fighter decay (`fighter_degradation`, 1% per cycle) passed their rates where PostgreSQL wanted whole
-  numbers, and `cleanup` deleted from a `sessions` table that does not exist (PHP clears its own sessions) and used the
-  wrong column for old logs.
+- Three more scheduler tasks that failed on every run now work: bank interest (`igb_interest`) and fighter decay
+  (`fighter_degradation`, 1% per cycle) passed their rates where PostgreSQL wanted whole numbers, and `cleanup` deleted
+  from a `sessions` table that does not exist (PHP clears its own sessions) and used the wrong column for old logs.
 - Ship/planet combat, defence deployment, movement and port trading now live in shared services
   (`CombatService`, `MovementService`, `TradeService`) used by the web UI, the API and NPCs.
 - Sector mines no longer hit their own owner or the owner's team; they follow the FedSpace rules.

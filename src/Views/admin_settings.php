@@ -39,6 +39,9 @@ ob_start();
     <a href="/admin/rumours">Rumours</a>
     <a href="/admin/protection">Protection</a>
     <a href="/admin/events">Events</a>
+    <a href="/admin/bans">Bans</a>
+    <a href="/admin/announcements">Announcements</a>
+    <a href="/admin/maintenance">Maintenance</a>
     <a href="/admin/settings"><strong>Settings</strong></a>
     <a href="/admin/logs">Logs</a>
     <a href="/admin/statistics">Statistics</a>

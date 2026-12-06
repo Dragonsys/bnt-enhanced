@@ -259,6 +259,25 @@ Generate a hash (see below) and either set the `ADMIN_PASSWORD_HASH` environment
 php -r "echo password_hash('your_password', PASSWORD_DEFAULT) . PHP_EOL;"
 ```
 
+### Bans, announcements and maintenance mode
+
+Three admin pages (Admin -> Bans, Announcements, Maintenance) for running a live server. Existing servers apply
+`database/migrations/add_admin_tools.sql` first.
+
+- **Bans**: ban a player (by name or ship id), an IP address or range (`203.0.113.0/24`), or both, for 1, 3, 7 or 30
+  days or permanently, with a reason the player is shown. A banned player is signed out on their next page, cannot log
+  in on the web or over the API, and their API tokens stop working; an IP ban shuts that network out of every game page,
+  sign-up included. Bans can be lifted early, and past bans stay listed. A player's edit page links to the ban form
+  with their sign-up address shown, and the player list marks banned players. NPCs are not banned (use the NPC pages).
+- **Announcements**: a message shown at the top of every game page (the newest three, config
+  `admin_tools.banner_limit`) for a set time or until ended, as a notice or, in red, as "Important"; it can also be
+  posted to the news. Also served at `GET /api/v1/announcements`.
+- **Maintenance mode**: every game page answers 503 with your message and an optional "expected back" time, and every
+  API call fails with `MAINTENANCE`. Admin pages keep working, and a signed-in admin can still play to check the game.
+  Scheduled tasks are paused until it is switched off.
+
+Admin pages are never blocked by bans or maintenance mode.
+
 ## Directory Structure
 
 ```
@@ -398,7 +417,7 @@ blacknova/
 The original game had additional features that could be added:
 
 - Terraforming
-- Advanced admin panel features
+- More admin panel features (a settings editor for gameplay values)
 - Tournament modes
 
 ## Feature Guide

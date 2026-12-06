@@ -137,10 +137,16 @@ $scheduler->registerTask('milestone_news', function () use ($milestoneService) {
     return $milestoneService->enabled() ? "Milestones reached {$r['reached']}, announced {$r['announced']}" . ($r['baseline'] ? ' (baseline)' : '') : 'milestones disabled';
 }, 30);
 
+// Maintenance mode and bans: blocked requests stop here (admin pages always pass).
+(new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth))->check($_SERVER['REQUEST_URI'] ?? '/');
+
 // Run scheduler (executes only tasks that are due)
-// This runs on every page load but only executes tasks when their interval has elapsed
-$scheduler->run();
+// This runs on every page load but only executes tasks when their interval has elapsed. Paused during maintenance.
+if (!$maintenanceMode->enabled()) {
+    $scheduler->run();
+}
 \BNT\Services\EventService::$banner = $eventService->active();
+\BNT\Services\AnnouncementService::$banner = $announcementService->active();
 
 // Keep "Online" accurate: a logged-in player counts as active on every page load (written at most once a minute).
 if ($session->isLoggedIn() && $session->getUserId()) {
@@ -149,6 +155,8 @@ if ($session->isLoggedIn() && $session->getUserId()) {
 
 // Initialize controllers
 $authController = new AuthController($shipModel, $session, $config);
+$authController->setBans($banService);
+$adminToolsController = new \BNT\Controllers\AdminToolsController($db, $session, $adminAuth, $banService, $announcementService, $maintenanceMode, $config);
 $gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService, $deviceService);
 $portController = new PortController($shipModel, $universeModel, $skillModel, $session, $config, $tradeService, $alignmentService, $contrabandService, $rumourService, $deviceService);
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);
@@ -168,9 +176,11 @@ $adminController = new AdminController($shipModel, $universeModel, $planetModel,
 
 // Initialize API components
 $apiMiddleware = new ApiMiddleware($apiAuth, !empty($config['api']['rate_limit_enabled']) ? new RateLimiter($db) : null, $config);
+$apiMiddleware->setBans($banService);
 
 // Initialize API controllers
 $apiAuthController = new ApiAuthController($shipModel, $apiAuth, $session, $config);
+$apiAuthController->setBans($banService);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
     $movementService, $alignmentService, $tradeService, $deviceService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
@@ -349,6 +359,14 @@ $router->get('/admin/npcs/:id', fn($id) => $npcAdminController->show((int)$id));
 $router->post('/admin/npcs/:id/update', fn($id) => $npcAdminController->update((int)$id));
 $router->post('/admin/npcs/:id/wake', fn($id) => $npcAdminController->wake((int)$id));
 $router->get('/admin/npcs/:id/wakes/:wake', fn($id, $wake) => $npcAdminController->replay((int)$id, $wake));
+$router->get('/admin/bans', fn() => $adminToolsController->bans());
+$router->post('/admin/bans', fn() => $adminToolsController->createBan());
+$router->post('/admin/bans/:id/lift', fn($id) => $adminToolsController->liftBan((int)$id));
+$router->get('/admin/announcements', fn() => $adminToolsController->announcements());
+$router->post('/admin/announcements', fn() => $adminToolsController->createAnnouncement());
+$router->post('/admin/announcements/:id/end', fn($id) => $adminToolsController->endAnnouncement((int)$id));
+$router->get('/admin/maintenance', fn() => $adminToolsController->maintenance());
+$router->post('/admin/maintenance', fn() => $adminToolsController->setMaintenance());
 $router->get('/admin/settings', fn() => $adminController->settings());
 $router->get('/admin/logs', fn() => $adminController->logs());
 $router->get('/admin/statistics', fn() => $adminController->statistics());
@@ -367,6 +385,7 @@ $router->post('/api/v1/auth/forgot-password', fn() => $apiPasswordController->fo
 $router->post('/api/v1/auth/reset-password', fn() => $apiPasswordController->reset());
 $router->post('/api/v1/auth/logout', fn() => $apiAuthController->logout());
 $router->get('/api/v1/auth/me', fn() => $apiAuthController->me());
+$router->get('/api/v1/announcements', fn() => \BNT\Core\ApiResponse::success(['announcements' => $announcementService->active(10)]));
 
 // API Routes - Game
 $router->get('/api/v1/game/main', fn() => $apiGameController->main());

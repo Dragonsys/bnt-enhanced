@@ -39,6 +39,9 @@ ob_start();
     <a href="/admin/rumours">Rumours</a>
     <a href="/admin/protection">Protection</a>
     <a href="/admin/events">Events</a>
+    <a href="/admin/bans">Bans</a>
+    <a href="/admin/announcements">Announcements</a>
+    <a href="/admin/maintenance">Maintenance</a>
     <a href="/admin/settings">Settings</a>
     <a href="/admin/logs">Logs</a>
     <a href="/admin/statistics">Statistics</a>
@@ -104,7 +107,9 @@ ob_start();
                 <?php endif; ?>
             </td>
             <td>
-                <?php if ($player['ship_destroyed']): ?>
+                <?php if (!empty($player['banned'])): ?>
+                    <span style="color: #e74c3c;">Banned</span>
+                <?php elseif ($player['ship_destroyed']): ?>
                     <span style="color: #e74c3c;">Destroyed</span>
                 <?php else: ?>
                     <span style="color: #2ecc71;">Active</span>

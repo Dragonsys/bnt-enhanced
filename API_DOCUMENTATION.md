@@ -436,6 +436,15 @@ All error responses follow this format:
 - `INSUFFICIENT_TURNS` (400) - Not enough turns
 - `SECTORS_NOT_LINKED` (400) - Sectors are not connected
 - `SHIP_DESTROYED` (400/403) - Ship has been destroyed
+- `BANNED` (403) - The account, or the address the request comes from, is banned; the message gives the reason and
+  when it ends. Returned by login and by every authenticated call.
+- `MAINTENANCE` (503) - The server is in maintenance mode; every endpoint answers this (with a `Retry-After` header
+  and `details.until`, the admin's expected return time if given) until it is switched off.
+
+### GET `/api/v1/announcements`
+No token needed. The running admin announcements, newest first (up to 10):
+`{announcements: [{id, message, level, created_at, expires_at}]}`. `level` is `info` or `warning` (shown as
+"Important" on the web); `expires_at` is null for one that runs until an admin ends it.
 
 ---
 

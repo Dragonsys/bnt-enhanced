@@ -16,6 +16,13 @@ class AuthController
         private array $config
     ) {}
 
+    private ?\BNT\Services\BanService $bans = null;
+
+    public function setBans(\BNT\Services\BanService $bans): void
+    {
+        $this->bans = $bans;
+    }
+
     public function showLogin(): string
     {
         if ($this->session->isLoggedIn()) {
@@ -49,6 +56,12 @@ class AuthController
 
         if (!$ship) {
             $this->session->set('error', 'Invalid email or password');
+            header('Location: /');
+            exit;
+        }
+
+        if ($this->bans && ($ban = $this->bans->activeFor((int)$ship['ship_id'], $_SERVER['REMOTE_ADDR'] ?? null))) {
+            $this->session->set('error', \BNT\Services\BanService::describe($ban));
             header('Location: /');
             exit;
         }

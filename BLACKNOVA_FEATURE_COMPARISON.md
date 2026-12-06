@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `f53161f` (after PR #35, realspace navigation). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `75477bd` (after PR #36, cron runner for the scheduler). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -31,6 +31,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Pathfinding | ❌ | ✅ navigation computer: players plot the shortest course with its turn cost and fly it on autopilot; also used by trade routes and NPCs (PR #29) |
 | Long-range scan | ❌ | ✅ a turn buys a look at every sector within 2-4 jumps: ports, planets, ships and defences (PR #29) |
 | Realspace navigation | ❌ | ✅ jump straight to any sector by distance and engine level, galaxy map drawn at real positions, realspace trade routes (PR #35) |
+| Scheduler without visitors | page loads only | ✅ `bin/scheduler.php` runs the timed tasks from cron so a quiet galaxy keeps moving; page loads can step aside and take over if cron stops (PR #36) |
 | Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31), universe creation and reset from the browser (PR #32), database install and migrations from the browser (PR #34); still no full settings editor |
 
 New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
@@ -96,7 +97,7 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 | Mine detection on entry | ✅ | Automatic damage; mines no longer hit their owner or the owner's team |
 | Fighter deployment | ✅ | Sector defense fighters |
 | Fighter attacks on entry | ✅ | Automatic combat |
-| Defense degradation | ✅ | 1% per cycle |
+| Defense degradation | ✅ | 1% per cycle (the task failed on every run until PR #36) |
 | Retrieve defenses | ✅ | When in same sector |
 | Defense vs defense combat | ✅ | Automatic resolution |
 
@@ -140,7 +141,7 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Deposit/withdraw credits | ✅ | Full banking system |
 | Player-to-player transfers | ✅ | With configurable fees |
 | Loan system | ✅ | Interest tracking |
-| Interest on balances | ✅ | 0.1% per cycle |
+| Interest on balances | ✅ | 0.1% per cycle (the task failed on every run until PR #36) |
 | Net worth calculation | ✅ | Total assets |
 
 ---
@@ -373,16 +374,17 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Missed cycle support | ✅ | Server downtime handling, 24-hour cap |
 | Port production | ✅ | Every 2 minutes |
 | Planet production | ✅ | Every 2 minutes |
-| IGB interest | ✅ | Every 2 minutes |
-| Rankings update | ✅ | Every 30 minutes |
+| IGB interest | ✅ | Every 2 minutes (fixed in PR #36: it failed on every run) |
+| Rankings update | ✅ | Every 30 minutes: recalculates every ship's score so the board is current without logins (PR #36; it used to write to a table that never existed) |
 | News generation | ✅ | Every 15 minutes |
-| Fighter degradation | ✅ | Every 6 minutes (1% decay) |
+| Fighter degradation | ✅ | Every 6 minutes (1% decay; fixed in PR #36: it failed on every run) |
 | Alignment drift / Wanted expiry | ✅ 🆕 | Daily |
 | NPC population and scripted ticks | ✅ 🆕 | `npc_population`, `npc_scripted_tick` |
 | Police dispatch | ✅ 🆕 | `police_dispatch` |
 | Rumour seeds | ✅ 🆕 | Hourly |
-| Cleanup tasks | ✅ | Every 60 minutes |
+| Cleanup tasks | ✅ | Every 60 minutes (fixed in PR #36: it failed on every run) |
 | No external cron needed | ✅ | Runs on page load (the LLM worker is a separate process) |
+| Cron runner | ✅ 🆕 | `bin/scheduler.php` every minute (`--list`, `--task=NAME`, `--quiet`); `SCHEDULER_ON_PAGE_LOAD=false` stops page loads doing the work, and they take over again if cron is silent for `cron_fallback_minutes` (10). Set-up for crontab and Synology in `SCHEDULER.md` (PR #36) |
 
 ### NPCs & Scheduled Events
 | Feature | Status | Notes |
@@ -540,7 +542,7 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury, the navigation computer, the long-range scan, team planets as trade route ends, admin bans, announcements and maintenance mode, universe creation and reset from the browser, database install and migrations from the browser, and realspace navigation.
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury, the navigation computer, the long-range scan, team planets as trade route ends, admin bans, announcements and maintenance mode, universe creation and reset from the browser, database install and migrations from the browser, realspace navigation, and a cron runner for the scheduler.
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
 None left: every core gameplay item from the original game is now in.

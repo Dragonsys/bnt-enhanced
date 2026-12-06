@@ -1,0 +1,130 @@
+<?php
+/** @var array $ship @var array $routes @var ?array $lastRun @var int $turnCost @var int $holds */
+$csrf = htmlspecialchars($session->getCsrfToken());
+$here = (int)$ship['sector'];
+$fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n));
+?>
+<h2>Trade Routes</h2>
+
+<p style="color:#95a5a6; margin-bottom: 20px;">
+    A trade route links two trading ports that sell different goods. Each run trades at the end you are at
+    (sells what you brought from the other end, then fills your free holds with this port's product), flies to the
+    other end along the shortest warp path, and sells there. Run it again to fly back.
+    Routes only trade their two goods and stop early for mines, sector fighters, hostile ships, a lack of turns,
+    or when a load would not make a profit.
+</p>
+
+<div class="stat-grid" style="margin-bottom: 25px;">
+    <div class="stat-card"><div class="stat-label">Current sector</div><div class="stat-value"><?= $here ?></div></div>
+    <div class="stat-card"><div class="stat-label">Turns</div><div class="stat-value"><?= number_format((int)$ship['turns']) ?></div></div>
+    <div class="stat-card"><div class="stat-label">Turns per jump</div><div class="stat-value"><?= $turnCost ?></div></div>
+    <div class="stat-card"><div class="stat-label">Cargo holds</div><div class="stat-value"><?= number_format($holds) ?></div></div>
+    <div class="stat-card"><div class="stat-label">Credits</div><div class="stat-value"><?= number_format((int)$ship['credits']) ?></div></div>
+</div>
+
+<?php if ($lastRun && !empty($lastRun['runs'])): ?>
+<h3>Last run</h3>
+<div class="table-wrapper">
+<table style="margin-bottom: 25px;">
+    <thead><tr><th>#</th><th>Trip</th><th>Trades</th><th>Turns</th><th>Profit</th><th>Result</th></tr></thead>
+    <tbody>
+    <?php foreach ($lastRun['runs'] as $i => $run): ?>
+        <tr>
+            <td><?= $i + 1 ?></td>
+            <td><?= (int)$run['from'] ?> → <?= (int)$run['to'] ?></td>
+            <td>
+                <?php foreach ($run['trades'] as $t): ?>
+                    <div>
+                        <?php if ($t['error']): ?>
+                            <span style="color:#e74c3c;"><?= htmlspecialchars(ucfirst($t['action']) . ' ' . $t['commodity'] . ': ' . $t['error']) ?></span>
+                        <?php else: ?>
+                            <?= htmlspecialchars(ucfirst($t['action'])) ?> <?= number_format((int)$t['amount']) ?> <?= htmlspecialchars($t['commodity']) ?>
+                            at <?= (int)$t['sector'] ?> (<?= $fmtCredits((int)$t['credits']) ?>)
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+                <?php if (!$run['trades']): ?><span style="color:#95a5a6;">none</span><?php endif; ?>
+            </td>
+            <td><?= (int)$run['turns_used'] ?></td>
+            <td style="color: <?= $run['profit'] >= 0 ? '#2ecc71' : '#e74c3c' ?>;"><?= $fmtCredits((int)$run['profit']) ?></td>
+            <td><?= $run['completed'] ? 'Completed' : '<span style="color:#e74c3c;">' . htmlspecialchars((string)$run['reason']) . '</span>' ?></td>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+</div>
+<?php endif; ?>
+
+<h3>Your routes (<?= count($routes) ?> of <?= $maxRoutes ?>)</h3>
+<?php if (!$routes): ?>
+    <p style="color:#95a5a6; margin-bottom: 25px;">You have no trade routes yet. Create one below.</p>
+<?php else: ?>
+<div class="table-wrapper">
+<table style="margin-bottom: 25px;">
+    <thead><tr><th>Route</th><th>Ends</th><th>Jumps (turns)</th><th>Runs</th><th>Total profit</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($routes as $r): ?>
+        <?php
+        $a = (int)$r['source_sector'];
+        $b = (int)$r['dest_sector'];
+        $next = $here === $a ? $r['turns_out'] : ($here === $b ? $r['turns_back'] : null);
+        ?>
+        <tr>
+            <td><?= htmlspecialchars((string)($r['name'] ?? '')) ?: '<span style="color:#95a5a6;">Route ' . (int)$r['traderoute_id'] . '</span>' ?></td>
+            <td>
+                <strong><?= $a ?></strong> <?= htmlspecialchars(ucfirst((string)$r['source_port'])) ?>
+                ↔
+                <strong><?= $b ?></strong> <?= htmlspecialchars(ucfirst((string)$r['dest_port'])) ?>
+            </td>
+            <td>
+                <?php if ($r['hops_out'] === null || $r['hops_back'] === null): ?>
+                    <span style="color:#e74c3c;">No warp path</span>
+                <?php else: ?>
+                    <?= (int)$r['hops_out'] ?> out (<?= (int)$r['turns_out'] ?>), <?= (int)$r['hops_back'] ?> back (<?= (int)$r['turns_back'] ?>)
+                <?php endif; ?>
+            </td>
+            <td><?= number_format((int)$r['times_run']) ?></td>
+            <td style="color: <?= (int)$r['total_profit'] >= 0 ? '#2ecc71' : '#e74c3c' ?>;"><?= $fmtCredits((int)$r['total_profit']) ?></td>
+            <td style="white-space: nowrap;">
+                <?php if ($r['at_endpoint'] && $next !== null): ?>
+                    <form method="POST" action="/traderoutes/<?= (int)$r['traderoute_id'] ?>/run" style="display:inline-flex; gap:6px; align-items:center;">
+                        <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+                        <select name="times" title="Number of runs">
+                            <?php for ($n = 1; $n <= $maxRuns; $n++): ?>
+                                <option value="<?= $n ?>"><?= $n ?>×</option>
+                            <?php endfor; ?>
+                        </select>
+                        <button type="submit" class="btn">Run</button>
+                    </form>
+                    <div><small style="color:#95a5a6;">Next trip: <?= (int)$next ?> turns</small></div>
+                <?php else: ?>
+                    <small style="color:#95a5a6;">Fly to sector <?= $a ?> or <?= $b ?> to run</small>
+                <?php endif; ?>
+                <form method="POST" action="/traderoutes/<?= (int)$r['traderoute_id'] ?>/delete" style="display:inline;">
+                    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+                    <button type="submit" class="btn" style="color:#e74c3c; border-color: rgba(231,76,60,.5);" onclick="return confirm('Delete this trade route?');">Delete</button>
+                </form>
+            </td>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+</div>
+<?php endif; ?>
+
+<?php if (count($routes) < $maxRoutes): ?>
+<h3>Create a route</h3>
+<p style="color:#95a5a6; margin-bottom: 10px;">
+    Pick two sectors with trading ports that sell different goods, at most <?= $maxHops ?> jumps apart.
+    Port types are shown on the <a href="/galaxy" style="color:#3498db;">galaxy map</a>.
+</p>
+<form method="POST" action="/traderoutes" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 30px; align-items:center;">
+    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+    <label>From sector <input type="number" name="source" min="1" required value="<?= $here ?>" style="width: 110px;"></label>
+    <label>To sector <input type="number" name="destination" min="1" required style="width: 110px;"></label>
+    <input type="text" name="name" placeholder="Name (optional)" maxlength="40">
+    <button type="submit" class="btn">Create route</button>
+</form>
+<?php endif; ?>
+
+<div style="margin-top: 20px;"><a href="/main" class="btn">← Back to Main</a></div>

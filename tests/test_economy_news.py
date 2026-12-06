@@ -25,7 +25,7 @@ class EconomyNewsTest(unittest.TestCase):
         return self.command(['psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-d', self.name, '-c', sql])
 
     def php_code(self, body):
-        return ('require "vendor/autoload.php"; '
+        return ('require "src/autoload.php"; '
                 '$config = require "config/config.php"; '
                 '$db = new BNT\\Core\\Database($config); '
                 '$tasks = new BNT\\Core\\SchedulerTasks($db, $config); ' + body)

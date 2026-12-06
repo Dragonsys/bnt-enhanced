@@ -18,7 +18,9 @@ use BNT\Services\CombatRating;
 use BNT\Services\ContentValidator;
 use BNT\Services\ContrabandService;
 use BNT\Services\FeatureSettings;
+use BNT\Services\Mailer;
 use BNT\Services\NewsService;
+use BNT\Services\PasswordResetService;
 use BNT\Services\RumourService;
 use BNT\Services\CombatService;
 use BNT\Services\MessagingService;
@@ -38,6 +40,7 @@ use BNT\Services\ProtectionService;
 use BNT\Services\SectorGraph;
 use BNT\Services\SectorRules;
 use BNT\Services\TextFilter;
+use BNT\Services\TradeRouteService;
 use BNT\Services\TradeService;
 
 /**
@@ -81,6 +84,7 @@ class Services
             $skill, $alignment, $sectors, $events, $config, $monitor, $contraband, $protection);
         $s['movementService'] = $movement = new MovementService($db, $ship, $universe, $combat, $alignment,
             $sectors, $trade, $events, $graph, $config, $contraband, $protection);
+        $s['tradeRouteService'] = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config);
         $s['policeService'] = $police = new PoliceService($db, $alignment, $npcs, $graph, $config);
         $s['combatRating'] = $rating = new CombatRating($combat);
         $s['npcBrain'] = $brain = new NpcScriptedBrain($db, $ship, $movement, $trade, $combatService,
@@ -92,6 +96,8 @@ class Services
         $s['contentValidator'] = $validator = new ContentValidator($filter, $config);
         $s['rumourService'] = $rumours = new RumourService($db, $graph, $protection, $validator, $config);
         $s['newsService'] = $news = new NewsService($db, $validator, $filter, $press, $protection, $config);
+        $s['mailer'] = $mailer = new Mailer($config);
+        $s['passwordResetService'] = new PasswordResetService($db, $ship, $mailer, new RateLimiter($db), $config);
         $s['contentTasks'] = new ContentSchedulerTasks($protection, $news, $rumours);
         $s['observationBuilder'] = new ObservationBuilder($db, $ship, $planet, $trade, $alignment, $rating, $events, $filter, $config, $contraband);
         return $s;

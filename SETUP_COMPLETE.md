@@ -4,9 +4,8 @@
 
 ### ✅ Dependencies Installed
 - **PHP 8.5.0** - Installed and verified
-- **Composer 2.9.2** - Installed and dependencies loaded
 - **PostgreSQL 15.15** - Installed and running
-- **Vendor dependencies** - Composer autoloader created
+- **Autoloader** - `src/autoload.php` (no Composer needed)
 
 ### ✅ Database Setup
 - **Database created**: `blacknova`
@@ -93,8 +92,6 @@ psql -h localhost -U bnt -d blacknova -c "SELECT COUNT(*) FROM universe;"
 # Check PHP
 php -v
 
-# Check Composer
-composer --version
 ```
 
 ## Troubleshooting

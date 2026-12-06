@@ -75,6 +75,16 @@ Login and receive an API token.
 
 ---
 
+#### POST `/api/v1/auth/forgot-password`
+Public. Body `{"email": "..."}`. Always answers `200` with the same message, whether or not the address has an account; if it does,
+a reset link is emailed (valid 60 minutes, 3 per account per hour). `422` for a malformed address, `429` (with `Retry-After`) when
+one address makes too many requests.
+
+#### POST `/api/v1/auth/reset-password`
+Public. Body `{"token": "<from the emailed link>", "password": "<new password>"}`. `200` on success; `422` if the password is too
+short or long (the token is not used up); `400 INVALID_TOKEN` for an unknown, used or expired token. All of the account's app
+tokens are revoked, so log in again afterwards.
+
 #### POST `/api/v1/auth/register`
 
 Register a new account and receive an API token.
@@ -441,6 +451,21 @@ Buy or sell at the port in your sector. Body: `{"commodity": "ore|organics|goods
 Starbase prices reflect alignment (Paragon -5%, Outlaw +15% on purchases); Pirates are refused (`SERVICE_REFUSED`, 403).
 `commodity` may also be `contraband` (black-market sectors only, when enabled): each deal costs alignment; errors `NOT_BLACKMARKET`, `CONTRABAND_CAP`, `MARKET_FULL`, `CONTRABAND_DISABLED`.
 Errors: `NO_PORT`, `PORT_WONT_SELL`, `PORT_WONT_BUY`, `PORT_STOCK`, `INSUFFICIENT_CREDITS`, `NO_CARGO_SPACE`, `INVALID_TRADE`.
+
+### Trade routes
+Saved port-to-port routes, the same as the web `/traderoutes` page. A run trades at the end the ship is at (sells the other
+end's product, buys this port's product if the other end pays more), flies the shortest warp path to the other end and sells
+there; the next run flies back. Only the route's two goods are traded.
+
+- `GET /api/v1/game/traderoutes` - `{routes: [{id, name, source: {sector, port}, destination: {sector, port}, hops_out, hops_back,
+  turns_out, turns_back, at_endpoint, times_run, total_profit, last_run_at}], max_routes, max_runs_per_request, max_hops}`.
+- `POST /api/v1/game/traderoutes` - body `{"source": 3, "destination": 5, "name": "optional"}`, returns `route_id`.
+  Errors: `SAME_SECTOR`, `SECTOR_NOT_FOUND`, `NO_TRADING_PORT`, `SAME_PRODUCT`, `NO_ROUTE`, `DUPLICATE_ROUTE`, `ROUTE_LIMIT`, `INVALID_NAME`.
+- `POST /api/v1/game/traderoutes/:id/run` - body `{"times": 3}` (1 to `max_runs_per_request`). Returns `completed`,
+  `stopped_because` (null, or `defences`, `destroyed`, `hostile_ship`, `insufficient_turns`, `nothing_to_carry`, ...), `profit`,
+  `turns_used`, per-run `runs` with every trade, and the updated `ship`. If the first run cannot start at all the call fails with
+  that reason as the code (`INSUFFICIENT_TURNS`, `NOTHING_TO_CARRY`, `NO_ROUTE`, `PORT_CHANGED`); also `NOT_AT_ENDPOINT`, `INVALID_RUNS`, `NOT_FOUND`.
+- `POST /api/v1/game/traderoutes/:id/delete`.
 
 ### POST `/api/v1/game/attack/ship/:id`  ·  POST `/api/v1/game/attack/planet/:id`
 Attack a ship or planet in your sector. Returns the combat outcome (`destroyed`, `damaged`, `escaped`, `captured`).

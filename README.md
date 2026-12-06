@@ -51,7 +51,6 @@ This is a ground-up rewrite of the classic BlackNova Traders game with modern te
 - PHP 8.1 or higher with PDO and the `pdo_pgsql` PostgreSQL driver
 - PostgreSQL 12 or higher
 - Apache/Nginx web server
-- Composer (for autoloading)
 
 ## Installation
 
@@ -62,11 +61,10 @@ git clone <repository-url> blacknova
 cd blacknova
 ```
 
-### 2. Install Dependencies
+### 2. Install the PHP Database Driver
 
-```bash
-composer install
-```
+There are no third-party PHP packages and Composer is not needed: classes load
+through `src/autoload.php`.
 
 On Debian/Ubuntu, install the PostgreSQL PHP extension with `sudo apt install php-pgsql`
 (use the package matching your PHP version). Verify the CLI runtime with
@@ -74,8 +72,6 @@ On Debian/Ubuntu, install the PostgreSQL PHP extension with `sudo apt install ph
 Enable the extension for your web PHP runtime as well, and restart PHP-FPM or
 Apache after changing its configuration. The PostgreSQL client alone does not
 provide the PHP driver.
-
-If you don't have composer, download it from https://getcomposer.org/
 
 ### 3. Configure Database
 
@@ -222,6 +218,30 @@ default and the fallback, and LLM control is disabled until you turn it on.
 * API additions (trading, combat, messaging, alignment, rate limits, agent endpoints): see `API_DOCUMENTATION.md`.
 * Tests: `php tests/run.php` (needs PostgreSQL client tools for the database tests); simulation: `php scripts/npc_simulate.php`.
 
+## Password reset and outgoing email
+
+Players who forget their password use **Forgot your password?** on the login page (or `POST /api/v1/auth/forgot-password` in the app).
+The game emails a one-time link (valid 60 minutes; asking again cancels the earlier link; at most 3 emails an hour per account). The
+answer never reveals whether an address has an account, and a successful reset also signs the account out of the app.
+
+Email needs an SMTP server. Set these (PHP-FPM environment, `.env`, or `config/config.php`):
+
+```
+APP_URL=https://your-game.example.com      # used in emailed links - always set this in production
+MAIL_DRIVER=smtp                           # smtp | mail (PHP mail()) | log (writes to MAIL_LOG_PATH) | none
+MAIL_HOST=smtp.example.com
+MAIL_PORT=587
+MAIL_ENCRYPTION=tls                        # tls (STARTTLS) | ssl | none
+MAIL_USERNAME=...
+MAIL_PASSWORD=...
+MAIL_FROM=noreply@your-game.example.com
+MAIL_FROM_NAME="BlackNova Traders"
+```
+
+Any transactional-email provider works (Amazon SES, Mailgun, Brevo, a mailbox on your own domain, ...); add the provider's SPF/DKIM
+records for the sending domain so messages are not treated as spam. **Without email**, an administrator can open a player in the
+admin panel (Players, Edit) and press **Create reset link**, then send the link to the player.
+
 ## Security Configuration
 
 ### Change Admin Password
@@ -263,8 +283,8 @@ blacknova/
 │   ├── Models/          # Database models
 │   ├── Services/        # Shared rules: alignment, combat, movement, trade, NPCs, police
 │   ├── NpcAgent/        # LLM worker (API client, OpenRouter client, tools, prompts)
-│   └── Views/           # HTML templates
-├── composer.json        # Composer configuration
+│   ├── Views/           # HTML templates
+│   └── autoload.php     # Class autoloader (no Composer needed)
 └── README.md           # This file
 ```
 
@@ -296,6 +316,7 @@ blacknova/
 - **Ship/Player Management**: Full ship status, equipment tracking, and character management
 - **Sector Navigation**: Real-time movement through the universe with turn management
 - **Port Trading**: Buy/sell commodities (ore, organics, goods, energy) with dynamic pricing
+- **Trade Routes**: Save port-to-port routes and run them several times per click (Routes in the menu)
 - **Planet System**:
   - Planet viewing and scanning
   - Planet colonization with colonist management
@@ -502,6 +523,10 @@ Develop your character's expertise through gameplay to gain permanent bonuses. S
 - Organics ports: Buy organics cheap, sell ore/energy
 - Goods ports: Buy goods cheap, sell ore/organics
 - Energy ports: Buy energy cheap, sell other commodities
+
+**Trade Routes**: Under Routes, save a route between two ports that sell different goods and run it up to 10 times per click.
+Each run buys this port's product, flies to the other port and sells it; the next run carries the other product back.
+Runs stop for sector defences, hostile ships, too few turns, or a load that would not make a profit.
 
 **Intergalactic Bank (IGB)**: Access from the main menu
 - Deposit credits for safekeeping

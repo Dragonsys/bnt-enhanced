@@ -230,3 +230,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **NPC balance** - Raiders are fewer (3 per 1,000 sectors), strike at most every 3 hours and only at ships rated under half their own (`npc.raider_target_ratio`); dead NPCs respawn after 2 hours; Guild and Free Captain loadouts are tougher.
 - **Port economy** - port stock is capped at 100,000 per commodity (200,000 energy) instead of 100 million, so a cargo hold moves prices; a port's own product refills at the same rate (0.5% per run) that imported commodities are consumed, independent of what it imports; selling to a full port is still paid but stock stays at the cap; price demand is clamped at zero; `create_universe.php` starts imports at 25-60% of the cap. Existing oversized stock is clamped on the next production run.
 - **Fixed: players always showed Offline** - login wrote `last_login` with PHP's clock (UTC) while "online" compares it with the database's NOW() (a different zone on some servers), and nothing refreshed it afterwards. Login now uses the database clock, and every authenticated page or API call refreshes it (at most once a minute).
+- **Forgotten-password reset** - "Forgot your password?" on the login page and `POST /api/v1/auth/forgot-password` / `reset-password`
+  in the API. One-time, hashed, 60-minute tokens; no account enumeration (same answer and the email is sent after the response);
+  per-account and per-address rate limits; resetting signs the account out of the app. New dependency-free `Mailer` (SMTP with
+  STARTTLS/TLS and AUTH, PHP `mail()`, or a log driver) configured with `MAIL_*` and `APP_URL`; admins can also create a reset
+  link from the player edit page when email is not set up. Migration `database/migrations/add_password_resets.sql`.
+- **Trade routes** - save up to 10 port-to-port routes (`/traderoutes`, "Routes" in the menu) and run them up to 10 times per click.
+  Each run trades at the end you are at (sells what you brought, buys this port's product if the other end pays more), flies the
+  shortest warp path to the other end and sells there; running again flies back. Trades and moves go through `TradeService` and
+  `MovementService`, so prices, alignment, protection, mines and fighters apply as usual; runs stop early for defences, hostile ships,
+  missing turns or an unprofitable load, and only the route's two goods are traded. API: `GET/POST /api/v1/game/traderoutes`,
+  `POST /api/v1/game/traderoutes/:id/run` and `/delete`. Config `trade_routes.*`. Migration `database/migrations/add_trade_routes.sql`.

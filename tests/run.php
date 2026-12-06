@@ -11,7 +11,7 @@ declare(strict_types=1);
  * their own databases and are skipped (not failed) when PostgreSQL is unavailable.
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../src/autoload.php';
 require_once __DIR__ . '/php/TestCase.php';
 require_once __DIR__ . '/php/DbTestCase.php';
 require_once __DIR__ . '/php/HttpServers.php';

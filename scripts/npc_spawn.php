@@ -14,7 +14,7 @@ declare(strict_types=1);
  * that the worker reads. The database stores only SHA-256 hashes, so a lost token must be re-issued.
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../src/autoload.php';
 
 use BNT\Core\ApiAuth;
 use BNT\Core\Database;

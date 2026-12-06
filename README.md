@@ -656,6 +656,11 @@ without announcing it.
 - Take loans to finance expansion (with interest)
 - Repay loans to maintain good standing
 
+Rates live in config `ibank`: `interest` is paid on balances and `loan_interest` is added to loans on every run of the
+`igb_interest` task (missed runs compound); `transfer_fee` is paid by the sender on top of a transfer; `loan_fee` is
+kept back from a new loan; and the total you owe may not exceed `loan_limit` x net worth, where net worth is your score
+(at least `min_net_worth`). Defaults: 0.03%, 0.1%, 5%, 10%, 25% and 10,000.
+
 ### Combat & Defense
 
 **Ship Combat**: Attack other ships in your sector

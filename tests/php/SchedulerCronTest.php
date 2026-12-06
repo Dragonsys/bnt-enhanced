@@ -56,7 +56,8 @@ final class SchedulerCronTest extends DbTestCase
             $r = $scheduler->forceRun($task);
             $this->assertSame('success', $r['status'], $task . ': ' . ($r['error'] ?? ''));
         }
-        $this->assertSame(100100, (int)self::$db->fetchOne('SELECT balance FROM ibank_accounts WHERE ship_id = :id', ['id' => $id])['balance'], 'bank interest 0.1%');
+        $this->assertSame(0.0003, self::$config['ibank']['interest'], 'default deposit rate');
+        $this->assertSame(100030, (int)self::$db->fetchOne('SELECT balance FROM ibank_accounts WHERE ship_id = :id', ['id' => $id])['balance'], 'bank interest 0.03%');
         $this->assertSame(99, (int)self::$db->fetchOne("SELECT quantity FROM sector_defence WHERE ship_id = :id AND defence_type = 'F'", ['id' => $id])['quantity'], 'fighters decay 1%');
     }
 

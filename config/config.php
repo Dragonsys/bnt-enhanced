@@ -94,6 +94,16 @@ return [
         'based_credit_limit' => 100000000000,
     ],
 
+    // Intergalactic Bank. Rates are fractions (0.05 = 5%); "per tick" is one run of the igb_interest task.
+    'ibank' => [
+        'interest' => 0.0003,      // added to every positive balance each tick
+        'loan_interest' => 0.001,  // added to every outstanding loan each tick
+        'transfer_fee' => 0.05,    // paid by the sender on player-to-player transfers, on top of the amount
+        'loan_fee' => 0.10,        // one-time origination fee, kept back from a new loan
+        'loan_limit' => 0.25,      // total outstanding loans may not exceed this share of net worth (score)
+        'min_net_worth' => 10000,  // net worth used for the loan limit when a ship's score is lower
+    ],
+
     // Public address used in emailed links (password resets). Set APP_URL in production; when unset the links use the
     // address the request came in on, which is only as trustworthy as the Host header.
     'app_url' => rtrim((string)(getenv('APP_URL') ?: ''), '/'),

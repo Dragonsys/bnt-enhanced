@@ -316,6 +316,7 @@ blacknova/
 - **Ship/Player Management**: Full ship status, equipment tracking, and character management
 - **Sector Navigation**: Real-time movement through the universe with turn management
 - **Port Trading**: Buy/sell commodities (ore, organics, goods, energy) with dynamic pricing
+- **Trade Routes**: Save port-to-port routes and run them several times per click (Routes in the menu)
 - **Planet System**:
   - Planet viewing and scanning
   - Planet colonization with colonist management
@@ -522,6 +523,10 @@ Develop your character's expertise through gameplay to gain permanent bonuses. S
 - Organics ports: Buy organics cheap, sell ore/energy
 - Goods ports: Buy goods cheap, sell ore/organics
 - Energy ports: Buy energy cheap, sell other commodities
+
+**Trade Routes**: Under Routes, save a route between two ports that sell different goods and run it up to 10 times per click.
+Each run buys this port's product, flies to the other port and sells it; the next run carries the other product back.
+Runs stop for sector defences, hostile ships, too few turns, or a load that would not make a profit.
 
 **Intergalactic Bank (IGB)**: Access from the main menu
 - Deposit credits for safekeeping

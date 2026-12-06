@@ -312,6 +312,13 @@ return [
         'import_start_min_pct' => 25,   // new universes start a port's imports at this range of the limit...
         'import_start_max_pct' => 60,   // ...to this one
     ],
+
+    // Saved port-to-port trade routes (TradeRouteService). Each run is one trip between the two ports.
+    'trade_routes' => [
+        'max_routes' => 10,             // routes a player can keep
+        'max_runs_per_request' => 10,   // runs one click (or API call) can make
+        'max_hops' => 20,               // longest allowed route in jumps (also capped by npc.max_path_depth)
+    ],
     'trading' => [
         'ore' => [
             'price' => 11,           // Base price

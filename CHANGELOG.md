@@ -235,3 +235,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   per-account and per-address rate limits; resetting signs the account out of the app. New dependency-free `Mailer` (SMTP with
   STARTTLS/TLS and AUTH, PHP `mail()`, or a log driver) configured with `MAIL_*` and `APP_URL`; admins can also create a reset
   link from the player edit page when email is not set up. Migration `database/migrations/add_password_resets.sql`.
+- **Trade routes** - save up to 10 port-to-port routes (`/traderoutes`, "Routes" in the menu) and run them up to 10 times per click.
+  Each run trades at the end you are at (sells what you brought, buys this port's product if the other end pays more), flies the
+  shortest warp path to the other end and sells there; running again flies back. Trades and moves go through `TradeService` and
+  `MovementService`, so prices, alignment, protection, mines and fighters apply as usual; runs stop early for defences, hostile ships,
+  missing turns or an unprofitable load, and only the route's two goods are traded. API: `GET/POST /api/v1/game/traderoutes`,
+  `POST /api/v1/game/traderoutes/:id/run` and `/delete`. Config `trade_routes.*`. Migration `database/migrations/add_trade_routes.sql`.

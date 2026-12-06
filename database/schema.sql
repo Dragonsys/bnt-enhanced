@@ -319,6 +319,7 @@ CREATE TABLE IF NOT EXISTS movement_log (
 
 CREATE INDEX idx_movement_ship ON movement_log(ship_id);
 CREATE INDEX idx_movement_time ON movement_log(time);
+CREATE INDEX idx_movement_sector_time ON movement_log(sector_id, time DESC);
 
 -- IP Bans
 CREATE TABLE IF NOT EXISTS ip_bans (

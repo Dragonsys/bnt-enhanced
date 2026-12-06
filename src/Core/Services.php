@@ -17,6 +17,7 @@ use BNT\Services\BountyService;
 use BNT\Services\CombatRating;
 use BNT\Services\ContentValidator;
 use BNT\Services\ContrabandService;
+use BNT\Services\DeviceService;
 use BNT\Services\FeatureSettings;
 use BNT\Services\Mailer;
 use BNT\Services\NewsService;
@@ -82,8 +83,9 @@ class Services
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);
         $s['combatService'] = $combatService = new CombatService($db, $ship, $universe, $planet, $combat, $attackLog,
             $skill, $alignment, $sectors, $events, $config, $monitor, $contraband, $protection);
+        $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);
         $s['movementService'] = $movement = new MovementService($db, $ship, $universe, $combat, $alignment,
-            $sectors, $trade, $events, $graph, $config, $contraband, $protection);
+            $sectors, $trade, $events, $graph, $config, $contraband, $protection, $devices);
         $s['tradeRouteService'] = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config);
         $s['policeService'] = $police = new PoliceService($db, $alignment, $npcs, $graph, $config);
         $s['combatRating'] = $rating = new CombatRating($combat);

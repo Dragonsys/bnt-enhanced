@@ -27,7 +27,8 @@ class GameController
         private ?AlignmentService $alignment = null,
         private ?TradeService $trade = null,
         private ?\BNT\Services\ProtectionService $protection = null,
-        private ?\BNT\Services\RumourService $rumours = null
+        private ?\BNT\Services\RumourService $rumours = null,
+        private ?\BNT\Services\DeviceService $devices = null
     ) {}
 
     private function requireAuth(): ?array
@@ -127,6 +128,8 @@ class GameController
         if ($messages) {
             $hit = !empty($result['mine']['hit']) || !empty($result['fighter']['attacked']) || !empty($result['contraband']);
             $this->session->set($hit ? 'error' : 'message', implode(' | ', $messages));
+        } elseif (!empty($result['fuel_scooped'])) {
+            $this->session->set('message', 'Your fuel scoop gathered ' . number_format((int)$result['fuel_scooped']) . ' energy');
         }
 
         header('Location: /main');
@@ -172,13 +175,14 @@ class GameController
         }
         $this->alignment?->noteSightings($shipsInSector, (int)$ship['sector']);
         $alignmentService = $this->alignment;
+        $lastSeen = $this->devices?->lastShipsSeen($ship, array_merge([(int)$ship['sector']], array_map(fn($l) => (int)$l['sector_id'], $links))) ?? [];
 
         $session = $this->session;
         $title = 'Scan - BlackNova Traders';
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'defenses', 'alignmentService', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'defenses', 'alignmentService', 'lastSeen', 'session', 'title', 'showHeader'));
 
         ob_start();
         include __DIR__ . '/../Views/scan.php';

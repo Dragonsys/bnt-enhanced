@@ -28,7 +28,8 @@ class MovementService
         private SectorGraph $graph,
         private array $config,
         private ?ContrabandService $contraband = null,
-        private ?ProtectionService $protection = null
+        private ?ProtectionService $protection = null,
+        private ?DeviceService $devices = null
     ) {}
 
     /**
@@ -37,7 +38,7 @@ class MovementService
      * @return array{success: bool, error?: string, code?: string, turns_used?: int, destroyed?: bool,
      *   destroyed_by?: ?string, mine?: ?array, fighter?: ?array, ship?: array, hazard?: bool}
      */
-    public function move(array $ship, int $destination): array
+    public function move(array $ship, int $destination, bool $scoop = true): array
     {
         $shipId = (int)$ship['ship_id'];
         $turnCost = ShipType::getTurnCost($ship['ship_type']);
@@ -101,6 +102,7 @@ class MovementService
             }
         }
 
+        $out['fuel_scooped'] = $scoop ? ($this->devices?->scoopFuel($this->shipModel->find($shipId)) ?? 0) : 0;
         $this->trade->recordKnownPort($shipId, $destination);
         $this->noteContacts($shipId, $destination);
         $out['contraband'] = $this->contraband?->inspectArrival($this->shipModel->find($shipId));
@@ -113,7 +115,7 @@ class MovementService
      *
      * @return array{success: bool, error?: string, code?: string, path?: int[], steps?: array, stopped_because?: string, sector?: int, turns_used?: int, ship?: array}
      */
-    public function goTo(array $ship, int $target, int $maxHops = 20): array
+    public function goTo(array $ship, int $target, int $maxHops = 20, bool $scoop = true): array
     {
         $from = (int)$ship['sector'];
         $path = $this->graph->path($from, $target, min($maxHops, (int)($this->config['npc']['max_path_depth'] ?? 20)));
@@ -129,7 +131,7 @@ class MovementService
         $current = $ship;
         $rules = $this->alignment->rules();
         foreach (array_slice($path, 1) as $hop) {
-            $step = $this->move($current, $hop);
+            $step = $this->move($current, $hop, $scoop);
             if (!$step['success']) {
                 $stopped = strtolower($step['code'] ?? 'error');
                 $steps[] = ['sector' => $hop, 'error' => $step['error']];
@@ -137,7 +139,7 @@ class MovementService
             }
             $turnsUsed += $step['turns_used'];
             $current = $step['ship'];
-            $steps[] = ['sector' => $hop, 'mine' => $step['mine'], 'fighter' => $step['fighter']];
+            $steps[] = ['sector' => $hop, 'mine' => $step['mine'], 'fighter' => $step['fighter'], 'fuel_scooped' => $step['fuel_scooped'] ?? 0];
             if ($step['destroyed']) {
                 $stopped = 'destroyed';
                 break;

@@ -253,41 +253,34 @@ ob_start();
     </div>
     
     <div style="background: rgba(155, 89, 182, 0.2); padding: 20px; border-radius: 8px; margin-top: 15px;">
-        <h4>Emergency Devices</h4>
+        <h4>Special Devices</h4>
+        <p style="font-size: 12px; color: #95a5a6; margin: 5px 0 0;">Use space beacons and warp editors from the <a href="/devices" style="color:#3498db;">Devices</a> page.</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 15px;">
+        <?php foreach ($devices as $dev): ?>
         <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 8px; margin-top: 15px;">
-            <strong>Emergency Warp Drive</strong>
+            <strong><?= htmlspecialchars($dev['name']) ?></strong>
             <div style="margin: 10px 0;">
-                <div>Your Stock: <?= number_format($ship['dev_emerwarp'] ?? 0) ?></div>
-                <div style="color: #9b59b6;">Price: <?= number_format($config['starbase']['emergency_warp_price'] ?? 50000) ?> cr</div>
-                <div style="font-size: 12px; color: #95a5a6; margin-top: 5px;">
-                    Automatically activates when attacked by another player, warping you to a random sector. Single-use device.
-                </div>
+                <?php if ($dev['kind'] === 'flag'): ?>
+                    <div>Installed: <?= $dev['owned'] ? '<span style="color:#2ecc71;">Yes</span>' : 'No' ?></div>
+                <?php else: ?>
+                    <div>Your Stock: <?= number_format((int)$dev['owned']) ?><?= $dev['max'] !== null ? ' of ' . number_format((int)$dev['max']) : '' ?></div>
+                <?php endif; ?>
+                <div style="color: #9b59b6;">Price: <?= number_format((int)$dev['price']) ?> cr</div>
+                <div style="font-size: 12px; color: #95a5a6; margin-top: 5px;"><?= htmlspecialchars($dev['description']) ?></div>
             </div>
+            <?php if ($dev['can_buy']): ?>
             <form action="/port/purchase-device" method="post" style="margin-top: 10px;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
-                <input type="hidden" name="device" value="emergency_warp">
+                <input type="hidden" name="device" value="<?= htmlspecialchars($dev['device']) ?>">
                 <button type="submit" class="btn" style="background: rgba(155, 89, 182, 0.3); border-color: #9b59b6;">
-                    Purchase Emergency Warp Drive
+                    Purchase <?= htmlspecialchars($dev['name']) ?>
                 </button>
             </form>
+            <?php else: ?>
+            <div style="font-size: 12px; color: #95a5a6;"><?= $dev['kind'] === 'flag' ? 'Already installed' : 'You are carrying the most allowed' ?></div>
+            <?php endif; ?>
         </div>
-        
-        <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 8px; margin-top: 15px;">
-            <strong>Mine Deflector</strong>
-            <div style="margin: 10px 0;">
-                <div>Your Stock: <?= number_format($ship['dev_minedeflector'] ?? 0) ?></div>
-                <div style="color: #9b59b6;">Price: <?= number_format($config['starbase']['mine_deflector_price'] ?? 25000) ?> cr</div>
-                <div style="font-size: 12px; color: #95a5a6; margin-top: 5px;">
-                    Automatically activates when hitting mines, preventing damage. Single-use device. Only works for ships with hull size 8+.
-                </div>
-            </div>
-            <form action="/port/purchase-device" method="post" style="margin-top: 10px;">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
-                <input type="hidden" name="device" value="mine_deflector">
-                <button type="submit" class="btn" style="background: rgba(155, 89, 182, 0.3); border-color: #9b59b6;">
-                    Purchase Mine Deflector
-                </button>
-            </form>
+        <?php endforeach; ?>
         </div>
     </div>
 </div>

@@ -467,6 +467,22 @@ there; the next run flies back. Only the route's two goods are traded.
   that reason as the code (`INSUFFICIENT_TURNS`, `NOTHING_TO_CARRY`, `NO_ROUTE`, `PORT_CHANGED`); also `NOT_AT_ENDPOINT`, `INVALID_RUNS`, `NOT_FOUND`.
 - `POST /api/v1/game/traderoutes/:id/delete`.
 
+### Special devices
+The same rules as the port shop and the web `/devices` page.
+
+- `GET /api/v1/game/devices` - `{devices: [{device, name, description, kind: count|flag, owned, max, price, can_buy}], sector,
+  usable_here, beacon_max_length}`. Devices: `emergency_warp`, `mine_deflector`, `escape_pod`, `fuel_scoop`, `lssd`, `warp_editor`, `beacon`.
+- `POST /api/v1/game/devices/buy` - body `{"device": "escape_pod"}`, at a starbase. Returns the updated `ship`.
+  Errors: `NOT_STARBASE`, `SERVICE_REFUSED`, `INVALID_DEVICE`, `ALREADY_OWNED`, `DEVICE_LIMIT`, `INSUFFICIENT_CREDITS`.
+- `POST /api/v1/game/devices/beacon` - body `{"text": "..."}`: uses one beacon to set the current sector's beacon.
+  Errors: `NO_DEVICE`, `RESTRICTED_SECTOR` (403, Federation space or a starbase), `INVALID_TEXT`.
+- `POST /api/v1/game/devices/warp-edit` - body `{"target": 42, "action": "create|destroy", "both_ways": true}`: uses one warp
+  editor on the link between the current sector and `target`. Errors: `NO_DEVICE`, `RESTRICTED_SECTOR`, `INVALID_ACTION`,
+  `INVALID_SECTOR`, `NOT_FOUND`, `ALREADY_LINKED`, `NOT_LINKED`, `TOO_MANY_LINKS`, `LAST_LINK`.
+
+With a fuel scoop, `POST /api/v1/game/move/:sector` reports `movement.fuel_scooped` (energy gathered). With a long-range ship
+detector, `GET /api/v1/game/scan` adds `last_ship_seen`: `{sector_id: {character_name, ship_name, time}}` for the current and linked sectors.
+
 ### POST `/api/v1/game/attack/ship/:id`  ·  POST `/api/v1/game/attack/planet/:id`
 Attack a ship or planet in your sector. Returns the combat outcome (`destroyed`, `damaged`, `escaped`, `captured`).
 Rejected with 403 `STARBASE_NO_COMBAT` in starbase sectors and `FEDSPACE_PROTECTED` when the target is Neutral or better

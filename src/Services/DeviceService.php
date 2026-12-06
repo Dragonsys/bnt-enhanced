@@ -1,0 +1,326 @@
+<?php
+
+declare(strict_types=1);
+
+namespace BNT\Services;
+
+use BNT\Core\Database;
+
+/**
+ * Special devices: buying them at a starbase, using space beacons and warp
+ * editors, and the passive fuel scoop and long-range ship detector (LSSD).
+ * Shared by the web pages and the REST API so both follow the same rules.
+ */
+class DeviceService
+{
+    /**
+     * Device catalogue. 'count' devices stack up to 'max' (null = no limit), 'flag' devices are owned or not.
+     * Prices are config starbase.<price> with the default given here.
+     */
+    public const DEVICES = [
+        'emergency_warp' => ['column' => 'dev_emerwarp', 'kind' => 'count', 'max' => null,
+            'price' => 'emergency_warp_price', 'default_price' => 50000, 'name' => 'Emergency Warp Drive',
+            'description' => 'Activates when another player attacks you and warps you to a random sector. Single use.'],
+        'mine_deflector' => ['column' => 'dev_minedeflector', 'kind' => 'count', 'max' => null,
+            'price' => 'mine_deflector_price', 'default_price' => 25000, 'name' => 'Mine Deflector',
+            'description' => 'Activates when you hit mines and prevents the damage. Single use. Only works for ships with hull size 8+.'],
+        'escape_pod' => ['column' => 'dev_escapepod', 'kind' => 'flag',
+            'price' => 'escape_pod_price', 'default_price' => 100000, 'name' => 'Escape Pod',
+            'description' => 'If your ship is destroyed you escape and get a basic ship in sector 1 at your next login, keeping your account. Used up when it saves you.'],
+        'fuel_scoop' => ['column' => 'dev_fuelscoop', 'kind' => 'flag',
+            'price' => 'fuel_scoop_price', 'default_price' => 100000, 'name' => 'Fuel Scoop',
+            'description' => 'Gathers energy into your free holds on every warp jump. Permanent.'],
+        'lssd' => ['column' => 'dev_lssd', 'kind' => 'flag',
+            'price' => 'lssd_price', 'default_price' => 10000000, 'name' => 'Long-Range Ship Detector',
+            'description' => 'Your scans show the last other ship to enter this sector and each linked sector. Permanent.'],
+        'warp_editor' => ['column' => 'dev_warpedit', 'kind' => 'count', 'max' => 'max_warp_editors',
+            'price' => 'warp_editor_price', 'default_price' => 100000, 'name' => 'Warp Editor',
+            'description' => 'Creates or destroys a warp link between your sector and another one. Not usable in Federation space or at a starbase. Single use.'],
+        'beacon' => ['column' => 'dev_beacon', 'kind' => 'count', 'max' => 'max_beacons',
+            'price' => 'beacon_price', 'default_price' => 100, 'name' => 'Space Beacon',
+            'description' => 'Leaves a message in the current sector for everyone who passes through. Not usable in Federation space or at a starbase. Single use.'],
+    ];
+
+    public function __construct(
+        private Database $db,
+        private SectorRules $sectors,
+        private SectorGraph $graph,
+        private TradeService $trade,
+        private TextFilter $filter,
+        private array $config
+    ) {}
+
+    /** Shop listing for a ship: every device with its price (after starbase adjustments), stock and whether it can be bought. */
+    public function catalogue(array $ship): array
+    {
+        $out = [];
+        foreach (self::DEVICES as $key => $d) {
+            $owned = $d['kind'] === 'flag' ? (bool)($ship[$d['column']] ?? false) : (int)($ship[$d['column']] ?? 0);
+            $max = $this->maxOf($key);
+            $price = $this->priceFor($key, $ship);
+            $full = $d['kind'] === 'flag' ? $owned === true : ($max !== null && $owned >= $max);
+            $out[$key] = [
+                'device' => $key, 'name' => $d['name'], 'description' => $d['description'],
+                'kind' => $d['kind'], 'owned' => $owned, 'max' => $d['kind'] === 'flag' ? 1 : $max,
+                'price' => $price, 'can_buy' => !$full,
+            ];
+        }
+        return $out;
+    }
+
+    public function priceFor(string $device, array $ship): int
+    {
+        $d = self::DEVICES[$device];
+        $price = (int)($this->config['starbase'][$d['price']] ?? $d['default_price']);
+        return $this->trade->adjustPurchase($price, $ship);
+    }
+
+    public function maxOf(string $device): ?int
+    {
+        $d = self::DEVICES[$device] ?? null;
+        if (!$d || $d['kind'] === 'flag') {
+            return 1;
+        }
+        return $d['max'] === null ? null : (int)($this->config['devices'][$d['max']] ?? 10);
+    }
+
+    public function beaconMaxLength(): int
+    {
+        return (int)($this->config['devices']['beacon_max_length'] ?? 100);
+    }
+
+    /** Buy one device at a starbase. */
+    public function purchase(array $ship, string $device): array
+    {
+        $d = self::DEVICES[$device] ?? null;
+        if (!$d) {
+            return $this->fail('Unknown device', 'INVALID_DEVICE');
+        }
+        $sector = (int)$ship['sector'];
+        if (!$this->sectors->isStarbase($sector)) {
+            return $this->fail('Devices can only be bought at a starbase', 'NOT_STARBASE');
+        }
+        if ($refusal = $this->trade->starbaseRefusal($ship)) {
+            return $this->fail($refusal, 'SERVICE_REFUSED');
+        }
+        $col = $d['column'];
+        $max = $this->maxOf($device);
+        if ($d['kind'] === 'flag' && !empty($ship[$col])) {
+            return $this->fail('You already have a ' . $d['name'], 'ALREADY_OWNED');
+        }
+        if ($d['kind'] === 'count' && $max !== null && (int)($ship[$col] ?? 0) >= $max) {
+            return $this->fail("You can carry at most $max of these", 'DEVICE_LIMIT');
+        }
+        $price = $this->priceFor($device, $ship);
+        if ((int)$ship['credits'] < $price) {
+            return $this->fail('Not enough credits. Need ' . number_format($price) . ' credits.', 'INSUFFICIENT_CREDITS');
+        }
+
+        // One guarded UPDATE so a double-click cannot overspend or go past the limit.
+        if ($d['kind'] === 'flag') {
+            $sql = "UPDATE ships SET credits = credits - :p, $col = TRUE
+                    WHERE ship_id = :id AND credits >= :p2 AND NOT COALESCE($col, FALSE)";
+            $params = ['p' => $price, 'p2' => $price, 'id' => (int)$ship['ship_id']];
+        } else {
+            $sql = "UPDATE ships SET credits = credits - :p, $col = COALESCE($col, 0) + 1
+                    WHERE ship_id = :id AND credits >= :p2" . ($max !== null ? " AND COALESCE($col, 0) < :max" : '');
+            $params = ['p' => $price, 'p2' => $price, 'id' => (int)$ship['ship_id']] + ($max !== null ? ['max' => $max] : []);
+        }
+        if (!$this->db->execute($sql, $params)) {
+            return $this->fail('Purchase failed: check your credits and devices', 'PURCHASE_FAILED');
+        }
+        return ['success' => true, 'device' => $device, 'price' => $price,
+            'message' => 'Purchased ' . $d['name'] . ' for ' . number_format($price) . ' credits'];
+    }
+
+    /** Use a space beacon to set the current sector's beacon message. */
+    public function setBeacon(array $ship, string $text): array
+    {
+        $sector = (int)$ship['sector'];
+        if ((int)($ship['dev_beacon'] ?? 0) < 1) {
+            return $this->fail('You have no space beacons', 'NO_DEVICE');
+        }
+        if ($why = $this->restricted($sector)) {
+            return $this->fail("Beacons cannot be placed $why", 'RESTRICTED_SECTOR');
+        }
+        $text = trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $text));
+        if ($text === '') {
+            return $this->fail('Enter a beacon message', 'INVALID_TEXT');
+        }
+        $max = $this->beaconMaxLength();
+        if (mb_strlen($text) > $max) {
+            return $this->fail("Beacon messages are at most $max characters", 'INVALID_TEXT');
+        }
+        if ($this->filter->hasProfanity($text)) {
+            return $this->fail('That message is not allowed', 'INVALID_TEXT');
+        }
+
+        $this->db->beginTransaction();
+        try {
+            if (!$this->db->execute('UPDATE ships SET dev_beacon = dev_beacon - 1 WHERE ship_id = :id AND dev_beacon > 0',
+                ['id' => (int)$ship['ship_id']])) {
+                $this->db->rollback();
+                return $this->fail('You have no space beacons', 'NO_DEVICE');
+            }
+            $this->db->execute('UPDATE universe SET beacon = :b WHERE sector_id = :s', ['b' => $text, 's' => $sector]);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+        return ['success' => true, 'sector' => $sector, 'beacon' => $text, 'message' => "Beacon placed in sector $sector"];
+    }
+
+    /**
+     * Use a warp editor on a link between the ship's sector and $target.
+     * $action is 'create' or 'destroy'; $bothWays also adds or removes the link back.
+     */
+    public function warpEdit(array $ship, int $target, string $action, bool $bothWays): array
+    {
+        $from = (int)$ship['sector'];
+        if ((int)($ship['dev_warpedit'] ?? 0) < 1) {
+            return $this->fail('You have no warp editors', 'NO_DEVICE');
+        }
+        if (!in_array($action, ['create', 'destroy'], true)) {
+            return $this->fail('Choose create or destroy', 'INVALID_ACTION');
+        }
+        if ($target === $from) {
+            return $this->fail('Pick a different sector', 'INVALID_SECTOR');
+        }
+        if (!$this->db->fetchOne('SELECT 1 FROM universe WHERE sector_id = :s', ['s' => $target])) {
+            return $this->fail('That sector does not exist', 'NOT_FOUND');
+        }
+        if ($why = $this->restricted($from)) {
+            return $this->fail("Warp editors cannot be used $why", 'RESTRICTED_SECTOR');
+        }
+        if ($why = $this->restricted($target)) {
+            return $this->fail("Sector $target is protected: links to Federation space and starbases cannot be edited", 'RESTRICTED_SECTOR');
+        }
+
+        $out = $this->linked($from, $target);
+        $back = $this->linked($target, $from);
+        $maxLinks = (int)($this->config['game']['max_links'] ?? 10);
+
+        if ($action === 'create') {
+            if ($out && (!$bothWays || $back)) {
+                return $this->fail("Sector $from already links to $target", 'ALREADY_LINKED');
+            }
+            if (!$out && $this->linkCount($from) >= $maxLinks) {
+                return $this->fail("Sector $from already has the most links allowed ($maxLinks)", 'TOO_MANY_LINKS');
+            }
+            if ($bothWays && !$back && $this->linkCount($target) >= $maxLinks) {
+                return $this->fail("Sector $target already has the most links allowed ($maxLinks)", 'TOO_MANY_LINKS');
+            }
+        } else {
+            if (!$out) {
+                return $this->fail("Sector $from has no link to $target", 'NOT_LINKED');
+            }
+            // Never strand a sector: each one must keep a way out.
+            if ($this->linkCount($from) <= 1) {
+                return $this->fail("That is the only link out of sector $from", 'LAST_LINK');
+            }
+            if ($bothWays && $back && $this->linkCount($target) <= 1) {
+                return $this->fail("That is the only link out of sector $target", 'LAST_LINK');
+            }
+        }
+
+        $this->db->beginTransaction();
+        try {
+            if (!$this->db->execute('UPDATE ships SET dev_warpedit = dev_warpedit - 1 WHERE ship_id = :id AND dev_warpedit > 0',
+                ['id' => (int)$ship['ship_id']])) {
+                $this->db->rollback();
+                return $this->fail('You have no warp editors', 'NO_DEVICE');
+            }
+            $pairs = [[$from, $target]];
+            if ($bothWays) {
+                $pairs[] = [$target, $from];
+            }
+            foreach ($pairs as [$a, $b]) {
+                $this->db->execute($action === 'create'
+                    ? 'INSERT INTO links (link_start, link_dest) VALUES (:a, :b) ON CONFLICT DO NOTHING'
+                    : 'DELETE FROM links WHERE link_start = :a AND link_dest = :b', ['a' => $a, 'b' => $b]);
+            }
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+        $this->graph->refresh();
+        $this->sectors->forget();
+
+        $dir = $bothWays ? '↔' : '→';
+        $verb = $action === 'create' ? 'created' : 'destroyed';
+        return ['success' => true, 'action' => $action, 'from' => $from, 'to' => $target, 'both_ways' => $bothWays,
+            'message' => "Warp link $from $dir $target $verb"];
+    }
+
+    /**
+     * Fuel scoop: energy gathered on a warp jump, limited by free holds. Returns the amount added.
+     */
+    public function scoopFuel(array $ship): int
+    {
+        if (empty($ship['dev_fuelscoop'])) {
+            return 0;
+        }
+        $free = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
+        $amount = min((int)($this->config['devices']['fuel_scoop_energy'] ?? 100), $free);
+        if ($amount <= 0) {
+            return 0;
+        }
+        $this->db->execute('UPDATE ships SET ship_energy = ship_energy + :e WHERE ship_id = :id', ['e' => $amount, 'id' => (int)$ship['ship_id']]);
+        return $amount;
+    }
+
+    /**
+     * LSSD: the last other ship to enter each of the given sectors.
+     * @param int[] $sectorIds
+     * @return array<int, array{character_name: string, ship_name: ?string, time: string}> keyed by sector id
+     */
+    public function lastShipsSeen(array $ship, array $sectorIds): array
+    {
+        if (empty($ship['dev_lssd']) || !$sectorIds) {
+            return [];
+        }
+        $ids = '{' . implode(',', array_map('intval', $sectorIds)) . '}';
+        $rows = $this->db->fetchAll(
+            'SELECT DISTINCT ON (m.sector_id) m.sector_id, s.character_name, s.ship_name, m.time
+             FROM movement_log m JOIN ships s ON s.ship_id = m.ship_id
+             WHERE m.sector_id = ANY(CAST(:ids AS INT[])) AND m.ship_id <> :me
+             ORDER BY m.sector_id, m.time DESC, m.movement_id DESC',
+            ['ids' => $ids, 'me' => (int)$ship['ship_id']]
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(int)$r['sector_id']] = ['character_name' => (string)$r['character_name'],
+                'ship_name' => $r['ship_name'], 'time' => (string)$r['time']];
+        }
+        return $out;
+    }
+
+    /** Why devices cannot be used in a sector, or null when they can. */
+    public function restricted(int $sector): ?string
+    {
+        if ($this->sectors->isFederation($sector)) {
+            return 'in Federation space';
+        }
+        if ($this->sectors->isStarbase($sector)) {
+            return 'at a starbase';
+        }
+        return null;
+    }
+
+    private function linked(int $a, int $b): bool
+    {
+        return (bool)$this->db->fetchOne('SELECT 1 FROM links WHERE link_start = :a AND link_dest = :b', ['a' => $a, 'b' => $b]);
+    }
+
+    private function linkCount(int $sector): int
+    {
+        return (int)($this->db->fetchOne('SELECT COUNT(*) AS n FROM links WHERE link_start = :s', ['s' => $sector])['n'] ?? 0);
+    }
+
+    private function fail(string $error, string $code): array
+    {
+        return ['success' => false, 'error' => $error, 'code' => $code];
+    }
+}

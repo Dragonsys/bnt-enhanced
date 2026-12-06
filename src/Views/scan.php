@@ -19,6 +19,14 @@ ob_start();
 </div>
 <?php endif; ?>
 
+<?php if (isset($lastSeen[(int)$ship['sector']])): ?>
+<div style="background: rgba(243, 156, 18, 0.15); padding: 10px 15px; border-radius: 8px; margin: 15px 0;">
+    🛰️ <strong>Long-range ship detector:</strong> the last ship here was
+    <?= htmlspecialchars($lastSeen[(int)$ship['sector']]['character_name']) ?>
+    <small style="opacity:.7">(<?= htmlspecialchars(substr($lastSeen[(int)$ship['sector']]['time'], 0, 16)) ?>)</small>
+</div>
+<?php endif; ?>
+
 <div class="stat-grid">
     <div class="stat-card">
         <div class="stat-label">Port Type</div>
@@ -183,6 +191,11 @@ ob_start();
         <?php if ($link['beacon']): ?>
         <div style="font-size: 11px; color: #3498db; margin-top: 5px;">
             📡 Beacon Active
+        </div>
+        <?php endif; ?>
+        <?php if (isset($lastSeen[(int)$link['sector_id']])): ?>
+        <div style="font-size: 11px; color: #f39c12; margin-top: 5px;" title="Long-range ship detector">
+            🛰️ Last ship: <?= htmlspecialchars($lastSeen[(int)$link['sector_id']]['character_name']) ?>
         </div>
         <?php endif; ?>
     </div>

@@ -67,6 +67,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sector mines no longer hit their own owner or the owner's team; they follow the FedSpace rules.
 - Player profile page repaired against the current schema (it previously failed on removed columns).
 - `.env` is no longer tracked (it was already in `.gitignore`).
+- **Intergalactic Bank settings** - new config block `ibank` (`interest` 0.03%, `loan_interest` 0.1% per tick,
+  `transfer_fee` 5%, `loan_fee` 10%, `loan_limit` 25% of net worth, `min_net_worth` 10,000). The bank page, its
+  transfers and loans, and the `igb_interest` task all read it; the page used to show blank rates and loans and
+  transfers got no limit or fee. The interest task now pays the configured deposit rate (it was hard-coded at 0.1%),
+  charges loan interest on outstanding loans (added to the loan; this was never charged), and compounds missed ticks.
+- The loan limit now covers everything owed: a new loan may not take the total past `loan_limit` x net worth (before,
+  only each loan on its own was checked, so repeated loans had no ceiling).
+- Fixed: the bank page redirected every logged-in player away (it read a session key that login never sets and called
+  a missing `Ship::getShipById()`).
 
 ### Migration
 - Apply `database/migrations/add_alignment_npcs.sql` (idempotent). The legacy `bounty` table is copied into `bounties`.

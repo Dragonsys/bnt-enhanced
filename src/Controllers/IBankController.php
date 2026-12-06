@@ -22,14 +22,14 @@ class IBankController
     public function index(): void
     {
         // Require authentication
-        $playerId = $this->session->get('player_id');
+        $playerId = $this->session->getUserId();
         if (!$playerId) {
             header('Location: /');
             exit;
         }
 
         // Get current player's ship
-        $ship = $this->shipModel->getShipById($playerId);
+        $ship = $this->shipModel->find($playerId);
         if (!$ship) {
             $this->session->set('error', 'Ship not found');
             header('Location: /');
@@ -45,8 +45,9 @@ class IBankController
         }
 
         // Calculate loan limit
-        $netWorth = max(10000, (int)$ship['score']);
-        $loanLimit = IBank::calculateLoanLimit($netWorth, $this->config['ibank_loanlimit']);
+        $bank = IBank::settings($this->config);
+        $netWorth = IBank::netWorth((int)$ship['score'], $bank['min_net_worth']);
+        $loanLimit = IBank::calculateLoanLimit($netWorth, $bank['loan_limit']);
         $availableLoan = max(0, $loanLimit - (int)$account['loan']);
 
         // Render view
@@ -56,6 +57,7 @@ class IBankController
             'netWorth' => $netWorth,
             'loanLimit' => $loanLimit,
             'availableLoan' => $availableLoan,
+            'bank' => $bank,
             'config' => $this->config,
             'session' => $this->session,
             'title' => 'Intergalactic Bank',
@@ -69,7 +71,7 @@ class IBankController
     public function deposit(): void
     {
         // Require authentication
-        $playerId = $this->session->get('player_id');
+        $playerId = $this->session->getUserId();
         if (!$playerId) {
             header('Location: /');
             exit;
@@ -105,7 +107,7 @@ class IBankController
     public function withdraw(): void
     {
         // Require authentication
-        $playerId = $this->session->get('player_id');
+        $playerId = $this->session->getUserId();
         if (!$playerId) {
             header('Location: /');
             exit;
@@ -141,7 +143,7 @@ class IBankController
     public function transfer(): void
     {
         // Require authentication
-        $playerId = $this->session->get('player_id');
+        $playerId = $this->session->getUserId();
         if (!$playerId) {
             header('Location: /');
             exit;
@@ -178,7 +180,7 @@ class IBankController
             $playerId,
             (int)$recipient['ship_id'],
             $amount,
-            $this->config['ibank_paymentfee']
+            IBank::settings($this->config)['transfer_fee']
         );
 
         if ($result['success']) {
@@ -197,7 +199,7 @@ class IBankController
     public function loan(): void
     {
         // Require authentication
-        $playerId = $this->session->get('player_id');
+        $playerId = $this->session->getUserId();
         if (!$playerId) {
             header('Location: /');
             exit;
@@ -215,11 +217,13 @@ class IBankController
         $amount = (int)($_POST['amount'] ?? 0);
 
         // Process loan
+        $bank = IBank::settings($this->config);
         $result = $this->ibankModel->takeLoan(
             $playerId,
             $amount,
-            $this->config['ibank_loanfactor'],
-            $this->config['ibank_loanlimit']
+            $bank['loan_fee'],
+            $bank['loan_limit'],
+            $bank['min_net_worth']
         );
 
         if ($result['success']) {
@@ -238,7 +242,7 @@ class IBankController
     public function repay(): void
     {
         // Require authentication
-        $playerId = $this->session->get('player_id');
+        $playerId = $this->session->getUserId();
         if (!$playerId) {
             header('Location: /');
             exit;

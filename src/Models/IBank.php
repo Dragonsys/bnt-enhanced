@@ -9,7 +9,38 @@ class IBank
 {
     private ?\BNT\Services\ProtectionService $protection = null;
 
+    /** Used for any key missing from config `ibank` (see config/config.php for what each one means). */
+    public const DEFAULTS = [
+        'interest' => 0.0003,
+        'loan_interest' => 0.001,
+        'transfer_fee' => 0.05,
+        'loan_fee' => 0.10,
+        'loan_limit' => 0.25,
+        'min_net_worth' => 10000,
+    ];
+
     public function __construct(private Database $db) {}
+
+    /**
+     * The bank settings from config `ibank`, with defaults filled in.
+     *
+     * @return array{interest: float, loan_interest: float, transfer_fee: float, loan_fee: float, loan_limit: float, min_net_worth: int}
+     */
+    public static function settings(array $config): array
+    {
+        $s = array_merge(self::DEFAULTS, is_array($config['ibank'] ?? null) ? $config['ibank'] : []);
+        foreach (['interest', 'loan_interest', 'transfer_fee', 'loan_fee', 'loan_limit'] as $key) {
+            $s[$key] = max(0.0, (float)$s[$key]);
+        }
+        $s['min_net_worth'] = max(0, (int)$s['min_net_worth']);
+        return $s;
+    }
+
+    /** Net worth used for loans: the ship's score, but never less than the configured floor. */
+    public static function netWorth(int $score, int $minNetWorth = self::DEFAULTS['min_net_worth']): int
+    {
+        return max($minNetWorth, $score);
+    }
 
     public function setProtection(\BNT\Services\ProtectionService $protection): void
     {
@@ -230,10 +261,11 @@ class IBank
      * @param int $shipId Player's ship ID
      * @param int $amount Loan amount
      * @param float $loanFactor One-time loan fee (0.10 = 10%)
-     * @param float $loanLimit Maximum loan as percentage of net worth
+     * @param float $loanLimit Maximum total loan (outstanding plus this one) as a fraction of net worth
+     * @param int $minNetWorth Net worth used when the ship's score is lower
      * @return array Result with success/error message
      */
-    public function takeLoan(int $shipId, int $amount, float $loanFactor, float $loanLimit): array
+    public function takeLoan(int $shipId, int $amount, float $loanFactor, float $loanLimit, int $minNetWorth = self::DEFAULTS['min_net_worth']): array
     {
         if ($amount <= 0) {
             return ['success' => false, 'error' => 'Invalid loan amount'];
@@ -245,21 +277,26 @@ class IBank
             return ['success' => false, 'error' => 'Account not found'];
         }
 
-        // Calculate net worth (simplified - you may want to expand this)
+        // Net worth is the ship's score (credits, cargo, upgrades and devices), with a floor for new players.
         $ship = $this->db->fetchOne(
             'SELECT credits, score FROM ships WHERE ship_id = :ship_id',
             ['ship_id' => $shipId]
         );
+        if (!$ship) {
+            return ['success' => false, 'error' => 'Ship not found'];
+        }
 
-        $netWorth = max(10000, (int)$ship['score']); // Use score as proxy for net worth
-        $maxLoan = (int)($netWorth * $loanLimit);
+        $maxLoan = self::calculateLoanLimit(self::netWorth((int)$ship['score'], $minNetWorth), $loanLimit);
+        // The limit covers everything owed, so outstanding loans use part of it up.
+        $available = max(0, $maxLoan - (int)$account['loan']);
 
-        if ($amount > $maxLoan) {
+        if ($amount > $available) {
             return [
                 'success' => false,
                 'error' => sprintf(
-                    'Loan amount exceeds maximum (max: %s credits based on net worth)',
-                    number_format($maxLoan)
+                    'Loan amount exceeds your limit (max: %s credits based on net worth, %s still available)',
+                    number_format($maxLoan),
+                    number_format($available)
                 )
             ];
         }
@@ -374,6 +411,6 @@ class IBank
      */
     public static function calculateLoanLimit(int $netWorth, float $loanLimit): int
     {
-        return (int)($netWorth * $loanLimit);
+        return max(0, (int)floor($netWorth * $loanLimit));
     }
 }

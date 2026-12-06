@@ -240,24 +240,34 @@ class SchedulerTasks
     }
 
     /**
-     * IGB Interest - add interest to bank accounts
+     * IGB Interest - pay deposit interest on balances and charge loan interest on outstanding loans
+     * (config `ibank.interest` and `ibank.loan_interest`, per tick). Missed ticks compound.
+     *
+     * @param int $cycles Number of scheduler cycles that have passed (defaults to 1)
      */
-    public function igbInterest(): string
+    public function igbInterest(int $cycles = 1): string
     {
-        $interestRate = 0.001; // 0.1% interest per cycle
+        $bank = \BNT\Models\IBank::settings($this->config);
+        $cycles = max(1, $cycles);
+        $parts = [];
 
-        $result = $this->db->execute(
-            "UPDATE ibank_accounts
-             SET balance = balance + FLOOR(balance * CAST(:rate AS NUMERIC))
-             WHERE balance > 0",
-            ['rate' => $interestRate]
-        );
+        foreach ([['balance', $bank['interest'], 'Applied interest to %d bank accounts'],
+                  ['loan', $bank['loan_interest'], 'charged loan interest on %d loans']] as [$column, $rate, $label]) {
+            $count = (int)$this->db->fetchOne("SELECT COUNT(*) AS count FROM ibank_accounts WHERE $column > 0")['count'];
+            // Growth over all cycles at once: (1 + rate)^cycles - 1.
+            $factor = $rate > 0 ? (1 + $rate) ** $cycles - 1 : 0.0;
+            if ($factor > 0 && $count > 0) {
+                $this->db->execute(
+                    "UPDATE ibank_accounts SET $column = $column + FLOOR($column * CAST(:factor AS NUMERIC)) WHERE $column > 0",
+                    ['factor' => sprintf('%.12F', $factor)]
+                );
+            } else {
+                $count = 0;
+            }
+            $parts[] = sprintf($label, $count);
+        }
 
-        $count = $this->db->fetchOne(
-            "SELECT COUNT(*) as count FROM ibank_accounts WHERE balance > 0"
-        )['count'];
-
-        return "Applied interest to $count bank accounts";
+        return implode('; ', $parts);
     }
 
     /**

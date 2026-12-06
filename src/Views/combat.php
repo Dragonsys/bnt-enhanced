@@ -130,6 +130,18 @@ ob_start();
                             Attack (5 turns)
                         </button>
                     </form>
+                    <?php if (!empty($sofaEnabled) && (int)$ship['ship_fighters'] > 0): ?>
+                    <form action="/combat/bomb/planet/<?= (int)$planet['planet_id'] ?>" method="post" style="display: inline-flex; gap: 6px; align-items: center; margin-left: 6px;"
+                          title="Sub-orbital fighter attack: your fighters destroy the planet's fighters one for one after its beams fire. No capture, no damage to your ship."
+                          onsubmit="return confirm('Launch fighters at this planet? Costs <?= (int)$sofaTurnCost ?> turn(s).<?= $protWarn ?>');">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                        <?= $protHidden ?>
+                        <input type="number" name="fighters" min="1" max="<?= (int)$ship['ship_fighters'] ?>" value="<?= (int)$ship['ship_fighters'] ?>" style="width: 90px;" aria-label="Fighters to launch">
+                        <button type="submit" class="btn" style="background: rgba(230, 126, 34, 0.3); border-color: #e67e22;">
+                            Bomb (<?= (int)$sofaTurnCost ?> turn<?= (int)$sofaTurnCost === 1 ? '' : 's' ?>)
+                        </button>
+                    </form>
+                    <?php endif; ?>
                     <?php elseif ($planet['owner'] == $ship['ship_id']): ?>
                     <span style="color: #2ecc71;">Your planet</span>
                     <?php else: ?>

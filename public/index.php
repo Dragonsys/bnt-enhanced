@@ -224,6 +224,7 @@ $router->post('/alignment/bounty', fn() => $alignmentController->placeBounty());
 $router->get('/combat', fn() => $combatController->show());
 $router->post('/combat/attack/ship/:id', fn($id) => $combatController->attackShip((int)$id));
 $router->post('/combat/attack/planet/:id', fn($id) => $combatController->attackPlanet((int)$id));
+$router->post('/combat/bomb/planet/:id', fn($id) => $combatController->bombPlanet((int)$id));
 $router->post('/combat/deploy', fn() => $combatController->deployDefense());
 
 $router->get('/defenses', fn() => $combatController->viewDefenses());
@@ -357,6 +358,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/devices/genesis', fn() => $apiDeviceController->genesis());
     $router->post('/api/v1/game/attack/ship/:id', fn($id) => $apiActionController->attackShip((int)$id));
     $router->post('/api/v1/game/attack/planet/:id', fn($id) => $apiActionController->attackPlanet((int)$id));
+    $router->post('/api/v1/game/bomb/planet/:id', fn($id) => $apiActionController->bombPlanet((int)$id));
     $router->post('/api/v1/game/defences', fn() => $apiActionController->defences());
     $router->post('/api/v1/game/planet/:id/transfer', fn($id) => $apiActionController->planetTransfer((int)$id));
     $router->post('/api/v1/game/upgrade/:component', fn($component) => $apiActionController->upgrade($component));

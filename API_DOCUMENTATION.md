@@ -502,6 +502,14 @@ Rejected with 403 `STARBASE_NO_COMBAT` in starbase sectors and `FEDSPACE_PROTECT
 in FedSpace (message: "Combat is not allowed in starbase sectors"). Other errors: `TARGET_NOT_FOUND`,
 `TARGET_NOT_IN_SECTOR`, `TEAM_MEMBER`, `INSUFFICIENT_TURNS`, `FACTION_LOYALTY` (NPCs never attack their own faction).
 
+### POST `/api/v1/game/bomb/planet/:id`
+SOFA fighter bombing. Body: `{"fighters": 300, "confirm_end_protection": true}` (both optional; no or 0 fighters launches
+them all). The planet's beams shoot down up to `combat.sofa_planet_beams` (100) fighters, or `combat.sofa_base_beams` (500)
+with a base, limited by its energy; the rest destroy planet fighters one for one and survivors return. Costs
+`combat.sofa_turn_cost` (1) turns; never captures and never damages the base or your ship. Returns the ship and
+`{outcome, planet_id, fighters_sent, shot_down, planet_fighters_destroyed, fighters_returned, planet_fighters_left,
+planet_energy_used, turns_used}`. Errors as for planet attacks, plus `NO_FIGHTERS`, `INVALID_AMOUNT` and 403 `SOFA_DISABLED`.
+
 ### POST `/api/v1/game/defences`
 Deploy sector defences. Body: `{"fighters": 20, "mines": 5}` (either or both). Mines use your torpedo stock.
 403 `FEDSPACE_NO_DEFENCES` for Outlaws/Pirates in FedSpace, 403 `STARBASE_NO_DEFENCES` in starbase sectors.

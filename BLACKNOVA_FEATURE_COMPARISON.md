@@ -443,13 +443,12 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 
 ---
 
-## Tournament & Special Modes (Missing - LOW PRIORITY)
+## Tournament Modes (Missing - LOW PRIORITY)
 
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Tournament mode | ❌ | **MISSING** |
 | Ladder/season system | ❌ | **MISSING** |
-| Special game modes | ❌ | **MISSING** |
 | Tournament brackets | ❌ | **MISSING** |
 | Prize/reward system | ❌ | **MISSING** |
 
@@ -457,10 +456,49 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 1. Design tournament structure
 2. Create tournament registration system
 3. Implement tournament brackets
-4. Add special rule sets
-5. Create separate tournament universe
-6. Implement prize distribution
-7. Add tournament history/archives
+4. Create separate tournament universe
+5. Implement prize distribution
+6. Add tournament history/archives
+
+Special rule sets now have their own section: [Special Game Modes, Map Topologies & Modifiers](#special-game-modes-map-topologies--modifiers-missing---low-priority).
+
+---
+
+## Special Game Modes, Map Topologies & Modifiers (Missing - LOW PRIORITY)
+
+Ways to run a whole universe differently: a game mode sets the rules and how a game is won, a topology decides how the
+universe generates, and modifiers are switches ticked when the universe is set up. None exists as a mode yet; the notes
+say what is already in place to build on.
+
+### Special Game Modes
+| Mode | Variant / win condition | Status | Notes |
+|------|-------------------------|--------|-------|
+| Blitz / Weekend War | | ❌ | **MISSING** |
+| Asymmetric Factions (Empire vs. Rebels) | | ❌ | **MISSING** |
+| Xenobe Swarm (PvE Horde / Co-op) | "Extermination" vs. "Last Stand" | ❌ | **MISSING**. The NPC framework (raider faction) could supply the horde |
+| King of the Core (Centralized Map) | "Citadel Control" (King of the Hill Timer) | ❌ | **MISSING** |
+| Pirate Havens (No-Port Economy) | "Infamy / Bounty Target" | ❌ | **MISSING**. Can build on alignment (the Pirate tier) and the bounty system |
+| Cold War (Tech Race) | "Ascension / Wonder Project" | ❌ | **MISSING** |
+
+### Map Topologies (How the Universe Generates)
+| Topology | Status | Notes |
+|----------|--------|-------|
+| The Gauntlet (Linear Corridor) | ❌ | **MISSING**. `scripts/create_universe.php` has one layout today: a chain of sectors plus 2-5 random extra links each |
+| Dead-End Tycoon (Isolated Pockets) | ❌ | **MISSING** |
+| Concentric Rings (Tightly webbed core fading into sparse outer rings) | ❌ | **MISSING** |
+
+### Universe Modifiers (Toggleable Checkboxes)
+| Modifier | Variant / win condition | Status | Notes |
+|----------|-------------------------|--------|-------|
+| Living Galaxy (NPC Factions) | "Galactic Hegemony / Faction Dominance" (Ecosystem & Reputation Race) | 🚧 | NPC factions already run (config `npc.enabled`) and have a faction leaderboard; no checkbox and no dominance race or win condition yet |
+| Sudden Death / Ironman | | ❌ | **MISSING** |
+| Smuggling | | 🚧 | Contraband (Void Relics) exists, switched by config `contraband.enabled` (off by default); not yet a checkbox per universe |
+
+**Work Required:**
+1. Let an admin set up a universe with a mode, a topology and modifiers, and show them to players
+2. Add the topologies to the universe generator
+3. Implement each mode's rules and win condition
+4. Turn the existing NPC and contraband switches into universe checkboxes
 
 ---
 
@@ -513,7 +551,8 @@ None left.
 ### 🟢 LOW PRIORITY (Nice to Have)
 1. **Advanced Admin Panel** - Full settings editor (bans, announcements and maintenance mode are done)
 2. **Realspace Navigation** - Movement by distance instead of warp links; needs sector coordinates (trade routes would follow it)
-3. **Tournament Modes** - Special game modes
+3. **Tournament Modes** - Ladders, brackets and prizes
+4. **Special Game Modes, Map Topologies & Modifiers** - Six game modes, three universe layouts and three universe switches (see that section)
 
 ---
 
@@ -526,8 +565,9 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 | Realspace Navigation | Medium | 10-15h | Universe generator and migration (coordinates), `MovementService`, galaxy map, trade routes |
 | Admin Settings Editor | Low | 4-6h | Settings service over `npc_settings`, `/admin/settings` |
 | Tournament System | Very High | 40-60h | Complete new system |
+| Special Game Modes, Topologies & Modifiers | High | not estimated yet | Universe generator, per-mode rules and win conditions, universe setup in the admin panel |
 
-**Total Estimated Remaining Effort:** 54-81 hours, of which 10-15 are realspace navigation; without it 44-66 (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news, 63-96 before the team treasury, 59-90 before the navigation computer and long-range scan, 52-79 before team planets as route ends, and 50-75 before bans, announcements and maintenance mode)
+**Total Estimated Remaining Effort:** 54-81 hours, not counting the special game modes, topologies and modifiers (not estimated yet), of which 10-15 are realspace navigation; without it 44-66 (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news, 63-96 before the team treasury, 59-90 before the navigation computer and long-range scan, 52-79 before team planets as route ends, and 50-75 before bans, announcements and maintenance mode)
 
 ---
 

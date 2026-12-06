@@ -575,6 +575,49 @@ class WebSmokeTest extends DbTestCase
         $this->login($member);
         $this->assertPage($this->web('GET', '/traderoutes'), 'trade routes', ['Depot', 'team, Planet Keeper']);
     }
+    public function testAdminSettingsEditor(): void
+    {
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin/settings'), 'settings page',
+            ['Game Settings', 'Starting armour points', 'Interest on deposits, per tick', 'value="0.03"', 'Save bank', '0 changed from the defaults']);
+
+        $r = $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'New players',
+            's' => ['game.start_armor' => '55', 'game.start_turns' => (string)self::$config['game']['start_turns']]]);
+        $this->assertSame('/admin/settings#New%20players', $r['location']);
+        $this->assertPage($this->web('GET', '/admin/settings'), 'saved', ['Saved: Starting armour points = 55', 'value="55"', '1 changed from the defaults', 'reset</button>']);
+
+        // A whole group is refused when one value is wrong.
+        $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'Bank',
+            's' => ['ibank.interest' => '0.05', 'ibank.transfer_fee' => '150']]);
+        $this->assertPage($this->web('GET', '/admin/settings'), 'refused', ['Nothing saved. Fee on player-to-player transfers: must be between 0% and 100%']);
+        $this->assertNull($this->db()->fetchOne("SELECT value FROM npc_settings WHERE key = 'ibank.interest'") ?: null);
+
+        // A setting from another group in the same post is ignored.
+        $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'Bank',
+            's' => ['ibank.interest' => '0.05', 'game.max_turns' => '1']]);
+        $this->assertSame('0.0005', $this->db()->fetchOne("SELECT value FROM npc_settings WHERE key = 'ibank.interest'")['value']);
+        $this->assertNull($this->db()->fetchOne("SELECT value FROM npc_settings WHERE key = 'game.max_turns'") ?: null);
+
+        // New players get the changed value at once.
+        $jar = self::$jar;
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->web('POST', '/register', ['csrf_token' => $this->csrf('/'), 'email' => 'fresh@example.com', 'password' => 'password123',
+            'character_name' => 'Fresh Face', 'ship_type' => 'balanced']);
+        @unlink(self::$jar);
+        self::$jar = $jar;
+        $this->assertSame(55, (int)$this->db()->fetchOne("SELECT armor_pts FROM ships WHERE email = 'fresh@example.com'")['armor_pts']);
+
+        // Reset, and saving the default value also removes the change.
+        $this->web('POST', '/admin/settings/reset', ['csrf_token' => $this->csrf('/admin/settings'), 'reset' => 'game.start_armor']);
+        $this->assertPage($this->web('GET', '/admin/settings'), 'reset', ['Starting armour points is back to its default']);
+        $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'Bank', 's' => ['ibank.interest' => '0.03']]);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM npc_settings')['c']);
+
+        // Feature switches set here and on their own pages are the same setting.
+        $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'Features', 's' => ['events.enabled' => '0']]);
+        $this->assertSame('false', $this->db()->fetchOne("SELECT value FROM npc_settings WHERE key = 'events.enabled'")['value']);
+    }
+
     public function testAdminBansAnnouncementsAndMaintenance(): void
     {
         $player = $this->makePlayer('Rule Breaker');

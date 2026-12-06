@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Game settings editor** - `/admin/settings` (Admin -> Settings) now edits about 70 gameplay settings in 12 groups:
+  feature switches, new-player start values, turns, starbase prices, bank rates, planet economy, law and bounties,
+  newbie protection, travel, trade routes, events and combat, and communication. Values are checked against a range
+  (percentages are entered as percent), saved per group, stored in `npc_settings` and applied over `config/config.php`
+  on the next page load (`GameSettings::apply`, which now also covers the existing feature switches); a value set back
+  to its default, or **reset**, removes the change. The cron runner uses the changed values too. The page used to be
+  read-only.
 - **Cron runner for the scheduler** - `bin/scheduler.php` runs the game's timed tasks (turns, ports, planets, interest,
   NPCs, events, news...) from cron, so the galaxy keeps moving when nobody visits; `--list` shows every task and when
   cron last ran, `--task=NAME` runs one now, `--quiet` prints errors only. The task list moved from `public/index.php`

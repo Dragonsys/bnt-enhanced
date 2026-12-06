@@ -7,30 +7,19 @@ namespace BNT\Services;
 use BNT\Core\Database;
 
 /**
- * Admin-togglable switches for the protection, news and rumour features. Config-file values are the defaults;
- * rows in npc_settings (keys like "news.review_mode") override them at runtime.
+ * Admin-togglable switches for the protection, news, rumour and event features, set from their own admin pages.
+ * Config-file values are the defaults; rows in npc_settings (keys like "news.review_mode") override them at runtime.
+ * GameSettings lists these too and applies every override.
  */
 class FeatureSettings
 {
     /** Keys an admin may change at runtime. */
     public const KEYS = ['protection.enabled', 'news.journalist_enabled', 'news.review_mode', 'rumours.enabled', 'rumours.require_line_approval', 'events.enabled'];
 
-    /** @return array the config with overrides applied */
+    /** @return array the config with overrides applied (all of GameSettings, which includes these switches) */
     public static function apply(Database $db, array $config): array
     {
-        try {
-            $rows = $db->fetchAll("SELECT key, value FROM npc_settings WHERE key LIKE 'news.%' OR key LIKE 'rumours.%' OR key LIKE 'protection.%' OR key LIKE 'events.%'");
-        } catch (\Throwable) {
-            return $config;   // table not there yet
-        }
-        foreach ($rows as $r) {
-            if (!in_array($r['key'], self::KEYS, true)) {
-                continue;
-            }
-            [$section, $name] = explode('.', $r['key'], 2);
-            $config[$section][$name] = in_array(strtolower((string)$r['value']), ['1', 't', 'true', 'yes', 'on'], true);
-        }
-        return $config;
+        return GameSettings::apply($db, $config);
     }
 
     public static function set(Database $db, string $key, bool $value): void

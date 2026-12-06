@@ -22,6 +22,7 @@ use BNT\Services\EventService;
 use BNT\Services\FeatureSettings;
 use BNT\Services\Mailer;
 use BNT\Services\MilestoneService;
+use BNT\Services\NavigationService;
 use BNT\Services\TeamTreasuryService;
 use BNT\Services\NewsService;
 use BNT\Services\PasswordResetService;
@@ -94,6 +95,7 @@ class Services
         $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);
         $s['movementService'] = $movement = new MovementService($db, $ship, $universe, $combat, $alignment,
             $sectors, $trade, $events, $graph, $config, $contraband, $protection, $devices);
+        $s['navigationService'] = new NavigationService($db, $graph, $movement, $ship, $config, $trade);
         $s['tradeRouteService'] = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config);
         $s['policeService'] = $police = new PoliceService($db, $alignment, $npcs, $graph, $config);
         $s['combatRating'] = $rating = new CombatRating($combat);

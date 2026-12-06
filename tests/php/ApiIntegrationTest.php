@@ -480,4 +480,27 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame('withdraw', $d['treasury']['recent'][0]['action']);
         $this->assertSame(400, $this->http('POST', '/api/v1/game/team/treasury/withdraw', $t, ['amount' => 999999])['status']);
     }
+    public function testNavigationApi(): void
+    {
+        [$id, $t] = $this->player('Api Pilot', ['sector' => 5, 'turns' => 40]);
+        $r = $this->http('GET', '/api/v1/game/navigation/plot/9', $t);
+        $this->assertSame(200, $r['status']);
+        $course = $r['json']['data']['course'];
+        $this->assertSame(4, $course['hops']);
+        $this->assertSame([5, 6, 7, 8, 9], array_column($course['path'], 'sector_id'));
+        $this->assertSame(5, (int)$this->ship($id)['sector'], 'plot moves nothing');
+        $this->assertSame(404, $this->http('GET', '/api/v1/game/navigation/plot/999', $t)['status']);
+        $r = $this->http('POST', '/api/v1/game/navigation/go/9', $t);
+        $this->assertSame(200, $r['status']);
+        $this->assertTrue($r['json']['data']['arrived']);
+        $this->assertSame(9, $r['json']['data']['sector']);
+        $this->assertSame(9, (int)$this->ship($id)['sector']);
+        $r = $this->http('POST', '/api/v1/game/scan/long-range', $t);
+        $this->assertSame(200, $r['status']);
+        $scan = $r['json']['data']['scan'];
+        $this->assertSame(9, $scan['origin']);
+        $this->assertSame([8, 10, 7, 11], array_column($scan['sectors'], 'sector_id'));
+        $this->db()->execute('UPDATE ships SET turns = 0 WHERE ship_id = :id', ['id' => $id]);
+        $this->assertSame('INSUFFICIENT_TURNS', $this->http('POST', '/api/v1/game/scan/long-range', $t)['json']['error']['code']);
+    }
 }

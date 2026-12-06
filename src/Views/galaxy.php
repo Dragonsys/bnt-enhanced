@@ -31,12 +31,13 @@ ob_start();
             <p class="space-eyebrow" id="map-sector-label">SECTOR <?= $selected['id'] ?? '—' ?></p>
             <h3 id="map-sector-name"><?= htmlspecialchars($selected['name'] ?? 'No sectors available') ?></h3>
             <p id="map-sector-kind"><?= $selected ? ($selected['starbase'] ? 'Protected starbase' : ($selected['port'] === 'none' ? 'Empty space' : ucfirst($selected['port']) . ' port')) : 'Create a universe to get started.' ?></p>
-            <p id="map-route-note"><?= $selected && $selected['id'] === $currentSector ? 'You are here.' : 'Movement is available only along an outgoing link from your current sector.' ?></p>
+            <p id="map-route-note"><?= $selected && $selected['id'] === $currentSector ? 'You are here.' : 'Warp directly along an outgoing link, or let the navigation computer plot a course.' ?></p>
         </div>
         <form id="map-move" action="/move/<?= $selected['id'] ?? $currentSector ?>" method="post" <?= !$selected || !in_array($selected['id'], $linkedIds, true) ? 'hidden' : '' ?>>
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
             <button class="btn" type="submit">Warp to selected sector</button>
         </form>
+        <a id="map-plot" class="btn" href="/navigation?to=<?= (int)($selected['id'] ?? $currentSector) ?>" <?= !$selected || $selected['id'] === $currentSector ? 'hidden' : '' ?>>Plot course to selected sector</a>
         <h4>Outgoing links from your sector</h4>
         <div class="map-neighbors">
         <?php foreach ($links as $link): ?>

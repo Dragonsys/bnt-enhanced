@@ -84,6 +84,8 @@ use BNT\Controllers\ApiDeviceController;
 use BNT\Controllers\EventController;
 use BNT\Controllers\ApiEventController;
 use BNT\Controllers\ApiTeamController;
+use BNT\Controllers\ApiNavigationController;
+use BNT\Controllers\NavigationController;
 
 // Load configuration
 $config = require __DIR__ . '/../config/config.php';
@@ -183,6 +185,8 @@ $apiTradeRouteController = new ApiTradeRouteController($shipModel, $tradeRouteSe
 $apiDeviceController = new ApiDeviceController($shipModel, $deviceService, $apiMiddleware);
 $eventController = new EventController($shipModel, $eventService, $session, $adminAuth, $config);
 $apiEventController = new ApiEventController($eventService, $apiMiddleware);
+$navigationController = new NavigationController($shipModel, $session, $navigationService);
+$apiNavigationController = new ApiNavigationController($navigationService, $apiMiddleware);
 $apiTeamController = new ApiTeamController($teamModel, $teamTreasuryService, $apiMiddleware);
 $contentWebController = new ContentWebController($shipModel, $protectionService, $rumourService, $session);
 $alignmentController = new AlignmentController($shipModel, $alignmentService, $bountyService, $session, $config);
@@ -206,6 +210,10 @@ $router->get('/main', fn() => $gameController->main());
 $router->post('/move/:sector', fn($sector) => $gameController->move((int)$sector));
 $router->get('/galaxy', fn() => $gameController->galaxy());
 $router->get('/scan', fn() => $gameController->scan());
+$router->get('/scan/long-range', fn() => $navigationController->longRange());
+$router->post('/scan/long-range', fn() => $navigationController->runLongRange());
+$router->get('/navigation', fn() => $navigationController->index());
+$router->post('/navigation/go', fn() => $navigationController->go());
 $router->get('/status', fn() => $gameController->status());
 $router->get('/planet/:id', fn($id) => $gameController->planet((int)$id));
 $router->post('/land/:id', fn($id) => $gameController->landOnPlanet((int)$id));
@@ -376,6 +384,9 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->get('/api/v1/game/devices', fn() => $apiDeviceController->index());
     $router->get('/api/v1/game/events', fn() => $apiEventController->index());
     $router->get('/api/v1/game/team', fn() => $apiTeamController->show());
+    $router->get('/api/v1/game/navigation/plot/:sector', fn($sector) => $apiNavigationController->plot((int)$sector));
+    $router->post('/api/v1/game/navigation/go/:sector', fn($sector) => $apiNavigationController->go((int)$sector));
+    $router->post('/api/v1/game/scan/long-range', fn() => $apiNavigationController->longRange());
     $router->post('/api/v1/game/team/treasury/deposit', fn() => $apiTeamController->deposit());
     $router->post('/api/v1/game/team/treasury/withdraw', fn() => $apiTeamController->withdraw());
     $router->post('/api/v1/game/team/treasury/limit', fn() => $apiTeamController->limit());

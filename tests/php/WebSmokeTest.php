@@ -509,4 +509,27 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($page, 'outsider team page', ['Iron Ring']);
         $this->assertNotContains('Team Treasury', $page['body']);
     }
+    public function testNavigationComputerAndLongRangeScan(): void
+    {
+        $me = $this->makePlayer('Navigator', ['sector' => 5, 'turns' => 50]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/main'), 'main with plot form', ['Plot a course to sector', 'Long-range scan']);
+        $this->assertPage($this->web('GET', '/galaxy?sector=12'), 'galaxy plot link', ['Plot course to selected sector', '/navigation?to=12']);
+        $this->assertPage($this->web('GET', '/navigation'), 'navigation', ['Navigation Computer', 'Destination sector']);
+        $plot = $this->web('GET', '/navigation?to=9');
+        $this->assertPage($plot, 'plotted course', ['Course to sector 9', 'Engage autopilot', 'Sector 7']);
+        $this->assertPage($this->web('GET', '/navigation?to=999'), 'no such sector', ['There is no sector 999']);
+        $go = $this->web('POST', '/navigation/go', ['csrf_token' => $this->csrf('/navigation?to=9'), 'target' => 9]);
+        $this->assertSame('/main', $go['location']);
+        $this->assertSame(9, (int)$this->ship($me)['sector']);
+        $this->assertPage($this->web('GET', '/main'), 'main after autopilot', ['Arrived in sector 9']);
+
+        $this->assertPage($this->web('GET', '/scan'), 'sector scan', ['Sector Scan', 'Long-range scan']);
+        $this->assertPage($this->web('GET', '/scan/long-range'), 'long-range scan page', ['Long-Range Scan', 'Run long-range scan']);
+        $turns = (int)$this->ship($me)['turns'];
+        $run = $this->web('POST', '/scan/long-range', ['csrf_token' => $this->csrf('/scan/long-range')]);
+        $this->assertSame('/scan/long-range', $run['location']);
+        $this->assertSame($turns - 1, (int)$this->ship($me)['turns']);
+        $this->assertPage($this->web('GET', '/scan/long-range'), 'long-range results', ['Scan from sector 9', '4 sectors within 2 jumps', 'Plot course']);
+    }
 }

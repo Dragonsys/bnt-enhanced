@@ -315,6 +315,8 @@ blacknova/
   - Beautiful UI showing current bonuses and upgrade costs
 - **Ship/Player Management**: Full ship status, equipment tracking, and character management
 - **Sector Navigation**: Real-time movement through the universe with turn management
+- **Navigation Computer**: Plot the shortest course to any sector with its turn cost, then fly it on autopilot (`/navigation`)
+- **Long-Range Scan**: Look at every sector within a few jumps for ports, planets, ships and defences (`/scan/long-range`)
 - **Port Trading**: Buy/sell commodities (ore, organics, goods, energy) with dynamic pricing
 - **Trade Routes**: Save port-to-port or port-to-planet routes and run them several times per click (Routes in the menu)
 - **Special Devices**: Escape pod, fuel scoop, long-range ship detector, warp editors, space beacons, genesis torpedoes, emergency warp and mine deflectors (bought at starbases, used under Devices)
@@ -530,6 +532,15 @@ Runs stop for sector defences, hostile ships, too few turns, or a load that woul
 One end can be one of your planets instead: from the planet a run loads its ore, organics, goods and energy that the port
 buys (best price first) and sells them at the port; the way back is empty, or, with "supply the planet", carries the port's
 product to unload at the planet.
+
+**Navigation computer**: Enter a sector under "Plot a course" on the main page (or pick one on the galaxy map) and the
+navigation computer shows the shortest warp route, every stop on it and the turns it costs your ship. "Engage autopilot"
+flies it jump by jump; it drops out of warp early if mines or sector fighters hit you, a hostile ship is waiting on the way
+or your turns run out. Courses are limited to `navigation.max_hops` (20) jumps.
+
+**Long-range scan**: From Scan or the main page, a long-range scan costs 1 turn and lists every sector within 2 jumps,
+nearest first, with its port, planets, ships and whether defences are deployed there. Every 10 levels of sensors add a
+jump (up to 4), and ships whose cloak is above your sensors do not show up. Settings are under `navigation.*`.
 
 **Special Devices**: Buy them at a starbase port. An escape pod rebuilds a basic ship in sector 1 at your next login after
 your ship is destroyed (your other devices are lost with the ship). A fuel scoop gathers energy into free holds on every jump

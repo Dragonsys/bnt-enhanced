@@ -4,7 +4,7 @@ $showHeader = true;
 ob_start();
 ?>
 
-<h2>Long Range Scan - Sector <?= (int)$ship['sector'] ?></h2>
+<h2>Sector Scan - Sector <?= (int)$ship['sector'] ?></h2>
 
 <div class="alert alert-info">
     Scanning nearby sectors and analyzing threats...
@@ -204,6 +204,8 @@ ob_start();
 
 <div style="margin-top: 30px;">
     <a href="/main" class="btn">Back to Main</a>
+    <a href="/scan/long-range" class="btn">Long-range scan</a>
+    <a href="/navigation" class="btn">Navigation computer</a>
     <a href="/combat" class="btn" style="background: rgba(231, 76, 60, 0.3); border-color: #e74c3c;">Combat</a>
 </div>
 

@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace BNT\Services;
+
+use BNT\Core\Database;
+use BNT\Models\Ship;
+use BNT\Models\ShipType;
+
+/**
+ * The player's navigation computer and long-range scanner.
+ *
+ * plot() finds the shortest warp route to a sector and prices it in turns; travel() flies it with
+ * MovementService::goTo, which stops early on mines, sector fighters, a threatening ship or when turns run out.
+ * longRangeScan() spends turns to look at every sector within a few jumps: port, planets, ships (cloaked ships
+ * with a cloak above your sensors stay hidden) and whether defences are deployed there.
+ */
+class NavigationService
+{
+    public function __construct(
+        private Database $db,
+        private SectorGraph $graph,
+        private MovementService $movement,
+        private Ship $ships,
+        private array $config,
+        private ?TradeService $trade = null
+    ) {}
+
+    /** Longest course the computer will plot, in jumps. */
+    public function maxHops(): int
+    {
+        return max(1, min((int)($this->config['navigation']['max_hops'] ?? 20), (int)($this->config['npc']['max_path_depth'] ?? 20)));
+    }
+
+    /**
+     * Shortest route from the ship's sector to $target, with its turn cost.
+     * @return array{success: bool, error?: string, code?: string, target?: int, path?: list<array>, hops?: int,
+     *   turns_per_hop?: int, turns_needed?: int, turns_available?: int, enough_turns?: bool}
+     */
+    public function plot(array $ship, int $target): array
+    {
+        $from = (int)$ship['sector'];
+        if ($target < 1 || !$this->db->fetchOne('SELECT 1 AS x FROM universe WHERE sector_id = :s', ['s' => $target])) {
+            return ['success' => false, 'error' => 'There is no sector ' . $target, 'code' => 'SECTOR_NOT_FOUND'];
+        }
+        $path = $this->graph->path($from, $target, $this->maxHops());
+        if ($path === null) {
+            return ['success' => false, 'code' => 'NO_ROUTE',
+                'error' => "No warp route to sector $target within " . $this->maxHops() . ' jumps'];
+        }
+        $perHop = ShipType::getTurnCost((string)$ship['ship_type']);
+        $hops = count($path) - 1;
+        return [
+            'success' => true,
+            'target' => $target,
+            'path' => $this->describe($path),
+            'hops' => $hops,
+            'turns_per_hop' => $perHop,
+            'turns_needed' => $hops * $perHop,
+            'turns_available' => (int)$ship['turns'],
+            'enough_turns' => (int)$ship['turns'] >= $hops * $perHop,
+        ];
+    }
+
+    /** Fly the plotted course. Stops early on hazards (see MovementService::goTo). */
+    public function travel(array $ship, int $target): array
+    {
+        $plot = $this->plot($ship, $target);
+        if (!$plot['success']) {
+            return $plot;
+        }
+        if ($plot['hops'] > 0 && (int)$ship['turns'] < $plot['turns_per_hop']) {
+            return ['success' => false, 'error' => 'Not enough turns for even one jump', 'code' => 'INSUFFICIENT_TURNS'];
+        }
+        $r = $this->movement->goTo($ship, $target, $this->maxHops());
+        if (!$r['success']) {
+            return $r;
+        }
+        $r['message'] = $this->summary($r, $target);
+        $r['arrived'] = (int)$r['sector'] === $target;
+        return $r;
+    }
+
+    /** One line for the player about how the trip went. */
+    public function summary(array $r, int $target): string
+    {
+        $jumps = count(array_filter($r['steps'], fn($s) => !isset($s['error'])));
+        $trip = $jumps . ($jumps === 1 ? ' jump' : ' jumps') . ', ' . number_format((int)$r['turns_used']) . ' turns';
+        return match ($r['stopped_because']) {
+            'already_there' => "You are already in sector $target",
+            'arrived' => "Arrived in sector $target ($trip)",
+            'destroyed' => "Your ship was destroyed on the way, in sector {$r['sector']}",
+            'defences' => "Sector defences stopped you in sector {$r['sector']} ($trip)",
+            'hostile_ship' => "A hostile ship in sector {$r['sector']} made you drop out of warp ($trip)",
+            'insufficient_turns' => "Out of turns in sector {$r['sector']} ($trip)",
+            'defences_block_protected' => "Hostile defences ahead turned your protected ship back in sector {$r['sector']} ($trip)",
+            default => "Stopped in sector {$r['sector']} ($trip)",
+        };
+    }
+
+    public function scanTurns(): int
+    {
+        return max(0, (int)($this->config['navigation']['lrscan_turns'] ?? 1));
+    }
+
+    /** Jumps the long-range scanner reaches: base range plus one per lrscan_sensors_per_jump sensor levels, capped. */
+    public function scanRange(array $ship): int
+    {
+        $nav = $this->config['navigation'] ?? [];
+        $base = max(1, (int)($nav['lrscan_range'] ?? 2));
+        $per = (int)($nav['lrscan_sensors_per_jump'] ?? 10);
+        $bonus = $per > 0 ? intdiv(max(0, (int)($ship['sensors'] ?? 0)), $per) : 0;
+        return min(max($base, (int)($nav['lrscan_max_range'] ?? 4)), $base + $bonus);
+    }
+
+    /**
+     * Spend turns to scan every sector within range.
+     * @return array{success: bool, error?: string, code?: string, range?: int, turns_used?: int, sectors?: list<array>, at?: string}
+     */
+    public function longRangeScan(array $ship): array
+    {
+        if (!(bool)($this->config['navigation']['lrscan_enabled'] ?? true)) {
+            return ['success' => false, 'error' => 'Long-range scanning is switched off on this server', 'code' => 'LRSCAN_DISABLED'];
+        }
+        $shipId = (int)$ship['ship_id'];
+        $cost = $this->scanTurns();
+        if ($cost > 0 && !$this->ships->useTurns($shipId, $cost)) {
+            return ['success' => false, 'error' => 'Not enough turns for a long-range scan (' . $cost . ' needed)', 'code' => 'INSUFFICIENT_TURNS'];
+        }
+        $range = $this->scanRange($ship);
+        $dist = $this->graph->distances((int)$ship['sector'], $range);
+        unset($dist[(int)$ship['sector']]);
+        $limit = max(1, (int)($this->config['navigation']['lrscan_max_sectors'] ?? 150));
+        $dist = array_slice($dist, 0, $limit, true);
+        $sectors = [];
+        if ($dist) {
+            $ids = '{' . implode(',', array_keys($dist)) . '}';
+            $sensors = (int)($ship['sensors'] ?? 0);
+            $rows = $this->db->fetchAll(
+                "SELECT u.sector_id, u.sector_name, u.port_type, u.is_starbase, u.beacon, u.zone_id,
+                        COALESCE(z.is_federation, FALSE) AS federation,
+                        (SELECT COUNT(*) FROM planets p WHERE p.sector_id = u.sector_id) AS planets,
+                        (SELECT COUNT(*) FROM ships s WHERE s.sector = u.sector_id AND s.ship_destroyed = FALSE
+                            AND s.on_planet = FALSE AND s.ship_id <> :me AND COALESCE(s.cloak, 0) <= :sensors) AS ships,
+                        EXISTS (SELECT 1 FROM sector_defence d WHERE d.sector_id = u.sector_id AND d.quantity > 0) AS defended,
+                        (SELECT COUNT(*) FROM links l WHERE l.link_start = u.sector_id) AS links
+                 FROM universe u LEFT JOIN zones z ON z.zone_id = u.zone_id
+                 WHERE u.sector_id = ANY(CAST(:ids AS INT[]))",
+                ['ids' => $ids, 'me' => $shipId, 'sensors' => $sensors]
+            );
+            foreach ($rows as $r) {
+                $id = (int)$r['sector_id'];
+                $sectors[$id] = [
+                    'sector_id' => $id,
+                    'name' => (string)$r['sector_name'],
+                    'jumps' => $dist[$id],
+                    'port_type' => (string)$r['port_type'],
+                    'starbase' => (bool)$r['is_starbase'],
+                    'federation' => (bool)$r['federation'],
+                    'planets' => (int)$r['planets'],
+                    'ships' => (int)$r['ships'],
+                    'defended' => (bool)$r['defended'],
+                    'links' => (int)$r['links'],
+                    'beacon' => (string)($r['beacon'] ?? ''),
+                ];
+                if ($r['port_type'] !== 'none') {
+                    $this->trade?->recordKnownPort($shipId, $id, (string)$r['port_type']);
+                }
+            }
+            uasort($sectors, fn($a, $b) => [$a['jumps'], $a['sector_id']] <=> [$b['jumps'], $b['sector_id']]);
+        }
+        return ['success' => true, 'origin' => (int)$ship['sector'], 'range' => $range, 'turns_used' => $cost,
+            'sectors' => array_values($sectors), 'at' => date('c')];
+    }
+
+    /** Sector details for each step of a path. */
+    private function describe(array $path): array
+    {
+        $ids = '{' . implode(',', $path) . '}';
+        $rows = [];
+        foreach ($this->db->fetchAll(
+            'SELECT u.sector_id, u.sector_name, u.port_type, u.is_starbase, COALESCE(z.is_federation, FALSE) AS federation
+             FROM universe u LEFT JOIN zones z ON z.zone_id = u.zone_id WHERE u.sector_id = ANY(CAST(:ids AS INT[]))',
+            ['ids' => $ids]
+        ) as $r) {
+            $rows[(int)$r['sector_id']] = $r;
+        }
+        return array_map(fn(int $id) => [
+            'sector_id' => $id,
+            'name' => (string)($rows[$id]['sector_name'] ?? ''),
+            'port_type' => (string)($rows[$id]['port_type'] ?? 'none'),
+            'starbase' => (bool)($rows[$id]['is_starbase'] ?? false),
+            'federation' => (bool)($rows[$id]['federation'] ?? false),
+        ], $path);
+    }
+}

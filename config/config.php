@@ -326,6 +326,14 @@ return [
         'max_hops' => 20,               // longest allowed route in jumps (also capped by npc.max_path_depth)
     ],
 
+    // Planet combat extras (CombatService).
+    'combat' => [
+        'sofa_enabled' => true,         // SOFA: bomb a planet's fighters with your own fighters
+        'sofa_turn_cost' => 1,          // turns per bombing run
+        'sofa_planet_beams' => 100,     // fighters a planet's beams can shoot down per run (limited by its energy)
+        'sofa_base_beams' => 500,       // the same for a planet with a base
+    ],
+
     // Special devices (DeviceService). Prices are in the 'starbase' section above.
     'devices' => [
         'max_warp_editors' => 10,       // warp editors a ship can carry

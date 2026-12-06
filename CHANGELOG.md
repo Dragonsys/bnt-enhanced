@@ -260,4 +260,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and sells them at the port; leaving the port it flies back empty, or, with "supply the planet", buys the port's product and
   unloads it at the planet. A route stops (`planet_lost`) if the planet changes hands, and is deleted with the planet.
   API: `source_planet`, `destination_planet` and `supply` when creating; ends are listed as `{type: port|planet, ...}`.
+- **SOFA bombing** - a "Bomb" action on the Combat page launches fighters at another player's planet for 1 turn. Planet
+  beams (100, or 500 with a base, one energy each) shoot some down, the rest destroy planet fighters one for one and survivors
+  return; no capture, no base or ship damage. Same refusals as planet attacks, logged as a planet attack, NPC owners are told.
+  API: `POST /api/v1/game/bomb/planet/:id`. Config `combat.sofa_enabled`, `sofa_turn_cost`, `sofa_planet_beams`, `sofa_base_beams`.
   Migration `database/migrations/add_traderoute_planets.sql`.

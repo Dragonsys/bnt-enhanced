@@ -217,57 +217,12 @@ class CombatService
 
     public function attackPlanet(array $ship, int $planetId, bool $confirmEndProtection = false): array
     {
-        $sectorId = (int)$ship['sector'];
-        $flags = $this->sectors->flags($sectorId);
-        if ($flags['starbase']) {
-            return $this->refuse(AlignmentRules::SAFE_ZONE_MESSAGE, 'STARBASE_NO_COMBAT');
+        $target = $this->planetTarget($ship, $planetId, $confirmEndProtection, 5, 'Need at least 5 turns to attack a planet');
+        if (isset($target['refusal'])) {
+            return $target['refusal'];
         }
-        $planet = $this->planetModel->find($planetId);
-        if (!$planet) {
-            return $this->refuse('Planet not found', 'PLANET_NOT_FOUND');
-        }
-        if ((int)$planet['sector_id'] !== $sectorId) {
-            return $this->refuse('Planet is not in your sector', 'PLANET_NOT_IN_SECTOR');
-        }
-        if ((int)$planet['owner'] === (int)$ship['ship_id']) {
-            return $this->refuse('You cannot attack your own planet', 'INVALID_TARGET');
-        }
-        if ((int)$ship['turns'] < 5) {
-            return $this->refuse('Need at least 5 turns to attack a planet', 'INSUFFICIENT_TURNS');
-        }
-
-        if ($this->protection) {
-            if ($this->protection->isPlanetProtected($planet)) {
-                return $this->refuse('That planet is under newbie protection', 'PROTECTED_TARGET');
-            }
-            if ($this->protection->isProtected($ship)) {
-                if ($this->protection->hostileDefencesIn($sectorId, $ship)) {
-                    return $this->refuse('A protected ship cannot claim or capture a planet in a sector where another player has defences', 'PROTECTED_NO_DEFENCE_WALL');
-                }
-                if (!$confirmEndProtection) {
-                    return $this->refuse('Attacking will end your newbie protection. Confirm to continue.', 'PROTECTION_CONFIRM');
-                }
-            }
-        }
-
-        $ownerId = $planet['owner'] !== null ? (int)$planet['owner'] : 0;
-        $ownerProfile = $ownerId > 0 ? $this->alignment->profile($ownerId) : null;
-        if ($ownerProfile && (int)$ship['team'] !== 0 && (int)$ownerProfile['team'] === (int)$ship['team']) {
-            return $this->refuse('You cannot attack your team members', 'TEAM_MEMBER');
-        }
-        $attackerProfile = $this->alignment->profile((int)$ship['ship_id']) + ['sector' => $sectorId];
-        $inFed = $this->alignment->enabled() && $flags['federation'];
-        $decision = $this->alignment->rules()->combatDecision(
-            ['alignment' => (int)$ship['alignment'],
-             'is_police' => !empty($attackerProfile['is_npc']) && ($attackerProfile['faction'] ?? null) === 'police'],
-            $ownerProfile ? ['alignment' => (int)$ownerProfile['alignment'], 'wanted' => $this->alignment->isWanted($ownerProfile)] : null,
-            false,
-            $inFed
-        );
-        if (!$decision['allowed']) {
-            return $this->refuse($decision['message'], 'FEDSPACE_PROTECTED');
-        }
-        $offence = $decision['fedspace_offence'];
+        ['planet' => $planet, 'sector' => $sectorId, 'owner_id' => $ownerId, 'attacker' => $attackerProfile,
+         'in_fed' => $inFed, 'offence' => $offence] = $target;
         $this->protection?->onAggressiveAction($ship);
 
         $skills = $this->skills->getSkills((int)$ship['ship_id']);
@@ -337,6 +292,163 @@ class CombatService
                 'by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'], 'sector' => $sectorId]);
         }
         return $this->ok($text, $flash, ['outcome' => $resultType, 'captured' => $captured, 'damage' => $damage, 'planet_id' => $planetId]);
+    }
+
+    /** SOFA settings (combat.sofa_*), with the defaults the planet attack uses for planet beams. */
+    private function sofa(string $key, int|bool $default): int|bool
+    {
+        return $this->config['combat'][$key] ?? $default;
+    }
+
+    public function sofaEnabled(): bool
+    {
+        return (bool)$this->sofa('sofa_enabled', true);
+    }
+
+    public function sofaTurnCost(): int
+    {
+        return max(1, (int)$this->sofa('sofa_turn_cost', 1));
+    }
+
+    /**
+     * SOFA (sub-orbital fighter attack): launch fighters at a planet to wear down its fighters before a full attack.
+     * The planet's beams shoot down attacking fighters first (one per beam, limited by the planet's energy, which they
+     * use up); the rest destroy the planet's fighters one for one; survivors return to the ship. The ship itself is not
+     * engaged, so it takes no damage, and a bombing run never captures the planet or harms its base.
+     *
+     * $fighters = 0 launches every fighter the ship carries.
+     */
+    public function bombPlanet(array $ship, int $planetId, int $fighters = 0, bool $confirmEndProtection = false): array
+    {
+        if (!$this->sofaEnabled()) {
+            return $this->refuse('Fighter bombing is turned off in this game', 'SOFA_DISABLED');
+        }
+        if ($fighters < 0) {
+            return $this->refuse('Launch a positive number of fighters', 'INVALID_AMOUNT');
+        }
+        $cost = $this->sofaTurnCost();
+        $target = $this->planetTarget($ship, $planetId, $confirmEndProtection, $cost,
+            "Need at least $cost turn" . ($cost === 1 ? '' : 's') . ' for a bombing run');
+        if (isset($target['refusal'])) {
+            return $target['refusal'];
+        }
+        ['planet' => $planet, 'sector' => $sectorId, 'owner_id' => $ownerId, 'offence' => $offence,
+         'attacker' => $attackerProfile] = $target;
+        $shipId = (int)$ship['ship_id'];
+        if ((int)$ship['ship_fighters'] <= 0) {
+            return $this->refuse('You have no fighters to launch', 'NO_FIGHTERS');
+        }
+        $this->protection?->onAggressiveAction($ship);
+
+        $this->db->beginTransaction();
+        try {
+            $fresh = $this->db->fetchOne('SELECT ship_fighters FROM ships WHERE ship_id = :id FOR UPDATE', ['id' => $shipId]);
+            $planet = $this->db->fetchOne('SELECT * FROM planets WHERE planet_id = :p FOR UPDATE', ['p' => $planetId]);
+            $carried = (int)($fresh['ship_fighters'] ?? 0);
+            $sent = $fighters > 0 ? min($fighters, $carried) : $carried;
+            if ($sent <= 0 || !$planet) {
+                $this->db->rollback();
+                return $this->refuse('You have no fighters to launch', 'NO_FIGHTERS');
+            }
+            $beams = min((int)$this->sofa($planet['base'] ? 'sofa_base_beams' : 'sofa_planet_beams', $planet['base'] ? 500 : 100),
+                max(0, (int)$planet['energy']));
+            $shotDown = min($beams, $sent);
+            $left = $sent - $shotDown;
+            $destroyed = min($left, max(0, (int)$planet['fighters']));
+            $returned = $left - $destroyed;
+            $lost = $shotDown + $destroyed;
+
+            $this->db->execute('UPDATE planets SET fighters = fighters - :f, energy = energy - :e WHERE planet_id = :p',
+                ['f' => $destroyed, 'e' => $shotDown, 'p' => $planetId]);
+            $this->db->execute('UPDATE ships SET ship_fighters = ship_fighters - :l WHERE ship_id = :id', ['l' => $lost, 'id' => $shipId]);
+            $this->shipModel->useTurns($shipId, $cost);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+
+        $planetFightersLeft = (int)$planet['fighters'] - $destroyed;
+        $name = (string)($planet['planet_name'] ?? "Planet $planetId");
+        $this->attackLog->logAttack($shipId, $ship['character_name'], $ownerId > 0 ? $ownerId : null, $name, 'planet',
+            $destroyed > 0 ? 'success' : 'failure', $destroyed, $sectorId);
+        if ($offence) {
+            $this->alignment->fedspaceOffence($attackerProfile, $ownerId > 0 ? $ownerId : null);
+        }
+        if ($ownerId > 0) {
+            $this->events->queue($ownerId, 'planet_attacked', ['planet_id' => $planetId, 'planet_name' => $name, 'sofa' => true,
+                'fighters_lost' => $destroyed, 'by' => $shipId, 'by_name' => $ship['character_name'], 'sector' => $sectorId]);
+        }
+
+        $text = sprintf('You launched %s fighters at %s. Planet beams shot down %s; your fighters destroyed %s planet fighters%s; %s returned to your ship.',
+            number_format($sent), $name, number_format($shotDown), number_format($destroyed),
+            $planetFightersLeft > 0 ? ' (' . number_format($planetFightersLeft) . ' left)' : ' (none left)', number_format($returned));
+        return $this->ok($text, $destroyed > 0 ? 'message' : 'error', [
+            'outcome' => $destroyed > 0 ? 'success' : 'failure', 'planet_id' => $planetId, 'fighters_sent' => $sent,
+            'shot_down' => $shotDown, 'planet_fighters_destroyed' => $destroyed, 'fighters_returned' => $returned,
+            'planet_fighters_left' => $planetFightersLeft, 'planet_energy_used' => $shotDown, 'turns_used' => $cost,
+        ]);
+    }
+
+    /**
+     * Checks shared by every attack on a planet: starbase safe zone, same sector, not your own, turns, newbie protection,
+     * team mates and the FedSpace / alignment decision. Returns ['refusal' => result] or the attack context.
+     */
+    private function planetTarget(array $ship, int $planetId, bool $confirmEndProtection, int $turns, string $turnsMessage): array
+    {
+        $sectorId = (int)$ship['sector'];
+        $flags = $this->sectors->flags($sectorId);
+        if ($flags['starbase']) {
+            return ['refusal' => $this->refuse(AlignmentRules::SAFE_ZONE_MESSAGE, 'STARBASE_NO_COMBAT')];
+        }
+        $planet = $this->planetModel->find($planetId);
+        if (!$planet) {
+            return ['refusal' => $this->refuse('Planet not found', 'PLANET_NOT_FOUND')];
+        }
+        if ((int)$planet['sector_id'] !== $sectorId) {
+            return ['refusal' => $this->refuse('Planet is not in your sector', 'PLANET_NOT_IN_SECTOR')];
+        }
+        if ((int)$planet['owner'] === (int)$ship['ship_id']) {
+            return ['refusal' => $this->refuse('You cannot attack your own planet', 'INVALID_TARGET')];
+        }
+        if ((int)$ship['turns'] < $turns) {
+            return ['refusal' => $this->refuse($turnsMessage, 'INSUFFICIENT_TURNS')];
+        }
+
+        if ($this->protection) {
+            if ($this->protection->isPlanetProtected($planet)) {
+                return ['refusal' => $this->refuse('That planet is under newbie protection', 'PROTECTED_TARGET')];
+            }
+            if ($this->protection->isProtected($ship)) {
+                if ($this->protection->hostileDefencesIn($sectorId, $ship)) {
+                    return ['refusal' => $this->refuse('A protected ship cannot claim or capture a planet in a sector where another player has defences', 'PROTECTED_NO_DEFENCE_WALL')];
+                }
+                if (!$confirmEndProtection) {
+                    return ['refusal' => $this->refuse('Attacking will end your newbie protection. Confirm to continue.', 'PROTECTION_CONFIRM')];
+                }
+            }
+        }
+
+        $ownerId = $planet['owner'] !== null ? (int)$planet['owner'] : 0;
+        $ownerProfile = $ownerId > 0 ? $this->alignment->profile($ownerId) : null;
+        if ($ownerProfile && (int)$ship['team'] !== 0 && (int)$ownerProfile['team'] === (int)$ship['team']) {
+            return ['refusal' => $this->refuse('You cannot attack your team members', 'TEAM_MEMBER')];
+        }
+        $attackerProfile = $this->alignment->profile((int)$ship['ship_id']) + ['sector' => $sectorId];
+        $inFed = $this->alignment->enabled() && $flags['federation'];
+        $decision = $this->alignment->rules()->combatDecision(
+            ['alignment' => (int)$ship['alignment'],
+             'is_police' => !empty($attackerProfile['is_npc']) && ($attackerProfile['faction'] ?? null) === 'police'],
+            $ownerProfile ? ['alignment' => (int)$ownerProfile['alignment'], 'wanted' => $this->alignment->isWanted($ownerProfile)] : null,
+            false,
+            $inFed
+        );
+        if (!$decision['allowed']) {
+            return ['refusal' => $this->refuse($decision['message'], 'FEDSPACE_PROTECTED')];
+        }
+        $offence = $decision['fedspace_offence'];
+        return ['planet' => $planet, 'sector' => $sectorId, 'owner_id' => $ownerId, 'owner' => $ownerProfile,
+            'attacker' => $attackerProfile, 'in_fed' => $inFed, 'offence' => $offence];
     }
 
     // -------------------------------------------------------------- defences

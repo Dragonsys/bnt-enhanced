@@ -104,9 +104,11 @@ class CombatController
         // Check if in starbase sector (no combat allowed)
         $isStarbaseSector = $this->universeModel->isStarbase((int)$ship['sector']);
         $alignmentService = $this->alignment;
+        $sofaEnabled = $this->combatService?->sofaEnabled() ?? false;
+        $sofaTurnCost = $this->combatService?->sofaTurnCost() ?? 1;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'shipsInSector', 'planets', 'defenses', 'myFighters', 'myMines', 'totalMyFighters', 'totalMyMines', 'isStarbaseSector', 'alignmentService', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'sector', 'shipsInSector', 'planets', 'defenses', 'myFighters', 'myMines', 'totalMyFighters', 'totalMyMines', 'isStarbaseSector', 'alignmentService', 'session', 'title', 'showHeader', 'sofaEnabled', 'sofaTurnCost'));
 
         ob_start();
         include __DIR__ . '/../Views/combat.php';
@@ -148,6 +150,26 @@ class CombatController
         }
 
         $result = $this->combatService->attackPlanet($ship, $planetId, !empty($_POST['confirm_protection']));
+        $this->session->set($result['flash'], $result['text']);
+        header('Location: /combat');
+        exit;
+    }
+
+    /**
+     * SOFA: bomb a planet's fighters with the ship's fighters (no capture, no damage to the ship)
+     */
+    public function bombPlanet(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+
+        $token = $_POST['csrf_token'] ?? '';
+        if (!$this->session->validateCsrfToken($token)) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /combat');
+            exit;
+        }
+
+        $result = $this->combatService->bombPlanet($ship, $planetId, max(0, (int)($_POST['fighters'] ?? 0)), !empty($_POST['confirm_protection']));
         $this->session->set($result['flash'], $result['text']);
         header('Location: /combat');
         exit;

@@ -329,6 +329,7 @@ blacknova/
 - **Combat System**:
   - Ship-to-ship combat with beam/torpedo attacks
   - Planet attacks with base destruction and capture mechanics
+  - SOFA fighter bombing to wear down a planet's fighters before attacking
   - Defense deployment (mines and fighters)
   - Defense vs defense combat in sectors
   - Combat results with damage calculation
@@ -538,6 +539,13 @@ warp link (one or both ways) between your sector and another; neither works in F
 keeps at least one link out and has at most `game.max_links` links. A genesis torpedo creates a new, empty planet you own in the
 current sector (not in Federation space, at a starbase, where another player has sector defences, or past
 `devices.max_planets_per_sector` planets); bring colonists to make it produce.
+
+**SOFA bombing**: On the Combat page, "Bomb" launches some or all of your fighters at another player's planet in your
+sector for one turn (`combat.sofa_turn_cost`). The planet's beams shoot down up to 100 of them (500 with a base), each costing
+the planet one energy; the rest destroy the planet's fighters one for one and any left over come home. It never captures the
+planet, damages its base or harms your ship, so it softens a planet before a full attack. It follows the attack rules
+(no starbases, team mates, FedSpace protection or newbie-protected planets) and ends your own newbie protection.
+Turn it off with `combat.sofa_enabled`.
 
 **Intergalactic Bank (IGB)**: Access from the main menu
 - Deposit credits for safekeeping

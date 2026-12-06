@@ -67,6 +67,14 @@ class ApiActionController extends ApiBaseController
         $this->respond($result, null, $result['success'] ? ['ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id']))] : []);
     }
 
+    /** POST /game/bomb/planet/:id  {fighters?: n, confirm_end_protection?} - SOFA run; 0 or no fighters launches them all */
+    public function bombPlanet(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+        $result = $this->combat->bombPlanet($ship, $planetId, $this->intParam($this->body(), 'fighters'), $this->flag('confirm_end_protection'));
+        $this->respond($result, null, $result['success'] ? ['ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id']))] : []);
+    }
+
     /** POST /game/defences  {fighters?: n, mines?: n}  (or {type: F|M, quantity: n}) */
     public function defences(): void
     {

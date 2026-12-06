@@ -145,6 +145,17 @@ php scripts/create_universe.php 1000 200
 
 This creates 1000 sectors and 200 planets. Adjust as needed.
 
+**No terminal on the server?** Skip this step: once the web server is set up (step 7), sign in at `/admin/login`
+and open **Admin -> Universe**. With no universe yet it offers a **Create universe** form (sectors and planets), which
+does the same as the script. The admin dashboard reminds you while the universe is missing.
+
+**Starting over.** The same page can reset an existing universe. You choose between a new map that keeps the
+players (accounts, ships, credits, teams and news stay; every ship moves to sector 1; planets, sector defences and
+trade routes go) and a new game that also deletes every player and NPC account. A reset needs the admin password
+again and the word `RESET` typed to confirm. From a terminal, the same is
+`php scripts/create_universe.php 1000 200 --reset=keep_players` (or `--reset=wipe_all`). Back up the database first.
+Limits are in config `universe.*` and `game.sector_max`.
+
 ### 7. Configure Web Server
 
 #### Apache

@@ -173,6 +173,7 @@ $attackLogController = new AttackLogController($shipModel, $attackLogModel, $ses
 $newsController = new NewsController(new News($db), $shipModel, $session);
 $skillController = new SkillController($shipModel, $skillModel, $session, $config);
 $adminController = new AdminController($shipModel, $universeModel, $planetModel, $teamModel, $session, $adminAuth, $config);
+$adminController->setUniverseGenerator($universeGenerator);
 
 // Initialize API components
 $apiMiddleware = new ApiMiddleware($apiAuth, !empty($config['api']['rate_limit_enabled']) ? new RateLimiter($db) : null, $config);
@@ -340,6 +341,7 @@ $router->post('/admin/universe/sector/:id/link/delete', fn($id) => $adminControl
 $router->post('/admin/universe/sector/:id/planet/create', fn($id) => $adminController->createPlanet((int)$id));
 $router->post('/admin/universe/sector/:sid/planet/:pid/delete', fn($sid, $pid) => $adminController->deletePlanet((int)$sid, (int)$pid));
 $router->post('/admin/universe/regenerate', fn() => $adminController->regenerateUniverse());
+$router->post('/admin/universe/create', fn() => $adminController->createUniverse());
 $router->get('/admin/players/:id/alignment', fn($id) => $npcAdminController->alignmentPage((int)$id));
 $router->post('/admin/players/:id/alignment', fn($id) => $npcAdminController->adjustAlignment((int)$id));
 $router->post('/admin/players/:id/clear-wanted', fn($id) => $npcAdminController->clearWanted((int)$id));

@@ -318,6 +318,7 @@ class AdminController
             );
         }
 
+        $universeStatus = $this->universeGenerator()->status();
         $session = $this->session;
         $config = $this->config;
         $title = 'Universe Management - Admin - BlackNova Traders';
@@ -641,14 +642,44 @@ class AdminController
             exit;
         }
 
-        // Clear existing universe
-        $this->universeModel->getDb()->execute('DELETE FROM universe');
-        $this->universeModel->getDb()->execute('DELETE FROM planets');
+        if (!$this->adminAuth->verifyPassword((string)($_POST['admin_password'] ?? ''))) {
+            $this->universeResult(['success' => false, 'error' => 'Wrong admin password: the universe was not reset']);
+        }
+        if (trim((string)($_POST['confirm'] ?? '')) !== 'RESET') {
+            $this->universeResult(['success' => false, 'error' => 'Type RESET to confirm: the universe was not reset']);
+        }
+        @set_time_limit(300);
+        $this->universeResult($this->universeGenerator()->reset(
+            (string)($_POST['mode'] ?? ''), (int)($_POST['sectors'] ?? 0), (int)($_POST['planets'] ?? 0)
+        ));
+    }
 
-        // Generate new universe
-        $this->universeModel->generate($this->config['game']['sector_max']);
+    /** Create the universe in an empty database (fresh install, no terminal needed). */
+    public function createUniverse(): void
+    {
+        $this->adminAuth->requireAuth();
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->universeResult(['success' => false, 'error' => 'Invalid request']);
+        }
+        @set_time_limit(300);
+        $this->universeResult($this->universeGenerator()->create((int)($_POST['sectors'] ?? 0), (int)($_POST['planets'] ?? 0)));
+    }
 
-        $this->session->set('message', 'Universe regenerated successfully');
+    private ?\BNT\Services\UniverseGenerator $generator = null;
+
+    public function setUniverseGenerator(\BNT\Services\UniverseGenerator $generator): void
+    {
+        $this->generator = $generator;
+    }
+
+    private function universeGenerator(): \BNT\Services\UniverseGenerator
+    {
+        return $this->generator ??= \BNT\Core\Services::create($this->config, $this->universeModel->getDb())['universeGenerator'];
+    }
+
+    private function universeResult(array $result): never
+    {
+        $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
         header('Location: /admin/universe');
         exit;
     }

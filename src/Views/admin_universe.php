@@ -45,36 +45,7 @@ $search = trim($_GET['search'] ?? '');
     <a href="/admin/statistics">Statistics</a>
 </div>
 
-<div class="alert alert-info">
-    <strong>Universe Status:</strong> <?= number_format($sectorCount) ?> sectors exist in the game universe.
-</div>
-
-<div style="background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; margin-bottom: 30px;">
-    <h3 style="color: #e74c3c;">⚠️ Danger Zone: Regenerate Universe</h3>
-    <p style="margin: 20px 0; color: #e0e0e0;">
-        Regenerating the universe will:
-    </p>
-    <ul style="margin-left: 20px; color: #e0e0e0; line-height: 1.8;">
-        <li>Delete all existing sectors and links</li>
-        <li>Delete all planets</li>
-        <li>Generate a completely new universe</li>
-        <li>Players will remain but be placed in sector 1</li>
-        <li><strong>This action cannot be undone!</strong></li>
-    </ul>
-
-    <div class="alert alert-warning" style="margin: 20px 0;">
-        <strong>Warning:</strong> This will disrupt all active games. Only use this when starting a new game round
-        or if the universe is corrupted.
-    </div>
-
-    <form action="/admin/universe/regenerate" method="post"
-          onsubmit="return confirm('Are you ABSOLUTELY SURE you want to regenerate the entire universe? This will delete all sectors and planets! Type CONFIRM in the box below.') && prompt('Type CONFIRM to proceed:') === 'CONFIRM';">
-        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
-        <button type="submit" class="btn" style="background: rgba(231, 76, 60, 0.5); border-color: #e74c3c;">
-            Regenerate Universe
-        </button>
-    </form>
-</div>
+<?php include __DIR__ . '/admin_universe_setup.php'; ?>
 
 <h3>All Sectors</h3>
 <div style="margin-bottom: 15px;">

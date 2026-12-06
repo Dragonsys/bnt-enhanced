@@ -90,6 +90,7 @@ class Services
         $s['textFilter'] = $filter = new TextFilter($config);
         $s['contrabandService'] = $contraband = new ContrabandService($db, $alignment, $sectors, $config);
         $s['tradeService'] = $trade = new TradeService($db, $ship, $universe, $skill, $alignment, $sectors, $config, $contraband);
+        $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $config, $contraband, $graph, $sectors);
         $trade->setEvents($gameEvents);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);

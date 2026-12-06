@@ -341,6 +341,15 @@ return [
         'lrscan_max_sectors' => 150,      // most sectors one scan reports
     ],
 
+    // Universe generation (UniverseGenerator: scripts/create_universe.php and Admin -> Universe).
+    // The largest universe is game.sector_max.
+    'universe' => [
+        'default_sectors' => 1000,
+        'default_planets' => 200,
+        'min_sectors' => 10,
+        'max_planets' => 10000,
+    ],
+
     // Admin tools: bans, announcements and maintenance mode (AdminToolsController, AccessGate).
     'admin_tools' => [
         'maintenance_message' => 'The game is down for maintenance. Please check back soon.',

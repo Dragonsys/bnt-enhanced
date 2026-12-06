@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `d5b30de` (after PR #23, planet ends for trade routes). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `9afbc51` (after PR #24, SOFA planet bombing). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -22,6 +22,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Escape pod | 📋 column only | ✅ bought at starbases; a destroyed ship respawns in sector 1 at the next login (PR #21) |
 | Warp editor, space beacon, fuel scoop, LSSD | 📋 columns only | ✅ bought at starbases and usable from the Devices page or passively, on the web and over the API (PR #21) |
 | Genesis torpedoes | 📋 column only | ✅ bought at starbases, create an empty owned planet in the current sector (PR #22) |
+| SOFA planet bombing | ❌ | ✅ launch fighters at a planet to wear down its fighters before an attack, on the web and over the API (PR #24) |
 | Xenobe / NPC enemies | ❌ | ✅ replaced by an NPC framework: four factions (traders, raiders, police, free captains), scripted behaviour, optional LLM control |
 | Bounty system | 📋 table only | ✅ player and Federation bounties, payout on kill |
 | Enhanced news | ❌ | 🚧 NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review; no trade or team milestones |
@@ -167,17 +168,14 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Planet defense (fighters/torps) | ✅ | Defensive capabilities |
 | Planet capture | ✅ | Transfer ownership; now generates news |
 
-### Planet Bombing (Missing)
+### Planet Bombing (Done)
 | Feature | Status | Notes |
 |---------|--------|-------|
-| SOFA (fighter bombing) | ❌ | **MISSING** - Soften defenses with fighters before ship attack |
-
-**Work Required:**
-1. Add a SOFA attack option in `CombatService` (so the API and NPCs get it too) and `CombatController.php`
-2. Implement fighter-based planet damage
-3. Add fighter consumption during bombing
-4. Create UI for bombing interface
-5. Add combat logs for bombing runs
+| SOFA (fighter bombing) | ✅ 🆕 | "Bomb" on the Combat page or `POST /api/v1/game/bomb/planet/:id` launches some or all fighters for 1 turn (PR #24) |
+| Planet beams | ✅ 🆕 | Shoot down up to 100 fighters (500 with a base), one planet energy each |
+| Fighter damage | ✅ 🆕 | Surviving fighters destroy planet fighters one for one; any left over return to the ship |
+| Limits | ✅ 🆕 | No capture, no base, torpedo or ship damage; same refusals as planet attacks; ends own newbie protection |
+| Logging | ✅ 🆕 | Logged as a planet attack; NPC owners are told. Config `combat.sofa_*` |
 
 ---
 
@@ -521,17 +519,16 @@ None left: every core gameplay item from the original game is now in.
 
 ### 🟡 MEDIUM PRIORITY (Enhanced Gameplay)
 1. **Team Treasury** - Stubbed code exists
-2. **SOFA Planet Bombing** - Enhanced combat
-3. **Navigation Computer for players** - Pathfinding done and used by trade routes; needs a "plot course" UI
-4. **Random / server-wide events** - Rumours are a start
+2. **Navigation Computer for players** - Pathfinding done and used by trade routes; needs a "plot course" UI
+3. **Random / server-wide events** - Rumours are a start
 
 ### 🟢 LOW PRIORITY (Nice to Have)
-5. **Trade route extras** - Team planets as ends; realspace once it exists
-6. **Bounty extras** - Public board, anonymous bounties, expiry
-7. **News extras** - Trade and team milestones, filtering
-8. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
-9. **Tournament Modes** - Special game modes
-10. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
+4. **Trade route extras** - Team planets as ends; realspace once it exists
+5. **Bounty extras** - Public board, anonymous bounties, expiry
+6. **News extras** - Trade and team milestones, filtering
+7. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
+8. **Tournament Modes** - Special game modes
+9. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
 
 ---
 
@@ -542,7 +539,6 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 | Feature | Complexity | Estimated Hours | Files to Create/Modify |
 |---------|-----------|-----------------|------------------------|
 | Team Treasury | Low | 4-6h | `Team.php`, `TeamController.php`, views, migration |
-| SOFA Bombing | Medium | 6-8h | `CombatService`, `CombatController.php`, views |
 | Navigation Computer (player UI) | Low | 3-5h | `GameController`, main/galaxy views |
 | Random / Server-wide Events | Medium | 8-12h | Scheduler tasks, news |
 | Trade Route Extras (team planets) | Low | 2-4h | `TradeRouteService`, traderoutes view |
@@ -552,7 +548,7 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 | Admin Enhancements | Medium | 10-15h | Admin controllers, views |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 84-127 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes and 88-133 before planet route ends)
+**Total Estimated Remaining Effort:** 78-119 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends and 84-127 before SOFA bombing)
 
 ---
 

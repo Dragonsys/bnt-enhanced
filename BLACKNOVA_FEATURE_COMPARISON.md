@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `fe05868` (after PR #26, random and server-wide events). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `fab4da0` (after PR #27, milestone news). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -26,7 +26,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Xenobe / NPC enemies | ❌ | ✅ replaced by an NPC framework: four factions (traders, raiders, police, free captains), scripted behaviour, optional LLM control |
 | Bounty system | 📋 table only | ✅ player and Federation bounties, payout on kill, public bounty board, anonymous bounties and expiry (PR #25) |
 | Random / server-wide events | ❌ | ✅ hourly random local events and timed galaxy-wide events, with an Events page, banner, news and admin controls (PR #26) |
-| Enhanced news | ❌ | 🚧 NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review; no trade or team milestones |
+| Enhanced news | ❌ | ✅ NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review, trade, player and team milestones, and filters by type (PR #27) |
 | Pathfinding | ❌ | 🚧 shortest-path travel exists (`MovementService::goTo`); players use it only inside trade routes, with no "plot course" of their own |
 | Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles; still no ban UI, announcements or maintenance mode |
 
@@ -354,7 +354,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | News from combat | ✅ | Automated |
 | News display | ✅ | Recent events |
 
-### Enhanced News System (Partly Done - LOW PRIORITY)
+### Enhanced News System (Done)
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Planet capture news | ✅ 🆕 | Scored and written up by the journalist |
@@ -363,13 +363,10 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | NPC journalist (Galactic Courier) | ✅ 🆕 | Newsworthiness scoring, interviews, digests; the LLM only writes prose around game-supplied facts. Off by default |
 | Admin review / retractions | ✅ 🆕 | `/admin/news`, review mode toggle |
 | NPC attack news | ✅ 🆕 | Combat news covers NPC raiders and police (the Xenobe role) |
-| Trade milestone news | ❌ | **MISSING** |
-| Team achievement news | ❌ | **MISSING** |
-| Player milestone news | 🚧 | Rank changes only |
-
-**Work Required:**
-1. Add trade-milestone and team events as new event sources in `NewsService::scan()`
-2. Add news filtering by type on the news page
+| Trade milestone news | ✅ 🆕 | `milestone_news` task (every 30 min): lifetime trade of 1M / 10M / 100M / 1B credits, counted in `ships.trade_volume` (PR #27) |
+| Team achievement news | ✅ 🆕 | Team members, combined score, planets, trade and kills (PR #27) |
+| Player milestone news | ✅ 🆕 | Score, planets owned, ships destroyed and turns used, alongside rank changes; listed on player profiles. Each level is reported once, only the highest of a jump, and a server's first scan is silent (PR #27) |
+| News filters | ✅ 🆕 | Combat, Milestones, Events and Federation filters on the news page and `GET /api/v1/game/news?type=` (PR #27) |
 
 ---
 
@@ -513,7 +510,7 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, most of the enhanced news.
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters).
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
 None left: every core gameplay item from the original game is now in.
@@ -524,10 +521,9 @@ None left: every core gameplay item from the original game is now in.
 
 ### 🟢 LOW PRIORITY (Nice to Have)
 3. **Trade route extras** - Team planets as ends; realspace once it exists
-4. **News extras** - Trade and team milestones, filtering
-5. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
-6. **Tournament Modes** - Special game modes
-7. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
+4. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
+5. **Tournament Modes** - Special game modes
+6. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
 
 ---
 
@@ -540,12 +536,11 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 | Team Treasury | Low | 4-6h | `Team.php`, `TeamController.php`, views, migration |
 | Navigation Computer (player UI) | Low | 3-5h | `GameController`, main/galaxy views |
 | Trade Route Extras (team planets) | Low | 2-4h | `TradeRouteService`, traderoutes view |
-| News Extras | Low | 4-6h | `NewsService`, news view |
 | Long-range Scan | Low | 4-6h | Scan logic, UI |
 | Admin Enhancements | Medium | 10-15h | Admin controllers, views |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 67-102 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras and 75-114 before galactic events)
+**Total Estimated Remaining Effort:** 63-96 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events and 67-102 before milestone news)
 
 ---
 

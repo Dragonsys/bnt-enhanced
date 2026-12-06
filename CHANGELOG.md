@@ -299,3 +299,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tables they used were never created (the teams list failed with a database error), the views read columns the team
   query did not return and had no session for their forms, and founder notes now have their own `notes` column instead
   of overwriting the public description.
+- **Navigation computer and long-range scan** - the new Navigation page (`/navigation`, also from a "Plot a course" form on
+  the main page and a link on the galaxy map) plots the shortest warp route to any sector up to 20 jumps away, lists every
+  stop with its port and Federation status, and prices it in turns for your ship. "Engage autopilot" flies it, dropping out
+  early on sector defences, a hostile ship on the way or when turns run out. The long-range scan (`/scan/long-range`)
+  costs 1 turn and lists every sector within 2 jumps (one more per 10 sensor levels, up to 4) with its port, planet and ship
+  counts and whether defences are deployed; ships cloaked beyond your sensors stay hidden, and ports it sees are remembered
+  like a normal scan. New `NavigationService`; API: `GET /api/v1/game/navigation/plot/:sector`,
+  `POST /api/v1/game/navigation/go/:sector`, `POST /api/v1/game/scan/long-range`. Config `navigation.*`. The sector scan
+  page is now titled "Sector Scan" (it only ever covered the current sector).

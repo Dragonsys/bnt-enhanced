@@ -329,6 +329,17 @@ return [
         'max_hops' => 20,               // longest allowed route in jumps (also capped by npc.max_path_depth)
     ],
 
+    // Navigation computer and long-range scanner (NavigationService).
+    'navigation' => [
+        'max_hops' => 20,                 // longest course it plots (also capped by npc.max_path_depth)
+        'lrscan_enabled' => true,
+        'lrscan_turns' => 1,              // turns one long-range scan costs
+        'lrscan_range' => 2,              // jumps it reaches...
+        'lrscan_sensors_per_jump' => 10,  // ...plus one per this many sensor levels...
+        'lrscan_max_range' => 4,          // ...up to this
+        'lrscan_max_sectors' => 150,      // most sectors one scan reports
+    ],
+
     // Teams. The treasury is a shared balance members pay into from their ship's credits; the founder withdraws
     // freely and sets a daily limit for the other members (TeamTreasuryService).
     'teams' => [

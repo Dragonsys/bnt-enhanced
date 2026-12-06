@@ -31,6 +31,7 @@
     const feedback = document.getElementById('map-feedback');
     const allLinks = document.getElementById('map-all-links');
     const moveForm = document.getElementById('map-move');
+    const plotLink = document.getElementById('map-plot');
     let selected = data.selected;
     let width = 0, height = 0, scale = 1, minScale = .1, offsetX = 0, offsetY = 0;
     let frame = null, drag = null;
@@ -70,6 +71,7 @@
         document.getElementById('map-route-note').textContent = (id === data.current ? 'You are here. ' : canMove ? 'Direct warp link from your sector. ' : 'No direct outgoing link from your sector. ') + `${routes} outgoing routes.`;
         moveForm.hidden = !canMove;
         moveForm.action = `/move/${id}`;
+        if (plotLink) { plotLink.hidden = id === data.current; plotLink.href = `/navigation?to=${id}`; }
         if (focus) center(id);
         requestDraw();
         return true;

@@ -571,6 +571,14 @@ Server-wide effects: `sell_bonus_pct` raises every port's `sell` price (what you
 turn generation, `production_multiplier` raises planet production and `fine_discount_pct` lowers `fine` quotes and
 payments. They show up in the normal port, alignment and fine responses while the event runs.
 
+### Navigation computer and long-range scan
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/v1/game/navigation/plot/:sector` | Shortest course, moves nothing: `course` = `{target, path: [{sector_id, name, port_type, starbase, federation}], hops, turns_per_hop, turns_needed, turns_available, enough_turns}`. 404 `SECTOR_NOT_FOUND`, 400 `NO_ROUTE` (more than `navigation.max_hops` jumps) |
+| `POST /api/v1/game/navigation/go/:sector` | Fly it: `{arrived, stopped_because, sector, turns_used, path, steps, ship}`. `stopped_because` is `arrived`, `already_there`, `defences`, `hostile_ship`, `insufficient_turns`, `defences_block_protected` or `destroyed`; each step carries its `mine` and `fighter` results |
+| `POST /api/v1/game/scan/long-range` | Costs `navigation.lrscan_turns` (1). `scan` = `{origin, range, turns_used, at, sectors: [{sector_id, name, jumps, port_type, starbase, federation, planets, ships, defended, links, beacon}]}`, nearest first. Ships cloaked beyond your sensors are not counted. 400 `INSUFFICIENT_TURNS`, 403 `LRSCAN_DISABLED` |
+
 ### GET `/api/v1/game/team`  ·  team treasury
 Your team (`"team": null` if you are not in one), its members and its treasury:
 

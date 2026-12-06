@@ -43,16 +43,22 @@ class ApiContentController extends ApiBaseController
         ApiResponse::success(null, 'Protection ended permanently');
     }
 
-    /** GET /game/news?source=journalist|system&limit=n */
+    /** GET /game/news?source=journalist|system&type=combat|milestones|events|federation&limit=n */
     public function news(): void
     {
         $this->requireAuth();
         $source = isset($_GET['source']) && in_array($_GET['source'], ['journalist', 'system'], true) ? $_GET['source'] : null;
+        $types = \BNT\Models\News::CATEGORIES[$_GET['type'] ?? ''] ?? null;
         $limit = max(1, min(100, (int)($_GET['limit'] ?? 30)));
+        $params = $source ? ['src' => $source] : [];
+        if ($types) {
+            $params['types'] = '{' . implode(',', $types) . '}';
+        }
         $sql = "SELECT n.news_id, n.headline, n.newstext, n.date, n.news_type, n.source, s.character_name AS byline
                 FROM news n LEFT JOIN ships s ON s.ship_id = n.user_id AND n.source = 'journalist'
-                WHERE n.status = 'published'" . ($source ? ' AND n.source = :src' : '') . ' ORDER BY n.date DESC, n.news_id DESC LIMIT ' . $limit;
-        ApiResponse::success(['news' => $this->db->fetchAll($sql, $source ? ['src' => $source] : [])]);
+                WHERE n.status = 'published'" . ($source ? ' AND n.source = :src' : '') . ($types ? ' AND n.news_type = ANY(CAST(:types AS TEXT[]))' : '')
+                . ' ORDER BY n.date DESC, n.news_id DESC LIMIT ' . $limit;
+        ApiResponse::success(['news' => $this->db->fetchAll($sql, $params)]);
     }
 
     /** GET /game/rumours  (tiers and prices at the current port) */

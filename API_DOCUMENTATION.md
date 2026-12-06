@@ -587,7 +587,7 @@ flagged `npc: true` with their faction; whether an LLM drives them is never expo
 | --- | --- |
 | `GET /api/v1/game/protection` | Protection state, progress text, thresholds, grace/respawn shield times |
 | `POST /api/v1/game/protection/opt-out` | Give up protection permanently |
-| `GET /api/v1/game/news?source=journalist` | Courier stories (`source` omitted = all; `limit`) |
+| `GET /api/v1/game/news?source=journalist` | Courier stories (`source` omitted = all; `limit`; `type` = `combat`, `milestones`, `events` or `federation` filters by kind; milestone items have `news_type` `trade_milestone`, `player_milestone` or `team_milestone`) |
 | `POST /api/v1/game/settings/interviews` | `{"opt_out": true|false}` interview requests |
 | `GET /api/v1/game/rumours` | Offers at the current port (tiers, prices, bought today) |
 | `POST /api/v1/game/rumours/buy` | `{"tier": "tavern"|"informant"}`; 429 `RUMOUR_LIMIT` at the daily port limit |

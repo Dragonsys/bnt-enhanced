@@ -395,7 +395,6 @@ blacknova/
 The original game had additional features that could be added:
 
 - Terraforming
-- Enhanced news system with more event types
 - Advanced admin panel features
 - Tournament modes
 
@@ -563,6 +562,15 @@ sells cheaply. Plagues and storms never hit players under newbie protection. Now
 or a Federation amnesty (fines half price). Active events show as a banner on every game page; the Events page (`/events`,
 in the menu) lists them, and everything is reported in the news. Admins can turn events off, start or end a server-wide
 event and fire a random one under Admin -> Events. Odds, lengths and every effect are in config `events.*`.
+
+**Milestone news**: Every 30 minutes the `milestone_news` task checks each captain and team against a set of milestones and
+reports new ones in the news: lifetime trade (1 million, 10 million, 100 million and 1 billion credits), score, planets
+owned, ships destroyed, turns used, and for teams their member count, combined score, planets, trade and kills. Each level
+is reported once, and a captain who jumps several levels at once only makes the news for the highest. Milestones are listed
+on player profiles. The news page has filters for combat, milestones, events and Federation reports. Levels are set in
+config `milestones.levels` (an empty list switches a kind off); NPCs only take part with `milestones.include_npcs`.
+Existing servers apply `database/migrations/add_milestones.sql`; the first scan records what was already reached
+without announcing it.
 
 **Intergalactic Bank (IGB)**: Access from the main menu
 - Deposit credits for safekeeping

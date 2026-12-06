@@ -24,7 +24,8 @@ class NewsController
             exit;
         }
         $source = in_array($_GET['source'] ?? '', ['journalist', 'system'], true) ? $_GET['source'] : null;
-        $items = $this->news->recent(100, $source);
+        $category = isset(News::CATEGORIES[$_GET['type'] ?? '']) ? $_GET['type'] : null;
+        $items = $this->news->recent(100, $source, $category);
         $session = $this->session;
         include __DIR__ . '/../Views/news.php';
     }

@@ -4,11 +4,15 @@ $showHeader = true;
 ob_start();
 ?>
 <h2>Galactic News</h2>
-<p>The latest ship destructions and planet captures across the galaxy.</p>
-<p style="margin-bottom: 15px;">
-    <a class="btn" href="/news">All</a>
-    <a class="btn" href="/news?source=journalist">From the Courier</a>
-    <a class="btn" href="/news?source=system">Wire reports</a>
+<p>Battles, captures, milestones and events from across the galaxy.</p>
+<p style="margin-bottom: 15px; display: flex; gap: 8px; flex-wrap: wrap;">
+    <?php
+    $filters = ['' => 'All', 'source=journalist' => 'From the Courier', 'source=system' => 'Wire reports', 'type=combat' => 'Combat',
+        'type=milestones' => 'Milestones', 'type=events' => 'Events', 'type=federation' => 'Federation'];
+    $current = isset($category) && $category ? 'type=' . $category : (isset($source) && $source ? 'source=' . $source : '');
+    foreach ($filters as $q => $label): ?>
+        <a class="btn" href="/news<?= $q !== '' ? '?' . $q : '' ?>"<?= $q === $current ? ' style="border-color:#f1c40f;" aria-current="page"' : '' ?>><?= $label ?></a>
+    <?php endforeach; ?>
 </p>
 <?php if (!$items): ?>
 <div class="alert alert-info">The galaxy is quiet. No news has been reported yet.</div>

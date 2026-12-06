@@ -128,6 +128,10 @@ $scheduler->registerTask('protection_tick', [$contentTasks, 'protectionTick'], 1
 $scheduler->registerTask('news_candidates', [$contentTasks, 'newsCandidates'], 30);
 $scheduler->registerTask('rumour_seeds', [$contentTasks, 'rumourSeeds'], 60);
 $scheduler->registerTask('random_events', [$eventService, 'tick'], 60);
+$scheduler->registerTask('milestone_news', function () use ($milestoneService) {
+    $r = $milestoneService->scan();
+    return $milestoneService->enabled() ? "Milestones reached {$r['reached']}, announced {$r['announced']}" . ($r['baseline'] ? ' (baseline)' : '') : 'milestones disabled';
+}, 30);
 
 // Run scheduler (executes only tasks that are due)
 // This runs on every page load but only executes tasks when their interval has elapsed
@@ -151,7 +155,7 @@ $teamController = new TeamController($shipModel, $teamModel, $session, $config);
 $messageController = new MessageController($shipModel, $messageModel, $session, $config);
 $rankingController = new RankingController($rankingModel, $shipModel, $session, $config, $alignmentService);
 $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillModel, $session, $config, $tradeService);
-$playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService);
+$playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService);
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
 $attackLogController = new AttackLogController($shipModel, $attackLogModel, $session, $config);
 $newsController = new NewsController(new News($db), $shipModel, $session);

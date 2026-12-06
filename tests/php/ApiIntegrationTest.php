@@ -455,4 +455,29 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(200, $this->http('POST', '/api/v1/game/fine', $tbTok)['status']);
         $this->assertSame(-99, $this->alignmentOf($b));
     }
+    public function testTeamTreasuryApi(): void
+    {
+        [$boss, $t] = $this->player('Api Boss', ['sector' => 5, 'credits' => 90000]);
+        [$hand, $t2] = $this->player('Api Hand', ['sector' => 5, 'credits' => 1000]);
+        $this->assertNull($this->http('GET', '/api/v1/game/team', $t)['json']['data']['team']);
+        $this->assertSame(403, $this->http('POST', '/api/v1/game/team/treasury/deposit', $t, ['amount' => 100])['status']);
+        $teams = new \BNT\Models\Team($this->db());
+        $teamId = (int)$teams->create($boss, 'Api Guild');
+        $teams->addMember($hand, $teamId);
+        $r = $this->http('POST', '/api/v1/game/team/treasury/deposit', $t, ['amount' => 40000]);
+        $this->assertSame(200, $r['status']);
+        $this->assertSame(40000, $r['json']['data']['treasury']);
+        $this->assertSame(403, $this->http('POST', '/api/v1/game/team/treasury/withdraw', $t2, ['amount' => 10])['status']);
+        $this->assertSame(403, $this->http('POST', '/api/v1/game/team/treasury/limit', $t2, ['limit' => 10])['status']);
+        $this->assertSame(200, $this->http('POST', '/api/v1/game/team/treasury/limit', $t, ['limit' => 2000])['status']);
+        $this->assertSame(200, $this->http('POST', '/api/v1/game/team/treasury/withdraw', $t2, ['amount' => 1500])['status']);
+        $d = $this->http('GET', '/api/v1/game/team', $t2)['json']['data']['team'];
+        $this->assertSame('Api Guild', $d['team_name']);
+        $this->assertFalse($d['is_founder']);
+        $this->assertCount(2, $d['members']);
+        $this->assertSame(38500, $d['treasury']['balance']);
+        $this->assertSame(500, $d['treasury']['your_allowance']);
+        $this->assertSame('withdraw', $d['treasury']['recent'][0]['action']);
+        $this->assertSame(400, $this->http('POST', '/api/v1/game/team/treasury/withdraw', $t, ['amount' => 999999])['status']);
+    }
 }

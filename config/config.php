@@ -329,6 +329,13 @@ return [
         'max_hops' => 20,               // longest allowed route in jumps (also capped by npc.max_path_depth)
     ],
 
+    // Teams. The treasury is a shared balance members pay into from their ship's credits; the founder withdraws
+    // freely and sets a daily limit for the other members (TeamTreasuryService).
+    'teams' => [
+        'treasury_enabled' => true,
+        'treasury_minimum' => 1,     // smallest deposit or withdrawal
+    ],
+
     // Milestone news (MilestoneService, milestone_news task every 30 minutes). Levels per kind are ascending;
     // an empty list switches a kind off. Kinds and default levels: MilestoneService::KINDS.
     'milestones' => [

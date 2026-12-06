@@ -463,4 +463,50 @@ class WebSmokeTest extends DbTestCase
         $r = $this->web('GET', '/admin/npcs');
         $this->assertTrue($r['status'] === 302 || str_contains($r['location'] ?? '', 'login') || str_contains($r['body'], 'Admin Login'), 'admin pages require admin auth');
     }
+    public function testTeamPagesAndTreasury(): void
+    {
+        $founder = $this->makePlayer('Guild Boss', ['credits' => 200000]);
+        $member = $this->makePlayer('Guild Hand', ['credits' => 50000]);
+        $this->login($founder);
+        $this->assertPage($this->web('GET', '/teams'), 'teams', ['Teams', 'shared treasury']);
+        $this->assertPage($this->web('GET', '/teams/create'), 'team create');
+        $r = $this->web('POST', '/teams/store', ['csrf_token' => $this->csrf('/teams/create'), 'team_name' => 'Iron Ring', 'description' => 'We trade.']);
+        $teamId = (int)$this->ship($founder)['team'];
+        $this->assertTrue($teamId > 0, 'team created');
+        $this->assertSame("/teams/$teamId", $r['location']);
+        $page = $this->web('GET', "/teams/$teamId");
+        $this->assertPage($page, 'team page', ['Iron Ring', 'Team Treasury', 'Daily withdrawal limit', 'Founder Controls']);
+        $csrf = $this->csrf("/teams/$teamId");
+        $this->web('POST', "/teams/$teamId/invite", ['csrf_token' => $csrf, 'player_name' => 'Guild Hand']);
+        $this->web('POST', '/teams/treasury/deposit', ['csrf_token' => $csrf, 'amount' => 80000]);
+        $this->web('POST', '/teams/treasury/limit', ['csrf_token' => $csrf, 'limit' => 5000]);
+        $this->web('POST', "/teams/$teamId/update", ['csrf_token' => $csrf, 'description' => 'We trade.', 'team_desc' => 'Meet at sector 7']);
+        $this->assertSame(120000, (int)$this->ship($founder)['credits']);
+        $this->assertPage($this->web('GET', "/teams/$teamId"), 'team page after deposit', ['80,000', 'Set member limit', 'Guild Hand', 'Meet at sector 7']);
+
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->login($member);
+        $teams = $this->web('GET', '/teams');
+        $this->assertPage($teams, 'teams with invitation', ['Iron Ring']);
+        $this->assertTrue((bool)preg_match('#/teams/invitations/(\d+)/accept#', $teams['body'], $m), 'invitation listed');
+        $this->web('POST', "/teams/invitations/{$m[1]}/accept", ['csrf_token' => $this->csrf('/teams')]);
+        $this->assertSame($teamId, (int)$this->ship($member)['team']);
+        $page = $this->web('GET', "/teams/$teamId");
+        $this->assertPage($page, 'member team page', ['Team Treasury', 'you have 5,000 left today', 'Meet at sector 7']);
+        $this->assertNotContains('Founder Controls', $page['body']);
+        $csrf = $this->csrf("/teams/$teamId");
+        $this->web('POST', '/teams/treasury/withdraw', ['csrf_token' => $csrf, 'amount' => 6000]);
+        $this->assertSame(50000, (int)$this->ship($member)['credits'], 'over the daily limit');
+        $this->web('POST', '/teams/treasury/withdraw', ['csrf_token' => $csrf, 'amount' => 5000]);
+        $this->assertSame(55000, (int)$this->ship($member)['credits']);
+        $this->web('POST', "/teams/$teamId/messages", ['csrf_token' => $csrf, 'message' => 'Thanks boss']);
+        $this->assertPage($this->web('GET', "/teams/$teamId"), 'team chat', ['Thanks boss', 'Withdrawal']);
+
+        // Outsiders do not see the treasury.
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->login($this->makePlayer('Outsider'));
+        $page = $this->web('GET', "/teams/$teamId");
+        $this->assertPage($page, 'outsider team page', ['Iron Ring']);
+        $this->assertNotContains('Team Treasury', $page['body']);
+    }
 }

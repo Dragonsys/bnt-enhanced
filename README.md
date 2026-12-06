@@ -344,6 +344,7 @@ blacknova/
   - Invitation system with accept/decline
   - Team messaging and communication
   - Team rankings and statistics
+  - Team treasury with founder-set member withdrawal limits and a transaction log
   - Member management (kick, leave)
 - **Player Messaging**:
   - Send/receive private messages between players
@@ -633,6 +634,10 @@ Costs increase exponentially with each level. You can also downgrade for partial
 - Create or join teams
 - Team messaging and coordination
 - Shared team statistics
+- Team treasury: members pay in from their ship's credits; the founder withdraws freely and sets a daily
+  limit for the other members (0 = founder only). Every movement is logged on the team page, only members see the
+  treasury, and disbanding the team pays the balance to the founder. Existing servers apply
+  `database/migrations/add_team_treasury.sql`, which also creates the invitation and team chat tables the team pages need.
 - Team rankings
 - Invite system with accept/decline
 - Team leadership and member management

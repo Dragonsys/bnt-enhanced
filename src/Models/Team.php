@@ -9,12 +9,19 @@ use BNT\Core\Database;
 class Team
 {
     private ?\BNT\Services\ProtectionService $protection = null;
+    private ?\BNT\Services\TeamTreasuryService $treasury = null;
 
     public function __construct(private Database $db) {}
 
     public function setProtection(\BNT\Services\ProtectionService $protection): void
     {
         $this->protection = $protection;
+    }
+
+    /** The treasury pays its balance to the founder when the team is deleted. */
+    public function setTreasury(\BNT\Services\TeamTreasuryService $treasury): void
+    {
+        $this->treasury = $treasury;
     }
 
     /** A team may hold at most N protected members (newbie protection). */
@@ -41,7 +48,9 @@ class Team
     public function find(int $id): ?array
     {
         $result = $this->db->fetchOne(
-            'SELECT * FROM teams WHERE id = :id',
+            'SELECT t.*, t.id AS team_id, t.creator AS founder_id, t.created_at AS created_date,
+                    (SELECT character_name FROM ships WHERE ship_id = t.creator) AS founder_name
+             FROM teams t WHERE t.id = :id',
             ['id' => $id]
         );
 
@@ -127,21 +136,13 @@ class Team
             $params['desc'] = $data['description'];
         }
 
+        // Members-only notes (the form field is still called team_desc).
         if (isset($data['team_desc'])) {
-            $fields[] = 'description = :team_desc';
-            $params['team_desc'] = $data['team_desc'];
+            $fields[] = 'notes = :notes';
+            $params['notes'] = $data['team_desc'];
         }
 
-        // Note: team_planet_transfers and team_credits columns don't exist in current schema
-        // if (isset($data['team_planet_transfers'])) {
-        //     $fields[] = 'team_planet_transfers = :transfers';
-        //     $params['transfers'] = (bool)$data['team_planet_transfers'];
-        // }
-
-        // if (isset($data['team_credits'])) {
-        //     $fields[] = 'team_credits = :credits';
-        //     $params['credits'] = (int)$data['team_credits'];
-        // }
+        // The treasury balance only changes through TeamTreasuryService, which logs every movement.
 
         if (empty($fields)) {
             return false;
@@ -156,6 +157,9 @@ class Team
      */
     public function delete(int $teamId): bool
     {
+        // The treasury goes to the founder.
+        $this->treasury?->payOutOnDisband($teamId);
+
         // Remove all members from team
         $this->db->execute(
             'UPDATE ships SET team = 0 WHERE team = :team',
@@ -231,35 +235,6 @@ class Team
     }
 
     /**
-     * Transfer team credits
-     * Note: team_credits column doesn't exist in current schema
-     */
-    public function addCredits(int $teamId, int $amount): bool
-    {
-        // TODO: Add team_credits column to teams table if needed
-        return false;
-        // return $this->db->execute(
-        //     'UPDATE teams SET team_credits = team_credits + :amount WHERE id = :id',
-        //     ['amount' => $amount, 'id' => $teamId]
-        // );
-    }
-
-    /**
-     * Withdraw team credits
-     * Note: team_credits column doesn't exist in current schema
-     */
-    public function withdrawCredits(int $teamId, int $amount): bool
-    {
-        // TODO: Add team_credits column to teams table if needed
-        return false;
-        // return $this->db->execute(
-        //     'UPDATE teams SET team_credits = team_credits - :amount
-        //      WHERE id = :id AND team_credits >= :amount',
-        //     ['amount' => $amount, 'id' => $teamId]
-        // );
-    }
-
-    /**
      * Create team invitation
      */
     public function createInvitation(int $teamId, int $inviterId, int $inviteeId): bool
@@ -289,7 +264,7 @@ class Team
         return $this->db->fetchAll(
             'SELECT ti.*, t.team_name, s.character_name as inviter_name
              FROM team_invitations ti
-             JOIN teams t ON ti.team_id = t.team_id
+             JOIN teams t ON ti.team_id = t.id
              JOIN ships s ON ti.inviter_id = s.ship_id
              WHERE ti.invitee_id = :ship
              ORDER BY ti.created_date DESC',
@@ -407,6 +382,7 @@ class Team
         );
 
         $stats['planet_count'] = $planetCount['planet_count'] ?? 0;
+        $stats['treasury'] = (int)($this->db->fetchOne('SELECT team_credits FROM teams WHERE id = :id', ['id' => $teamId])['team_credits'] ?? 0);
 
         return $stats;
     }

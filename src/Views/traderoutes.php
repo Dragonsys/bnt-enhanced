@@ -1,5 +1,11 @@
 <?php
-/** @var array $ship @var array $routes @var ?array $lastRun @var int $turnCost @var int $holds */
+/** @var array $ship @var array $routes @var ?array $lastRun @var int $turnCost @var int $holds @var array $planets */
+$endLabel = function (array $r, string $p): string {
+    $sector = '<strong>' . (int)$r[$p . '_sector'] . '</strong> ';
+    return !empty($r[$p . '_planet_id'])
+        ? $sector . '🪐 ' . htmlspecialchars((string)$r[$p . '_planet_name'])
+        : $sector . htmlspecialchars(ucfirst((string)$r[$p . '_port']));
+};
 $csrf = htmlspecialchars($session->getCsrfToken());
 $here = (int)$ship['sector'];
 $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n));
@@ -7,9 +13,11 @@ $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n
 <h2>Trade Routes</h2>
 
 <p style="color:#95a5a6; margin-bottom: 20px;">
-    A trade route links two trading ports that sell different goods. Each run trades at the end you are at
-    (sells what you brought from the other end, then fills your free holds with this port's product), flies to the
-    other end along the shortest warp path, and sells there. Run it again to fly back.
+    A trade route links two trading ports that sell different goods, or a trading port and one of your planets.
+    Each run trades at the end you are at (sells what you brought from the other end, then fills your free holds with
+    this port's product), flies to the other end along the shortest warp path, and sells there. Run it again to fly back.
+    From a planet, a run loads the planet's ore, organics, goods and energy that the port buys and sells them there;
+    the way back is empty unless the route supplies the planet with the port's product.
     Routes only trade their two goods and stop early for mines, sector fighters, hostile ships, a lack of turns,
     or when a load would not make a profit.
 </p>
@@ -39,7 +47,7 @@ $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n
                             <span style="color:#e74c3c;"><?= htmlspecialchars(ucfirst($t['action']) . ' ' . $t['commodity'] . ': ' . $t['error']) ?></span>
                         <?php else: ?>
                             <?= htmlspecialchars(ucfirst($t['action'])) ?> <?= number_format((int)$t['amount']) ?> <?= htmlspecialchars($t['commodity']) ?>
-                            at <?= (int)$t['sector'] ?> (<?= $fmtCredits((int)$t['credits']) ?>)
+                            at <?= (int)$t['sector'] ?><?= in_array($t['action'], ['load', 'unload'], true) ? ' (planet)' : ' (' . $fmtCredits((int)$t['credits']) . ')' ?>
                         <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
@@ -72,9 +80,10 @@ $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n
         <tr>
             <td><?= htmlspecialchars((string)($r['name'] ?? '')) ?: '<span style="color:#95a5a6;">Route ' . (int)$r['traderoute_id'] . '</span>' ?></td>
             <td>
-                <strong><?= $a ?></strong> <?= htmlspecialchars(ucfirst((string)$r['source_port'])) ?>
+                <?= $endLabel($r, 'source') ?>
                 ↔
-                <strong><?= $b ?></strong> <?= htmlspecialchars(ucfirst((string)$r['dest_port'])) ?>
+                <?= $endLabel($r, 'dest') ?>
+                <?php if (!empty($r['supply_planet'])): ?><div><small style="color:#95a5a6;">Supplies the planet</small></div><?php endif; ?>
             </td>
             <td>
                 <?php if ($r['hops_out'] === null || $r['hops_back'] === null): ?>
@@ -113,15 +122,28 @@ $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n
 <?php endif; ?>
 
 <?php if (count($routes) < $maxRoutes): ?>
+<?php
+$planetSelect = function (string $name) use ($planets): string {
+    if (!$planets) {
+        return '<input type="hidden" name="' . $name . '" value="">port in';
+    }
+    $html = '<select name="' . $name . '"><option value="">port in</option>';
+    foreach ($planets as $p) {
+        $html .= '<option value="' . (int)$p['planet_id'] . '">planet ' . htmlspecialchars((string)$p['planet_name']) . ' (' . (int)$p['sector_id'] . ')</option>';
+    }
+    return $html . '</select>';
+};
+?>
 <h3>Create a route</h3>
 <p style="color:#95a5a6; margin-bottom: 10px;">
-    Pick two sectors with trading ports that sell different goods, at most <?= $maxHops ?> jumps apart.
+    Pick two sectors with trading ports that sell different goods, or a port and one of your planets, at most <?= $maxHops ?> jumps apart.
     Port types are shown on the <a href="/galaxy" style="color:#3498db;">galaxy map</a>.
 </p>
 <form method="POST" action="/traderoutes" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 30px; align-items:center;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <label>From sector <input type="number" name="source" min="1" required value="<?= $here ?>" style="width: 110px;"></label>
-    <label>To sector <input type="number" name="destination" min="1" required style="width: 110px;"></label>
+    <label>From <?= $planetSelect('source_planet') ?> sector <input type="number" name="source" min="1" value="<?= $here ?>" style="width: 110px;"></label>
+    <label>To <?= $planetSelect('destination_planet') ?> sector <input type="number" name="destination" min="1" style="width: 110px;"></label>
+    <?php if ($planets): ?><label title="On the way to the planet, buy the port's product and unload it at the planet"><input type="checkbox" name="supply" value="1"> supply the planet</label><?php endif; ?>
     <input type="text" name="name" placeholder="Name (optional)" maxlength="40">
     <button type="submit" class="btn">Create route</button>
 </form>

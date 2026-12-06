@@ -62,12 +62,13 @@ class TradeRouteController
         $maxRoutes = $this->routes->maxRoutes();
         $maxRuns = $this->routes->maxRunsPerRequest();
         $maxHops = $this->routes->maxHops();
+        $planets = $this->routes->ownPlanets($ship);
         $session = $this->session;
         $title = 'Trade Routes - BlackNova Traders';
         $showHeader = true;
         $config = $this->config;
 
-        extract(compact('ship', 'routes', 'lastRun', 'turnCost', 'holds', 'maxRoutes', 'maxRuns', 'maxHops', 'session', 'title', 'showHeader', 'config'));
+        extract(compact('ship', 'routes', 'lastRun', 'turnCost', 'holds', 'maxRoutes', 'maxRuns', 'maxHops', 'planets', 'session', 'title', 'showHeader', 'config'));
         ob_start();
         include __DIR__ . '/../Views/traderoutes.php';
         $content = ob_get_clean();
@@ -77,7 +78,8 @@ class TradeRouteController
     public function create(): void
     {
         $ship = $this->requirePost();
-        $result = $this->routes->create($ship, (int)($_POST['source'] ?? 0), (int)($_POST['destination'] ?? 0), (string)($_POST['name'] ?? ''));
+        $result = $this->routes->create($ship, (int)($_POST['source'] ?? 0), (int)($_POST['destination'] ?? 0), (string)($_POST['name'] ?? ''),
+            (int)($_POST['source_planet'] ?? 0) ?: null, (int)($_POST['destination_planet'] ?? 0) ?: null, !empty($_POST['supply']));
         $result['success'] ? $this->back('message', $result['message']) : $this->back('error', $result['error']);
     }
 

@@ -316,7 +316,7 @@ blacknova/
 - **Ship/Player Management**: Full ship status, equipment tracking, and character management
 - **Sector Navigation**: Real-time movement through the universe with turn management
 - **Port Trading**: Buy/sell commodities (ore, organics, goods, energy) with dynamic pricing
-- **Trade Routes**: Save port-to-port routes and run them several times per click (Routes in the menu)
+- **Trade Routes**: Save port-to-port or port-to-planet routes and run them several times per click (Routes in the menu)
 - **Special Devices**: Escape pod, fuel scoop, long-range ship detector, warp editors, space beacons, genesis torpedoes, emergency warp and mine deflectors (bought at starbases, used under Devices)
 - **Planet System**:
   - Planet viewing and scanning
@@ -526,6 +526,9 @@ Develop your character's expertise through gameplay to gain permanent bonuses. S
 **Trade Routes**: Under Routes, save a route between two ports that sell different goods and run it up to 10 times per click.
 Each run buys this port's product, flies to the other port and sells it; the next run carries the other product back.
 Runs stop for sector defences, hostile ships, too few turns, or a load that would not make a profit.
+One end can be one of your planets instead: from the planet a run loads its ore, organics, goods and energy that the port
+buys (best price first) and sells them at the port; the way back is empty, or, with "supply the planet", carries the port's
+product to unload at the planet.
 
 **Special Devices**: Buy them at a starbase port. An escape pod rebuilds a basic ship in sector 1 at your next login after
 your ship is destroyed (your other devices are lost with the ship). A fuel scoop gathers energy into free holds on every jump

@@ -453,18 +453,26 @@ Starbase prices reflect alignment (Paragon -5%, Outlaw +15% on purchases); Pirat
 Errors: `NO_PORT`, `PORT_WONT_SELL`, `PORT_WONT_BUY`, `PORT_STOCK`, `INSUFFICIENT_CREDITS`, `NO_CARGO_SPACE`, `INVALID_TRADE`.
 
 ### Trade routes
-Saved port-to-port routes, the same as the web `/traderoutes` page. A run trades at the end the ship is at (sells the other
+Saved routes, the same as the web `/traderoutes` page. A run trades at the end the ship is at (sells the other
 end's product, buys this port's product if the other end pays more), flies the shortest warp path to the other end and sells
 there; the next run flies back. Only the route's two goods are traded.
 
-- `GET /api/v1/game/traderoutes` - `{routes: [{id, name, source: {sector, port}, destination: {sector, port}, hops_out, hops_back,
+One end can be one of the ship's own planets. Leaving the planet, a run loads the planet's ore, organics, goods and energy that
+the port buys (all but its own product, best price first, up to free holds) and sells them at the port. Leaving the port, it
+flies back empty, or, when the route has `supply_planet`, buys the port's product and unloads it at the planet. Trades of
+action `load` / `unload` are planet transfers (no credits).
+
+- `GET /api/v1/game/traderoutes` - `{routes: [{id, name, source, destination, supply_planet, hops_out, hops_back,
   turns_out, turns_back, at_endpoint, times_run, total_profit, last_run_at}], max_routes, max_runs_per_request, max_hops}`.
+  Each end is `{type: "port", sector, port}` or `{type: "planet", sector, planet_id, planet_name}`.
 - `POST /api/v1/game/traderoutes` - body `{"source": 3, "destination": 5, "name": "optional"}`, returns `route_id`.
-  Errors: `SAME_SECTOR`, `SECTOR_NOT_FOUND`, `NO_TRADING_PORT`, `SAME_PRODUCT`, `NO_ROUTE`, `DUPLICATE_ROUTE`, `ROUTE_LIMIT`, `INVALID_NAME`.
+  For a planet end give `source_planet` or `destination_planet` (a planet id; its sector is used), and optionally
+  `"supply": true`. At least one end must be a port.
+  Errors: `SAME_SECTOR`, `SECTOR_NOT_FOUND`, `NO_TRADING_PORT`, `SAME_PRODUCT`, `NO_ROUTE`, `DUPLICATE_ROUTE`, `ROUTE_LIMIT`, `INVALID_NAME`, `NOT_OWNER`.
 - `POST /api/v1/game/traderoutes/:id/run` - body `{"times": 3}` (1 to `max_runs_per_request`). Returns `completed`,
   `stopped_because` (null, or `defences`, `destroyed`, `hostile_ship`, `insufficient_turns`, `nothing_to_carry`, ...), `profit`,
   `turns_used`, per-run `runs` with every trade, and the updated `ship`. If the first run cannot start at all the call fails with
-  that reason as the code (`INSUFFICIENT_TURNS`, `NOTHING_TO_CARRY`, `NO_ROUTE`, `PORT_CHANGED`); also `NOT_AT_ENDPOINT`, `INVALID_RUNS`, `NOT_FOUND`.
+  that reason as the code (`INSUFFICIENT_TURNS`, `NOTHING_TO_CARRY`, `NO_ROUTE`, `PORT_CHANGED`, `PLANET_LOST`); also `NOT_AT_ENDPOINT`, `INVALID_RUNS`, `NOT_FOUND`.
 - `POST /api/v1/game/traderoutes/:id/delete`.
 
 ### Special devices

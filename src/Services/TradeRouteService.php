@@ -9,9 +9,14 @@ use BNT\Models\Ship;
 use BNT\Models\ShipType;
 
 /**
- * Saved port-to-port trade routes. A route links two trading ports with different products; each run
- * trades at the end the ship is at (sell what it brought from the other end, buy this port's product),
- * flies to the other end along the shortest warp path, and sells there. Running again flies back.
+ * Saved trade routes. A route links two trading ports with different products, or a trading port and one of
+ * the ship's own planets. Each run trades at the end the ship is at, flies to the other end along the shortest
+ * warp path, and trades there. Running again flies back.
+ *
+ * Port <-> port: buy this port's product, sell it at the other port.
+ * Planet -> port: load the planet's ore, organics, goods and energy (whatever the port buys, best price first)
+ * and sell it at the port. Port -> planet: fly back empty, or, when the route supplies the planet, buy the
+ * port's product and unload it at the planet.
  *
  * Every trade and every hop goes through TradeService and MovementService, so routes follow exactly the
  * same prices, alignment, protection, mine and fighter rules as flying and trading by hand. A route only
@@ -55,10 +60,13 @@ class TradeRouteService
     public function listFor(array $ship): array
     {
         $rows = $this->db->fetchAll(
-            'SELECT r.*, a.sector_name AS source_name, a.port_type AS source_port, b.sector_name AS dest_name, b.port_type AS dest_port
+            'SELECT r.*, a.sector_name AS source_name, a.port_type AS source_port, b.sector_name AS dest_name, b.port_type AS dest_port,
+                    sp.planet_name AS source_planet_name, dp.planet_name AS dest_planet_name
              FROM traderoutes r
              JOIN universe a ON a.sector_id = r.source_sector
              JOIN universe b ON b.sector_id = r.dest_sector
+             LEFT JOIN planets sp ON sp.planet_id = r.source_planet_id
+             LEFT JOIN planets dp ON dp.planet_id = r.dest_planet_id
              WHERE r.ship_id = :id ORDER BY r.traderoute_id',
             ['id' => (int)$ship['ship_id']]
         );
@@ -79,35 +87,58 @@ class TradeRouteService
     public function find(int $shipId, int $routeId): ?array
     {
         $row = $this->db->fetchOne(
-            'SELECT r.*, a.port_type AS source_port, b.port_type AS dest_port
+            'SELECT r.*, a.port_type AS source_port, b.port_type AS dest_port,
+                    sp.planet_name AS source_planet_name, dp.planet_name AS dest_planet_name
              FROM traderoutes r
              JOIN universe a ON a.sector_id = r.source_sector
              JOIN universe b ON b.sector_id = r.dest_sector
+             LEFT JOIN planets sp ON sp.planet_id = r.source_planet_id
+             LEFT JOIN planets dp ON dp.planet_id = r.dest_planet_id
              WHERE r.traderoute_id = :r AND r.ship_id = :s',
             ['r' => $routeId, 's' => $shipId]
         );
         return $row ?: null;
     }
 
+    /** The ship's planets, for choosing a planet end. */
+    public function ownPlanets(array $ship): array
+    {
+        return $this->db->fetchAll('SELECT planet_id, planet_name, sector_id FROM planets WHERE owner = :o ORDER BY planet_name, planet_id',
+            ['o' => (int)$ship['ship_id']]);
+    }
+
     // ------------------------------------------------------------ create / delete
 
-    /** @return array{success: bool, error?: string, code?: string, route_id?: int, message?: string} */
-    public function create(array $ship, int $source, int $dest, string $name = ''): array
+    /**
+     * Create a route. Each end is a trading port in a sector, or, when a planet id is given, one of the ship's
+     * own planets (the sector is then taken from the planet). At least one end must be a port.
+     * $supply: on the way to a planet, buy the port's product and unload it there.
+     *
+     * @return array{success: bool, error?: string, code?: string, route_id?: int, message?: string}
+     */
+    public function create(array $ship, int $source, int $dest, string $name = '', ?int $sourcePlanet = null,
+        ?int $destPlanet = null, bool $supply = false): array
     {
         $shipId = (int)$ship['ship_id'];
         $name = trim(preg_replace('/\s+/', ' ', $name) ?? '');
         if (mb_strlen($name) > 40) {
             return $this->fail('Route names are limited to 40 characters', 'INVALID_NAME');
         }
-        if ($source === $dest) {
-            return $this->fail('A route needs two different sectors', 'SAME_SECTOR');
-        }
         $count = (int)$this->db->fetchOne('SELECT COUNT(*) AS c FROM traderoutes WHERE ship_id = :id', ['id' => $shipId])['c'];
         if ($count >= $this->maxRoutes()) {
             return $this->fail('You already have the maximum of ' . $this->maxRoutes() . ' trade routes', 'ROUTE_LIMIT');
         }
-        $ports = [];
-        foreach (['source' => $source, 'destination' => $dest] as $label => $sector) {
+        $ends = [];
+        foreach (['source' => [$source, $sourcePlanet], 'destination' => [$dest, $destPlanet]] as $label => [$sector, $planetId]) {
+            if ($planetId) {
+                $planet = $this->db->fetchOne('SELECT planet_id, planet_name, sector_id, owner FROM planets WHERE planet_id = :p', ['p' => $planetId]);
+                if (!$planet || (int)$planet['owner'] !== $shipId) {
+                    return $this->fail("The $label planet is not one of yours", 'NOT_OWNER');
+                }
+                $ends[$label] = ['type' => 'planet', 'sector' => (int)$planet['sector_id'], 'planet_id' => (int)$planet['planet_id'],
+                    'label' => 'planet ' . $planet['planet_name']];
+                continue;
+            }
             $row = $this->db->fetchOne('SELECT sector_id, port_type FROM universe WHERE sector_id = :s', ['s' => $sector]);
             if (!$row) {
                 return $this->fail("The $label sector does not exist", 'SECTOR_NOT_FOUND');
@@ -115,33 +146,43 @@ class TradeRouteService
             if (!in_array($row['port_type'], TradeService::COMMODITIES, true)) {
                 return $this->fail("Sector $sector has no trading port", 'NO_TRADING_PORT');
             }
-            $ports[$label] = (string)$row['port_type'];
+            $ends[$label] = ['type' => 'port', 'sector' => $sector, 'planet_id' => null, 'product' => (string)$row['port_type'],
+                'label' => $row['port_type'] . ' port'];
         }
-        if ($ports['source'] === $ports['destination']) {
-            return $this->fail('Both ports sell ' . $ports['source'] . '; a route needs ports with different products', 'SAME_PRODUCT');
+        [$a, $b] = [$ends['source'], $ends['destination']];
+        if ($a['type'] === 'planet' && $b['type'] === 'planet') {
+            return $this->fail('A route needs at least one trading port', 'NO_TRADING_PORT');
         }
-        foreach ([[$source, $dest], [$dest, $source]] as [$from, $to]) {
+        if ($a['sector'] === $b['sector']) {
+            return $this->fail('A route needs two different sectors', 'SAME_SECTOR');
+        }
+        if ($a['type'] === 'port' && $b['type'] === 'port' && $a['product'] === $b['product']) {
+            return $this->fail('Both ports sell ' . $a['product'] . '; a route needs ports with different products', 'SAME_PRODUCT');
+        }
+        foreach ([[$a['sector'], $b['sector']], [$b['sector'], $a['sector']]] as [$from, $to]) {
             if ($this->graph->path($from, $to, $this->maxHops()) === null) {
                 return $this->fail("No warp route from sector $from to sector $to within " . $this->maxHops() . ' jumps', 'NO_ROUTE');
             }
         }
-        $dupe = $this->db->fetchOne(
-            'SELECT traderoute_id FROM traderoutes WHERE ship_id = :id
-             AND ((source_sector = :a AND dest_sector = :b) OR (source_sector = :b2 AND dest_sector = :a2))',
-            ['id' => $shipId, 'a' => $source, 'b' => $dest, 'b2' => $dest, 'a2' => $source]
-        );
-        if ($dupe) {
-            return $this->fail('You already have a route between these two ports', 'DUPLICATE_ROUTE');
+        $key = fn(array $e) => $e['type'] === 'planet' ? 'p' . $e['planet_id'] : 's' . $e['sector'];
+        foreach ($this->db->fetchAll('SELECT source_sector, dest_sector, source_planet_id, dest_planet_id FROM traderoutes WHERE ship_id = :id', ['id' => $shipId]) as $r) {
+            $x = $r['source_planet_id'] ? 'p' . $r['source_planet_id'] : 's' . $r['source_sector'];
+            $y = $r['dest_planet_id'] ? 'p' . $r['dest_planet_id'] : 's' . $r['dest_sector'];
+            if ([$x, $y] === [$key($a), $key($b)] || [$y, $x] === [$key($a), $key($b)]) {
+                return $this->fail('You already have a route between these two ends', 'DUPLICATE_ROUTE');
+            }
         }
+        $hasPlanet = $a['type'] === 'planet' || $b['type'] === 'planet';
         $row = $this->db->fetchOne(
-            "INSERT INTO traderoutes (ship_id, source_sector, dest_sector, source_type, dest_type, move_type, name)
-             VALUES (:id, :a, :b, 'port', 'port', 'warp', :n) RETURNING traderoute_id",
-            ['id' => $shipId, 'a' => $source, 'b' => $dest, 'n' => $name === '' ? null : $name]
+            "INSERT INTO traderoutes (ship_id, source_sector, dest_sector, source_type, dest_type, move_type, name,
+                                      source_planet_id, dest_planet_id, supply_planet)
+             VALUES (:id, :a, :b, :at, :bt, 'warp', :n, :ap, :bp, :sup) RETURNING traderoute_id",
+            ['id' => $shipId, 'a' => $a['sector'], 'b' => $b['sector'], 'at' => $a['type'], 'bt' => $b['type'],
+             'n' => $name === '' ? null : $name, 'ap' => $a['planet_id'], 'bp' => $b['planet_id'], 'sup' => $hasPlanet && $supply]
         );
         return ['success' => true, 'route_id' => (int)$row['traderoute_id'],
-            'message' => "Trade route created: {$ports['source']} at sector $source <-> {$ports['destination']} at sector $dest"];
+            'message' => "Trade route created: {$a['label']} at sector {$a['sector']} <-> {$b['label']} at sector {$b['sector']}"];
     }
-
     public function delete(int $shipId, int $routeId): array
     {
         $deleted = $this->db->execute('DELETE FROM traderoutes WHERE traderoute_id = :r AND ship_id = :s', ['r' => $routeId, 's' => $shipId]);
@@ -221,19 +262,46 @@ class TradeRouteService
         return $out;
     }
 
+    /** One end of a route as the run sees it. */
+    private function end(array $route, string $side): array
+    {
+        $prefix = $side === 'source' ? 'source' : 'dest';
+        $planetId = $route[$prefix . '_planet_id'] ?? null;
+        return [
+            'type' => $planetId ? 'planet' : 'port',
+            'sector' => (int)$route[$prefix . '_sector'],
+            'planet_id' => $planetId ? (int)$planetId : null,
+            'product' => (string)$route[$prefix . '_port'],
+        ];
+    }
+
+    /** What a planet end sends to a port: every commodity that port buys (all but its own product). */
+    private function planetGoods(string $portProduct): array
+    {
+        return array_values(array_filter(TradeService::COMMODITIES, fn($c) => $c !== $portProduct));
+    }
+
     private function trip(array $ship, array $route): array
     {
         $shipId = (int)$ship['ship_id'];
         $here = (int)$ship['sector'];
         $atSource = $here === (int)$route['source_sector'];
-        $there = $atSource ? (int)$route['dest_sector'] : (int)$route['source_sector'];
-        $hereProduct = (string)($atSource ? $route['source_port'] : $route['dest_port']);
-        $thereProduct = (string)($atSource ? $route['dest_port'] : $route['source_port']);
+        $h = $this->end($route, $atSource ? 'source' : 'dest');
+        $t = $this->end($route, $atSource ? 'dest' : 'source');
+        $there = $t['sector'];
+        $supply = !empty($route['supply_planet']) && $route['supply_planet'] !== 'f';
         $out = ['from' => $here, 'to' => $there, 'trades' => [], 'turns_used' => 0, 'profit' => 0,
             'completed' => false, 'stopped_because' => null, 'reason' => null, 'note' => null];
 
-        if (!in_array($hereProduct, TradeService::COMMODITIES, true) || !in_array($thereProduct, TradeService::COMMODITIES, true)
-            || $hereProduct === $thereProduct) {
+        foreach ([$h, $t] as $e) {
+            if ($e['type'] === 'port' && !in_array($e['product'], TradeService::COMMODITIES, true)) {
+                return $this->stop($out, 'port_changed', "The port in sector {$e['sector']} no longer trades");
+            }
+            if ($e['type'] === 'planet' && !$this->ownsPlanet($shipId, (int)$e['planet_id'])) {
+                return $this->stop($out, 'planet_lost', "The planet in sector {$e['sector']} is no longer yours");
+            }
+        }
+        if ($h['type'] === 'port' && $t['type'] === 'port' && $h['product'] === $t['product']) {
             return $this->stop($out, 'port_changed', 'One of the route\'s ports no longer trades the route\'s goods');
         }
         $path = $this->graph->path($here, $there, $this->maxHops());
@@ -245,11 +313,25 @@ class TradeRouteService
             return $this->stop($out, 'insufficient_turns', "Not enough turns for the trip ($need needed, " . (int)$ship['turns'] . ' left)');
         }
 
-        // Here: sell what was brought from the other end, then load this port's product.
-        $this->sellIfCarried($shipId, $thereProduct, $out);
-        $bought = $this->buyProduct($shipId, $hereProduct, $there, $out);
-        if ($bought === 0) {
-            return $this->stop($out, 'nothing_to_carry', $out['note'] ?? "Could not load any $hereProduct");
+        // Here: hand over what was brought from the other end, then load for the trip.
+        if ($h['type'] === 'port') {
+            foreach ($t['type'] === 'port' ? [$t['product']] : $this->planetGoods($h['product']) as $c) {
+                $this->sellIfCarried($shipId, $c, $out);
+            }
+            if ($t['type'] === 'port') {
+                if ($this->buyProduct($shipId, $h['product'], $there, $out) === 0) {
+                    return $this->stop($out, 'nothing_to_carry', $out['note'] ?? "Could not load any {$h['product']}");
+                }
+            } elseif ($supply) {
+                $this->buyForPlanet($shipId, $h['product'], $out);   // an empty supply load is fine: the run still flies back
+            }
+        } else {
+            if ($supply) {
+                $this->unloadToPlanet($shipId, (int)$h['planet_id'], $t['product'], $out);
+            }
+            if ($this->loadFromPlanet($shipId, (int)$h['planet_id'], $this->planetGoods($t['product']), $t['sector'], $out) === 0) {
+                return $this->stop($out, 'nothing_to_carry', $out['note'] ?? 'The planet has nothing the port buys');
+            }
         }
 
         $trip = $this->movement->goTo($this->ships->find($shipId), $there, $this->maxHops(), false); // no fuel scooping: it would fill the holds the route trades with
@@ -260,12 +342,109 @@ class TradeRouteService
             return $this->stop($out, $why, $this->describeStop($why, $trip));
         }
 
-        // There: sell the cargo. The next run starts here and loads this port's product.
-        $this->sellIfCarried($shipId, $hereProduct, $out);
+        // There: deliver the cargo. The next run starts here.
+        if ($t['type'] === 'port') {
+            foreach ($h['type'] === 'port' ? [$h['product']] : $this->planetGoods($t['product']) as $c) {
+                $this->sellIfCarried($shipId, $c, $out);
+            }
+        } elseif ($supply) {
+            if (!$this->ownsPlanet($shipId, (int)$t['planet_id'])) {
+                return $this->stop($out, 'planet_lost', "The planet in sector $there is no longer yours");
+            }
+            $this->unloadToPlanet($shipId, (int)$t['planet_id'], $h['product'], $out);
+        }
         $out['completed'] = true;
         return $out;
     }
 
+    private function ownsPlanet(int $shipId, int $planetId): bool
+    {
+        return (bool)$this->db->fetchOne('SELECT 1 AS x FROM planets WHERE planet_id = :p AND owner = :o', ['p' => $planetId, 'o' => $shipId]);
+    }
+
+    /** Port -> planet supply run: fill free holds with this port's product (no profit check: it is for the planet). */
+    private function buyForPlanet(int $shipId, string $commodity, array &$out): void
+    {
+        $ship = $this->ships->find($shipId);
+        $sector = $this->db->fetchOne('SELECT * FROM universe WHERE sector_id = :s', ['s' => (int)$ship['sector']]);
+        $unit = (int)$this->trade->prices($sector, $this->trade->bonusFor($ship))[$commodity]['buy'];
+        $free = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
+        $amount = $unit > 0 ? min($free, (int)$sector["port_$commodity"], intdiv((int)$ship['credits'], $unit)) : 0;
+        for ($try = 0; $try < 3 && $amount > 0; $try++) {
+            $r = $this->trade->trade($shipId, $commodity, 'buy', $amount);
+            if ($r['success']) {
+                $out['trades'][] = ['sector' => (int)$ship['sector'], 'action' => 'buy', 'commodity' => $commodity,
+                    'amount' => $amount, 'credits' => $r['credits_delta'], 'error' => null];
+                return;
+            }
+            if (($r['code'] ?? '') !== 'INSUFFICIENT_CREDITS') {
+                $out['trades'][] = ['sector' => (int)$ship['sector'], 'action' => 'buy', 'commodity' => $commodity,
+                    'amount' => 0, 'credits' => 0, 'error' => $r['error']];
+                return;
+            }
+            $amount = (int)floor($amount * 0.85);
+        }
+    }
+
+    /** Move all carried $commodity into the planet. */
+    private function unloadToPlanet(int $shipId, int $planetId, string $commodity, array &$out): void
+    {
+        $this->db->beginTransaction();
+        try {
+            $ship = $this->db->fetchOne('SELECT sector, ship_' . $commodity . ' AS n FROM ships WHERE ship_id = :id FOR UPDATE', ['id' => $shipId]);
+            $have = (int)($ship['n'] ?? 0);
+            if ($have > 0 && $this->db->fetchOne('SELECT 1 AS x FROM planets WHERE planet_id = :p AND owner = :o FOR UPDATE', ['p' => $planetId, 'o' => $shipId])) {
+                $this->db->execute("UPDATE planets SET $commodity = $commodity + :n WHERE planet_id = :p", ['n' => $have, 'p' => $planetId]);
+                $this->db->execute("UPDATE ships SET ship_$commodity = ship_$commodity - :n WHERE ship_id = :id", ['n' => $have, 'id' => $shipId]);
+                $out['trades'][] = ['sector' => (int)$ship['sector'], 'action' => 'unload', 'commodity' => $commodity,
+                    'amount' => $have, 'credits' => 0, 'error' => null];
+            }
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    /**
+     * Load the planet's $commodities into free holds, best price at the destination port first. Returns units loaded.
+     * @param string[] $commodities
+     */
+    private function loadFromPlanet(int $shipId, int $planetId, array $commodities, int $portSector, array &$out): int
+    {
+        $port = $this->db->fetchOne('SELECT * FROM universe WHERE sector_id = :s', ['s' => $portSector]);
+        $ship = $this->ships->find($shipId);
+        $prices = $this->trade->prices($port, $this->trade->bonusFor($ship));
+        usort($commodities, fn($x, $y) => (int)$prices[$y]['sell'] <=> (int)$prices[$x]['sell']);
+
+        $loaded = 0;
+        $this->db->beginTransaction();
+        try {
+            $ship = $this->db->fetchOne('SELECT * FROM ships WHERE ship_id = :id FOR UPDATE', ['id' => $shipId]);
+            $planet = $this->db->fetchOne('SELECT * FROM planets WHERE planet_id = :p AND owner = :o FOR UPDATE', ['p' => $planetId, 'o' => $shipId]);
+            $free = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
+            foreach ($planet ? $commodities : [] as $c) {
+                $n = min($free, (int)$planet[$c]);
+                if ($n <= 0) {
+                    continue;
+                }
+                $this->db->execute("UPDATE planets SET $c = $c - :n WHERE planet_id = :p", ['n' => $n, 'p' => $planetId]);
+                $this->db->execute("UPDATE ships SET ship_$c = ship_$c + :n WHERE ship_id = :id", ['n' => $n, 'id' => $shipId]);
+                $out['trades'][] = ['sector' => (int)$ship['sector'], 'action' => 'load', 'commodity' => $c,
+                    'amount' => $n, 'credits' => 0, 'error' => null];
+                $free -= $n;
+                $loaded += $n;
+            }
+            $this->db->commit();
+            if ($loaded === 0) {
+                $out['note'] = $free <= 0 ? 'Your cargo holds are full' : 'The planet has nothing the port buys';
+            }
+        } catch (\Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+        return $loaded;
+    }
     private function sellIfCarried(int $shipId, string $commodity, array &$out): void
     {
         $ship = $this->ships->find($shipId);
@@ -332,6 +511,7 @@ class TradeRouteService
             'insufficient_turns' => 'You ran out of turns' . $at,
             'defences_block_protected' => 'Hostile defences block your protected ship' . $at,
             'no_route' => 'No warp route to the other end',
+            'planet_lost' => 'The route\'s planet is no longer yours',
             default => ($trip['error'] ?? 'Travel stopped') . $at,
         };
     }

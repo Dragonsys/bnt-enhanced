@@ -29,8 +29,9 @@ class ApiTradeRouteController extends ApiBaseController
             $out[] = [
                 'id' => (int)$r['traderoute_id'],
                 'name' => $r['name'],
-                'source' => ['sector' => (int)$r['source_sector'], 'port' => $r['source_port']],
-                'destination' => ['sector' => (int)$r['dest_sector'], 'port' => $r['dest_port']],
+                'source' => $this->end($r, 'source'),
+                'destination' => $this->end($r, 'dest'),
+                'supply_planet' => (bool)$r['supply_planet'],
                 'hops_out' => $r['hops_out'], 'hops_back' => $r['hops_back'],
                 'turns_out' => $r['turns_out'], 'turns_back' => $r['turns_back'],
                 'at_endpoint' => $r['at_endpoint'],
@@ -42,12 +43,23 @@ class ApiTradeRouteController extends ApiBaseController
             'max_runs_per_request' => $this->routes->maxRunsPerRequest(), 'max_hops' => $this->routes->maxHops()]);
     }
 
-    /** POST /game/traderoutes  {source, destination, name?} */
+    /** One end: a port ({type: port, sector, port}) or one of the ship's planets ({type: planet, sector, planet_id, planet_name}). */
+    private function end(array $r, string $p): array
+    {
+        if (!empty($r[$p . '_planet_id'])) {
+            return ['type' => 'planet', 'sector' => (int)$r[$p . '_sector'], 'planet_id' => (int)$r[$p . '_planet_id'],
+                'planet_name' => $r[$p . '_planet_name']];
+        }
+        return ['type' => 'port', 'sector' => (int)$r[$p . '_sector'], 'port' => $r[$p . '_port']];
+    }
+
+    /** POST /game/traderoutes  {source, destination, name?, source_planet?, destination_planet?, supply?} */
     public function create(): void
     {
         $ship = $this->requireAuth();
         $b = $this->body();
-        $result = $this->routes->create($ship, $this->intParam($b, 'source'), $this->intParam($b, 'destination'), (string)($b['name'] ?? ''));
+        $result = $this->routes->create($ship, $this->intParam($b, 'source'), $this->intParam($b, 'destination'), (string)($b['name'] ?? ''),
+            $this->intParam($b, 'source_planet') ?: null, $this->intParam($b, 'destination_planet') ?: null, $this->flag('supply'));
         $this->respond($result, null, $result['success'] ? ['route_id' => $result['route_id']] : []);
     }
 

@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `9afbc51` (after PR #24, SOFA planet bombing). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `6aecdfd` (after PR #25, bounty board, anonymous bounties and expiry). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -24,7 +24,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Genesis torpedoes | 📋 column only | ✅ bought at starbases, create an empty owned planet in the current sector (PR #22) |
 | SOFA planet bombing | ❌ | ✅ launch fighters at a planet to wear down its fighters before an attack, on the web and over the API (PR #24) |
 | Xenobe / NPC enemies | ❌ | ✅ replaced by an NPC framework: four factions (traders, raiders, police, free captains), scripted behaviour, optional LLM control |
-| Bounty system | 📋 table only | ✅ player and Federation bounties, payout on kill |
+| Bounty system | 📋 table only | ✅ player and Federation bounties, payout on kill, public bounty board, anonymous bounties and expiry (PR #25) |
 | Enhanced news | ❌ | 🚧 NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review; no trade or team milestones |
 | Pathfinding | ❌ | 🚧 shortest-path travel exists (`MovementService::goTo`); players use it only inside trade routes, with no "plot course" of their own |
 | Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles; still no ban UI, announcements or maintenance mode |
@@ -408,12 +408,12 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Place bounties on players | ✅ 🆕 | `/alignment/bounty` and `POST /api/v1/game/bounty` |
+| Place bounties on players | ✅ 🆕 | `/bounties` (or from a player's profile) and `POST /api/v1/game/bounty`, paid from the IGB |
 | Bounty collection | ✅ 🆕 | Paid on kill to Neutral-or-better ships; Paragons get 125% |
 | Federation bounties | ✅ 🆕 | Set automatically on Wanted ships |
-| Bounty display | 🚧 | Open bounty shown to the target on `/alignment`; no public bounty board |
-| Anonymous bounties | ❌ | **MISSING** |
-| Bounty expiration | ❌ | **MISSING** |
+| Bounty display | ✅ 🆕 | Public bounty board on `/bounties` and `GET /api/v1/game/bounties`: captains with open bounties, largest first, Federation and player shares, named placers, next expiry; plus the bounties on you and the ones you placed (PR #25) |
+| Anonymous bounties | ✅ 🆕 | 10% fee on top; the placer's name is never shown to players, the target included (admins still see it) |
+| Bounty expiration | ✅ 🆕 | Player bounties expire after 30 days and stop paying out at once; the daily task refunds 50% to the placer's IGB. Federation bounties last while the target is Wanted. All configurable under `alignment.*` |
 
 ---
 
@@ -512,7 +512,7 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, NPC enemies (as NPC factions), bounty system, most of the enhanced news.
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), most of the enhanced news.
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
 None left: every core gameplay item from the original game is now in.
@@ -524,11 +524,10 @@ None left: every core gameplay item from the original game is now in.
 
 ### 🟢 LOW PRIORITY (Nice to Have)
 4. **Trade route extras** - Team planets as ends; realspace once it exists
-5. **Bounty extras** - Public board, anonymous bounties, expiry
-6. **News extras** - Trade and team milestones, filtering
-7. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
-8. **Tournament Modes** - Special game modes
-9. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
+5. **News extras** - Trade and team milestones, filtering
+6. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
+7. **Tournament Modes** - Special game modes
+8. **Long-range Scan** - Scan sectors beyond the linked ones (the LSSD already reports the last ship in linked sectors)
 
 ---
 
@@ -542,13 +541,12 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 | Navigation Computer (player UI) | Low | 3-5h | `GameController`, main/galaxy views |
 | Random / Server-wide Events | Medium | 8-12h | Scheduler tasks, news |
 | Trade Route Extras (team planets) | Low | 2-4h | `TradeRouteService`, traderoutes view |
-| Bounty Extras | Low | 3-5h | `BountyService`, views |
 | News Extras | Low | 4-6h | `NewsService`, news view |
 | Long-range Scan | Low | 4-6h | Scan logic, UI |
 | Admin Enhancements | Medium | 10-15h | Admin controllers, views |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 78-119 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends and 84-127 before SOFA bombing)
+**Total Estimated Remaining Effort:** 75-114 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing and 78-119 before the bounty extras)
 
 ---
 

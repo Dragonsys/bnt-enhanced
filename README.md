@@ -317,6 +317,7 @@ blacknova/
 - **Sector Navigation**: Real-time movement through the universe with turn management
 - **Port Trading**: Buy/sell commodities (ore, organics, goods, energy) with dynamic pricing
 - **Trade Routes**: Save port-to-port routes and run them several times per click (Routes in the menu)
+- **Special Devices**: Escape pod, fuel scoop, long-range ship detector, warp editors, space beacons, emergency warp and mine deflectors (bought at starbases, used under Devices)
 - **Planet System**:
   - Planet viewing and scanning
   - Planet colonization with colonist management
@@ -392,9 +393,7 @@ blacknova/
 
 The original game had additional features that could be added:
 
-- Trade routes (automated trading)
 - Genesis torpedoes and terraforming
-- Special devices (beacons, warp editors, emergency warp, mine deflectors)
 - Enhanced news system with more event types
 - Advanced admin panel features
 - Tournament modes
@@ -527,6 +526,13 @@ Develop your character's expertise through gameplay to gain permanent bonuses. S
 **Trade Routes**: Under Routes, save a route between two ports that sell different goods and run it up to 10 times per click.
 Each run buys this port's product, flies to the other port and sells it; the next run carries the other product back.
 Runs stop for sector defences, hostile ships, too few turns, or a load that would not make a profit.
+
+**Special Devices**: Buy them at a starbase port. An escape pod rebuilds a basic ship in sector 1 at your next login after
+your ship is destroyed (your other devices are lost with the ship). A fuel scoop gathers energy into free holds on every jump
+(not on trade-route runs). A long-range ship detector shows on Scan and Devices the last other ship to enter your sector and
+each linked one. Under Devices, a space beacon leaves a message in the current sector and a warp editor creates or destroys a
+warp link (one or both ways) between your sector and another; neither works in Federation space or at a starbase, a sector
+keeps at least one link out and has at most `game.max_links` links.
 
 **Intergalactic Bank (IGB)**: Access from the main menu
 - Deposit credits for safekeeping

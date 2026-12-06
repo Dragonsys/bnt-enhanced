@@ -1,0 +1,101 @@
+<?php
+/** @var array $ship @var ?array $sector @var array $catalogue @var ?string $restriction @var array $links @var int $maxLinks @var int $beaconMax @var array $lastSeen */
+$csrf = htmlspecialchars($session->getCsrfToken());
+$here = (int)$ship['sector'];
+$beacons = (int)($ship['dev_beacon'] ?? 0);
+$editors = (int)($ship['dev_warpedit'] ?? 0);
+?>
+<h2>Special Devices</h2>
+
+<p style="color:#95a5a6; margin-bottom: 20px;">
+    Devices are bought at a starbase port. Space beacons and warp editors are used here;
+    the others work on their own.
+</p>
+
+<div class="table-wrapper">
+<table style="margin-bottom: 25px;">
+    <thead><tr><th>Device</th><th>You have</th><th>What it does</th></tr></thead>
+    <tbody>
+    <?php foreach ($catalogue as $dev): ?>
+        <tr>
+            <td><strong><?= htmlspecialchars($dev['name']) ?></strong></td>
+            <td>
+                <?php if ($dev['kind'] === 'flag'): ?>
+                    <?= $dev['owned'] ? '<span style="color:#2ecc71;">Installed</span>' : '<span style="color:#95a5a6;">No</span>' ?>
+                <?php else: ?>
+                    <?= number_format((int)$dev['owned']) ?><?= $dev['max'] !== null ? ' / ' . number_format((int)$dev['max']) : '' ?>
+                <?php endif; ?>
+            </td>
+            <td style="font-size: 13px; color:#bdc3c7;"><?= htmlspecialchars($dev['description']) ?></td>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+</div>
+
+<?php if ($restriction): ?>
+<div class="alert alert-info">Sector <?= $here ?> is <?= htmlspecialchars(preg_replace('/^(in|at) /', '', $restriction)) ?>: beacons and warp editors cannot be used here.</div>
+<?php endif; ?>
+
+<h3>Space Beacon</h3>
+<?php if (!empty($sector['beacon'])): ?>
+    <p>Current beacon in sector <?= $here ?>: <em><?= htmlspecialchars((string)$sector['beacon']) ?></em></p>
+<?php endif; ?>
+<?php if ($beacons < 1): ?>
+    <p style="color:#95a5a6; margin-bottom: 25px;">You have no space beacons. Buy them at a starbase.</p>
+<?php elseif ($restriction): ?>
+    <p style="color:#95a5a6; margin-bottom: 25px;">Fly out of Federation space and away from starbases to place a beacon.</p>
+<?php else: ?>
+<form method="POST" action="/devices/beacon" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 25px; align-items:center;">
+    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+    <input type="text" name="text" required maxlength="<?= $beaconMax ?>" placeholder="Beacon message (up to <?= $beaconMax ?> characters)" style="flex: 1; min-width: 260px;">
+    <button type="submit" class="btn">Place beacon in sector <?= $here ?></button>
+</form>
+<?php endif; ?>
+
+<h3>Warp Editor</h3>
+<?php if ($editors < 1): ?>
+    <p style="color:#95a5a6; margin-bottom: 25px;">You have no warp editors. Buy them at a starbase.</p>
+<?php elseif ($restriction): ?>
+    <p style="color:#95a5a6; margin-bottom: 25px;">Fly out of Federation space and away from starbases to edit warp links.</p>
+<?php else: ?>
+<p style="color:#95a5a6; margin-bottom: 10px;">
+    Each use spends one warp editor. A sector can have at most <?= $maxLinks ?> links, links to Federation space and starbases
+    cannot be edited, and a sector always keeps at least one link out.
+    Sector <?= $here ?> links to: <?= $links ? implode(', ', array_map(fn($l) => (int)$l['sector_id'], $links)) : 'nothing' ?>.
+</p>
+<form method="POST" action="/devices/warp-edit" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 25px; align-items:center;">
+    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+    <select name="action">
+        <option value="create">Create a link</option>
+        <option value="destroy">Destroy a link</option>
+    </select>
+    <label>from sector <?= $here ?> to sector <input type="number" name="target" min="1" required style="width: 110px;"></label>
+    <label><input type="checkbox" name="both_ways" value="1" checked> both ways</label>
+    <button type="submit" class="btn">Use warp editor</button>
+</form>
+<?php endif; ?>
+
+<?php if (!empty($ship['dev_lssd'])): ?>
+<h3>Long-Range Ship Detector</h3>
+<div class="table-wrapper">
+<table style="margin-bottom: 25px;">
+    <thead><tr><th>Sector</th><th>Last ship seen</th><th>When</th></tr></thead>
+    <tbody>
+    <?php foreach (array_merge([$here], array_map(fn($l) => (int)$l['sector_id'], $links)) as $sid): ?>
+        <tr>
+            <td><?= $sid ?><?= $sid === $here ? ' (here)' : '' ?></td>
+            <?php if (isset($lastSeen[$sid])): ?>
+                <td><?= htmlspecialchars($lastSeen[$sid]['character_name']) ?><?= $lastSeen[$sid]['ship_name'] ? ' <small style="opacity:.7">(' . htmlspecialchars((string)$lastSeen[$sid]['ship_name']) . ')</small>' : '' ?></td>
+                <td><?= htmlspecialchars(substr($lastSeen[$sid]['time'], 0, 16)) ?></td>
+            <?php else: ?>
+                <td colspan="2" style="color:#95a5a6;">None recorded</td>
+            <?php endif; ?>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+</div>
+<?php endif; ?>
+
+<div style="margin-top: 20px;"><a href="/main" class="btn">← Back to Main</a></div>

@@ -71,6 +71,9 @@ class ApiAuthController
                 'ship_damage' => 0,
                 'ship_destroyed' => false,
                 'dev_escapepod' => false,
+                // The other devices went down with the ship.
+                'dev_fuelscoop' => false, 'dev_lssd' => false, 'dev_warpedit' => 0, 'dev_beacon' => 0,
+                'dev_emerwarp' => 0, 'dev_minedeflector' => 0, 'dev_genesis' => 0,
                 'sector' => 1,
             ]);
             // Respawn shield: a short breather after being rebuilt (once per cooldown)

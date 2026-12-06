@@ -252,7 +252,7 @@ class TradeRouteService
             return $this->stop($out, 'nothing_to_carry', $out['note'] ?? "Could not load any $hereProduct");
         }
 
-        $trip = $this->movement->goTo($this->ships->find($shipId), $there, $this->maxHops());
+        $trip = $this->movement->goTo($this->ships->find($shipId), $there, $this->maxHops(), false); // no fuel scooping: it would fill the holds the route trades with
         $out['turns_used'] = (int)($trip['turns_used'] ?? 0);
         if (!$trip['success'] || ($trip['stopped_because'] ?? '') !== 'arrived') {
             $why = (string)($trip['stopped_because'] ?? strtolower((string)($trip['code'] ?? 'error')));

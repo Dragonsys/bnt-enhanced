@@ -28,7 +28,8 @@ class ApiGameController
         private array $config,
         private ?MovementService $movement = null,
         private ?AlignmentService $alignment = null,
-        private ?TradeService $trade = null
+        private ?TradeService $trade = null,
+        private ?\BNT\Services\DeviceService $devices = null
     ) {}
 
     /** Other ships as other players may see them: tier not number, Wanted badge, NPC faction. */
@@ -122,6 +123,7 @@ class ApiGameController
                 'mine_result' => $result['mine'],
                 'fighter_result' => $result['fighter'],
                 'contraband' => $result['contraband'] ?? null,
+                'fuel_scooped' => $result['fuel_scooped'] ?? 0,
             ],
         ]);
     }
@@ -160,8 +162,9 @@ class ApiGameController
             'links' => $links,
             'planets' => $planets,
             'ships_in_sector' => $this->publicShips($shipsInSector),
-            'defenses' => $defenses
-        ]);
+            'defenses' => $defenses,
+        ] + (!empty($ship['dev_lssd']) && $this->devices ? ['last_ship_seen' => (object)$this->devices->lastShipsSeen($ship,
+            array_merge([(int)$ship['sector']], array_map(fn($l) => (int)$l['sector_id'], $links)))] : []));
     }
     
     /**

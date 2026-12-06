@@ -47,6 +47,11 @@ return [
         'max_hull_level' => 5,      // Ships with hull above this level are towed out of sector 1
         'emergency_warp_price' => 50000, // Price for Emergency Warp Drive device
         'mine_deflector_price' => 25000, // Price for Mine Deflector device
+        'escape_pod_price' => 100000,       // Escape pod: respawn in sector 1 on the next login after your ship is destroyed
+        'fuel_scoop_price' => 100000,       // Fuel scoop: gathers energy on every warp jump
+        'lssd_price' => 10000000,           // Long-range ship detector: shows the last ship seen in nearby sectors
+        'warp_editor_price' => 100000,      // Warp editor: one use creates or destroys a warp link
+        'beacon_price' => 100,              // Space beacon: one use leaves a message in the current sector
     ],
 
     // Security Configuration
@@ -318,6 +323,14 @@ return [
         'max_routes' => 10,             // routes a player can keep
         'max_runs_per_request' => 10,   // runs one click (or API call) can make
         'max_hops' => 20,               // longest allowed route in jumps (also capped by npc.max_path_depth)
+    ],
+
+    // Special devices (DeviceService). Prices are in the 'starbase' section above.
+    'devices' => [
+        'max_warp_editors' => 10,       // warp editors a ship can carry
+        'max_beacons' => 10,            // beacons a ship can carry
+        'beacon_max_length' => 100,     // characters in a beacon message
+        'fuel_scoop_energy' => 100,     // energy gathered per warp jump (limited by free holds)
     ],
     'trading' => [
         'ore' => [

@@ -24,7 +24,8 @@ class PortController
         private ?TradeService $tradeService = null,
         private ?AlignmentService $alignment = null,
         private ?\BNT\Services\ContrabandService $contraband = null,
-        private ?\BNT\Services\RumourService $rumours = null
+        private ?\BNT\Services\RumourService $rumours = null,
+        private ?\BNT\Services\DeviceService $devices = null
     ) {}
 
     private function requireAuth(): ?array
@@ -120,6 +121,7 @@ class PortController
         }
 
         $rumourOffers = $this->rumours && $this->rumours->enabled() ? $this->rumours->offers($ship) : null;
+        $devices = $isStarbase && $this->devices ? $this->devices->catalogue($ship) : [];
 
         $session = $this->session;
         $config = $this->config;
@@ -127,7 +129,7 @@ class PortController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'portType', 'prices', 'maxHolds', 'usedHolds', 'isStarbase', 'upgradeInfo', 'refusal', 'fineQuote', 'blackMarket', 'rumourOffers', 'session', 'title', 'showHeader', 'config'));
+        extract(compact('ship', 'sector', 'portType', 'prices', 'maxHolds', 'usedHolds', 'isStarbase', 'upgradeInfo', 'refusal', 'fineQuote', 'blackMarket', 'rumourOffers', 'devices', 'session', 'title', 'showHeader', 'config'));
 
         ob_start();
         include __DIR__ . '/../Views/port.php';
@@ -529,65 +531,11 @@ class PortController
             exit;
         }
 
-        // Check if this is a starbase
-        if (!$this->universeModel->isStarbase((int)$ship['sector'])) {
-            $this->session->set('error', 'Devices can only be purchased at starbases');
-            header('Location: /port');
-            exit;
-        }
-
-        if ($refusal = $this->tradeService?->starbaseRefusal($ship)) {
-            $this->session->set('error', $refusal);
-            header('Location: /port');
-            exit;
-        }
-
-        $device = $_POST['device'] ?? '';
-        
-        if (!in_array($device, ['emergency_warp', 'mine_deflector'])) {
-            $this->session->set('error', 'Invalid device');
-            header('Location: /port');
-            exit;
-        }
-
-        $starbaseConfig = $this->config['starbase'] ?? [];
-        $price = match($device) {
-            'emergency_warp' => $starbaseConfig['emergency_warp_price'] ?? 50000,
-            'mine_deflector' => $starbaseConfig['mine_deflector_price'] ?? 25000,
-            default => 0
-        };
-        if ($this->tradeService) {
-            $price = $this->tradeService->adjustPurchase((int)$price, $ship);
-        }
-
-        if ($ship['credits'] < $price) {
-            $this->session->set('error', "Not enough credits. Need " . number_format($price) . " credits.");
-            header('Location: /port');
-            exit;
-        }
-
-        // Purchase device (increment count)
-        $deviceColumn = match($device) {
-            'emergency_warp' => 'dev_emerwarp',
-            'mine_deflector' => 'dev_minedeflector',
-            default => null
-        };
-        
-        if (!$deviceColumn) {
-            $this->session->set('error', 'Invalid device');
-            header('Location: /port');
-            exit;
-        }
-        
-        $updates = [
-            'credits' => $ship['credits'] - $price,
-            $deviceColumn => ($ship[$deviceColumn] ?? 0) + 1
-        ];
-        
-        $this->shipModel->update((int)$ship['ship_id'], $updates);
-
-        $deviceName = $device === 'emergency_warp' ? 'Emergency Warp Drive' : 'Mine Deflector';
-        $this->session->set('message', "Purchased $deviceName for " . number_format($price) . " credits");
+        // Starbase, refusal, price, limit and credit checks live in DeviceService (shared with the API).
+        $result = $this->devices
+            ? $this->devices->purchase($ship, (string)($_POST['device'] ?? ''))
+            : ['success' => false, 'error' => 'Devices are not available'];
+        $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
         header('Location: /port');
         exit;
     }

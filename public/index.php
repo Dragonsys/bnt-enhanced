@@ -79,6 +79,8 @@ use BNT\Controllers\PasswordResetController;
 use BNT\Controllers\ApiPasswordController;
 use BNT\Controllers\TradeRouteController;
 use BNT\Controllers\ApiTradeRouteController;
+use BNT\Controllers\DeviceController;
+use BNT\Controllers\ApiDeviceController;
 
 // Load configuration
 $config = require __DIR__ . '/../config/config.php';
@@ -134,9 +136,10 @@ if ($session->isLoggedIn() && $session->getUserId()) {
 
 // Initialize controllers
 $authController = new AuthController($shipModel, $session, $config);
-$gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService);
-$portController = new PortController($shipModel, $universeModel, $skillModel, $session, $config, $tradeService, $alignmentService, $contrabandService, $rumourService);
+$gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService, $deviceService);
+$portController = new PortController($shipModel, $universeModel, $skillModel, $session, $config, $tradeService, $alignmentService, $contrabandService, $rumourService, $deviceService);
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);
+$deviceController = new DeviceController($shipModel, $universeModel, $deviceService, $session, $config);
 $combatController = new CombatController($shipModel, $universeModel, $planetModel, $combatModel, $attackLogModel, $skillModel, $session, $config, $combatService, $alignmentService);
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
 $teamController = new TeamController($shipModel, $teamModel, $session, $config);
@@ -156,7 +159,7 @@ $apiMiddleware = new ApiMiddleware($apiAuth, !empty($config['api']['rate_limit_e
 // Initialize API controllers
 $apiAuthController = new ApiAuthController($shipModel, $apiAuth, $session, $config);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
-    $movementService, $alignmentService, $tradeService);
+    $movementService, $alignmentService, $tradeService, $deviceService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
     $messagingService, $alignmentService, $bountyService, $apiMiddleware, $config);
 $apiAgentController = new ApiAgentController($shipModel, $observationBuilder, $movementService, $agentService, $apiMiddleware, $config,
@@ -166,6 +169,7 @@ $contentAdminController = new ContentAdminController($db, $newsService, $rumourS
 $passwordResetController = new PasswordResetController($passwordResetService, $session, $adminAuth);
 $apiPasswordController = new ApiPasswordController($passwordResetService);
 $apiTradeRouteController = new ApiTradeRouteController($shipModel, $tradeRouteService, $apiMiddleware);
+$apiDeviceController = new ApiDeviceController($shipModel, $deviceService, $apiMiddleware);
 $contentWebController = new ContentWebController($shipModel, $protectionService, $rumourService, $session);
 $alignmentController = new AlignmentController($shipModel, $alignmentService, $bountyService, $session, $config);
 $npcAdminController = new NpcAdminController($db, $npcService, $npcSettings, $npcControl, $npcMonitor, $npcEvents,
@@ -204,6 +208,10 @@ $router->get('/traderoutes', fn() => $tradeRouteController->index());
 $router->post('/traderoutes', fn() => $tradeRouteController->create());
 $router->post('/traderoutes/:id/run', fn($id) => $tradeRouteController->run((int)$id));
 $router->post('/traderoutes/:id/delete', fn($id) => $tradeRouteController->delete((int)$id));
+
+$router->get('/devices', fn() => $deviceController->index());
+$router->post('/devices/beacon', fn() => $deviceController->beacon());
+$router->post('/devices/warp-edit', fn() => $deviceController->warpEdit());
 
 $router->post('/protection/opt-out', fn() => $contentWebController->optOut());
 $router->post('/settings/interviews', fn() => $contentWebController->interviews());
@@ -341,6 +349,10 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->create());
     $router->post('/api/v1/game/traderoutes/:id/run', fn($id) => $apiTradeRouteController->run((int)$id));
     $router->post('/api/v1/game/traderoutes/:id/delete', fn($id) => $apiTradeRouteController->delete((int)$id));
+    $router->get('/api/v1/game/devices', fn() => $apiDeviceController->index());
+    $router->post('/api/v1/game/devices/buy', fn() => $apiDeviceController->buy());
+    $router->post('/api/v1/game/devices/beacon', fn() => $apiDeviceController->beacon());
+    $router->post('/api/v1/game/devices/warp-edit', fn() => $apiDeviceController->warpEdit());
     $router->post('/api/v1/game/attack/ship/:id', fn($id) => $apiActionController->attackShip((int)$id));
     $router->post('/api/v1/game/attack/planet/:id', fn($id) => $apiActionController->attackPlanet((int)$id));
     $router->post('/api/v1/game/defences', fn() => $apiActionController->defences());

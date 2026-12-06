@@ -241,3 +241,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MovementService`, so prices, alignment, protection, mines and fighters apply as usual; runs stop early for defences, hostile ships,
   missing turns or an unprofitable load, and only the route's two goods are traded. API: `GET/POST /api/v1/game/traderoutes`,
   `POST /api/v1/game/traderoutes/:id/run` and `/delete`. Config `trade_routes.*`. Migration `database/migrations/add_trade_routes.sql`.
+- **Special devices** - the starbase port sells every device: escape pod, fuel scoop and long-range ship detector (one each),
+  warp editors and space beacons (up to 10 each), plus emergency warp and mine deflectors as before. A new Devices page
+  (`/devices`, in the menu) uses beacons (sets the sector's beacon message, profanity-filtered, 100 characters) and warp editors
+  (create or destroy a link, one or both ways; not in Federation space or at a starbase, respecting `game.max_links` and never
+  leaving a sector without a way out; path finding is refreshed). The fuel scoop adds energy to free holds on each jump (not on
+  trade-route runs); the LSSD shows the last other ship to enter the current and linked sectors on Scan, Devices and the scan API.
+  Purchases are one guarded UPDATE, so double submits cannot overspend. An escape-pod respawn now also clears the other devices.
+  New `DeviceService`; API: `GET /api/v1/game/devices`, `POST /api/v1/game/devices/buy`, `/beacon`, `/warp-edit`.
+  Config `starbase.*_price` and `devices.*`. Migration `database/migrations/add_special_devices.sql` (movement log index).

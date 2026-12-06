@@ -51,7 +51,6 @@ This is a ground-up rewrite of the classic BlackNova Traders game with modern te
 - PHP 8.1 or higher with PDO and the `pdo_pgsql` PostgreSQL driver
 - PostgreSQL 12 or higher
 - Apache/Nginx web server
-- Composer (for autoloading)
 
 ## Installation
 
@@ -62,11 +61,10 @@ git clone <repository-url> blacknova
 cd blacknova
 ```
 
-### 2. Install Dependencies
+### 2. Install the PHP Database Driver
 
-```bash
-composer install
-```
+There are no third-party PHP packages and Composer is not needed: classes load
+through `src/autoload.php`.
 
 On Debian/Ubuntu, install the PostgreSQL PHP extension with `sudo apt install php-pgsql`
 (use the package matching your PHP version). Verify the CLI runtime with
@@ -74,8 +72,6 @@ On Debian/Ubuntu, install the PostgreSQL PHP extension with `sudo apt install ph
 Enable the extension for your web PHP runtime as well, and restart PHP-FPM or
 Apache after changing its configuration. The PostgreSQL client alone does not
 provide the PHP driver.
-
-If you don't have composer, download it from https://getcomposer.org/
 
 ### 3. Configure Database
 
@@ -263,8 +259,8 @@ blacknova/
 │   ├── Models/          # Database models
 │   ├── Services/        # Shared rules: alignment, combat, movement, trade, NPCs, police
 │   ├── NpcAgent/        # LLM worker (API client, OpenRouter client, tools, prompts)
-│   └── Views/           # HTML templates
-├── composer.json        # Composer configuration
+│   ├── Views/           # HTML templates
+│   └── autoload.php     # Class autoloader (no Composer needed)
 └── README.md           # This file
 ```
 

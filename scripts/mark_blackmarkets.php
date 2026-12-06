@@ -8,7 +8,7 @@ declare(strict_types=1);
  *   php scripts/mark_blackmarkets.php [count]     # total desired; default contraband.markets_per_1000 scaled
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../src/autoload.php';
 
 $config = require __DIR__ . '/../config/config.php';
 $db = new BNT\Core\Database($config);

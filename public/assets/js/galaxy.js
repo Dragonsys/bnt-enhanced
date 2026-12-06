@@ -1,9 +1,14 @@
-/* Deterministic schematic coordinates. All connections come from the database. */
+/* Sectors are drawn at their realspace positions (seen from above) when every sector has one, scaled to a
+   1000-unit radius; otherwise at deterministic schematic coordinates. All connections come from the database. */
 (function () {
     'use strict';
     function buildGraph(data) {
         const count = data.sectors.length;
+        const real = count > 0 && data.sectors.every(s => Number.isFinite(s.x) && Number.isFinite(s.y));
+        const far = real ? Math.max(...data.sectors.map(s => Math.hypot(s.x, s.y))) : 0;
+        const fit = far > 0 ? 1000 / far : 1;
         const nodes = data.sectors.map((sector, index) => {
+            if (real) return {...sector, ly: [sector.x, sector.y, sector.z || 0], x: sector.x * fit, y: sector.y * fit};
             const radius = count === 1 ? 0 : Math.sqrt((index + .5) / Math.max(1, count)) * 1000;
             const angle = index * 2.399963229728653;
             return {...sector, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius * .8};
@@ -12,10 +17,18 @@
         const outgoing = new Map(nodes.map(node => [node.id, []]));
         const links = data.links.filter(([from, to]) => byId.has(from) && byId.has(to));
         for (const [from, to] of links) outgoing.get(from).push(to);
-        return {nodes, byId, outgoing, links};
+        return {nodes, byId, outgoing, links, spanY: real ? 2100 : 1700};
+    }
+    /* Realspace jump between two nodes, as RealspaceService prices it: ceil(distance / speed * cost_multiplier),
+       at least 1, then the ship type's turn multiplier (truncated, at least 1). null without positions. */
+    function realspaceJump(from, to, rs) {
+        if (!rs || !from || !to || !from.ly || !to.ly) return null;
+        const distance = Math.hypot(from.ly[0] - to.ly[0], from.ly[1] - to.ly[1], from.ly[2] - to.ly[2]);
+        const base = Math.max(1, Math.ceil(distance / rs.speed * rs.cost_multiplier - 1e-9));
+        return {distance, turns: Math.max(1, Math.trunc(base * rs.type_multiplier))};
     }
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = {buildGraph};
+        module.exports = {buildGraph, realspaceJump};
         return;
     }
     const source = document.getElementById('galaxy-data');
@@ -32,6 +45,8 @@
     const allLinks = document.getElementById('map-all-links');
     const moveForm = document.getElementById('map-move');
     const plotLink = document.getElementById('map-plot');
+    const jumpForm = document.getElementById('map-jump');
+    const jumpNote = document.getElementById('map-realspace');
     let selected = data.selected;
     let width = 0, height = 0, scale = 1, minScale = .1, offsetX = 0, offsetY = 0;
     let frame = null, drag = null;
@@ -43,7 +58,7 @@
         frame = requestAnimationFrame(() => { frame = null; draw(); });
     }
     function fit() {
-        minScale = Math.max(.05, Math.min((width - 50) / 2100, (height - 50) / 1700));
+        minScale = Math.max(.05, Math.min((width - 50) / 2100, (height - 50) / graph.spanY));
         scale = minScale; offsetX = width / 2; offsetY = height / 2; requestDraw();
     }
     function zoom(factor, x = width / 2, y = height / 2) {
@@ -72,6 +87,16 @@
         moveForm.hidden = !canMove;
         moveForm.action = `/move/${id}`;
         if (plotLink) { plotLink.hidden = id === data.current; plotLink.href = `/navigation?to=${id}`; }
+        if (jumpForm) {
+            const jump = id === data.current ? null : realspaceJump(graph.byId.get(data.current), node, data.realspace);
+            jumpForm.hidden = jumpNote.hidden = jump === null;
+            if (jump) {
+                document.getElementById('map-jump-target').value = id;
+                jumpNote.textContent = `Realspace: ${jump.distance.toFixed(1)} light-years, ${jump.turns} turns`
+                    + (jump.turns > data.realspace.turns ? ` (you have ${data.realspace.turns})` : '') + '.';
+                jumpForm.querySelector('button').disabled = jump.turns > data.realspace.turns;
+            }
+        }
         if (focus) center(id);
         requestDraw();
         return true;
@@ -139,7 +164,7 @@
         if (!oldWidth) fit();
         else {
             offsetX += (width - oldWidth) / 2; offsetY += (height - oldHeight) / 2;
-            minScale = Math.max(.05, Math.min((width - 50) / 2100, (height - 50) / 1700));
+            minScale = Math.max(.05, Math.min((width - 50) / 2100, (height - 50) / graph.spanY));
             requestDraw();
         }
     }

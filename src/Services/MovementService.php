@@ -11,7 +11,8 @@ use BNT\Models\ShipType;
 use BNT\Models\Universe;
 
 /**
- * Sector movement: turn cost, mines, sector fighters, discovery, police sightings.
+ * Sector movement: turn cost, mines, sector fighters, discovery, police sightings. A warp jump follows a link;
+ * a realspace jump (realspace()) flies straight to any sector, and arrives under exactly the same rules.
  * Used by the web UI, the REST API and NPCs.
  */
 class MovementService
@@ -31,6 +32,13 @@ class MovementService
         private ?ProtectionService $protection = null,
         private ?DeviceService $devices = null
     ) {}
+
+    private ?RealspaceService $realspace = null;
+
+    public function setRealspace(RealspaceService $realspace): void
+    {
+        $this->realspace = $realspace;
+    }
 
     /**
      * Move one hop.
@@ -55,6 +63,45 @@ class MovementService
                 'error' => 'Hostile defences in that sector block your protected ship. You turn back.'];
         }
 
+        return $this->arrive($ship, $destination, $turnCost, $scoop ? null : 0);
+    }
+
+    /**
+     * Realspace jump straight to any sector, for the turns RealspaceService::quote() asks. All or nothing: a ship
+     * without enough turns does not set off. Arrival is the same as a warp jump (mines, fighters, inspections).
+     *
+     * @return array{success: bool, error?: string, code?: string, turns_used?: int, distance?: float, destroyed?: bool,
+     *   destroyed_by?: ?string, mine?: ?array, fighter?: ?array, ship?: array, hazard?: bool, fuel_scooped?: int}
+     */
+    public function realspace(array $ship, int $destination, bool $scoop = true): array
+    {
+        if (!$this->realspace) {
+            return ['success' => false, 'error' => 'Realspace travel is switched off on this server', 'code' => 'REALSPACE_DISABLED'];
+        }
+        $quote = $this->realspace->quote($ship, $destination);
+        if (!$quote['success']) {
+            return $quote;
+        }
+        if (!$quote['enough_turns']) {
+            return ['success' => false, 'code' => 'INSUFFICIENT_TURNS',
+                'error' => 'Not enough turns for that jump (' . $quote['turns_needed'] . ' needed, ' . $quote['turns_available'] . ' left)'];
+        }
+        if ($this->protection && $this->protection->isProtected($ship) && $this->protection->hostileDefencesIn($destination, $ship)) {
+            return ['success' => false, 'code' => 'DEFENCES_BLOCK_PROTECTED',
+                'error' => 'Hostile defences in that sector block your protected ship. You turn back.'];
+        }
+        $out = $this->arrive($ship, $destination, $quote['turns_needed'], $scoop ? $this->realspace->scoopEnergy($quote['distance']) : 0);
+        $out['distance'] = $quote['distance'];
+        return $out;
+    }
+
+    /**
+     * Spend the turns, put the ship in the sector and resolve what waits there. $scoopEnergy: null = a warp jump's
+     * fuel scoop amount, 0 = no scooping.
+     */
+    private function arrive(array $ship, int $destination, int $turnCost, ?int $scoopEnergy): array
+    {
+        $shipId = (int)$ship['ship_id'];
         $this->shipModel->useTurns($shipId, $turnCost);
         $this->db->execute(
             'UPDATE ships SET sector = :s, on_planet = FALSE, planet_id = 0 WHERE ship_id = :id',
@@ -102,7 +149,7 @@ class MovementService
             }
         }
 
-        $out['fuel_scooped'] = $scoop ? ($this->devices?->scoopFuel($this->shipModel->find($shipId)) ?? 0) : 0;
+        $out['fuel_scooped'] = $scoopEnergy === 0 ? 0 : ($this->devices?->scoopFuel($this->shipModel->find($shipId), $scoopEnergy) ?? 0);
         $this->trade->recordKnownPort($shipId, $destination);
         $this->noteContacts($shipId, $destination);
         $out['contraband'] = $this->contraband?->inspectArrival($this->shipModel->find($shipId));

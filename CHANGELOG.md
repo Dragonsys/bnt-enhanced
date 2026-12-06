@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Realspace navigation** - every sector now has a position in space (`universe.x/y/z`, light-years, sector 1 at the
+  centre; `database/migrations/add_realspace.sql`, also in `schema.sql`). New universes are laid out along their warp
+  links; an existing galaxy gets positions the first time they are needed, and a sector added later is placed beside
+  a linked neighbour. A **realspace jump** flies straight to any sector, linked or not, for `ceil(distance / speed)`
+  turns, speed = `realspace.base_speed` x `realspace.engine_factor` ^ engines, times the ship type's turn cost and
+  `realspace.cost_multiplier`; all turns are paid up front and arrival works exactly like a warp jump (mines, sector
+  fighters, inspections, protection). The navigation computer shows the realspace price next to the warp route, the
+  galaxy map draws sectors where they are in space and offers the jump for the selected sector, trade routes can
+  travel by realspace, the fuel scoop gathers energy by distance flown (`realspace.scoop_energy_per_ly`), and scripted
+  NPCs jump when it is cheaper than the warp route. API: `GET`/`POST /api/v1/game/navigation/realspace/:sector`, and
+  `move_type` on trade routes. Switch it off with `realspace.enabled` (env `REALSPACE_ENABLED`).
 - **Database setup from the browser** - `/setup` installs `database/schema.sql` into an empty database after the
   admin password is entered (one transaction; refused once any table exists; every page redirects there while the
   game's tables are missing, and the API answers `503 NOT_INSTALLED`). **Admin -> Database** lists the migrations

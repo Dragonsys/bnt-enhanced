@@ -341,6 +341,18 @@ return [
         'lrscan_max_sectors' => 150,      // most sectors one scan reports
     ],
 
+    // Realspace navigation (RealspaceService): fly straight to any sector instead of along warp links.
+    // Turns = ceil(distance / speed), speed = base_speed * engine_factor ^ engines (light-years per turn), times the
+    // ship type's turn cost and cost_multiplier; at least 1. Sector 1 sits at the centre of a galaxy galaxy_radius across.
+    'realspace' => [
+        'enabled' => filter_var(getenv('REALSPACE_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'galaxy_radius' => 1000,          // light-years from sector 1 to the edge
+        'base_speed' => 10,               // light-years per turn with engines at level 0
+        'engine_factor' => 1.2,           // each engine level multiplies the speed by this
+        'cost_multiplier' => 1.0,         // raise it to make realspace dearer next to warp travel
+        'scoop_energy_per_ly' => 1,       // fuel scoop: energy gathered per light-year flown (warp jumps: devices.fuel_scoop_energy)
+    ],
+
     // Universe generation (UniverseGenerator: scripts/create_universe.php and Admin -> Universe).
     // The largest universe is game.sector_max.
     'universe' => [

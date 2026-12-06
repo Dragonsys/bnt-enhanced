@@ -513,7 +513,7 @@ class WebSmokeTest extends DbTestCase
     {
         $me = $this->makePlayer('Navigator', ['sector' => 5, 'turns' => 50]);
         $this->login($me);
-        $this->assertPage($this->web('GET', '/main'), 'main with plot form', ['Plot a course to sector', 'Long-range scan']);
+        $this->assertPage($this->web('GET', '/main'), 'main with plot form', ['Plot a course (warp or realspace) to sector', 'Long-range scan']);
         $this->assertPage($this->web('GET', '/galaxy?sector=12'), 'galaxy plot link', ['Plot course to selected sector', '/navigation?to=12']);
         $this->assertPage($this->web('GET', '/navigation'), 'navigation', ['Navigation Computer', 'Destination sector']);
         $plot = $this->web('GET', '/navigation?to=9');
@@ -532,6 +532,27 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame($turns - 1, (int)$this->ship($me)['turns']);
         $this->assertPage($this->web('GET', '/scan/long-range'), 'long-range results', ['Scan from sector 9', '4 sectors within 2 jumps', 'Plot course']);
     }
+    public function testRealspaceJumpFromTheWeb(): void
+    {
+        $me = $this->makePlayer('Deep Spacer', ['sector' => 5, 'turns' => 500, 'engines' => 10]);
+        $this->login($me);
+        $page = $this->web('GET', '/navigation?to=15');
+        $this->assertPage($page, 'navigation with realspace', ['Realspace jump to sector 15', 'light-years', 'Jump through realspace', 'Course to sector 15']);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe WHERE x IS NULL')['c'], 'positions filled in on first use');
+        $quote = $this->svc('realspaceService')->quote($this->ship($me), 15);
+        $r = $this->web('POST', '/navigation/realspace', ['csrf_token' => $this->csrf('/navigation?to=15'), 'target' => 15]);
+        $this->assertSame('/main', $r['location']);
+        $this->assertSame(15, (int)$this->ship($me)['sector']);
+        $this->assertSame(500 - $quote['turns_needed'], (int)$this->ship($me)['turns']);
+        $this->assertPage($this->web('GET', '/main'), 'main after the jump', ['Realspace jump to sector 15']);
+        $this->assertPage($this->web('GET', '/galaxy?sector=3'), 'galaxy map', ['Sectors are drawn where they are in space', 'id="map-jump"', '"realspace":{']);
+        $this->assertPage($this->web('GET', '/traderoutes'), 'trade routes', ['<option value="realspace">realspace</option>']);
+        $this->db()->execute('UPDATE ships SET turns = 0 WHERE ship_id = :id', ['id' => $me]);
+        $r = $this->web('POST', '/navigation/realspace', ['csrf_token' => $this->csrf('/navigation?to=3'), 'target' => 3]);
+        $this->assertSame('/navigation?to=3', $r['location']);
+        $this->assertPage($this->web('GET', '/navigation?to=3'), 'refused jump', ['Not enough turns for that jump']);
+    }
+
     public function testSharingAPlanetForTeamTradeRoutes(): void
     {
         $owner = $this->makePlayer('Planet Keeper', ['sector' => 5]);

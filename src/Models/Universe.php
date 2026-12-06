@@ -13,15 +13,16 @@ class Universe extends Model
     public function getGalaxyMap(): array
     {
         $sectors = $this->db->fetchAll(
-            'SELECT sector_id, sector_name, port_type, is_starbase FROM universe ORDER BY sector_id'
+            'SELECT sector_id, sector_name, port_type, is_starbase, x, y, z FROM universe ORDER BY sector_id'
         );
         return [
+            // x/y/z: the sector's realspace position in light-years, when it has one (RealspaceService).
             'sectors' => array_map(static fn(array $sector): array => [
                 'id' => (int)$sector['sector_id'],
                 'name' => $sector['sector_name'] ?: 'Sector ' . $sector['sector_id'],
                 'port' => $sector['port_type'],
                 'starbase' => (bool)$sector['is_starbase'],
-            ], $sectors),
+            ] + ($sector['x'] === null ? [] : ['x' => (float)$sector['x'], 'y' => (float)$sector['y'], 'z' => (float)$sector['z']]), $sectors),
             'links' => array_map(static fn(array $link): array => [(int)$link['link_start'], (int)$link['link_dest']],
                 $this->db->fetchAll('SELECT link_start, link_dest FROM links ORDER BY link_start, link_dest')),
         ];

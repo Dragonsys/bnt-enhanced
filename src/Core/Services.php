@@ -90,7 +90,8 @@ class Services
         $s['textFilter'] = $filter = new TextFilter($config);
         $s['contrabandService'] = $contraband = new ContrabandService($db, $alignment, $sectors, $config);
         $s['tradeService'] = $trade = new TradeService($db, $ship, $universe, $skill, $alignment, $sectors, $config, $contraband);
-        $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $config, $contraband, $graph, $sectors);
+        $s['realspaceService'] = $realspace = new \BNT\Services\RealspaceService($db, $config);
+        $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $config, $contraband, $graph, $sectors, $realspace);
         $trade->setEvents($gameEvents);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);
@@ -99,12 +100,14 @@ class Services
         $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);
         $s['movementService'] = $movement = new MovementService($db, $ship, $universe, $combat, $alignment,
             $sectors, $trade, $events, $graph, $config, $contraband, $protection, $devices);
-        $s['navigationService'] = new NavigationService($db, $graph, $movement, $ship, $config, $trade);
-        $s['tradeRouteService'] = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config);
+        $movement->setRealspace($realspace);
+        $s['navigationService'] = new NavigationService($db, $graph, $movement, $ship, $config, $trade, $realspace);
+        $s['tradeRouteService'] = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config, $realspace);
         $s['policeService'] = $police = new PoliceService($db, $alignment, $npcs, $graph, $config);
         $s['combatRating'] = $rating = new CombatRating($combat);
         $s['npcBrain'] = $brain = new NpcScriptedBrain($db, $ship, $movement, $trade, $combatService,
             $alignment, $rating, $graph, $npcs, $police, $config, $contraband, $protRules);
+        $brain->setRealspace($realspace);
         $s['npcTasks'] = new NpcSchedulerTasks($db, $config, $settings, $npcs, $brain, $control, $monitor, $police, $alignment, $graph);
         $s['messagingService'] = new MessagingService($db, $filter, $events, $config);
         $s['planetTransferService'] = new PlanetTransferService($db);

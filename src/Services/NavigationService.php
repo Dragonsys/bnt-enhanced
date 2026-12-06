@@ -15,6 +15,7 @@ use BNT\Models\ShipType;
  * MovementService::goTo, which stops early on mines, sector fighters, a threatening ship or when turns run out.
  * longRangeScan() spends turns to look at every sector within a few jumps: port, planets, ships (cloaked ships
  * with a cloak above your sensors stay hidden) and whether defences are deployed there.
+ * realspaceQuote() and jump() price and fly a realspace jump straight to any sector (RealspaceService).
  */
 class NavigationService
 {
@@ -24,8 +25,42 @@ class NavigationService
         private MovementService $movement,
         private Ship $ships,
         private array $config,
-        private ?TradeService $trade = null
+        private ?TradeService $trade = null,
+        private ?RealspaceService $realspace = null
     ) {}
+
+    public function realspaceEnabled(): bool
+    {
+        return (bool)$this->realspace?->enabled();
+    }
+
+    /** What a realspace jump to $target would cost. Moves nothing. */
+    public function realspaceQuote(array $ship, int $target): array
+    {
+        if (!$this->realspace) {
+            return ['success' => false, 'error' => 'Realspace travel is switched off on this server', 'code' => 'REALSPACE_DISABLED'];
+        }
+        return $this->realspace->quote($ship, $target);
+    }
+
+    /**
+     * Realspace jump straight to $target (all turns paid up front; defences at the destination still apply).
+     * @return array MovementService::realspace() result plus message and arrived
+     */
+    public function jump(array $ship, int $target): array
+    {
+        $r = $this->movement->realspace($ship, $target);
+        if (!$r['success']) {
+            return $r;
+        }
+        $r['sector'] = (int)$r['ship']['sector'];
+        $r['arrived'] = !$r['destroyed'];
+        $trip = number_format((float)$r['distance'], 1) . ' light-years, ' . number_format((int)$r['turns_used']) . ' turns';
+        $r['message'] = $r['destroyed'] ? "Your ship was destroyed arriving in sector $target ($trip)"
+            : "Realspace jump to sector $target ($trip)" . (!empty($r['fuel_scooped']) ? '; your fuel scoop gathered ' . number_format((int)$r['fuel_scooped']) . ' energy' : '');
+        return $r;
+    }
+
 
     /** Longest course the computer will plot, in jumps. */
     public function maxHops(): int

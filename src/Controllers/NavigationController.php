@@ -8,7 +8,7 @@ use BNT\Core\Session;
 use BNT\Models\Ship;
 use BNT\Services\NavigationService;
 
-/** Navigation computer (plot a course and fly it) and the long-range scanner, on the web. */
+/** Navigation computer (plot a course and fly it, or jump there through realspace) and the long-range scanner, on the web. */
 class NavigationController
 {
     public function __construct(
@@ -45,6 +45,9 @@ class NavigationController
         $ship = $this->requireAuth();
         $target = isset($_GET['to']) && $_GET['to'] !== '' ? (int)$_GET['to'] : null;
         $plot = $target !== null ? $this->nav->plot($ship, $target) : null;
+        $realspaceOn = $this->nav->realspaceEnabled();
+        $jump = $target !== null && $realspaceOn && $target !== (int)$ship['sector']
+            && ($plot['code'] ?? '') !== 'SECTOR_NOT_FOUND' ? $this->nav->realspaceQuote($ship, $target) : null;
         $maxHops = $this->nav->maxHops();
         $session = $this->session;
         $title = 'Navigation Computer - BlackNova Traders';
@@ -77,6 +80,26 @@ class NavigationController
         }
         $text = implode(' | ', array_merge([$r['message']], $hazards));
         $this->redirect('/main', $r['arrived'] ? null : $text, $r['arrived'] ? $text : null);
+    }
+
+    /** POST /navigation/realspace  {target} */
+    public function realspace(): void
+    {
+        $ship = $this->requireAuth();
+        $target = (int)($_POST['target'] ?? 0);
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->redirect('/navigation?to=' . $target, 'Invalid request');
+        }
+        $r = $this->nav->jump($ship, $target);
+        if (!$r['success']) {
+            $this->redirect('/navigation?to=' . $target, $r['error']);
+        }
+        if ($r['destroyed']) {
+            $this->redirect('/', $r['message']);
+        }
+        $hazards = array_values(array_filter([$r['mine']['message'] ?? null, $r['fighter']['message'] ?? null]));
+        $text = implode(' | ', array_merge([$r['message']], $hazards, array_filter([$r['contraband']['message'] ?? null])));
+        $this->redirect('/main', $hazards ? $text : null, $hazards ? null : $text);
     }
 
     /** GET /scan/long-range  - the last long-range scan, and the button to run one */

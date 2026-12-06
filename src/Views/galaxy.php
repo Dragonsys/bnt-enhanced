@@ -7,7 +7,8 @@ ob_start();
     <div><p class="space-eyebrow">NAVIGATION COMPUTER</p><h2>Galaxy map</h2></div>
     <span class="map-position">You are in sector <?= $currentSector ?></span>
 </div>
-<p class="map-intro">Explore <?= count($galaxy['sectors']) ?> sectors and their warp links. Positions are schematic; lines show actual routes.</p>
+<?php $positioned = $galaxy['sectors'] && isset($galaxy['sectors'][0]['x']); ?>
+<p class="map-intro">Explore <?= count($galaxy['sectors']) ?> sectors and their warp links. <?= $positioned ? 'Sectors are drawn where they are in space, seen from above; lines show the warp routes.' : 'Positions are schematic; lines show actual routes.' ?></p>
 <div class="galaxy-layout" id="galaxy-app">
     <div class="galaxy-chart">
         <div class="map-controls" aria-label="Map controls" hidden>
@@ -37,6 +38,14 @@ ob_start();
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
             <button class="btn" type="submit">Warp to selected sector</button>
         </form>
+        <?php if (!empty($galaxy['realspace'])): ?>
+        <p id="map-realspace" hidden></p>
+        <form id="map-jump" action="/navigation/realspace" method="post" hidden>
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <input type="hidden" name="target" id="map-jump-target" value="">
+            <button class="btn" type="submit">Jump through realspace</button>
+        </form>
+        <?php endif; ?>
         <a id="map-plot" class="btn" href="/navigation?to=<?= (int)($selected['id'] ?? $currentSector) ?>" <?= !$selected || $selected['id'] === $currentSector ? 'hidden' : '' ?>>Plot course to selected sector</a>
         <h4>Outgoing links from your sector</h4>
         <div class="map-neighbors">

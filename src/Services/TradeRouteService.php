@@ -11,7 +11,7 @@ use BNT\Models\ShipType;
 /**
  * Saved trade routes. A route links two trading ports with different products, or a trading port and one of
  * the ship's own planets. Each run trades at the end the ship is at, flies to the other end along the shortest
- * warp path, and trades there. Running again flies back.
+ * warp path (or, for a realspace route, straight there: RealspaceService), and trades there. Running again flies back.
  *
  * Port <-> port: buy this port's product, sell it at the other port.
  * Planet -> port: load the planet's ore, organics, goods and energy (whatever the port buys, best price first)
@@ -30,8 +30,21 @@ class TradeRouteService
         private TradeService $trade,
         private MovementService $movement,
         private SectorGraph $graph,
-        private array $config
+        private array $config,
+        private ?RealspaceService $realspace = null
     ) {}
+
+    public const MOVE_TYPES = ['warp', 'realspace'];
+
+    public function realspaceEnabled(): bool
+    {
+        return (bool)$this->realspace?->enabled();
+    }
+
+    private function isRealspace(array $route): bool
+    {
+        return ($route['move_type'] ?? 'warp') === 'realspace';
+    }
 
     private function cfg(string $key, int $default): int
     {
@@ -72,6 +85,15 @@ class TradeRouteService
         );
         $turnCost = ShipType::getTurnCost((string)$ship['ship_type']);
         foreach ($rows as &$r) {
+            $r['move_type'] = $this->isRealspace($r) ? 'realspace' : 'warp';
+            $r['at_endpoint'] = in_array((int)$ship['sector'], [(int)$r['source_sector'], (int)$r['dest_sector']], true);
+            if ($r['move_type'] === 'realspace') {
+                $d = !$this->realspaceEnabled() ? null : $this->realspace->distance((int)$r['source_sector'], (int)$r['dest_sector']);
+                $r['distance'] = $d === null ? null : round($d, 1);
+                $r['hops_out'] = $r['hops_back'] = null;
+                $r['turns_out'] = $r['turns_back'] = $d === null ? null : $this->realspace->turnsFor($ship, $d);
+                continue;
+            }
             $out = $this->graph->path((int)$r['source_sector'], (int)$r['dest_sector'], $this->maxHops());
             $back = $this->graph->path((int)$r['dest_sector'], (int)$r['source_sector'], $this->maxHops());
             $r['hops_out'] = $out === null ? null : count($out) - 1;
@@ -160,9 +182,15 @@ class TradeRouteService
      * @return array{success: bool, error?: string, code?: string, route_id?: int, message?: string}
      */
     public function create(array $ship, int $source, int $dest, string $name = '', ?int $sourcePlanet = null,
-        ?int $destPlanet = null, bool $supply = false): array
+        ?int $destPlanet = null, bool $supply = false, string $moveType = 'warp'): array
     {
         $shipId = (int)$ship['ship_id'];
+        if (!in_array($moveType, self::MOVE_TYPES, true)) {
+            return $this->fail('A route travels by warp or realspace', 'INVALID_MOVE_TYPE');
+        }
+        if ($moveType === 'realspace' && !$this->realspaceEnabled()) {
+            return $this->fail('Realspace travel is switched off on this server', 'REALSPACE_DISABLED');
+        }
         $name = trim(preg_replace('/\s+/', ' ', $name) ?? '');
         if (mb_strlen($name) > 40) {
             return $this->fail('Route names are limited to 40 characters', 'INVALID_NAME');
@@ -202,7 +230,7 @@ class TradeRouteService
         if ($a['type'] === 'port' && $b['type'] === 'port' && $a['product'] === $b['product']) {
             return $this->fail('Both ports sell ' . $a['product'] . '; a route needs ports with different products', 'SAME_PRODUCT');
         }
-        foreach ([[$a['sector'], $b['sector']], [$b['sector'], $a['sector']]] as [$from, $to]) {
+        foreach ($moveType === 'warp' ? [[$a['sector'], $b['sector']], [$b['sector'], $a['sector']]] : [] as [$from, $to]) {
             if ($this->graph->path($from, $to, $this->maxHops()) === null) {
                 return $this->fail("No warp route from sector $from to sector $to within " . $this->maxHops() . ' jumps', 'NO_ROUTE');
             }
@@ -219,12 +247,13 @@ class TradeRouteService
         $row = $this->db->fetchOne(
             "INSERT INTO traderoutes (ship_id, source_sector, dest_sector, source_type, dest_type, move_type, name,
                                       source_planet_id, dest_planet_id, supply_planet)
-             VALUES (:id, :a, :b, :at, :bt, 'warp', :n, :ap, :bp, :sup) RETURNING traderoute_id",
-            ['id' => $shipId, 'a' => $a['sector'], 'b' => $b['sector'], 'at' => $a['type'], 'bt' => $b['type'],
+             VALUES (:id, :a, :b, :at, :bt, :mt, :n, :ap, :bp, :sup) RETURNING traderoute_id",
+            ['id' => $shipId, 'a' => $a['sector'], 'b' => $b['sector'], 'at' => $a['type'], 'bt' => $b['type'], 'mt' => $moveType,
              'n' => $name === '' ? null : $name, 'ap' => $a['planet_id'], 'bp' => $b['planet_id'], 'sup' => $hasPlanet && $supply]
         );
         return ['success' => true, 'route_id' => (int)$row['traderoute_id'],
-            'message' => "Trade route created: {$a['label']} at sector {$a['sector']} <-> {$b['label']} at sector {$b['sector']}"];
+            'message' => "Trade route created: {$a['label']} at sector {$a['sector']} <-> {$b['label']} at sector {$b['sector']}"
+                . ($moveType === 'realspace' ? ', by realspace' : '')];
     }
     public function delete(int $shipId, int $routeId): array
     {
@@ -347,11 +376,21 @@ class TradeRouteService
         if ($h['type'] === 'port' && $t['type'] === 'port' && $h['product'] === $t['product']) {
             return $this->stop($out, 'port_changed', 'One of the route\'s ports no longer trades the route\'s goods');
         }
-        $path = $this->graph->path($here, $there, $this->maxHops());
-        if ($path === null) {
-            return $this->stop($out, 'no_route', "No warp route to sector $there");
+        $realspace = $this->isRealspace($route);
+        if ($realspace) {
+            $quote = $this->realspace ? $this->realspace->quote($ship, $there)
+                : ['success' => false, 'error' => 'Realspace travel is switched off on this server', 'code' => 'REALSPACE_DISABLED'];
+            if (!$quote['success']) {
+                return $this->stop($out, strtolower($quote['code']), $quote['error']);
+            }
+            $need = $quote['turns_needed'];
+        } else {
+            $path = $this->graph->path($here, $there, $this->maxHops());
+            if ($path === null) {
+                return $this->stop($out, 'no_route', "No warp route to sector $there");
+            }
+            $need = (count($path) - 1) * ShipType::getTurnCost((string)$ship['ship_type']);
         }
-        $need = (count($path) - 1) * ShipType::getTurnCost((string)$ship['ship_type']);
         if ((int)$ship['turns'] < $need) {
             return $this->stop($out, 'insufficient_turns', "Not enough turns for the trip ($need needed, " . (int)$ship['turns'] . ' left)');
         }
@@ -377,7 +416,16 @@ class TradeRouteService
             }
         }
 
-        $trip = $this->movement->goTo($this->ships->find($shipId), $there, $this->maxHops(), false); // no fuel scooping: it would fill the holds the route trades with
+        // No fuel scooping on either kind of trip: it would fill the holds the route trades with.
+        if ($realspace) {
+            $jump = $this->movement->realspace($this->ships->find($shipId), $there, false);
+            $trip = !$jump['success'] ? $jump : [
+                'success' => true, 'turns_used' => $jump['turns_used'], 'sector' => (int)$jump['ship']['sector'],
+                'stopped_because' => $jump['destroyed'] ? 'destroyed' : ($jump['hazard'] ? 'defences' : 'arrived'),
+            ];
+        } else {
+            $trip = $this->movement->goTo($this->ships->find($shipId), $there, $this->maxHops(), false);
+        }
         $out['turns_used'] = (int)($trip['turns_used'] ?? 0);
         if (!$trip['success'] || ($trip['stopped_because'] ?? '') !== 'arrived') {
             $why = (string)($trip['stopped_because'] ?? strtolower((string)($trip['code'] ?? 'error')));

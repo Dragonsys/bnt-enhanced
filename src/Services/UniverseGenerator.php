@@ -37,7 +37,8 @@ class UniverseGenerator
         private array $config,
         private ?ContrabandService $contraband = null,
         private ?SectorGraph $graph = null,
-        private ?SectorRules $rules = null
+        private ?SectorRules $rules = null,
+        private ?RealspaceService $realspace = null
     ) {}
 
     /** Progress lines (the CLI script prints them). */
@@ -244,6 +245,13 @@ class UniverseGenerator
             }
         }
         $this->insert('links', ['link_start', 'link_dest'], $linkRows);
+
+        // Positions in space for realspace travel, following the links.
+        if ($this->realspace) {
+            $this->say('Placing sectors in space...');
+            $this->realspace->forget();
+            $this->realspace->ensureCoordinates();
+        }
 
         // Sector 1 and its neighbours are Federation space (zone 2); then a Free Trade Zone (3) and a War Zone (4),
         // each a connected cluster of about 8% of the universe, as homes for the NPC factions.

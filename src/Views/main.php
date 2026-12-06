@@ -66,7 +66,7 @@ ob_start();
 
 <h3>Navigation Links</h3>
 <form method="get" action="/navigation" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px;">
-    <label for="plot-to">Plot a course to sector</label>
+    <label for="plot-to">Plot a course (warp or realspace) to sector</label>
     <input id="plot-to" type="number" name="to" min="1" required style="width: 110px;">
     <button type="submit" class="btn">Plot course</button>
     <a href="/scan/long-range" class="btn">Long-range scan</a>

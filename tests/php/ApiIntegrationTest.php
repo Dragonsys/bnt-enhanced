@@ -503,6 +503,28 @@ class ApiIntegrationTest extends DbTestCase
         $this->db()->execute('UPDATE ships SET turns = 0 WHERE ship_id = :id', ['id' => $id]);
         $this->assertSame('INSUFFICIENT_TURNS', $this->http('POST', '/api/v1/game/scan/long-range', $t)['json']['error']['code']);
     }
+
+    public function testRealspaceApi(): void
+    {
+        [$id, $t] = $this->player('Api Jumper', ['sector' => 5, 'turns' => 400, 'engines' => 8]);
+        $r = $this->http('GET', '/api/v1/game/navigation/realspace/11', $t);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $jump = $r['json']['data']['jump'];
+        $this->assertSame(11, $jump['target']);
+        $this->assertGreaterThan(0, $jump['distance']);
+        $this->assertTrue($jump['enough_turns']);
+        $this->assertSame(5, (int)$this->ship($id)['sector'], 'a quote moves nothing');
+        $this->assertSame(404, $this->http('GET', '/api/v1/game/navigation/realspace/999', $t)['status']);
+        $this->assertSame('ALREADY_THERE', $this->http('GET', '/api/v1/game/navigation/realspace/5', $t)['json']['error']['code']);
+        $r = $this->http('POST', '/api/v1/game/navigation/realspace/11', $t);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertTrue($r['json']['data']['arrived']);
+        $this->assertSame(11, $r['json']['data']['sector']);
+        $this->assertSame($jump['turns_needed'], $r['json']['data']['turns_used']);
+        $this->assertSame(400 - $jump['turns_needed'], (int)$this->ship($id)['turns']);
+        $this->db()->execute('UPDATE ships SET turns = 0 WHERE ship_id = :id', ['id' => $id]);
+        $this->assertSame('INSUFFICIENT_TURNS', $this->http('POST', '/api/v1/game/navigation/realspace/3', $t)['json']['error']['code']);
+    }
     public function testSharingAPlanetWithTheTeam(): void
     {
         [$owner, $to] = $this->player('Depot Owner', ['sector' => 5]);

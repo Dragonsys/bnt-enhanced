@@ -39,6 +39,19 @@ class SchedulerTasks
             ['turns' => $turnsToAdd, 'max_turns' => $maxTurns]
         );
 
+        // Faction turn multipliers (admin-visible NPC advantage; >1.0 only)
+        foreach ($this->config['npc']['factions'] ?? [] as $faction => $tpl) {
+            $multiplier = (float)($tpl['turn_multiplier'] ?? 1.0);
+            if ($multiplier > 1.0) {
+                $this->db->execute(
+                    "UPDATE ships SET turns = LEAST(turns + :extra, :max_turns)
+                     WHERE is_npc = TRUE AND ship_destroyed = FALSE
+                     AND ship_id IN (SELECT ship_id FROM npc_profiles WHERE faction = :faction)",
+                    ['extra' => (int)round($turnsToAdd * ($multiplier - 1.0)), 'max_turns' => $maxTurns, 'faction' => $faction]
+                );
+            }
+        }
+
         $count = $this->db->fetchOne("SELECT COUNT(*) as count FROM ships WHERE ship_destroyed = FALSE")['count'];
         
         $cyclesInfo = $cycles > 1 ? " ($cycles cycles)" : "";
@@ -54,10 +67,21 @@ class SchedulerTasks
     public function portProduction(): string
     {
         $ports = $this->db->fetchAll(
-            "SELECT sector_id, port_type, port_ore, port_organics, port_goods, port_energy 
+            "SELECT sector_id, port_type, port_ore, port_organics, port_goods, port_energy, port_colonists 
              FROM universe 
              WHERE port_type IS NOT NULL AND port_type != 'none' AND port_type != 'special'"
         );
+
+        // Black-market contraband stock recovers slowly toward its cap
+        $cb = $this->config['contraband'] ?? [];
+        if (!empty($cb['enabled'])) {
+            $limit = (int)($cb['stock_limit'] ?? 200);
+            $this->db->execute(
+                'UPDATE universe SET port_contraband = LEAST(:lim, port_contraband + CEIL((:lim2 - port_contraband) * CAST(:rate AS NUMERIC)))
+                 WHERE is_blackmarket AND port_contraband < :lim3',
+                ['lim' => $limit, 'lim2' => $limit, 'lim3' => $limit, 'rate' => (float)($cb['regeneration_rate'] ?? 0.01)]
+            );
+        }
 
         $updated = 0;
         foreach ($ports as $port) {
@@ -68,40 +92,42 @@ class SchedulerTasks
             $exportCommodities = $this->getPortExportCommodities($portType);
             $importCommodities = $this->getPortImportCommodities($portType);
 
-            // Regeneration: Ports generate their export commodity
-            // Formula: New_Stock = Current_Stock + ((Max_Capacity - Current_Stock) × Regeneration_Rate)
+            // Exports: the port refills its own product towards its limit. This does not depend on what it imports;
+            // by default the refill rate equals the consumption rate, so a product recovers as fast as imports drain.
             foreach ($exportCommodities as $commodity) {
                 $config = $this->config['trading'][$commodity];
-                $currentStock = (int)$port["port_$commodity"];
-                $maxCapacity = $config['limit'];
-                $regenerationRate = $config['regeneration_rate'];
-
-                // Calculate regeneration based on empty space
-                $emptySpace = $maxCapacity - $currentStock;
-                $regeneration = (int)($emptySpace * $regenerationRate);
-                $newStock = min($currentStock + $regeneration, $maxCapacity);
-
-                if ($newStock != $currentStock) {
+                $currentStock = min((int)$port["port_$commodity"], (int)$config['limit']);
+                $emptySpace = $config['limit'] - $currentStock;
+                $regeneration = (int)ceil($emptySpace * $config['regeneration_rate']);
+                $newStock = min($currentStock + $regeneration, $config['limit']);
+                if ($newStock != (int)$port["port_$commodity"]) {
                     $updates["port_$commodity"] = $newStock;
                 }
             }
 
-            // Consumption: Ports consume their import commodities
-            // Formula: New_Stock = Current_Stock - (Current_Stock × Consumption_Rate)
+            // Imports: the port uses up a share of what it buys (never below zero or above its limit).
             foreach ($importCommodities as $commodity) {
                 $config = $this->config['trading'][$commodity];
-                $currentStock = (int)$port["port_$commodity"];
-                $consumptionRate = $config['consumption_rate'];
-
-                if ($currentStock > 0) {
-                    // Calculate consumption as percentage of current stock
-                    $consumption = (int)($currentStock * $consumptionRate);
-                    $newStock = max($currentStock - $consumption, 0);
-
-                    if ($newStock != $currentStock) {
-                        $updates["port_$commodity"] = $newStock;
-                    }
+                $currentStock = min((int)$port["port_$commodity"], (int)$config['limit']);
+                $consumption = (int)($currentStock * $config['consumption_rate']);
+                $newStock = max($currentStock - $consumption, 0);
+                if ($newStock != (int)$port["port_$commodity"]) {
+                    $updates["port_$commodity"] = $newStock;
                 }
+            }
+
+            // Colonist generation: Ports generate colonists over time
+            // Uses regeneration formula similar to commodities
+            $currentColonists = (int)($port['port_colonists'] ?? 0);
+            $maxColonists = 100000; // Maximum colonists at a port
+            $colonistRegenerationRate = 0.02; // 2% of empty space per tick
+            
+            $emptySpace = $maxColonists - $currentColonists;
+            $colonistGrowth = (int)($emptySpace * $colonistRegenerationRate);
+            $newColonists = min($currentColonists + $colonistGrowth, $maxColonists);
+
+            if ($newColonists != $currentColonists) {
+                $updates['port_colonists'] = $newColonists;
             }
 
             // Apply updates if any
@@ -148,9 +174,9 @@ class SchedulerTasks
     private function getPortImportCommodities(string $portType): array
     {
         return match ($portType) {
-            'ore' => ['organics', 'goods'],
-            'organics' => ['ore', 'goods'],
-            'goods' => ['ore', 'organics'],
+            'ore' => ['organics', 'goods', 'energy'],
+            'organics' => ['ore', 'goods', 'energy'],
+            'goods' => ['ore', 'organics', 'energy'],
             'energy' => ['ore', 'organics', 'goods'],
             default => []
         };
@@ -159,61 +185,41 @@ class SchedulerTasks
     /**
      * Planet production - produce resources based on colonist allocation
      */
-    public function planetProduction(): string
+    public function planetProduction(int $cycles = 1): string
     {
-        $planets = $this->db->fetchAll(
-            "SELECT * FROM planets WHERE owner != 0 AND colonists >= 100"
-        );
-
-        $updated = 0;
-        foreach ($planets as $planet) {
-            $colonists = (int)$planet['colonists'];
-            $baseProduction = floor($colonists / 100); // Production rate based on colonists
-
-            $updates = [];
-
-            // Calculate production for each resource
-            if ($planet['prod_ore'] > 0) {
-                $amount = floor($baseProduction * ($planet['prod_ore'] / 100));
-                $updates[] = "ore = LEAST(ore + $amount, 100000000)";
-            }
-
-            if ($planet['prod_organics'] > 0) {
-                $amount = floor($baseProduction * ($planet['prod_organics'] / 100));
-                $updates[] = "organics = LEAST(organics + $amount, 100000000)";
-            }
-
-            if ($planet['prod_goods'] > 0) {
-                $amount = floor($baseProduction * ($planet['prod_goods'] / 100));
-                $updates[] = "goods = LEAST(goods + $amount, 100000000)";
-            }
-
-            if ($planet['prod_energy'] > 0) {
-                $amount = floor($baseProduction * ($planet['prod_energy'] / 100));
-                $updates[] = "energy = LEAST(energy + $amount, 1000000000)";
-            }
-
-            if ($planet['prod_fighters'] > 0) {
-                $amount = floor($baseProduction * ($planet['prod_fighters'] / 100) / 10);
-                $updates[] = "fighters = LEAST(fighters + $amount, 1000000)";
-            }
-
-            if ($planet['prod_torp'] > 0) {
-                $amount = floor($baseProduction * ($planet['prod_torp'] / 100) / 20);
-                $updates[] = "torps = LEAST(torps + $amount, 1000000)";
-            }
-
-            if (!empty($updates)) {
-                $setClause = implode(', ', $updates);
-                $this->db->execute(
-                    "UPDATE planets SET $setClause WHERE planet_id = :id",
-                    ['id' => $planet['planet_id']]
-                );
-                $updated++;
-            }
+        $cycles = max(1, min($cycles, 720));
+        $economy = new PlanetEconomy($this->config['planet_economy'] ?? []);
+        $pdo = $this->db->getConnection();
+        $ownsTransaction = !$pdo->inTransaction();
+        if ($ownsTransaction) {
+            $pdo->beginTransaction();
         }
-
-        return "Updated production for $updated planets";
+        try {
+            $planets = $this->db->fetchAll(
+                'SELECT * FROM planets WHERE owner > 0 AND colonists > 0 ORDER BY planet_id FOR UPDATE'
+            );
+            foreach ($planets as $planet) {
+                for ($cycle = 0; $cycle < $cycles; $cycle++) {
+                    $planet = $economy->cycle($planet)['planet'];
+                }
+                $params = ['id' => (int)$planet['planet_id']];
+                $sets = [];
+                foreach (['ore', 'organics', 'goods', 'energy', 'fighters', 'torps', 'colonists', 'credits'] as $field) {
+                    $sets[] = "$field = :$field";
+                    $params[$field] = (int)$planet[$field];
+                }
+                $this->db->execute('UPDATE planets SET ' . implode(', ', $sets) . ' WHERE planet_id = :id', $params);
+            }
+            if ($ownsTransaction) {
+                $pdo->commit();
+            }
+            return 'Updated economy for ' . count($planets) . " planets ($cycles cycles)";
+        } catch (\Throwable $error) {
+            if ($ownsTransaction && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $error;
+        }
     }
 
     /**
@@ -280,42 +286,7 @@ class SchedulerTasks
      */
     public function generateNews(): string
     {
-        // Get recent combat events
-        $combatEvents = $this->db->fetchAll(
-            "SELECT l.*, s.character_name
-             FROM logs l
-             JOIN ships s ON l.ship_id = s.ship_id
-             WHERE l.log_type IN (3, 13)
-             AND l.created_at > NOW() - INTERVAL '15 minutes'
-             ORDER BY l.log_id DESC
-             LIMIT 10"
-        );
-
-        $newsItems = 0;
-        foreach ($combatEvents as $event) {
-            $data = json_decode($event['log_data'], true);
-
-            if ($data && isset($data['defender_destroyed']) && $data['defender_destroyed']) {
-                $news = "{$event['character_name']} destroyed an enemy ship!";
-
-                $this->db->execute(
-                    "INSERT INTO news (headline, details, created_at) VALUES (:headline, :details, NOW())",
-                    ['headline' => $news, 'details' => json_encode($data)]
-                );
-                $newsItems++;
-            }
-        }
-
-        // Clean old news (keep last 100)
-        $this->db->execute(
-            "DELETE FROM news WHERE news_id NOT IN (
-                SELECT news_id FROM (
-                    SELECT news_id FROM news ORDER BY created_at DESC LIMIT 100
-                ) tmp
-            )"
-        );
-
-        return "Generated $newsItems news items";
+        return (new \BNT\Models\News($this->db))->publishCombatEvents();
     }
 
     /**
@@ -363,5 +334,83 @@ class SchedulerTasks
         $actions[] = "cleaned old invitations";
 
         return "Cleanup: " . implode(", ", $actions);
+    }
+
+    /**
+     * Tow large ships out of sector 1 (starbase)
+     * Ships above the configured hull level are automatically towed to a random connected sector
+     */
+    public function towLargeShips(): string
+    {
+        $maxHullLevel = $this->config['starbase']['max_hull_level'] ?? 5;
+        
+        // Find ships in sector 1 with hull above threshold
+        $ships = $this->db->fetchAll(
+            "SELECT ship_id, character_name, hull, sector 
+             FROM ships 
+             WHERE sector = 1 
+             AND hull > :max_hull 
+             AND ship_destroyed = FALSE",
+            ['max_hull' => $maxHullLevel]
+        );
+
+        if (empty($ships)) {
+            return "No large ships to tow from sector 1";
+        }
+
+        $towedCount = 0;
+        $errors = [];
+
+        foreach ($ships as $ship) {
+            // Get connected sectors from sector 1
+            $linkedSectors = $this->db->fetchAll(
+                "SELECT u.sector_id 
+                 FROM universe u
+                 INNER JOIN links l ON u.sector_id = l.link_dest
+                 WHERE l.link_start = 1
+                 ORDER BY u.sector_id",
+                []
+            );
+
+            if (empty($linkedSectors)) {
+                $errors[] = "Ship {$ship['character_name']} (ID: {$ship['ship_id']}) - No connected sectors found";
+                continue;
+            }
+
+            // Randomly select a connected sector
+            $randomIndex = array_rand($linkedSectors);
+            $targetSector = (int)$linkedSectors[$randomIndex]['sector_id'];
+
+            // Move the ship
+            $this->db->execute(
+                "UPDATE ships SET sector = :sector WHERE ship_id = :ship_id",
+                ['sector' => $targetSector, 'ship_id' => $ship['ship_id']]
+            );
+
+            // Create log entry
+            // Log type 99 = tow event (using a high number to avoid conflicts)
+            $logData = json_encode([
+                'action' => 'towed_from_starbase',
+                'from_sector' => 1,
+                'to_sector' => $targetSector,
+                'reason' => "Hull level {$ship['hull']} exceeds maximum allowed level {$maxHullLevel}",
+                'hull_level' => $ship['hull']
+            ]);
+
+            $this->db->execute(
+                "INSERT INTO logs (ship_id, log_type, log_data, logged_at) 
+                 VALUES (:ship_id, 99, :log_data, NOW())",
+                ['ship_id' => $ship['ship_id'], 'log_data' => $logData]
+            );
+
+            $towedCount++;
+        }
+
+        $result = "Towed $towedCount large ship(s) from sector 1";
+        if (!empty($errors)) {
+            $result .= ". Errors: " . implode('; ', $errors);
+        }
+
+        return $result;
     }
 }

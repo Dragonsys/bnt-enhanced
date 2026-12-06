@@ -4,7 +4,10 @@ $showHeader = true;
 ob_start();
 ?>
 
-<h2>Manage <?= htmlspecialchars($planet['planet_name']) ?></h2>
+<section class="world-banner sector-scene sector-teal">
+    <div class="sector-scene-copy"><p class="space-eyebrow">PLANETARY OPERATIONS</p><h2>Manage <?= htmlspecialchars($planet['planet_name']) ?></h2></div>
+    <img src="/assets/art/planet-terran.webp" alt="Planet seen from orbit" width="1280" height="1280" class="world-art">
+</section>
 
 <div class="alert alert-info">
     Sector <?= (int)$planet['sector_id'] ?> |
@@ -29,6 +32,26 @@ ob_start();
         <div class="stat-value" style="font-size: 18px;"><?= $planet['base'] ? '✓ Yes' : '✗ No' ?></div>
     </div>
 </div>
+
+<h3>Economy forecast</h3>
+<p>Expected change next cycle (every <?= (int)$economyInterval ?> minutes), at current population and production settings.</p>
+<div class="stat-grid">
+<?php foreach (['colonists' => 'Population', 'organics' => 'Food reserves', 'credits' => 'Credits'] as $field => $label):
+    $change = $forecast['planet'][$field] - $planet[$field]; ?>
+    <div class="stat-card">
+        <div class="stat-label"><?= $label ?></div>
+        <div class="stat-value"><?= $change > 0 ? '+' : '' ?><?= number_format($change) ?></div>
+    </div>
+<?php endforeach; ?>
+</div>
+<p>Food needed: <?= number_format($forecast['report']['food_required']) ?> organics.
+Tax income: <?= number_format($forecast['report']['tax']) ?> credits.
+Interest: <?= number_format($forecast['report']['interest']) ?> credits.
+Credit growth stops at <?= number_format($forecast['report']['credit_limit']) ?> credits; existing savings are kept.</p>
+<?php if ($forecast['report']['starving']): ?>
+<div class="alert alert-warning">Food shortage: this colony will lose population and earn no tax next cycle.
+Deliver organics or increase organic production.</div>
+<?php endif; ?>
 
 <?php if (!$onSurface): ?>
 <div class="alert alert-warning">

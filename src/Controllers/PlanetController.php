@@ -16,7 +16,8 @@ class PlanetController
         private Universe $universeModel,
         private Planet $planetModel,
         private Session $session,
-        private array $config
+        private array $config,
+        private ?\BNT\Services\ProtectionService $protection = null
     ) {}
 
     private function requireAuth(): ?array
@@ -112,6 +113,13 @@ class PlanetController
             exit;
         }
 
+        // Protected ships cannot claim a planet in a sector where another player has defences
+        if ($this->protection && $this->protection->isProtected($ship) && $this->protection->hostileDefencesIn((int)$ship['sector'], $ship)) {
+            $this->session->set('error', 'A protected ship cannot claim a planet in a sector where another player has defences');
+            header('Location: /planet/' . $planetId);
+            exit;
+        }
+
         // Check if player has colonists
         if ($ship['ship_colonists'] < 100) {
             $this->session->set('error', 'You need at least 100 colonists to colonize a planet');
@@ -167,6 +175,11 @@ class PlanetController
         extract(compact('ship', 'planet', 'isOnPlanet', 'maxHolds', 'usedHolds', 'session', 'title', 'showHeader'));
 
         ob_start();
+        $config = $this->config;
+        $onSurface = $isOnPlanet;
+        $economy = new \BNT\Core\PlanetEconomy($this->config['planet_economy'] ?? []);
+        $forecast = $economy->cycle($planet);
+        $economyInterval = $this->config['scheduler']['planets'];
         include __DIR__ . '/../Views/planet_manage.php';
         echo ob_get_clean();
     }

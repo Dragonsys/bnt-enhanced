@@ -273,23 +273,48 @@ class AdminController
     }
 
     /**
-     * Universe management
+     * Universe management - List all sectors
      */
     public function universe(): void
     {
         $this->adminAuth->requireAuth();
 
-        // Get sector count
-        $sectorCount = $this->universeModel->getDb()->fetchOne('SELECT COUNT(*) as count FROM universe')['count'];
+        $search = trim($_GET['search'] ?? '');
+        
+        // Handle search
+        if (!empty($search)) {
+            $sectors = $this->universeModel->getDb()->fetchAll(
+                'SELECT u.*,
+                        (SELECT COUNT(*) FROM planets WHERE sector_id = u.sector_id) as planet_count
+                 FROM universe u
+                 WHERE u.sector_id::text LIKE :search OR u.sector_name ILIKE :search
+                 ORDER BY u.sector_id
+                 LIMIT 100',
+                ['search' => "%$search%"]
+            );
+            $sectorCount = count($sectors);
+            $totalPages = 1;
+            $page = 1;
+        } else {
+            // Get sector count
+            $sectorCount = $this->universeModel->getDb()->fetchOne('SELECT COUNT(*) as count FROM universe')['count'];
 
-        // Get sample sectors with planet counts
-        $sectors = $this->universeModel->getDb()->fetchAll(
-            'SELECT u.*,
-                    (SELECT COUNT(*) FROM planets WHERE sector_id = u.sector_id) as planet_count
-             FROM universe u
-             ORDER BY u.sector_id
-             LIMIT 20'
-        );
+            // Pagination
+            $page = max(1, (int)($_GET['page'] ?? 1));
+            $perPage = 50;
+            $offset = ($page - 1) * $perPage;
+            $totalPages = (int)ceil($sectorCount / $perPage);
+
+            // Get sectors with planet counts
+            $sectors = $this->universeModel->getDb()->fetchAll(
+                'SELECT u.*,
+                        (SELECT COUNT(*) FROM planets WHERE sector_id = u.sector_id) as planet_count
+                 FROM universe u
+                 ORDER BY u.sector_id
+                 LIMIT :limit OFFSET :offset',
+                ['limit' => $perPage, 'offset' => $offset]
+            );
+        }
 
         $session = $this->session;
         $config = $this->config;
@@ -299,6 +324,305 @@ class AdminController
         ob_start();
         include __DIR__ . '/../Views/admin_universe.php';
         echo ob_get_clean();
+    }
+
+    /**
+     * View/edit individual sector
+     */
+    public function viewSector(int $sectorId): void
+    {
+        $this->adminAuth->requireAuth();
+
+        $sector = $this->universeModel->getSector($sectorId);
+        if (!$sector) {
+            $this->session->set('error', 'Sector not found');
+            header('Location: /admin/universe');
+            exit;
+        }
+
+        // Get planets in this sector
+        $planets = $this->planetModel->getPlanetsInSector($sectorId);
+        $planetCount = count($planets);
+
+        // Get linked sectors
+        $linkedSectors = $this->universeModel->getLinkedSectors($sectorId);
+
+        $session = $this->session;
+        $config = $this->config;
+        $title = 'Edit Sector - Admin - BlackNova Traders';
+        $showHeader = false;
+
+        ob_start();
+        include __DIR__ . '/../Views/admin_sector_edit.php';
+        echo ob_get_clean();
+    }
+
+    /**
+     * Update sector
+     */
+    public function updateSector(int $sectorId): void
+    {
+        $this->adminAuth->requireAuth();
+
+        $token = $_POST['csrf_token'] ?? '';
+        if (!$this->session->validateCsrfToken($token)) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /admin/universe');
+            exit;
+        }
+
+        $sector = $this->universeModel->getSector($sectorId);
+        if (!$sector) {
+            $this->session->set('error', 'Sector not found');
+            header('Location: /admin/universe');
+            exit;
+        }
+
+        // Validate port type
+        $portType = $_POST['port_type'] ?? 'none';
+        $validPortTypes = ['none', 'ore', 'organics', 'goods', 'energy', 'special'];
+        if (!in_array($portType, $validPortTypes)) {
+            $portType = 'none';
+        }
+
+        // Handle boolean properly for PostgreSQL
+        $isStarbase = false;
+        if (isset($_POST['is_starbase'])) {
+            $isStarbase = ($_POST['is_starbase'] === '1' || $_POST['is_starbase'] === true || $_POST['is_starbase'] === 'true');
+        }
+
+        $updates = [
+            'sector_name' => trim($_POST['sector_name'] ?? ''),
+            'port_type' => $portType,
+            'beacon' => trim($_POST['beacon'] ?? ''),
+            'is_starbase' => $isStarbase,
+            'zone_id' => max(1, (int)($_POST['zone_id'] ?? 1)),
+        ];
+
+        // Only update port inventory if there's a port
+        if ($portType !== 'none') {
+            $updates['port_ore'] = max(0, (int)($_POST['port_ore'] ?? 0));
+            $updates['port_organics'] = max(0, (int)($_POST['port_organics'] ?? 0));
+            $updates['port_goods'] = max(0, (int)($_POST['port_goods'] ?? 0));
+            $updates['port_energy'] = max(0, (int)($_POST['port_energy'] ?? 0));
+            $updates['port_colonists'] = max(0, (int)($_POST['port_colonists'] ?? 0));
+        } else {
+            // Clear port inventory when port type is 'none'
+            $updates['port_ore'] = 0;
+            $updates['port_organics'] = 0;
+            $updates['port_goods'] = 0;
+            $updates['port_energy'] = 0;
+            $updates['port_colonists'] = 0;
+        }
+
+        // Contraband black market (only when the contraband migration has been applied)
+        if (array_key_exists('is_blackmarket', $sector)) {
+            $blackMarket = ($_POST['is_blackmarket'] ?? '') === '1';
+            if ($blackMarket) {
+                $zone = $this->universeModel->getDb()->fetchOne(
+                    'SELECT COALESCE(is_federation, FALSE) AS fed FROM zones WHERE zone_id = :z',
+                    ['z' => $updates['zone_id']]
+                );
+                if ($isStarbase || ($zone && $zone['fed'])) {
+                    $this->session->set('error', 'A black market cannot be a starbase or in a Federation zone');
+                    header("Location: /admin/universe/sector/$sectorId");
+                    exit;
+                }
+                if ($portType === 'none') {
+                    $updates['port_type'] = 'special';   // lets the port page open; ordinary trade stays closed
+                }
+            }
+            $updates['is_blackmarket'] = $blackMarket;
+            $updates['port_contraband'] = $blackMarket
+                ? min((int)($this->config['contraband']['stock_limit'] ?? 200), max(0, (int)($_POST['port_contraband'] ?? 0)))
+                : 0;
+        }
+
+        try {
+            $this->universeModel->update($sectorId, $updates);
+            $this->session->set('message', "Sector $sectorId updated successfully");
+        } catch (\Exception $e) {
+            $this->session->set('error', 'Failed to update sector: ' . $e->getMessage());
+            error_log('Sector update error: ' . $e->getMessage());
+        }
+
+        header('Location: /admin/universe/sector/' . $sectorId);
+        exit;
+    }
+
+    /**
+     * Create navigation link between sectors
+     */
+    public function createLink(int $sectorId): void
+    {
+        $this->adminAuth->requireAuth();
+
+        $token = $_POST['csrf_token'] ?? '';
+        if (!$this->session->validateCsrfToken($token)) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        $sector = $this->universeModel->getSector($sectorId);
+        if (!$sector) {
+            $this->session->set('error', 'Source sector not found');
+            header('Location: /admin/universe');
+            exit;
+        }
+
+        $targetSectorId = max(1, (int)($_POST['target_sector'] ?? 0));
+        
+        if ($targetSectorId === $sectorId) {
+            $this->session->set('error', 'Cannot link a sector to itself');
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        $targetSector = $this->universeModel->getSector($targetSectorId);
+        if (!$targetSector) {
+            $this->session->set('error', "Target sector $targetSectorId not found");
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        // Check if link already exists
+        if ($this->universeModel->isLinked($sectorId, $targetSectorId)) {
+            $this->session->set('error', "Link already exists between Sector $sectorId and Sector $targetSectorId");
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        // Create bidirectional link
+        $this->universeModel->createLink($sectorId, $targetSectorId);
+        $this->session->set('message', "Link created between Sector $sectorId and Sector $targetSectorId");
+
+        header('Location: /admin/universe/sector/' . $sectorId);
+        exit;
+    }
+
+    /**
+     * Delete navigation link between sectors
+     */
+    public function deleteLink(int $sectorId): void
+    {
+        $this->adminAuth->requireAuth();
+
+        $token = $_POST['csrf_token'] ?? '';
+        if (!$this->session->validateCsrfToken($token)) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        $sector = $this->universeModel->getSector($sectorId);
+        if (!$sector) {
+            $this->session->set('error', 'Source sector not found');
+            header('Location: /admin/universe');
+            exit;
+        }
+
+        $targetSectorId = max(1, (int)($_POST['target_sector'] ?? 0));
+        
+        if ($targetSectorId === $sectorId) {
+            $this->session->set('error', 'Invalid target sector');
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        // Check if link exists
+        if (!$this->universeModel->isLinked($sectorId, $targetSectorId)) {
+            $this->session->set('error', "Link does not exist between Sector $sectorId and Sector $targetSectorId");
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        // Delete bidirectional link
+        $this->universeModel->deleteLink($sectorId, $targetSectorId);
+        $this->session->set('message', "Link removed between Sector $sectorId and Sector $targetSectorId");
+
+        header('Location: /admin/universe/sector/' . $sectorId);
+        exit;
+    }
+
+    /**
+     * Create planet in sector
+     */
+    public function createPlanet(int $sectorId): void
+    {
+        $this->adminAuth->requireAuth();
+
+        $token = $_POST['csrf_token'] ?? '';
+        if (!$this->session->validateCsrfToken($token)) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        $sector = $this->universeModel->getSector($sectorId);
+        if (!$sector) {
+            $this->session->set('error', 'Sector not found');
+            header('Location: /admin/universe');
+            exit;
+        }
+
+        $planetName = trim($_POST['planet_name'] ?? '');
+        if (empty($planetName)) {
+            $this->session->set('error', 'Planet name is required');
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        // Create planet
+        $planetId = $this->planetModel->createPlanet($planetName, $sectorId, 0);
+        $this->session->set('message', "Planet '$planetName' created in Sector $sectorId");
+
+        header('Location: /admin/universe/sector/' . $sectorId);
+        exit;
+    }
+
+    /**
+     * Delete planet (only if not owned by a player)
+     */
+    public function deletePlanet(int $sectorId, int $planetId): void
+    {
+        $this->adminAuth->requireAuth();
+
+        $token = $_POST['csrf_token'] ?? '';
+        if (!$this->session->validateCsrfToken($token)) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        $planet = $this->planetModel->find($planetId);
+        if (!$planet) {
+            $this->session->set('error', 'Planet not found');
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        if ($planet['sector_id'] != $sectorId) {
+            $this->session->set('error', 'Planet does not belong to this sector');
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        // Check if planet is owned by a player
+        if ($planet['owner'] != 0) {
+            $owner = $this->shipModel->find($planet['owner']);
+            $ownerName = $owner ? $owner['character_name'] : 'Unknown';
+            $this->session->set('error', "Cannot delete planet owned by player: $ownerName");
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
+        // Delete planet
+        $this->planetModel->delete($planetId);
+        $this->session->set('message', "Planet '{$planet['planet_name']}' deleted");
+
+        header('Location: /admin/universe/sector/' . $sectorId);
+        exit;
     }
 
     /**

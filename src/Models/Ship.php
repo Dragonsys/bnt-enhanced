@@ -25,14 +25,16 @@ class Ship extends Model
     {
         $ship = $this->findByEmail($email);
 
-        if (!$ship || !password_verify($password, $ship['password_hash'])) {
+        if (!$ship || !empty($ship['is_npc']) || !password_verify($password, $ship['password_hash'])) {
             return null;
         }
 
-        // Update last login
-        $this->update((int)$ship['ship_id'], [
-            'last_login' => date('Y-m-d H:i:s')
-        ]);
+        // Update last login. Use the database clock: the column has no time zone and "online" is judged against NOW(),
+        // so a PHP-formatted time in another zone (PHP is UTC, the database may not be) would make everyone look offline.
+        $this->db->execute("UPDATE {$this->table} SET last_login = NOW() WHERE ship_id = :id", ['id' => (int)$ship['ship_id']]);
+        if (($ship['protection_state'] ?? 'none') !== 'none') {
+            $this->markActive((int)$ship['ship_id']);
+        }
 
         return $ship;
     }
@@ -80,20 +82,67 @@ class Ship extends Model
 
     public function getShipsInSector(int $sectorId, ?int $excludeShipId = null): array
     {
-        $sql = "SELECT ship_id, character_name, score, team
-                FROM {$this->table}
-                WHERE sector = :sector
-                AND ship_destroyed = FALSE
-                AND on_planet = FALSE";
+        $sql = "SELECT s.ship_id, s.character_name, s.score, s.team, s.alignment, s.wanted_until, s.is_npc,
+                       s.protection_state, s.respawn_shield_until, p.faction
+                FROM {$this->table} s
+                LEFT JOIN npc_profiles p ON p.ship_id = s.ship_id
+                WHERE s.sector = :sector
+                AND s.ship_destroyed = FALSE
+                AND s.on_planet = FALSE";
 
         $params = ['sector' => $sectorId];
 
         if ($excludeShipId !== null) {
-            $sql .= " AND ship_id != :exclude";
+            $sql .= " AND s.ship_id != :exclude";
             $params['exclude'] = $excludeShipId;
         }
 
         return $this->db->fetchAll($sql, $params);
+    }
+
+    /** Count today as an active day for a protected ship (one cheap guarded UPDATE). */
+    /**
+     * Record that a player is active right now (shown as Online for 5 minutes). Throttled to one write a minute
+     * so ordinary page loads stay read-mostly. NPCs are updated by the scheduler instead.
+     */
+    public function touchLastSeen(int $shipId): void
+    {
+        $this->db->execute(
+            "UPDATE {$this->table} SET last_login = NOW()
+             WHERE ship_id = :id AND is_npc = FALSE AND (last_login IS NULL OR last_login < NOW() - INTERVAL '60 seconds')",
+            ['id' => $shipId]
+        );
+    }
+
+    public function markActive(int $shipId): void
+    {
+        $this->db->execute(
+            "UPDATE {$this->table} SET active_days = active_days + 1, last_active_date = CURRENT_DATE
+             WHERE ship_id = :id AND last_active_date IS DISTINCT FROM CURRENT_DATE",
+            ['id' => $shipId]
+        );
+    }
+
+    /** Respawn shield for a ship rebuilt from an escape pod; at most once per cooldown. */
+    public function grantRespawnShield(int $shipId, int $hours, int $cooldownDays): bool
+    {
+        return $this->db->execute(
+            "UPDATE {$this->table} SET respawn_shield_until = now() + make_interval(hours => :h), last_respawn_shield_at = now()
+             WHERE ship_id = :id AND is_npc = FALSE
+               AND (last_respawn_shield_at IS NULL OR last_respawn_shield_at < now() - make_interval(days => :d))",
+            ['h' => $hours, 'd' => $cooldownDays, 'id' => $shipId]
+        );
+    }
+
+    /** Remember where an account signed up from (multi-account signals for admins). Never blocks registration. */
+    public function recordSignup(int $shipId, ?string $ip, ?string $device): void
+    {
+        try {
+            $this->db->execute('UPDATE ships SET signup_ip = :ip, signup_device = :dev WHERE ship_id = :id',
+                ['ip' => $ip, 'dev' => $device !== null ? mb_substr($device, 0, 100) : null, 'id' => $shipId]);
+        } catch (\Throwable) {
+            // protection migration not applied yet
+        }
     }
 
     public function addTurns(int $shipId, int $turns): bool
@@ -147,6 +196,7 @@ class Ship extends Model
         $score += $ship['ship_goods'] * 15;
         $score += $ship['ship_energy'] * 3;
         $score += $ship['ship_colonists'] * 5;
+        $score += ($ship['ship_contraband'] ?? 0) * 1000; // contraband at its base market price
         $score += $ship['ship_fighters'] * 50;
         $score += $ship['torps'] * 25;
         $score += $ship['armor_pts'] * 5;

@@ -1,4 +1,9 @@
 <?php
+$iAmProtected = !empty($alignmentService) && $alignmentService->isProtectedRow($ship);
+$protWarn = $iAmProtected ? ' WARNING: this ends your newbie protection.' : '';
+$protHidden = $iAmProtected ? '<input type="hidden" name="confirm_protection" value="1">' : '';
+?>
+<?php
 $title = 'Combat - BlackNova Traders';
 $showHeader = true;
 ob_start();
@@ -53,7 +58,7 @@ ob_start();
         <tbody>
             <?php foreach ($shipsInSector as $otherShip): ?>
             <tr>
-                <td><?= htmlspecialchars($otherShip['character_name']) ?></td>
+                <td><?= \BNT\Core\ViewHelper::shipName($otherShip, $alignmentService ?? null) ?> <small style="opacity:.7"><?= htmlspecialchars(\BNT\Core\ViewHelper::tierLabel($otherShip, $alignmentService ?? null)) ?></small></td>
                 <td><?= number_format($otherShip['score']) ?></td>
                 <td>
                     <?php if ($otherShip['team'] == 0): ?>
@@ -67,10 +72,13 @@ ob_start();
                 <td>
                     <?php if ($isStarbaseSector): ?>
                     <span style="color: #7f8c8d;">Protected Zone</span>
+                    <?php elseif (!empty($alignmentService) && $alignmentService->isProtectedRow($otherShip)): ?>
+                    <span style="color: #7f8c8d;">🛡️ Under newbie protection</span>
                     <?php elseif ($ship['team'] == 0 || $otherShip['team'] != $ship['team']): ?>
                     <form action="/combat/attack/ship/<?= (int)$otherShip['ship_id'] ?>" method="post" style="display: inline;"
-                          onsubmit="return confirm('Are you sure you want to attack <?= htmlspecialchars($otherShip['character_name']) ?>?');">
+                          onsubmit="return confirm('Are you sure you want to attack <?= htmlspecialchars($otherShip['character_name']) ?>?<?= $protWarn ?>');">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                        <?= $protHidden ?>
                         <button type="submit" class="btn" style="background: rgba(231, 76, 60, 0.3); border-color: #e74c3c;">
                             Attack
                         </button>
@@ -115,8 +123,9 @@ ob_start();
                     <span style="color: #7f8c8d;">Protected Zone</span>
                     <?php elseif ($planet['owner'] != 0 && $planet['owner'] != $ship['ship_id']): ?>
                     <form action="/combat/attack/planet/<?= (int)$planet['planet_id'] ?>" method="post" style="display: inline;"
-                          onsubmit="return confirm('Are you sure you want to attack this planet? Costs 5 turns.');">
+                          onsubmit="return confirm('Are you sure you want to attack this planet? Costs 5 turns.<?= $protWarn ?>');">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                        <?= $protHidden ?>
                         <button type="submit" class="btn" style="background: rgba(231, 76, 60, 0.3); border-color: #e74c3c;">
                             Attack (5 turns)
                         </button>
@@ -134,9 +143,11 @@ ob_start();
 </div>
 <?php endif; ?>
 
-<?php if (!$isStarbaseSector && $totalMyFighters > 0): ?>
+<?php if (!$isStarbaseSector && ($totalMyFighters > 0 || $totalMyMines > 0)): ?>
 <div style="margin-top: 30px; background: rgba(46, 204, 113, 0.2); padding: 20px; border-radius: 8px; border-left: 4px solid #2ecc71;">
-    <h3>🛡️ Recall Deployed Fighters</h3>
+    <h3>🛡️ Your Deployed Defenses</h3>
+    
+    <?php if ($totalMyFighters > 0): ?>
     <p style="color: #e0e0e0; margin-bottom: 15px;">
         You have <strong><?= number_format($totalMyFighters) ?></strong> fighters deployed in this sector.
     </p>
@@ -158,6 +169,31 @@ ob_start();
         </div>
     </div>
     <?php endforeach; ?>
+    <?php endif; ?>
+    
+    <?php if ($totalMyMines > 0): ?>
+    <p style="color: #e0e0e0; margin-bottom: 15px; margin-top: <?= $totalMyFighters > 0 ? '20px' : '0' ?>;">
+        You have <strong><?= number_format($totalMyMines) ?></strong> mines deployed in this sector.
+    </p>
+    <?php foreach ($myMines as $mine): ?>
+    <div style="background: rgba(15, 76, 117, 0.3); padding: 15px; border-radius: 5px; margin-bottom: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <strong><?= number_format($mine['quantity']) ?> Mines</strong>
+                <span style="color: #bbb; font-size: 14px; margin-left: 10px;">Deployed in Sector <?= (int)$ship['sector'] ?></span>
+            </div>
+            <form action="/defenses/retrieve" method="post" style="display: inline; margin: 0;">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                <input type="hidden" name="defence_id" value="<?= (int)$mine['defence_id'] ?>">
+                <input type="hidden" name="return_to" value="combat">
+                <button type="submit" class="btn" style="background: rgba(46, 204, 113, 0.4); border-color: #2ecc71;">
+                    Recall All (<?= number_format($mine['quantity']) ?>)
+                </button>
+            </form>
+        </div>
+    </div>
+    <?php endforeach; ?>
+    <?php endif; ?>
 </div>
 <?php endif; ?>
 
@@ -173,8 +209,9 @@ ob_start();
                 On ship: <?= number_format($ship['ship_fighters']) ?> | 
                 Deployed here: <?= number_format($totalMyFighters) ?>
             </p>
-            <form action="/combat/deploy" method="post">
+            <form action="/combat/deploy" method="post" <?= $iAmProtected ? 'onsubmit="return confirm(\'Deploying sector defences ends your newbie protection. Continue?\');"' : '' ?>>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                <?= $protHidden ?>
                 <input type="hidden" name="defense_type" value="F">
                 <label>Quantity:</label>
                 <input type="number" name="quantity" min="1" max="<?= (int)$ship['ship_fighters'] ?>" value="10">
@@ -187,8 +224,13 @@ ob_start();
         <div style="background: rgba(15, 76, 117, 0.3); padding: 20px; border-radius: 8px; border: 1px solid rgba(52, 152, 219, 0.3);">
             <h4>Deploy Mines</h4>
             <p>Mines damage ships with hull size 8+. Uses torpedoes.</p>
-            <form action="/combat/deploy" method="post">
+            <p style="color: #bbb; font-size: 12px; margin-top: 5px;">
+                On ship: <?= number_format($ship['torps']) ?> | 
+                Deployed here: <?= number_format($totalMyMines ?? 0) ?>
+            </p>
+            <form action="/combat/deploy" method="post" <?= $iAmProtected ? 'onsubmit="return confirm(\'Deploying sector defences ends your newbie protection. Continue?\');"' : '' ?>>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                <?= $protHidden ?>
                 <input type="hidden" name="defense_type" value="M">
                 <label>Quantity:</label>
                 <input type="number" name="quantity" min="1" max="<?= (int)$ship['torps'] ?>" value="5">

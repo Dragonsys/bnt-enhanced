@@ -22,9 +22,14 @@ $numPlanets = (int)($argv[2] ?? 200);
 
 echo "Creating $numSectors sectors...\n";
 
+// Load config for starbase percentage
+$config = require __DIR__ . '/../config/config.php';
+$starbasePercentage = $config['game']['starbase_percentage'] ?? 5.0;
+
 // Create sectors
 $portTypes = ['none', 'none', 'none', 'ore', 'organics', 'goods', 'energy'];
 $sectorIds = [];
+$portsCreated = 0; // Track ports (non-none) for starbase assignment
 
 // Check if Sector 1 already exists (starbase), start from sector 2 if so
 $existingSector1 = $db->query("SELECT sector_id FROM universe WHERE sector_id = 1", [])->fetch();
@@ -37,15 +42,43 @@ if ($existingSector1) {
 for ($i = $startFrom; $i <= $numSectors; $i++) {
     $portType = $portTypes[array_rand($portTypes)];
 
-    $initialInventory = [
-        'ore' => ($portType === 'ore') ? 150000 : random_int(50000, 100000),
-        'organics' => ($portType === 'organics') ? 150000 : random_int(50000, 100000),
-        'goods' => ($portType === 'goods') ? 150000 : random_int(50000, 100000),
-        'energy' => ($portType === 'energy') ? 150000 : random_int(50000, 100000),
-    ];
+    // The port's own product starts full; the other commodities (its imports) start partly stocked.
+    $economy = $config['port_economy'];
+    $initialInventory = [];
+    foreach (['ore', 'organics', 'goods', 'energy'] as $commodity) {
+        $limit = (int)$config['trading'][$commodity]['limit'];
+        $initialInventory[$commodity] = ($portType === $commodity)
+            ? $limit
+            : random_int((int)($limit * $economy['import_start_min_pct'] / 100), (int)($limit * $economy['import_start_max_pct'] / 100));
+    }
 
-    $sql = "INSERT INTO universe (sector_name, port_type, port_ore, port_organics, port_goods, port_energy, zone_id)
-            VALUES (:name, :port_type, :ore, :organics, :goods, :energy, :zone)
+    // Ports start with some colonists
+    $portColonists = ($portType !== 'none') ? random_int(5000, 50000) : 0;
+
+    // Determine if this should be a starbase
+    // Sector 1 is always a starbase, others are randomly assigned based on percentage
+    $isStarbase = false;
+    if ($i == 1) {
+        $isStarbase = true; // Sector 1 is always a starbase
+    } elseif ($portType !== 'none') {
+        // Only ports (not empty sectors) can be starbases
+        $portsCreated++;
+        // Calculate if this port should be a starbase based on percentage
+        // We want approximately X% of ports to be starbases
+        $targetStarbases = (int)ceil($portsCreated * ($starbasePercentage / 100));
+        $currentStarbases = $db->query("SELECT COUNT(*) as count FROM universe WHERE is_starbase = TRUE AND sector_id > 1", [])->fetch()['count'] ?? 0;
+        
+        if ($currentStarbases < $targetStarbases) {
+            // Random chance based on remaining needed starbases
+            $remainingNeeded = $targetStarbases - $currentStarbases;
+            $remainingPorts = max(1, ($numSectors - $i) / 4); // Approximate remaining ports (1/4 are ports)
+            $chance = min(1.0, $remainingNeeded / max(1, $remainingPorts));
+            $isStarbase = (mt_rand() / mt_getrandmax()) < $chance;
+        }
+    }
+
+    $sql = "INSERT INTO universe (sector_name, port_type, port_ore, port_organics, port_goods, port_energy, port_colonists, is_starbase, zone_id)
+            VALUES (:name, :port_type, :ore, :organics, :goods, :energy, :colonists, :is_starbase, :zone)
             RETURNING sector_id";
 
     $result = $db->query($sql, [
@@ -55,6 +88,8 @@ for ($i = $startFrom; $i <= $numSectors; $i++) {
         'organics' => $initialInventory['organics'],
         'goods' => $initialInventory['goods'],
         'energy' => $initialInventory['energy'],
+        'colonists' => $portColonists,
+        'is_starbase' => $isStarbase,
         'zone' => 1,
     ]);
 
@@ -120,6 +155,55 @@ foreach ($sectorIds as $sectorId) {
             ['start' => $targetSector, 'dest' => $sectorId]
         );
     }
+}
+
+// Sector 1 and its neighbours are the default Federation zone (zone 2, is_federation = true)
+echo "  Marking Federation space around sector 1...\n";
+$hasFederationFlag = (bool)$db->fetchOne("SELECT 1 AS x FROM information_schema.columns WHERE table_name = 'zones' AND column_name = 'is_federation'");
+if ($hasFederationFlag) {
+    $db->execute('UPDATE zones SET is_federation = TRUE WHERE zone_id = 2');
+} else {
+    echo "  (zones.is_federation is missing: apply database/migrations/add_alignment_npcs.sql to enable FedSpace rules)\n";
+}
+$db->execute('UPDATE universe SET zone_id = 2 WHERE sector_id = 1 OR sector_id IN (SELECT link_dest FROM links WHERE link_start = 1)');
+
+// Home territories for NPC factions: a Free Trade Zone (3) and a War Zone / Xenobe Reach (4),
+// each grown as a connected cluster of roughly 8% of the universe.
+echo "  Carving Free Trade Zone and War Zone clusters...\n";
+$adjacency = [];
+foreach ($db->fetchAll('SELECT link_start, link_dest FROM links') as $row) {
+    $adjacency[(int)$row['link_start']][] = (int)$row['link_dest'];
+}
+$taken = array_flip(array_map('intval', array_column($db->fetchAll('SELECT sector_id FROM universe WHERE zone_id = 2'), 'sector_id')));
+foreach ([3, 4] as $zoneId) {
+    $target = max(3, (int)round(count($sectorIds) * 0.08));
+    $candidates = array_values(array_diff($sectorIds, array_keys($taken)));
+    if (!$candidates) {
+        break;
+    }
+    $queue = [$candidates[array_rand($candidates)]];
+    $members = [];
+    while ($queue && count($members) < $target) {
+        $node = array_shift($queue);
+        if (isset($taken[$node]) || isset($members[$node])) {
+            continue;
+        }
+        $members[$node] = true;
+        foreach ($adjacency[$node] ?? [] as $n) {
+            $queue[] = $n;
+        }
+    }
+    if ($members) {
+        $db->execute('UPDATE universe SET zone_id = ' . (int)$zoneId . ' WHERE is_starbase = FALSE AND sector_id = ANY(CAST(:ids AS INT[]))',
+            ['ids' => '{' . implode(',', array_keys($members)) . '}']);
+        $taken += $members;
+    }
+}
+
+// Black markets for contraband (never in FedSpace or starbases)
+if ($db->fetchOne("SELECT 1 AS x FROM information_schema.columns WHERE table_name = 'universe' AND column_name = 'is_blackmarket'")) {
+    $markets = BNT\Core\Services::create($config, $db)['contrabandService']->markMarkets();
+    echo "  Marked $markets black-market sectors...\n";
 }
 
 echo "Creating $numPlanets planets...\n";

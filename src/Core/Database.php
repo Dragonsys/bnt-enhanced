@@ -21,6 +21,14 @@ class Database
     {
         if (self::$connection === null) {
             $cfg = $this->config['database'];
+            if (!in_array($cfg['driver'], PDO::getAvailableDrivers(), true)) {
+                throw new \RuntimeException(sprintf(
+                    'PDO driver "%s" is unavailable. Install and enable the PHP pdo_%s extension for this PHP runtime (CLI scripts use the CLI configuration).',
+                    $cfg['driver'],
+                    $cfg['driver']
+                ));
+            }
+
             $dsn = sprintf(
                 '%s:host=%s;port=%d;dbname=%s',
                 $cfg['driver'],
@@ -47,7 +55,30 @@ class Database
     public function query(string $sql, array $params = []): \PDOStatement
     {
         $stmt = $this->getConnection()->prepare($sql);
-        $stmt->execute($params);
+        
+        // Bind parameters with explicit type casting for PostgreSQL
+        foreach ($params as $key => $value) {
+            // Parameter name should include colon for named parameters
+            $paramName = (strpos($key, ':') === 0) ? $key : ':' . $key;
+            
+            if ($value === null) {
+                // Handle NULL values explicitly
+                $stmt->bindValue($paramName, null, PDO::PARAM_NULL);
+            } elseif (is_bool($value)) {
+                // Explicitly bind boolean values
+                $stmt->bindValue($paramName, $value, PDO::PARAM_BOOL);
+            } elseif ($value === 'true' || $value === '1') {
+                $stmt->bindValue($paramName, true, PDO::PARAM_BOOL);
+            } elseif ($value === 'false' || $value === '0') {
+                $stmt->bindValue($paramName, false, PDO::PARAM_BOOL);
+            } elseif (is_int($value)) {
+                $stmt->bindValue($paramName, $value, PDO::PARAM_INT);
+            } else {
+                $stmt->bindValue($paramName, $value);
+            }
+        }
+        
+        $stmt->execute();
         return $stmt;
     }
 

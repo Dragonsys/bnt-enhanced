@@ -9,6 +9,24 @@ class Universe extends Model
     protected string $table = 'universe';
     protected string $primaryKey = 'sector_id';
 
+    /** Public navigation data only: no ships, defenses, owners, or resource stock. */
+    public function getGalaxyMap(): array
+    {
+        $sectors = $this->db->fetchAll(
+            'SELECT sector_id, sector_name, port_type, is_starbase FROM universe ORDER BY sector_id'
+        );
+        return [
+            'sectors' => array_map(static fn(array $sector): array => [
+                'id' => (int)$sector['sector_id'],
+                'name' => $sector['sector_name'] ?: 'Sector ' . $sector['sector_id'],
+                'port' => $sector['port_type'],
+                'starbase' => (bool)$sector['is_starbase'],
+            ], $sectors),
+            'links' => array_map(static fn(array $link): array => [(int)$link['link_start'], (int)$link['link_dest']],
+                $this->db->fetchAll('SELECT link_start, link_dest FROM links ORDER BY link_start, link_dest')),
+        ];
+    }
+
     public function getSector(int $sectorId): ?array
     {
         return $this->find($sectorId);
@@ -16,7 +34,7 @@ class Universe extends Model
 
     public function getLinkedSectors(int $sectorId): array
     {
-        $sql = "SELECT u.sector_id, u.sector_name, u.port_type, u.beacon
+        $sql = "SELECT u.sector_id, u.sector_name, u.port_type, u.beacon, u.is_starbase
                 FROM universe u
                 INNER JOIN links l ON u.sector_id = l.link_dest
                 WHERE l.link_start = :sector_id
@@ -78,5 +96,33 @@ class Universe extends Model
             'port_type' => $portType,
             'zone_id' => $zoneId,
         ]);
+    }
+
+    /**
+     * Check if a sector is a starbase
+     */
+    public function isStarbase(int $sectorId): bool
+    {
+        $sector = $this->getSector($sectorId);
+        return $sector && ($sector['is_starbase'] ?? false);
+    }
+
+    /**
+     * Get a random sector ID (excluding the current sector)
+     */
+    public function getRandomSector(int $excludeSectorId = 0): ?int
+    {
+        $sql = "SELECT sector_id FROM universe";
+        $params = [];
+        
+        if ($excludeSectorId > 0) {
+            $sql .= " WHERE sector_id != :exclude";
+            $params['exclude'] = $excludeSectorId;
+        }
+        
+        $sql .= " ORDER BY RANDOM() LIMIT 1";
+        
+        $result = $this->db->fetchOne($sql, $params);
+        return $result ? (int)$result['sector_id'] : null;
     }
 }

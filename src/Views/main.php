@@ -3,13 +3,39 @@
 ob_start();
 ?>
 
-<h2>Sector <?= (int)$ship['sector'] ?> - <?= htmlspecialchars($sector['sector_name'] ?? 'Unknown') ?></h2>
+<section class="sector-scene <?= \BNT\Core\GameArtwork::sectorTheme((int)$ship['sector']) ?>" aria-label="Sector overview">
+    <div class="sector-scene-copy">
+        <p class="space-eyebrow">NAVIGATION / <?= $isStarbaseSector ? 'PROTECTED SPACE' : 'DEEP SPACE' ?></p>
+        <h2><?= htmlspecialchars($sector['sector_name'] ?? 'Unknown sector') ?></h2>
+        <p>Sector <?= (int)$ship['sector'] ?> · <?= count($links) ?> warp links · <?= count($planets) ?> <?= count($planets) === 1 ? 'planet' : 'planets' ?></p>
+        <a class="btn" href="/galaxy">Open galaxy map &rarr;</a>
+    </div>
+    <img class="scene-ship" src="<?= \BNT\Core\GameArtwork::ship($ship['ship_type'] ?? 'balanced') ?>" alt="Your <?= htmlspecialchars($ship['ship_type'] ?? 'balanced') ?> spacecraft" width="1280" height="1280" fetchpriority="high">
+    <?php if ($isStarbaseSector): ?>
+    <img class="scene-station" src="/assets/art/station-orbital.webp" alt="Orbital starbase" width="1280" height="1280">
+    <?php elseif ($planets): ?>
+    <img class="scene-planet" src="/assets/art/planet-terran.webp" alt="A planet in this sector" width="1280" height="1280">
+    <?php endif; ?>
+</section>
 
 <?php if ($isStarbaseSector): ?>
 <div class="alert alert-success" style="background: rgba(46, 204, 113, 0.3); border-color: #2ecc71; margin-bottom: 20px;">
     <strong>🛡️ Starbase Sector</strong><br>
-    You are in Sector 1, a protected starbase sector. No combat, attacks, or defense deployment is allowed here.
-    You are completely safe from enemy attacks while in this sector.
+    You are in a protected starbase sector. No combat, attacks, or defense deployment is allowed here.
+    You are completely safe from enemy attacks while in this sector. Ship upgrades and equipment purchases are available.
+</div>
+<?php endif; ?>
+
+<?php if (!empty($alignmentService) && $alignmentService->enabled()): ?>
+<?php $myTier = $alignmentService->rules()->label((int)$ship['alignment']); $iAmWanted = $alignmentService->isWanted($ship); ?>
+<div class="alert alert-info" style="margin-bottom: 20px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+    <span>
+        Alignment:
+        <strong style="color: <?= $alignmentService->rules()->color((int)$ship['alignment']) ?>;"><?= htmlspecialchars($myTier) ?></strong>
+        (<?= number_format((int)$ship['alignment']) ?>)
+        <?php if ($iAmWanted): ?><span style="background:#c0392b;color:#fff;border-radius:3px;padding:0 6px;margin-left:8px;">WANTED</span><?php endif; ?>
+    </span>
+    <a href="/alignment">Details &rarr;</a>
 </div>
 <?php endif; ?>
 
@@ -48,6 +74,9 @@ ob_start();
             <?php if ($link['port_type'] !== 'none'): ?>
             <br><small>[<?= htmlspecialchars($link['port_type']) ?>]</small>
             <?php endif; ?>
+            <?php if ($link['is_starbase'] ?? false): ?>
+            <br><small style="color: #2ecc71;">🛡️ Starbase</small>
+            <?php endif; ?>
         </button>
     </form>
     <?php endforeach; ?>
@@ -85,9 +114,9 @@ ob_start();
 </table>
 <?php endif; ?>
 
-<?php if ($sector['port_type'] !== 'none'): ?>
+<?php if ($sector['port_type'] !== 'none' || $isStarbaseSector): ?>
 <div style="margin-top: 30px;">
-    <h3>Port - <?= htmlspecialchars(ucfirst($sector['port_type'])) ?> Trade</h3>
+    <h3>Port<?php if ($sector['port_type'] !== 'none'): ?> - <?= htmlspecialchars(ucfirst($sector['port_type'])) ?> Trade<?php else: ?> - Starbase<?php endif; ?></h3>
     <a href="/port" class="btn">Enter Port</a>
 </div>
 <?php endif; ?>
@@ -105,7 +134,7 @@ ob_start();
     <tbody>
         <?php foreach ($shipsInSector as $otherShip): ?>
         <tr>
-            <td><?= htmlspecialchars($otherShip['character_name']) ?></td>
+            <td><?= \BNT\Core\ViewHelper::shipName($otherShip, $alignmentService ?? null) ?> <small style="opacity:.7"><?= htmlspecialchars(\BNT\Core\ViewHelper::tierLabel($otherShip, $alignmentService ?? null)) ?></small></td>
             <td><?= number_format($otherShip['score']) ?></td>
             <td><?= $otherShip['team'] ? 'Team #' . $otherShip['team'] : 'None' ?></td>
         </tr>

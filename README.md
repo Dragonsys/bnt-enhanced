@@ -1,3 +1,9 @@
+Each port type sells its own product and buys the other three, so energy can be sold at ore, organics and goods ports:
+- Ore ports: sell ore; buy organics, goods, energy
+- Organics ports: sell organics; buy ore, goods, energy
+- Goods ports: sell goods; buy ore, organics, energy
+- Energy ports: sell energy; buy ore, organics, goods
+
 # BlackNova Traders - Modern PHP Edition
 
 A complete rewrite of BlackNova Traders using modern PHP 8.1+, PostgreSQL, and minimal dependencies.
@@ -42,7 +48,7 @@ This is a ground-up rewrite of the classic BlackNova Traders game with modern te
 
 ## Requirements
 
-- PHP 8.1 or higher
+- PHP 8.1 or higher with PDO and the `pdo_pgsql` PostgreSQL driver
 - PostgreSQL 12 or higher
 - Apache/Nginx web server
 - Composer (for autoloading)
@@ -61,6 +67,13 @@ cd blacknova
 ```bash
 composer install
 ```
+
+On Debian/Ubuntu, install the PostgreSQL PHP extension with `sudo apt install php-pgsql`
+(use the package matching your PHP version). Verify the CLI runtime with
+`php -r 'var_export(PDO::getAvailableDrivers());'` — it must include `pgsql`.
+Enable the extension for your web PHP runtime as well, and restart PHP-FPM or
+Apache after changing its configuration. The PostgreSQL client alone does not
+provide the PHP driver.
 
 If you don't have composer, download it from https://getcomposer.org/
 
@@ -102,11 +115,29 @@ Run the initialization script:
 ./scripts/init_db.sh
 ```
 
+`database/schema.sql` is the complete schema for a **new** installation (including alignment, NPCs, contraband,
+protection, the Courier and rumours): no migrations are needed. The files in `database/migrations/` are only for
+upgrading an existing database, and a test (`SchemaTest`) fails if they ever add something the schema lacks.
+
 Or manually:
 
 ```bash
-psql -h localhost -U bnt -d blacknova -f database/schema.sql
+psql -h localhost -U bnt -d blacknova -v ON_ERROR_STOP=1 --single-transaction -f database/schema.sql
 ```
+
+If an older setup reported `fk_zone_owner` errors but printed “setup complete”,
+repair that database without dropping existing game data:
+
+```bash
+psql -h localhost -U bnt -d blacknova -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/fix_database_setup.sql
+```
+
+Use your configured host, user, and database. Do not rerun the full schema on an
+existing database; it includes index creation intended for a fresh installation.
+
+For existing installations adding planetary economy and Galactic News, apply
+`database/migrations/add_planet_economy_news.sql` with `psql -v ON_ERROR_STOP=1 --single-transaction`.
+See [economy rules and upgrade instructions](SCHEDULER.md#planet-economy-defaults).
 
 ### 6. Create Universe
 
@@ -179,14 +210,27 @@ Open your browser and visit:
 - Register a new account
 - Start playing!
 
+## Alignment, NPCs and the LLM agent interface
+
+Players have an **alignment** (Paragon .. Pirate) that decides FedSpace protection, starbase prices and whether
+Federation police hunt them. The universe is populated by **NPC factions** (Federation Police, Merchant Guild,
+Xenobe Raiders, Free Captains) that follow the same rules as players, and an optional **LLM worker** can drive
+selected NPCs through the public API via OpenRouter. Everything is off the critical path: scripted behaviour is the
+default and the fallback, and LLM control is disabled until you turn it on.
+
+* Install: new databases already include it; existing ones apply `database/migrations/add_alignment_npcs.sql`. See **[docs/ALIGNMENT_AND_NPCS.md](docs/ALIGNMENT_AND_NPCS.md)**.
+* API additions (trading, combat, messaging, alignment, rate limits, agent endpoints): see `API_DOCUMENTATION.md`.
+* Tests: `php tests/run.php` (needs PostgreSQL client tools for the database tests); simulation: `php scripts/npc_simulate.php`.
+
 ## Security Configuration
 
 ### Change Admin Password
 
-Edit `config/config.php` and update the admin password hash:
+Generate a hash (see below) and either set the `ADMIN_PASSWORD_HASH` environment variable or paste the hash into
+`config/config.php`:
 
 ```php
-'admin_password' => password_hash('your_new_password', PASSWORD_DEFAULT),
+'admin_password' => '$2y$10$...your generated hash...',
 ```
 
 ### Generate Strong Passwords
@@ -206,13 +250,19 @@ blacknova/
 ├── public/              # Web root (point your web server here)
 │   ├── index.php        # Application entry point
 │   └── .htaccess        # Apache rewrite rules
+├── bin/
+│   └── npc-agent.php    # LLM NPC worker (OpenRouter), run under systemd or cron
 ├── scripts/             # Utility scripts
 │   ├── create_universe.php  # Universe generator
+│   ├── npc_spawn.php    # Create NPC accounts and issue their API tokens
+│   ├── npc_simulate.php # NPC simulation harness (7 game days on 1,000 sectors)
 │   └── init_db.sh       # Database initialization
 ├── src/                 # Application source code
 │   ├── Controllers/     # Request handlers
 │   ├── Core/            # Core framework components
 │   ├── Models/          # Database models
+│   ├── Services/        # Shared rules: alignment, combat, movement, trade, NPCs, police
+│   ├── NpcAgent/        # LLM worker (API client, OpenRouter client, tools, prompts)
 │   └── Views/           # HTML templates
 ├── composer.json        # Composer configuration
 └── README.md           # This file

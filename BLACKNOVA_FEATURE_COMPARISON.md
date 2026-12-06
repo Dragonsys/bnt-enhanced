@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `c50bfa0` (after PR #29, navigation computer and long-range scan). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `3b071ea` (after PR #30, team planets as trade route ends). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -16,7 +16,7 @@ This document compares the features of the original [BlackNova Traders](https://
 
 | Area | Then | Now |
 |------|------|-----|
-| Trade routes | 📋 table only | ✅ save port-to-port or port-to-planet routes and run them up to 10 times per click, on the web and over the API (PRs #20, #23) |
+| Trade routes | 📋 table only | ✅ save port-to-port or port-to-planet routes, including planets a teammate shares with the team, and run them up to 10 times per click, on the web and over the API (PRs #20, #23, #30) |
 | Emergency warp | 📋 column only | ✅ bought at starbases, fires automatically when attacked |
 | Mine deflector | 📋 column only | ✅ bought at starbases, absorbs a minefield hit (hull 8+) |
 | Escape pod | 📋 column only | ✅ bought at starbases; a destroyed ship respawns in sector 1 at the next login (PR #21) |
@@ -129,7 +129,7 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 | Profit tracking and reporting | ✅ 🆕 | Per-run trade log; runs completed and total profit per route |
 | API | ✅ 🆕 | `GET/POST /api/v1/game/traderoutes`, `POST .../:id/run`, `POST .../:id/delete` |
 | Planet endpoints | ✅ 🆕 | One end can be one of your own planets (PR #23). Leaving the planet, a run loads its ore, organics, goods and energy that the port buys (best price first) and sells them there; leaving the port it flies back empty, or buys the port's product to stock the planet when the route supplies it. Stops with `planet_lost` if the planet changes hands |
-| Team planets as ends | ❌ | Not yet: only your own planets; the original also allowed team planets |
+| Team planets as ends | ✅ 🆕 | Owners share a planet with their team from its management page; teammates can then use it as a route end until it is unshared, either leaves the team or the planet changes hands (PR #30) |
 | Move type selection (realspace) | ❌ | **MISSING** - warp only; realspace travel does not exist in BNT yet |
 | Background (scheduled) runs | ❌ | Not planned: runs are started by the player, as in the original |
 
@@ -505,7 +505,7 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury, the navigation computer and the long-range scan.
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury, the navigation computer, the long-range scan and team planets as trade route ends.
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
 None left: every core gameplay item from the original game is now in.
@@ -514,10 +514,9 @@ None left: every core gameplay item from the original game is now in.
 None left.
 
 ### 🟢 LOW PRIORITY (Nice to Have)
-1. **Trade route extras** - Team planets as ends; realspace once it exists
-2. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
-3. **Realspace Navigation** - Movement by distance instead of warp links; needs sector coordinates
-4. **Tournament Modes** - Special game modes
+1. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
+2. **Realspace Navigation** - Movement by distance instead of warp links; needs sector coordinates (trade routes would follow it)
+3. **Tournament Modes** - Special game modes
 
 ---
 
@@ -527,12 +526,11 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 
 | Feature | Complexity | Estimated Hours | Files to Create/Modify |
 |---------|-----------|-----------------|------------------------|
-| Trade Route Extras (team planets) | Low | 2-4h | `TradeRouteService`, traderoutes view |
 | Realspace Navigation | Medium | 10-15h | Universe generator and migration (coordinates), `MovementService`, galaxy map, trade routes |
 | Admin Enhancements | Medium | 10-15h | Admin controllers, views |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 62-94 hours, of which 10-15 are realspace navigation, estimated for the first time here; without it 52-79 (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news, 63-96 before the team treasury and 59-90 before the navigation computer and long-range scan)
+**Total Estimated Remaining Effort:** 60-90 hours, of which 10-15 are realspace navigation; without it 50-75 (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news, 63-96 before the team treasury, 59-90 before the navigation computer and long-range scan, and 52-79 before team planets as route ends)
 
 ---
 

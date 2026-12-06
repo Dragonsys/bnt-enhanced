@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `3b071ea` (after PR #30, team planets as trade route ends). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `1d01256` (after PR #31, admin bans, announcements and maintenance mode). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -30,7 +30,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Team treasury | 📋 stubs only | ✅ shared team balance with member deposits, founder withdrawals, a founder-set daily limit for members and a transaction log; the team pages were repaired at the same time (PR #28) |
 | Pathfinding | ❌ | ✅ navigation computer: players plot the shortest course with its turn cost and fly it on autopilot; also used by trade routes and NPCs (PR #29) |
 | Long-range scan | ❌ | ✅ a turn buys a look at every sector within 2-4 jumps: ports, planets, ships and defences (PR #29) |
-| Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles; still no ban UI, announcements or maintenance mode |
+| Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31); still no full settings editor |
 
 New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
 
@@ -426,23 +426,20 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Content moderation | ✅ 🆕 | News review, rumour line approval, protection overrides |
 | Feature toggles | ✅ 🆕 | Protection, journalist, review mode, rumours (`/admin/content/toggle`) |
 
-### Advanced Admin Panel (Missing - LOW PRIORITY)
+### Advanced Admin Panel (Partly missing - LOW PRIORITY)
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Game settings editor | 🚧 | Five feature toggles are editable; `/admin/settings` is otherwise read-only |
-| Ban management | 📋 | **Table exists** (`ip_bans`) - No UI |
-| Announcement system | ❌ | **MISSING** |
-| Maintenance mode | ❌ | **MISSING** |
+| Ban management | ✅ 🆕 | Account, IP and CIDR-range bans for 1-30 days or permanently, with a reason shown to the player; enforced on every page, at web and API login and on API tokens; lift early, history kept (PR #31). The old unused `ip_bans` table is superseded by `bans` |
+| Announcement system | ✅ 🆕 | Banner on every game page for a set time or until ended, notice or "Important", optionally in the news; `GET /api/v1/announcements` (PR #31) |
+| Maintenance mode | ✅ 🆕 | Game pages answer 503 with the admin's message and expected return, the API answers `MAINTENANCE`, the scheduler pauses; a signed-in admin can still play (PR #31) |
 | Server performance metrics | ❌ | **MISSING** |
 | Backup/restore tools | ❌ | **MISSING** |
 
 **Work Required:**
 1. Extend the settings editor beyond the feature toggles
-2. Implement ban management CRUD
-3. Add global announcements system
-4. Create maintenance mode toggle
-5. Add performance monitoring
-6. Implement backup/restore functionality
+2. Add performance monitoring
+3. Implement backup/restore functionality
 
 ---
 
@@ -505,7 +502,7 @@ These go beyond the original BlackNova feature set.
 
 ## Summary: Priority Work Items
 
-Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury, the navigation computer, the long-range scan and team planets as trade route ends.
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury, the navigation computer, the long-range scan, team planets as trade route ends, and admin bans, announcements and maintenance mode.
 
 ### 🔴 HIGH PRIORITY (Core Gameplay)
 None left: every core gameplay item from the original game is now in.
@@ -514,7 +511,7 @@ None left: every core gameplay item from the original game is now in.
 None left.
 
 ### 🟢 LOW PRIORITY (Nice to Have)
-1. **Advanced Admin Panel** - Full settings editor, ban management, announcements, maintenance mode
+1. **Advanced Admin Panel** - Full settings editor (bans, announcements and maintenance mode are done)
 2. **Realspace Navigation** - Movement by distance instead of warp links; needs sector coordinates (trade routes would follow it)
 3. **Tournament Modes** - Special game modes
 
@@ -527,10 +524,10 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 | Feature | Complexity | Estimated Hours | Files to Create/Modify |
 |---------|-----------|-----------------|------------------------|
 | Realspace Navigation | Medium | 10-15h | Universe generator and migration (coordinates), `MovementService`, galaxy map, trade routes |
-| Admin Enhancements | Medium | 10-15h | Admin controllers, views |
+| Admin Settings Editor | Low | 4-6h | Settings service over `npc_settings`, `/admin/settings` |
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 60-90 hours, of which 10-15 are realspace navigation; without it 50-75 (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news, 63-96 before the team treasury, 59-90 before the navigation computer and long-range scan, and 52-79 before team planets as route ends)
+**Total Estimated Remaining Effort:** 54-81 hours, of which 10-15 are realspace navigation; without it 44-66 (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news, 63-96 before the team treasury, 59-90 before the navigation computer and long-range scan, 52-79 before team planets as route ends, and 50-75 before bans, announcements and maintenance mode)
 
 ---
 

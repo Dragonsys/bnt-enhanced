@@ -324,3 +324,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the new `AccessGate`; admin pages are never blocked. New `BanService`, `AnnouncementService`, `MaintenanceMode`,
   `AdminToolsController`; config `admin_tools.*`. Migration `database/migrations/add_admin_tools.sql` (tables `bans`,
   `announcements`; maintenance settings live in `npc_settings`).
+- **Universe creation and reset from the browser** - for servers without terminal access. Admin -> Universe now
+  creates the universe on a fresh install (sectors and planets; the dashboard warns while there is none) and replaces
+  the broken "Regenerate Universe" button (it called a method that did not exist) with a reset that either keeps the
+  players (all ships moved to sector 1; planets, sector defences, trade routes and known ports cleared) or wipes every
+  account for a new game; IP bans, announcements and admin settings survive both. A reset needs the admin password
+  re-entered and `RESET` typed, and runs in one transaction. The generator moved from `scripts/create_universe.php`
+  into the new `UniverseGenerator` service (bulk inserts: 5,000 sectors take about a second); the script keeps its
+  arguments, refuses to add to an existing universe, and gains `--reset=keep_players|wipe_all`. Config `universe.*`.

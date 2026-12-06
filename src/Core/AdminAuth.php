@@ -47,6 +47,12 @@ class AdminAuth
         return false;
     }
 
+    /** Check the admin password without changing the session (re-entered before destructive actions). */
+    public function verifyPassword(string $password): bool
+    {
+        return $password !== '' && password_verify($password, $this->config['security']['admin_password']);
+    }
+
     /**
      * Logout admin
      */

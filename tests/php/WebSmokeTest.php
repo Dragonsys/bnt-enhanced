@@ -620,4 +620,38 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($page, 'reopened');
         $this->assertNotContains('Maintenance mode is on', $page['body']);
     }
+    public function testUniverseCanBeCreatedAndResetFromTheAdminPages(): void
+    {
+        // A fresh install: no universe yet.
+        $this->db()->execute('TRUNCATE universe, links, planets, sector_defence, traderoutes RESTART IDENTITY');
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['No universe yet']);
+        $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe']);
+        $r = $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '3', 'planets' => '5']);
+        $this->assertSame('/admin/universe', $r['location']);
+        $this->assertContains('needs 10 to', $this->web('GET', '/admin/universe')['body']);
+        $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '30', 'planets' => '5']);
+        $page = $this->web('GET', '/admin/universe');
+        $this->assertPage($page, 'universe created', ['Universe created: 30 sectors, 5 planets', 'Danger zone: reset the universe']);
+        $this->assertNotContains('No universe yet', $this->web('GET', '/admin')['body']);
+
+        // Reset: the admin password and the word RESET are both required.
+        $player = $this->makePlayer('Survivor', ['sector' => 12, 'credits' => 4242]);
+        $form = fn(array $over) => $over + ['csrf_token' => $this->csrf('/admin/universe'), 'mode' => 'keep_players',
+            'sectors' => '25', 'planets' => '3', 'admin_password' => 'secret', 'confirm' => 'RESET'];
+        $this->web('POST', '/admin/universe/regenerate', $form(['admin_password' => 'guess']));
+        $this->assertContains('Wrong admin password', $this->web('GET', '/admin/universe')['body']);
+        $this->web('POST', '/admin/universe/regenerate', $form(['confirm' => 'reset please']));
+        $this->assertContains('Type RESET to confirm', $this->web('GET', '/admin/universe')['body']);
+        $this->web('POST', '/admin/universe/regenerate', $form(['mode' => '']));
+        $this->assertSame(30, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c'], 'nothing changed yet');
+
+        $this->web('POST', '/admin/universe/regenerate', $form([]));
+        $this->assertPage($this->web('GET', '/admin/universe'), 'universe reset', ['A new universe of 25 sectors and 3 planets was created']);
+        $this->assertSame(25, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c']);
+        $this->assertSame(1, (int)$this->ship($player)['sector']);
+        $this->assertSame(4242, (int)$this->ship($player)['credits']);
+        $this->login($player);
+        $this->assertPage($this->web('GET', '/main'), 'player after reset', ['Sector 1']);
+    }
 }

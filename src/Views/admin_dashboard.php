@@ -60,6 +60,12 @@ ob_start();
     <a href="/">← Game</a>
 </div>
 
+<?php if ((int)$stats['total_sectors'] === 0): ?>
+<div class="alert alert-error" style="margin-bottom: 20px;">
+    <strong>No universe yet.</strong> Players cannot start until it exists: <a href="/admin/universe#universe-setup">create it on the Universe page</a>.
+</div>
+<?php endif; ?>
+
 <h3>System Overview</h3>
 <div class="stat-grid">
     <div class="stat-card">

@@ -1,0 +1,56 @@
+<?php
+/** Universe creation and reset (included by admin_universe.php). @var ?array $universeStatus @var array $config */
+$st = $universeStatus ?? ['sectors' => (int)$sectorCount, 'links' => 0, 'planets' => 0, 'owned_planets' => 0, 'players' => 0, 'npcs' => 0, 'teams' => 0];
+$defaults = $config['universe'] ?? [];
+$minSectors = (int)($defaults['min_sectors'] ?? 10);
+$maxSectors = (int)($config['game']['sector_max'] ?? 5000);
+$maxPlanets = (int)($defaults['max_planets'] ?? 10000);
+$csrfU = htmlspecialchars($session->getCsrfToken());
+$sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets): string {
+    return '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 10px 0;">'
+        . '<label>Sectors<br><input type="number" name="sectors" min="' . $minSectors . '" max="' . $maxSectors . '" value="' . (int)($defaults['default_sectors'] ?? 1000) . '" required style="width: 140px;"></label>'
+        . '<label>Planets<br><input type="number" name="planets" min="0" max="' . $maxPlanets . '" value="' . (int)($defaults['default_planets'] ?? 200) . '" required style="width: 140px;"></label>'
+        . '</div><p style="color:#95a5a6; font-size: 13px;">' . $minSectors . ' to ' . number_format($maxSectors) . ' sectors (config <code>game.sector_max</code>), up to '
+        . number_format($maxPlanets) . ' unowned planets. Sector 1 is always a starbase in Federation space.</p>';
+};
+?>
+<?php if ($st['sectors'] === 0): ?>
+<div id="universe-setup" style="background: rgba(46, 204, 113, 0.12); border: 1px solid rgba(46, 204, 113, 0.5); padding: 25px; border-radius: 8px; margin-bottom: 30px;">
+    <h3>Create the universe</h3>
+    <p style="margin: 10px 0;">There is no universe yet, so players cannot start. Create it here; it takes a few seconds.
+        (This is the same as running <code>php scripts/create_universe.php</code> on the server.)</p>
+    <form action="/admin/universe/create" method="post">
+        <input type="hidden" name="csrf_token" value="<?= $csrfU ?>">
+        <?= $sizeFields() ?>
+        <button type="submit" class="btn">Create universe</button>
+    </form>
+</div>
+<?php else: ?>
+<div class="alert alert-info">
+    <strong>Universe Status:</strong> <?= number_format($st['sectors']) ?> sectors, <?= number_format($st['links']) ?> warp links,
+    <?= number_format($st['planets']) ?> planets (<?= number_format($st['owned_planets']) ?> owned);
+    <?= number_format($st['players']) ?> players, <?= number_format($st['npcs']) ?> NPCs, <?= number_format($st['teams']) ?> teams.
+</div>
+
+<div id="universe-setup" style="background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; margin-bottom: 30px; border: 1px solid rgba(231, 76, 60, 0.5);">
+    <h3 style="color: #e74c3c;">Danger zone: reset the universe</h3>
+    <p style="margin: 15px 0;">Builds a new universe in place of this one. Choose what happens to the players:</p>
+    <form action="/admin/universe/regenerate" method="post" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="<?= $csrfU ?>">
+        <label style="display:block; margin: 8px 0;"><input type="radio" name="mode" value="keep_players" required>
+            <strong>New map, keep the players</strong>: accounts, ships, credits, IGB balances, teams, bounties and the news stay;
+            every ship is moved to sector 1. Planets (owned ones too), sector defences, trade routes and known ports are deleted.</label>
+        <label style="display:block; margin: 8px 0;"><input type="radio" name="mode" value="wipe_all" required>
+            <strong>Start a new game</strong>: also deletes every player and NPC account with their teams, messages, logs,
+            bounties and news. Admin settings, IP bans and announcements stay.</label>
+        <?= $sizeFields() ?>
+        <div style="display:flex; gap:20px; flex-wrap:wrap; margin: 10px 0;">
+            <label>Admin password<br><input type="password" name="admin_password" required autocomplete="current-password" style="width: 200px;"></label>
+            <label>Type RESET to confirm<br><input type="text" name="confirm" required pattern="RESET" style="width: 140px;"></label>
+        </div>
+        <p style="color:#95a5a6; font-size: 13px; margin-bottom: 12px;">This cannot be undone: back up the database first if you may want the old universe back.
+            Consider turning on <a href="/admin/maintenance">maintenance mode</a> first so nobody is playing during the switch.</p>
+        <button type="submit" class="btn" style="background: rgba(231, 76, 60, 0.5); border-color: #e74c3c;">Reset universe</button>
+    </form>
+</div>
+<?php endif; ?>

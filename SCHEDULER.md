@@ -4,11 +4,11 @@ The scheduler system manages automated game tasks that run periodically to keep 
 
 ## Overview
 
-The scheduler is **integrated into the web application** and runs automatically on every page load. It checks which tasks are due and executes them, making it efficient and requiring no external cron setup.
+The scheduler is **integrated into the web application** and runs automatically on every page load. It checks which tasks are due and executes them, so it needs no external cron setup. On a quiet server, where nobody may visit for hours, run it from cron instead with `bin/scheduler.php` so the galaxy keeps moving on its own: see [Running from cron](#running-from-cron).
 
 ### How It Works
 
-1. **Automatic Execution**: The scheduler runs on every page load via `public/index.php`
+1. **Automatic Execution**: The scheduler runs on every page load via `public/index.php`, and/or every minute from cron via `bin/scheduler.php`
 2. **Smart Timing**: It tracks last run times in the database and only executes tasks when their interval has elapsed
 3. **Non-Blocking**: Tasks run quickly and don't delay page rendering
 4. **Error Resilient**: If one task fails, others continue to run
@@ -67,8 +67,8 @@ The scheduler handles the following tasks:
 
 ### Rankings Update
 - **Interval**: Every 30 minutes
-- **Function**: Updates the top 100 player rankings
-- **Details**: Rankings based on player score
+- **Function**: Recalculates every ship's score, so the rankings board is current for players who have not logged in
+- **Details**: Uses the same calculation as the player's status page (`Ship::calculateScore`). It used to fill a `rankings` table that never existed, so before this fix it failed on every run.
 - **Method**: `SchedulerTasks::updateRankings()`
 
 ### News Generation
@@ -101,7 +101,7 @@ LLM calls never run inside the scheduler; see `docs/ALIGNMENT_AND_NPCS.md`.
 ### Cleanup
 - **Interval**: Every 60 minutes
 - **Function**: Maintains database hygiene
-- **Details**: Removes old sessions, logs, and expired invitations
+- **Details**: Removes old password reset tokens, logs older than 30 days and team invitations older than 7 days (PHP clears its own sessions)
 - **Method**: `SchedulerTasks::cleanup()`
 
 ## Configuration
@@ -118,8 +118,38 @@ Edit `config/config.php` to adjust scheduler intervals:
     'ranking' => 30,   // Rankings update interval
     'news' => 15,      // News generation interval
     'degrade' => 6,   // Fighter degradation interval
+    'run_on_page_load' => true,     // false once cron runs bin/scheduler.php (env SCHEDULER_ON_PAGE_LOAD)
+    'cron_fallback_minutes' => 10,  // with page loads off, they still run tasks if cron is silent this long (0 = never)
 ],
 ```
+
+## Running from cron
+
+`bin/scheduler.php` runs the same tasks as a page load, from the command line. Run it **every minute**: each task still only runs when its interval has passed, and catch-up works as before. Two runs that overlap never run the same task twice (each task's row is locked while it runs).
+
+```bash
+php bin/scheduler.php                 # run every task that is due; prints what ran
+php bin/scheduler.php --list          # each task, its interval, last run and next due, and when cron last ran
+php bin/scheduler.php --task=cleanup  # run one task now, due or not
+php bin/scheduler.php --quiet         # print errors only (for cron mail)
+```
+
+Exit status: 0 ok, 1 a task failed (the error is on stderr and in `scheduler_log`), 2 cannot run (no database connection, database not installed yet, unknown task). During maintenance mode it does nothing, as page loads do.
+
+It reads `config/config.php`, so give the cron job the same `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS` environment variables the web server has (or none, if the web server uses the defaults).
+
+**crontab (Linux):**
+```
+* * * * * cd /var/www/bnt && php bin/scheduler.php --quiet
+```
+
+**Synology DSM:** Control Panel -> Task Scheduler -> Create -> Scheduled Task -> User-defined script. Run as a user that can read the game's folder; Schedule: daily, every 1 minute; Task Settings -> Run command:
+```
+cd /volume1/web/bnt && DB_NAME=blacknova DB_USER=bnt DB_PASS=secret php bin/scheduler.php --quiet
+```
+(Use the PHP 8.1+ binary your Web Station profile uses if plain `php` is older, for example `/usr/local/bin/php81`.)
+
+**Once cron is running**, set `SCHEDULER_ON_PAGE_LOAD=false` in the web server's environment (or `scheduler.run_on_page_load => false` in `config/config.php`) so page loads stop doing the work. As a safety net, page loads take over again whenever the cron runner has not run for `cron_fallback_minutes` (10), so a stopped cron job slows the game down instead of freezing it. Leaving page loads on as well is harmless: whichever comes first runs a due task, and the other skips it.
 
 ## Database Tables
 
@@ -152,26 +182,21 @@ CREATE TABLE scheduler_log (
 
 ## How Tasks Are Registered
 
-Tasks are registered in `public/index.php`:
+Tasks are registered in `src/Core/GameSchedule.php` (`GameSchedule::build()`), which both `public/index.php` and `bin/scheduler.php` use:
 
 ```php
-// Initialize scheduler
 $scheduler = new Scheduler($db, $config);
-$schedulerTasks = new SchedulerTasks($db, $config);
+$tasks = new SchedulerTasks($db, $config);
 
-// Register scheduled tasks
-$scheduler->registerTask('turn_generation', [$schedulerTasks, 'generateTurns'], 2);
-$scheduler->registerTask('port_production', [$schedulerTasks, 'portProduction'], 2);
-$scheduler->registerTask('planet_production', [$schedulerTasks, 'planetProduction'], 2);
-$scheduler->registerTask('igb_interest', [$schedulerTasks, 'igbInterest'], 2);
-$scheduler->registerTask('ranking_update', [$schedulerTasks, 'updateRankings'], 30);
-$scheduler->registerTask('news_generation', [$schedulerTasks, 'generateNews'], 15);
-$scheduler->registerTask('fighter_degradation', [$schedulerTasks, 'degradeFighters'], 6);
-$scheduler->registerTask('cleanup', [$schedulerTasks, 'cleanup'], 60);
-
-// Run scheduler (executes only tasks that are due)
-$scheduler->run();
+// Register scheduled tasks (excerpt)
+$scheduler->registerTask('turn_generation', [$tasks, 'generateTurns'], 2);
+$scheduler->registerTask('port_production', [$tasks, 'portProduction'], 2);
+$scheduler->registerTask('ranking_update', [$tasks, 'updateRankings'], 30);
+$scheduler->registerTask('cleanup', [$tasks, 'cleanup'], 60);
+// ...
 ```
+
+`public/index.php` then calls `GameSchedule::build(...)->run()` unless maintenance mode is on or `GameSchedule::runOnPageLoad()` says cron is doing the work.
 
 ## Monitoring
 
@@ -214,10 +239,10 @@ FROM scheduler_tasks;
 ## Troubleshooting
 
 ### Tasks Not Running
-1. **Check if scheduler is being called**: Verify `$scheduler->run()` is in `public/index.php`
+1. **Check what runs the scheduler**: `php bin/scheduler.php --list` shows when cron last ran and whether page loads run tasks. With `run_on_page_load` off and `cron_fallback_minutes` at 0, nothing runs unless cron does
 2. **Check database connectivity**: Ensure database connection is working
 3. **Check scheduler_log table**: Look for error entries
-4. **Verify task registration**: Ensure tasks are registered in `public/index.php`
+4. **Verify task registration**: Ensure tasks are registered in `src/Core/GameSchedule.php`
 
 ### Task Errors
 1. Check scheduler log table: `SELECT * FROM scheduler_log WHERE status = 'error'`
@@ -271,7 +296,7 @@ The scheduler intelligently handles periods of inactivity (e.g., server downtime
 
 ## Benefits of This Approach
 
-1. **No Cron Required**: Runs automatically on page loads
+1. **No Cron Required**: Runs automatically on page loads (cron is optional, for quiet servers)
 2. **Self-Regulating**: Only executes tasks when due
 3. **Efficient**: Minimal overhead when tasks aren't due
 4. **Resilient**: Errors in one task don't stop others
@@ -305,9 +330,9 @@ public function myCycleAwareTask(int $cycles = 1): string
 
 **Note**: Tasks that accept a `$cycles` parameter will automatically receive the missed cycle count. The scheduler uses reflection to detect if a task accepts parameters.
 
-2. **Register task in `public/index.php`**:
+2. **Register task in `GameSchedule::build()`** (`src/Core/GameSchedule.php`):
 ```php
-$scheduler->registerTask('my_task', [$schedulerTasks, 'myNewTask'], 10); // 10 minutes
+$scheduler->registerTask('my_task', [$tasks, 'myNewTask'], 10); // 10 minutes
 ```
 
 3. **Add interval to config** (optional, for reference):

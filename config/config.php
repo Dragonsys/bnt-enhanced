@@ -75,6 +75,10 @@ return [
         'ranking' => 30, // Rankings generation
         'news' => 15, // News generation
         'degrade' => 6, // Fighter degradation
+        // Page loads run the due tasks. Turn this off once bin/scheduler.php runs from cron (SCHEDULER_ON_PAGE_LOAD=false).
+        'run_on_page_load' => filter_var(getenv('SCHEDULER_ON_PAGE_LOAD') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        // With page loads off, they still run the tasks while the cron runner has been silent this long (0 = never).
+        'cron_fallback_minutes' => 10,
     ],
 
     // Per planet-production cycle. These are configurable modern defaults.

@@ -117,6 +117,13 @@ class ApiActionController extends ApiBaseController
         $this->respond($result);
     }
 
+    /** POST /game/planet/:id/share  {shared: true|false} - share your planet with your team for their trade routes */
+    public function planetShare(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+        $this->respond((new \BNT\Models\Planet($this->db))->setShared($planetId, (int)$ship['ship_id'], $this->flag('shared')));
+    }
+
     /** POST /game/upgrade/:component */
     public function upgrade(string $component): void
     {

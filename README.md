@@ -318,7 +318,7 @@ blacknova/
 - **Navigation Computer**: Plot the shortest course to any sector with its turn cost, then fly it on autopilot (`/navigation`)
 - **Long-Range Scan**: Look at every sector within a few jumps for ports, planets, ships and defences (`/scan/long-range`)
 - **Port Trading**: Buy/sell commodities (ore, organics, goods, energy) with dynamic pricing
-- **Trade Routes**: Save port-to-port or port-to-planet routes and run them several times per click (Routes in the menu)
+- **Trade Routes**: Save port-to-port or port-to-planet routes (your planets or ones a teammate shares) and run them several times per click (Routes in the menu)
 - **Special Devices**: Escape pod, fuel scoop, long-range ship detector, warp editors, space beacons, genesis torpedoes, emergency warp and mine deflectors (bought at starbases, used under Devices)
 - **Planet System**:
   - Planet viewing and scanning
@@ -532,6 +532,9 @@ Runs stop for sector defences, hostile ships, too few turns, or a load that woul
 One end can be one of your planets instead: from the planet a run loads its ore, organics, goods and energy that the port
 buys (best price first) and sells them at the port; the way back is empty, or, with "supply the planet", carries the port's
 product to unload at the planet.
+A teammate's planet works as an end too once its owner shares it with the team ("Share with your team" on the planet's
+management page). Sharing stops when the owner unshares it, either of you leaves the team, or the planet changes hands;
+a route through it then stops with "planet lost". Admins can switch team planets off with `trade_routes.team_planets`.
 
 **Navigation computer**: Enter a sector under "Plot a course" on the main page (or pick one on the galaxy map) and the
 navigation computer shows the shortest warp route, every stop on it and the turns it costs your ship. "Engage autopilot"

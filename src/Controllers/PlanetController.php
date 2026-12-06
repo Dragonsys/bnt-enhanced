@@ -132,6 +132,7 @@ class PlanetController
 
         $this->planetModel->update($planetId, [
             'owner' => $ship['ship_id'],
+            'corp' => 0,
             'colonists' => $planet['colonists'] + $colonistsToTransfer
         ]);
 
@@ -172,7 +173,9 @@ class PlanetController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'planet', 'isOnPlanet', 'maxHolds', 'usedHolds', 'session', 'title', 'showHeader'));
+        $teamName = (int)$ship['team'] > 0 ? ($this->planetModel->getDb()->fetchOne('SELECT team_name FROM teams WHERE id = :t', ['t' => (int)$ship['team']])['team_name'] ?? null) : null;
+        $isShared = Planet::isShared($planet, $ship);
+        extract(compact('ship', 'planet', 'isOnPlanet', 'maxHolds', 'usedHolds', 'session', 'title', 'showHeader', 'teamName', 'isShared'));
 
         ob_start();
         $config = $this->config;
@@ -182,6 +185,20 @@ class PlanetController
         $economyInterval = $this->config['scheduler']['planets'];
         include __DIR__ . '/../Views/planet_manage.php';
         echo ob_get_clean();
+    }
+
+    /** POST /planet/share/:id  {shared: 1|0}  - share the planet with your team for their trade routes */
+    public function share(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+        } else {
+            $r = $this->planetModel->setShared($planetId, (int)$ship['ship_id'], !empty($_POST['shared']));
+            $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
+        }
+        header('Location: /planet/manage/' . $planetId);
+        exit;
     }
 
     /**

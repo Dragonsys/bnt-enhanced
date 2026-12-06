@@ -13,7 +13,8 @@ $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n
 <h2>Trade Routes</h2>
 
 <p style="color:#95a5a6; margin-bottom: 20px;">
-    A trade route links two trading ports that sell different goods, or a trading port and one of your planets.
+    A trade route links two trading ports that sell different goods, or a trading port and a planet: one of yours, or one a
+    teammate shares with your team.
     Each run trades at the end you are at (sells what you brought from the other end, then fills your free holds with
     this port's product), flies to the other end along the shortest warp path, and sells there. Run it again to fly back.
     From a planet, a run loads the planet's ore, organics, goods and energy that the port buys and sells them there;
@@ -129,14 +130,16 @@ $planetSelect = function (string $name) use ($planets): string {
     }
     $html = '<select name="' . $name . '"><option value="">port in</option>';
     foreach ($planets as $p) {
-        $html .= '<option value="' . (int)$p['planet_id'] . '">planet ' . htmlspecialchars((string)$p['planet_name']) . ' (' . (int)$p['sector_id'] . ')</option>';
+        $html .= '<option value="' . (int)$p['planet_id'] . '">planet ' . htmlspecialchars((string)$p['planet_name']) . ' (' . (int)$p['sector_id'] . ')'
+            . (!empty($p['shared']) ? ' - team, ' . htmlspecialchars((string)$p['owner_name']) : '') . '</option>';
     }
     return $html . '</select>';
 };
 ?>
 <h3>Create a route</h3>
 <p style="color:#95a5a6; margin-bottom: 10px;">
-    Pick two sectors with trading ports that sell different goods, or a port and one of your planets, at most <?= $maxHops ?> jumps apart.
+    Pick two sectors with trading ports that sell different goods, or a port and a planet (yours, or one shared with your team), at most <?= $maxHops ?> jumps apart.
+    Team planets are shared by their owners from the planet's management page.
     Port types are shown on the <a href="/galaxy" style="color:#3498db;">galaxy map</a>.
 </p>
 <form method="POST" action="/traderoutes" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 30px; align-items:center;">

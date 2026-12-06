@@ -344,6 +344,30 @@ Deliver organics or increase organic production.</div>
     </form>
 </div>
 
+<!-- Team sharing -->
+<h3>Share with your team</h3>
+<div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; margin-bottom: 30px;">
+    <?php if (!$teamName): ?>
+        <p style="margin: 0; color: #95a5a6;">Join a team to share this planet with it. Teammates can then use a shared planet as an end of their trade routes.</p>
+    <?php else: ?>
+        <p style="margin: 0 0 12px 0;">
+            <?php if ($isShared): ?>
+                <strong style="color: #2ecc71;">Shared with <?= htmlspecialchars($teamName) ?>.</strong>
+                Teammates can use this planet as an end of their trade routes: their runs load its ore, organics, goods and energy
+                for sale and can unload supplies here.
+            <?php else: ?>
+                Not shared. Sharing lets members of <?= htmlspecialchars($teamName) ?> use this planet as an end of their trade routes,
+                loading its goods for sale and unloading supplies here. It stops if you leave the team or lose the planet.
+            <?php endif; ?>
+        </p>
+        <form action="/planet/share/<?= (int)$planet['planet_id'] ?>" method="post">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <input type="hidden" name="shared" value="<?= $isShared ? '0' : '1' ?>">
+            <button type="submit" class="btn"><?= $isShared ? 'Stop sharing' : 'Share with ' . htmlspecialchars($teamName) ?></button>
+        </form>
+    <?php endif; ?>
+</div>
+
 <!-- Base Construction -->
 <?php if (!$planet['base']): ?>
 <h3>Build Planetary Base</h3>

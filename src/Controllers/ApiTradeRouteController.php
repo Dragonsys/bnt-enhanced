@@ -39,11 +39,13 @@ class ApiTradeRouteController extends ApiBaseController
                 'last_run_at' => $r['last_run_at'],
             ];
         }
-        ApiResponse::success(['routes' => $out, 'max_routes' => $this->routes->maxRoutes(),
+        $planets = array_map(fn($p) => ['planet_id' => (int)$p['planet_id'], 'planet_name' => $p['planet_name'], 'sector' => (int)$p['sector_id'],
+            'shared' => $p['shared'], 'owner_name' => $p['owner_name']], $this->routes->ownPlanets($ship));
+        ApiResponse::success(['routes' => $out, 'planets' => $planets, 'max_routes' => $this->routes->maxRoutes(),
             'max_runs_per_request' => $this->routes->maxRunsPerRequest(), 'max_hops' => $this->routes->maxHops()]);
     }
 
-    /** One end: a port ({type: port, sector, port}) or one of the ship's planets ({type: planet, sector, planet_id, planet_name}). */
+    /** One end: a port ({type: port, sector, port}) or a planet (yours or team-shared) ({type: planet, sector, planet_id, planet_name}). */
     private function end(array $r, string $p): array
     {
         if (!empty($r[$p . '_planet_id'])) {

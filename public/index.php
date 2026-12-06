@@ -261,6 +261,7 @@ $router->post('/planet/colonize/:id', fn($id) => $planetController->colonize((in
 $router->post('/planet/transfer/:id', fn($id) => $planetController->transfer((int)$id));
 $router->post('/planet/production/:id', fn($id) => $planetController->updateProduction((int)$id));
 $router->post('/planet/base/:id', fn($id) => $planetController->buildBase((int)$id));
+$router->post('/planet/share/:id', fn($id) => $planetController->share((int)$id));
 
 $router->get('/teams', fn() => $teamController->index());
 $router->get('/teams/create', fn() => $teamController->create());
@@ -399,6 +400,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/bomb/planet/:id', fn($id) => $apiActionController->bombPlanet((int)$id));
     $router->post('/api/v1/game/defences', fn() => $apiActionController->defences());
     $router->post('/api/v1/game/planet/:id/transfer', fn($id) => $apiActionController->planetTransfer((int)$id));
+    $router->post('/api/v1/game/planet/:id/share', fn($id) => $apiActionController->planetShare((int)$id));
     $router->post('/api/v1/game/upgrade/:component', fn($component) => $apiActionController->upgrade($component));
     $router->get('/api/v1/game/messages', fn() => $apiActionController->messagesIndex());
     $router->post('/api/v1/game/messages', fn() => $apiActionController->messagesSend());

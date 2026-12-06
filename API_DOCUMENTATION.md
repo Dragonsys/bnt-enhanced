@@ -552,6 +552,25 @@ The public bounty board and your own bounties:
 
 The board lists up to 50 ships that are not destroyed, largest total first; `expires_at` is the soonest-expiring player bounty.
 
+### GET `/api/v1/game/events`
+Galactic events: the server-wide event in effect (or null), events of the last 7 days and the kinds that exist.
+
+```json
+{ "success": true, "data": {
+  "enabled": true,
+  "active": { "id": 4, "kind": "trade_boom", "scope": "global", "label": "Trade boom", "headline": "Trade boom across the galaxy",
+              "description": "Ports pay 20% more for every commodity they buy from you. It lasts 24 hours.",
+              "effects": { "sell_bonus_pct": 20 }, "starts_at": "...", "ends_at": "..." },
+  "recent": [ { "kind": "space_plague", "scope": "local", "label": "Space plague", "sector_id": 42, "planet_id": 7, "ship_id": 12,
+                "description": "A plague swept through ...", "effects": { "pct": 14, "before": 80000, "change": -11200 } } ],
+  "kinds": { "random": { "space_plague": { "label": "...", "about": "...", "weight": 3 } },
+             "global": { "trade_boom": { "label": "...", "about": "...", "weight": 3, "effects": { "sell_bonus_pct": 20 } } } } } }
+```
+
+Server-wide effects: `sell_bonus_pct` raises every port's `sell` price (what you receive), `turn_multiplier` speeds up
+turn generation, `production_multiplier` raises planet production and `fine_discount_pct` lowers `fine` quotes and
+payments. They show up in the normal port, alignment and fine responses while the event runs.
+
 ### POST `/api/v1/game/bounty`  ·  POST `/api/v1/game/fine`
 `{"target_id": 12, "amount": 20000, "anonymous": false}` funds a bounty from your IGB balance (min 10,000). Returns
 `{amount, fee, anonymous, expires_at}`: an anonymous bounty costs `alignment.anonymous_bounty_fee_pct` (10%) on top and never

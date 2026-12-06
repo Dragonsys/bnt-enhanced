@@ -118,7 +118,8 @@ class ContentAdminController
             FeatureSettings::set($this->db, $key, ($_POST['value'] ?? '') === '1');
             $this->session->set('message', "$key updated");
         }
-        header('Location: ' . (str_starts_with($key, 'rumours') ? '/admin/rumours' : (str_starts_with($key, 'news') ? '/admin/news' : '/admin/protection')));
+        header('Location: ' . (str_starts_with($key, 'rumours') ? '/admin/rumours' : (str_starts_with($key, 'news') ? '/admin/news'
+            : (str_starts_with($key, 'events') ? '/admin/events' : '/admin/protection'))));
         exit;
     }
 

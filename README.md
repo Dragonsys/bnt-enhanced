@@ -555,6 +555,15 @@ everyone, the target included, for a 10% fee on top (`alignment.anonymous_bounty
 (`alignment.player_bounty_expiry_refund_pct`); Federation bounties last as long as the target is Wanted. The page also
 lists the bounties on you and the ones you placed (open, claimed or expired).
 
+**Galactic events**: Each hour the `random_events` task may hit one place in the galaxy: a space plague kills 10-25% of a
+crowded planet's colonists, a plasma storm drains 25-60% of a planet's energy, a meteor swarm destroys 20-50% of the
+defences in a sector, a colonist boom grows a planet by 5-15%, or a port windfall fills a port's warehouses so its product
+sells cheaply. Plagues and storms never hit players under newbie protection. Now and then a server-wide event runs for
+12-48 hours: a trade boom (ports pay 20% more), a turn surge (turns 1.5x as fast), a harvest season (planets produce 1.5x)
+or a Federation amnesty (fines half price). Active events show as a banner on every game page; the Events page (`/events`,
+in the menu) lists them, and everything is reported in the news. Admins can turn events off, start or end a server-wide
+event and fire a random one under Admin -> Events. Odds, lengths and every effect are in config `events.*`.
+
 **Intergalactic Bank (IGB)**: Access from the main menu
 - Deposit credits for safekeeping
 - Withdraw when needed

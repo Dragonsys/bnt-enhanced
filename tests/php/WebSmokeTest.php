@@ -438,6 +438,18 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', "/admin/players/$player/clear-wanted", ['csrf_token' => $csrfA, 'reason' => 'appeal granted']);
         $this->assertSame(null, $this->ship($player)['wanted_until']);
         $this->assertPage($this->web('GET', '/admin/players'), 'admin players', ['Alignment']);
+
+        // Galactic events: an admin starts a server-wide event and fires a random one; players see both.
+        $this->assertPage($this->web('GET', '/admin/events'), 'admin events', ['Galactic events', 'Trade boom', 'Space plague', 'None running']);
+        $csrfE = $this->csrf('/admin/events');
+        $this->web('POST', '/admin/events/start', ['csrf_token' => $csrfE, 'kind' => 'trade_boom', 'hours' => '6']);
+        $this->assertPage($this->web('GET', '/admin/events'), 'admin events running', ['End now', 'Ports pay 20% more']);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, colonists) VALUES ('Boomtown', 5, :o, 5000)", ['o' => $player]);
+        $this->web('POST', '/admin/events/random', ['csrf_token' => $csrfE, 'kind' => 'colonist_boom']);
+        $this->assertTrue((int)$this->db()->fetchOne("SELECT colonists FROM planets WHERE planet_name = 'Boomtown'")['colonists'] > 5000);
+        $this->login($player);
+        $this->assertPage($this->web('GET', '/events'), 'events', ['Galactic Events', 'Right now', 'Trade boom', 'Ports pay 20% more', 'colonists to Boomtown']);
+        $this->assertContains('Trade boom:', $this->web('GET', '/main')['body'], 'banner on game pages');
         // Non-admin sessions are rejected.
         self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
         $r = $this->web('GET', '/admin/npcs');

@@ -11,6 +11,14 @@ class ApiMiddleware
         private ?RateLimiter $rateLimiter = null,
         private array $config = []
     ) {}
+
+    private ?\BNT\Services\BanService $bans = null;
+
+    /** Banned accounts are refused even with a valid token. */
+    public function setBans(\BNT\Services\BanService $bans): void
+    {
+        $this->bans = $bans;
+    }
     
     /**
      * Middleware to require API authentication
@@ -28,6 +36,11 @@ class ApiMiddleware
         
         if (!$ship) {
             ApiResponse::unauthorized('Invalid or expired API token');
+            return null;
+        }
+
+        if ($this->bans && ($ban = $this->bans->activeFor((int)$ship['ship_id'], null))) {
+            ApiResponse::error(\BNT\Services\BanService::describe($ban), 'BANNED', 403);
             return null;
         }
         

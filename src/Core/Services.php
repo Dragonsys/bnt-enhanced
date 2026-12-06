@@ -83,6 +83,9 @@ class Services
         $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
         $s['milestoneService'] = new MilestoneService($db, $config);
         $s['teamTreasuryService'] = new TeamTreasuryService($db, $config);
+        $s['banService'] = new \BNT\Services\BanService($db);
+        $s['announcementService'] = new \BNT\Services\AnnouncementService($db, $config);
+        $s['maintenanceMode'] = new \BNT\Services\MaintenanceMode($db, $config);
         $alignment->setEvents($gameEvents);
         $s['textFilter'] = $filter = new TextFilter($config);
         $s['contrabandService'] = $contraband = new ContrabandService($db, $alignment, $sectors, $config);

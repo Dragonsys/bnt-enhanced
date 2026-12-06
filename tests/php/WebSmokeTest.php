@@ -554,4 +554,70 @@ class WebSmokeTest extends DbTestCase
         $this->login($member);
         $this->assertPage($this->web('GET', '/traderoutes'), 'trade routes', ['Depot', 'team, Planet Keeper']);
     }
+    public function testAdminBansAnnouncementsAndMaintenance(): void
+    {
+        $player = $this->makePlayer('Rule Breaker');
+        $adminJar = self::$jar;
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin/bans'), 'admin bans', ['Ban a player or address', 'No active bans', 'Announcements', 'Maintenance']);
+        $this->assertPage($this->web('GET', '/admin/announcements'), 'admin announcements', ['New announcement', 'No announcements yet']);
+        $this->assertPage($this->web('GET', '/admin/maintenance'), 'admin maintenance', ['Turn on maintenance mode']);
+        $this->assertPage($this->web('GET', "/admin/players/$player/edit"), 'player edit', ["/admin/bans?ship=$player"]);
+        $this->assertPage($this->web('GET', "/admin/bans?ship=$player"), 'ban form prefilled', ['value="Rule Breaker"']);
+
+        // Announcement banner on game pages.
+        $this->web('POST', '/admin/announcements', ['csrf_token' => $this->csrf('/admin/announcements'), 'message' => 'Server restart at 18:00',
+            'level' => 'warning', 'hours' => '6', 'post_news' => '1']);
+        $this->assertPage($this->web('GET', '/admin/announcements'), 'announcement listed', ['Server restart at 18:00', 'Showing']);
+        $playerJar = tempnam(sys_get_temp_dir(), 'bntjar');
+        self::$jar = $playerJar;
+        $this->login($player);
+        $this->assertPage($this->web('GET', '/main'), 'main with announcement', ['Important:</strong> Server restart at 18:00']);
+        $this->assertPage($this->web('GET', '/news'), 'news', ['Announcement: Server restart at 18:00']);
+
+        // A ban signs the player out and blocks logging in again.
+        self::$jar = $adminJar;
+        $r = $this->web('POST', '/admin/bans', ['csrf_token' => $this->csrf('/admin/bans'), 'player' => 'rule breaker', 'ip' => '',
+            'reason' => 'Botting', 'duration' => '72']);
+        $this->assertSame('/admin/bans', $r['location']);
+        $this->assertPage($this->web('GET', '/admin/bans'), 'ban listed', ['Rule Breaker banned until', 'Botting', 'Lift']);
+        $this->assertPage($this->web('GET', '/admin/players'), 'players list', ['Banned']);
+        self::$jar = $playerJar;
+        $r = $this->web('GET', '/main');
+        $this->assertSame(403, $r['status']);
+        $this->assertContains('This account is suspended until', $r['body']);
+        $this->assertContains('Reason: Botting', $r['body']);
+        $this->assertSame('/', $this->web('GET', '/main')['location'], 'signed out');
+        $email = $this->ship($player)['email'];
+        $r = $this->web('POST', '/login', ['csrf_token' => $this->csrf('/'), 'email' => $email, 'password' => 'password123']);
+        $this->assertSame('/', $r['location']);
+        $this->assertContains('This account is suspended', $this->web('GET', '/')['body']);
+
+        self::$jar = $adminJar;
+        $banId = (int)$this->db()->fetchOne('SELECT id FROM bans')['id'];
+        $this->web('POST', "/admin/bans/$banId/lift", ['csrf_token' => $this->csrf('/admin/bans'), 'note' => 'Appeal']);
+        $this->assertPage($this->web('GET', '/admin/bans'), 'ban lifted', ['No active bans', 'Lifted', 'Appeal']);
+        self::$jar = $playerJar;
+        $this->login($player);
+
+        // Maintenance mode locks players out; the admin can still play.
+        self::$jar = $adminJar;
+        $this->web('POST', '/admin/maintenance', ['csrf_token' => $this->csrf('/admin/maintenance'), 'enabled' => '1',
+            'message' => 'Upgrading the servers.', 'until' => '18:00 UTC']);
+        $this->assertPage($this->web('GET', '/admin/maintenance'), 'maintenance on', ['Maintenance mode is ON', 'Upgrading the servers.']);
+        self::$jar = $playerJar;
+        foreach (['/main', '/'] as $path) {
+            $r = $this->web('GET', $path);
+            $this->assertSame(503, $r['status'], "$path during maintenance");
+            $this->assertContains('Upgrading the servers. Expected back: 18:00 UTC.', $r['body']);
+        }
+        self::$jar = $adminJar;
+        $this->login($player);
+        $this->assertPage($this->web('GET', '/main'), 'admin plays during maintenance', ['Maintenance mode is on']);
+        $this->web('POST', '/admin/maintenance', ['csrf_token' => $this->csrf('/admin/maintenance'), 'enabled' => '0']);
+        self::$jar = $playerJar;
+        $page = $this->web('GET', '/main');
+        $this->assertPage($page, 'reopened');
+        $this->assertNotContains('Maintenance mode is on', $page['body']);
+    }
 }

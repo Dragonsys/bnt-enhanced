@@ -341,6 +341,13 @@ return [
         'lrscan_max_sectors' => 150,      // most sectors one scan reports
     ],
 
+    // Admin tools: bans, announcements and maintenance mode (AdminToolsController, AccessGate).
+    'admin_tools' => [
+        'maintenance_message' => 'The game is down for maintenance. Please check back soon.',
+        'announcement_max_length' => 500,
+        'banner_limit' => 3,         // running announcements shown on game pages (newest first)
+    ],
+
     // Teams. The treasury is a shared balance members pay into from their ship's credits; the founder withdraws
     // freely and sets a daily limit for the other members (TeamTreasuryService).
     'teams' => [

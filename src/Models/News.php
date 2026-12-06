@@ -14,7 +14,7 @@ class News
     public const CATEGORIES = [
         'combat' => ['ship_destroyed', 'planet_capture'],
         'milestones' => ['trade_milestone', 'player_milestone', 'team_milestone'],
-        'events' => ['event'],
+        'events' => ['event', 'announcement'],
         'federation' => ['wanted', 'mismatch', 'protection'],
     ];
 

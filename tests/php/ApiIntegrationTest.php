@@ -532,4 +532,32 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertFalse($this->http('POST', "/api/v1/game/planet/$planetId/share", $to, ['shared' => false])['json']['data']['shared']);
         $this->assertSame([], $this->http('GET', '/api/v1/game/traderoutes', $tm)['json']['data']['planets']);
     }
+    public function testBansMaintenanceAndAnnouncements(): void
+    {
+        [$id, $tok] = $this->player('Api Rascal');
+        $this->assertSame([], $this->http('GET', '/api/v1/announcements')['json']['data']['announcements']);
+        $this->svc('announcementService')->create('Double turns this weekend', 'info', 48);
+        $list = $this->http('GET', '/api/v1/announcements')['json']['data']['announcements'];
+        $this->assertSame('Double turns this weekend', $list[0]['message']);
+        $this->assertSame('info', $list[0]['level']);
+
+        $this->svc('banService')->ban($id, null, 'Exploiting a bug', 24);
+        $r = $this->http('GET', '/api/v1/game/main', $tok);
+        $this->assertSame(403, $r['status']);
+        $this->assertSame('BANNED', $r['json']['error']['code']);
+        $r = $this->http('POST', '/api/v1/auth/login', null, ['email' => $this->ship($id)['email'], 'password' => 'password123']);
+        $this->assertSame('BANNED', $r['json']['error']['code']);
+        $this->assertContains('Exploiting a bug', $r['json']['error']['message']);
+        $this->svc('banService')->lift((int)$this->svc('banService')->active()[0]['id']);
+        $this->assertSame(200, $this->http('GET', '/api/v1/game/main', $tok)['status']);
+
+        (new \BNT\Services\MaintenanceMode($this->db(), self::$config))->enable('Back shortly.', '20:00');
+        $r = $this->http('GET', '/api/v1/game/main', $tok);
+        $this->assertSame(503, $r['status']);
+        $this->assertSame('MAINTENANCE', $r['json']['error']['code']);
+        $this->assertContains('Back shortly.', $r['json']['error']['message']);
+        $this->assertSame(503, $this->http('GET', '/api/v1/announcements')['status']);
+        (new \BNT\Services\MaintenanceMode($this->db(), self::$config))->disable();
+        $this->assertSame(200, $this->http('GET', '/api/v1/game/main', $tok)['status']);
+    }
 }

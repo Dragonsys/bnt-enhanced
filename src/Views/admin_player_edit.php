@@ -39,6 +39,9 @@ ob_start();
     <a href="/admin/rumours">Rumours</a>
     <a href="/admin/protection">Protection</a>
     <a href="/admin/events">Events</a>
+    <a href="/admin/bans">Bans</a>
+    <a href="/admin/announcements">Announcements</a>
+    <a href="/admin/maintenance">Maintenance</a>
     <a href="/admin/settings">Settings</a>
 </div>
 
@@ -181,6 +184,12 @@ ob_start();
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
         <button type="submit" class="btn">Create reset link</button>
     </form>
+</div>
+
+<div style="margin-top: 30px; padding: 20px; border: 1px solid rgba(231, 76, 60, 0.4); border-radius: 8px;">
+    <h3>Ban</h3>
+    <p style="color: #95a5a6;">Suspend this player's account, or their sign-up address, for a set time or permanently.</p>
+    <a href="/admin/bans?ship=<?= (int)$player['ship_id'] ?>" class="btn" style="margin-top: 10px; display: inline-block;">Ban this player...</a>
 </div>
 
 <div style="margin-top: 30px;">

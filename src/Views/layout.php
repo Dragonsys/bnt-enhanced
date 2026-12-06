@@ -445,6 +445,16 @@
                     Ends <?= htmlspecialchars(date('M j, g:i A', strtotime((string)$galacticEvent['ends_at']))) ?>. <a href="/events">Events</a>
                 </div>
             <?php endif; ?>
+            <?php if (!empty($showHeader)): ?>
+                <?php if (\BNT\Services\MaintenanceMode::$on): ?>
+                    <div class="alert alert-error" style="margin-bottom: 15px;">Maintenance mode is on: players are locked out; you can play because you are signed in as admin.</div>
+                <?php endif; ?>
+                <?php foreach (\BNT\Services\AnnouncementService::$banner as $announcement): ?>
+                    <div class="alert <?= $announcement['level'] === 'warning' ? 'alert-error' : 'alert-info' ?> announcement" style="margin-bottom: 15px;">
+                        <strong><?= $announcement['level'] === 'warning' ? 'Important' : 'Announcement' ?>:</strong> <?= htmlspecialchars($announcement['message']) ?>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
             <?= $content ?? '' ?>
         </div>
 

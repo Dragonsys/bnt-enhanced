@@ -314,3 +314,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   owner and the route's ship are in that team; capturing or recolonizing a planet clears it, and a route whose planet is
   no longer usable stops with `PLANET_LOST`. `GET /api/v1/game/traderoutes` now lists the usable `planets`. Config
   `trade_routes.team_planets` (on by default).
+- **Admin bans, announcements and maintenance mode** - three new admin pages. Bans cover a player, an IP address or
+  CIDR range, or both, for 1-30 days or permanently, with a reason shown to the player; a banned player is signed out,
+  refused at web and API login, and their API tokens answer `BANNED` (403). Bans can be lifted early and are kept as
+  history; the player list marks banned players and the player edit page links to the ban form. Announcements show as
+  a banner on every game page until they expire or are ended, optionally also as a news item, and are listed at
+  `GET /api/v1/announcements`. Maintenance mode answers every game page with a 503 message and every API call with
+  `MAINTENANCE`, pauses the scheduler, and still lets a signed-in admin play. All three are enforced before routing by
+  the new `AccessGate`; admin pages are never blocked. New `BanService`, `AnnouncementService`, `MaintenanceMode`,
+  `AdminToolsController`; config `admin_tools.*`. Migration `database/migrations/add_admin_tools.sql` (tables `bans`,
+  `announcements`; maintenance settings live in `npc_settings`).

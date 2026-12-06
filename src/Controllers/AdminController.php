@@ -122,8 +122,10 @@ class AdminController
         $this->adminAuth->requireAuth();
 
         $search = $_GET['search'] ?? '';
-        $sql = 'SELECT ship_id, character_name, email, last_login, score, credits, turns, team, ship_destroyed
-                FROM ships';
+        $sql = "SELECT ship_id, character_name, email, last_login, score, credits, turns, team, ship_destroyed,
+                       EXISTS (SELECT 1 FROM bans b WHERE b.ship_id = ships.ship_id AND b.lifted_at IS NULL
+                               AND (b.expires_at IS NULL OR b.expires_at > now())) AS banned
+                FROM ships";
 
         $params = [];
         if (!empty($search)) {

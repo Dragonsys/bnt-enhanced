@@ -34,6 +34,9 @@ ob_start();
     <a href="/admin/players">Players</a>
     <a href="/admin/teams">Teams</a>
     <a href="/admin/universe"><strong>Universe</strong></a>
+    <a href="/admin/bans">Bans</a>
+    <a href="/admin/announcements">Announcements</a>
+    <a href="/admin/maintenance">Maintenance</a>
     <a href="/admin/settings">Settings</a>
     <a href="/admin/logs">Logs</a>
     <a href="/admin/statistics">Statistics</a>

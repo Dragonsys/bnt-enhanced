@@ -18,6 +18,13 @@ class ApiAuthController
         private Session $session,
         private array $config
     ) {}
+
+    private ?\BNT\Services\BanService $bans = null;
+
+    public function setBans(\BNT\Services\BanService $bans): void
+    {
+        $this->bans = $bans;
+    }
     
     /**
      * POST /api/v1/auth/login
@@ -41,6 +48,10 @@ class ApiAuthController
         
         if (!$ship) {
             ApiResponse::error('Invalid email or password', 'INVALID_CREDENTIALS', 401);
+        }
+
+        if ($this->bans && ($ban = $this->bans->activeFor((int)$ship['ship_id'], $_SERVER['REMOTE_ADDR'] ?? null))) {
+            ApiResponse::error(\BNT\Services\BanService::describe($ban), 'BANNED', 403);
         }
         
         if ($ship['ship_destroyed']) {

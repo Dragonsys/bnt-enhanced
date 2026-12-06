@@ -7,7 +7,7 @@ namespace BNT\Tests;
 use BNT\Services\DeviceService;
 
 /**
- * Special devices: buying at a starbase, space beacons, warp editors, the fuel scoop and the long-range ship detector.
+ * Special devices: buying at a starbase, space beacons, warp editors, genesis torpedoes, the fuel scoop and the long-range ship detector.
  *
  * Universe: linear 1..12; sector 1 is the starbase (Federation), sector 2 is Federation, 3..12 are open space.
  */
@@ -196,5 +196,56 @@ class SpecialDevicesTest extends DbTestCase
 
         $blind = $this->pilot(['sector' => 5]);
         $this->assertSame([], $this->devices()->lastShipsSeen($this->ship($blind), [7]));
+    }
+
+    public function testGenesisTorpedoCreatesAnEmptyOwnedPlanet(): void
+    {
+        $dev = $this->devices();
+        $buyer = $this->pilot(['sector' => 1]);
+        $this->assertTrue($dev->purchase($this->ship($buyer), 'genesis')['success'], 'genesis torpedo sold at the starbase');
+        $this->assertSame(1, (int)$this->ship($buyer)['dev_genesis']);
+
+        $id = $this->pilot(['sector' => 5, 'dev_genesis' => 2]);
+        $this->assertSame('INVALID_NAME', $dev->launchGenesis($this->ship($id), '  ')['code']);
+        $this->assertSame('INVALID_NAME', $dev->launchGenesis($this->ship($id), str_repeat('x', $dev->planetNameMaxLength() + 1))['code']);
+        $this->assertSame(2, (int)$this->ship($id)['dev_genesis'], 'refused launches use no torpedo');
+
+        $r = $dev->launchGenesis($this->ship($id), "  New\tEden ");
+        $this->assertTrue($r['success'], 'planet created');
+        $planet = $this->db()->fetchOne('SELECT * FROM planets WHERE planet_id = :p', ['p' => $r['planet_id']]);
+        $this->assertSame('New Eden', $planet['planet_name']);
+        $this->assertSame(5, (int)$planet['sector_id']);
+        $this->assertSame($id, (int)$planet['owner']);
+        $this->assertSame(0, (int)$planet['colonists'], 'starts empty');
+        $this->assertSame(0, (int)$planet['ore'] + (int)$planet['organics'] + (int)$planet['goods'] + (int)$planet['energy'] + (int)$planet['credits']);
+        $this->assertSame(1, (int)$this->ship($id)['dev_genesis']);
+
+        foreach ([1, 2] as $protected) {   // starbase and Federation space
+            $fed = $this->ship($this->pilot(['sector' => $protected, 'dev_genesis' => 1]));
+            $this->assertSame('RESTRICTED_SECTOR', $dev->launchGenesis($fed, 'Nope')['code'], "sector $protected");
+        }
+        $none = $this->ship($this->pilot(['sector' => 7]));
+        $this->assertSame('NO_DEVICE', $dev->launchGenesis($none, 'Nope')['code']);
+    }
+
+    public function testGenesisRespectsThePlanetLimitAndOtherPlayersDefences(): void
+    {
+        $dev = $this->devices();
+        $id = $this->pilot(['sector' => 8, 'dev_genesis' => 3]);
+        for ($i = 0; $i < $dev->maxPlanetsPerSector(); $i++) {
+            $this->db()->execute("INSERT INTO planets (planet_name, sector_id) VALUES (:n, 8)", ['n' => "Old $i"]);
+        }
+        $this->assertSame('TOO_MANY_PLANETS', $dev->launchGenesis($this->ship($id), 'Crowded')['code']);
+
+        // Another player's fighters block a launch; your own do not.
+        $other = $this->pilot(['sector' => 9]);
+        $this->db()->execute("INSERT INTO sector_defence (ship_id, sector_id, defence_type, quantity) VALUES (:o, 9, 'F', 50)", ['o' => $other]);
+        $this->db()->execute('UPDATE ships SET sector = 9 WHERE ship_id = :id', ['id' => $id]);
+        $this->assertSame('SECTOR_DEFENDED', $dev->launchGenesis($this->ship($id), 'Contested')['code']);
+
+        $this->db()->execute("INSERT INTO sector_defence (ship_id, sector_id, defence_type, quantity) VALUES (:o, 10, 'M', 20)", ['o' => $id]);
+        $this->db()->execute('UPDATE ships SET sector = 10 WHERE ship_id = :id', ['id' => $id]);
+        $this->assertTrue($dev->launchGenesis($this->ship($id), 'Home Turf')['success'], 'own defences are fine');
+        $this->assertSame(2, (int)$this->ship($id)['dev_genesis']);
     }
 }

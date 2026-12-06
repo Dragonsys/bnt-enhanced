@@ -254,7 +254,7 @@ ob_start();
     
     <div style="background: rgba(155, 89, 182, 0.2); padding: 20px; border-radius: 8px; margin-top: 15px;">
         <h4>Special Devices</h4>
-        <p style="font-size: 12px; color: #95a5a6; margin: 5px 0 0;">Use space beacons and warp editors from the <a href="/devices" style="color:#3498db;">Devices</a> page.</p>
+        <p style="font-size: 12px; color: #95a5a6; margin: 5px 0 0;">Use space beacons, warp editors and genesis torpedoes from the <a href="/devices" style="color:#3498db;">Devices</a> page.</p>
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 15px;">
         <?php foreach ($devices as $dev): ?>
         <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 8px; margin-top: 15px;">

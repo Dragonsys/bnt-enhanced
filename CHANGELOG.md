@@ -250,3 +250,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Purchases are one guarded UPDATE, so double submits cannot overspend. An escape-pod respawn now also clears the other devices.
   New `DeviceService`; API: `GET /api/v1/game/devices`, `POST /api/v1/game/devices/buy`, `/beacon`, `/warp-edit`.
   Config `starbase.*_price` and `devices.*`. Migration `database/migrations/add_special_devices.sql` (movement log index).
+- **Genesis torpedoes** - sold at starbases (1,000,000 cr, up to 10) and launched from the Devices page: one torpedo creates a
+  new, empty planet owned by the launcher in the current sector, then opens it. Refused in Federation space, at a starbase,
+  where another player's (non-team) sector defences sit, or once the sector has `devices.max_planets_per_sector` (5) planets;
+  names are up to 40 characters and profanity-filtered. API: `POST /api/v1/game/devices/genesis`. Config `starbase.genesis_price`,
+  `devices.max_genesis`, `devices.max_planets_per_sector`, `devices.planet_name_max_length`.

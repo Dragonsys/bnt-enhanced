@@ -52,6 +52,7 @@ return [
         'lssd_price' => 10000000,           // Long-range ship detector: shows the last ship seen in nearby sectors
         'warp_editor_price' => 100000,      // Warp editor: one use creates or destroys a warp link
         'beacon_price' => 100,              // Space beacon: one use leaves a message in the current sector
+        'genesis_price' => 1000000,         // Genesis torpedo: one use creates a planet in the current sector
     ],
 
     // Security Configuration
@@ -331,6 +332,9 @@ return [
         'max_beacons' => 10,            // beacons a ship can carry
         'beacon_max_length' => 100,     // characters in a beacon message
         'fuel_scoop_energy' => 100,     // energy gathered per warp jump (limited by free holds)
+        'max_genesis' => 10,            // genesis torpedoes a ship can carry
+        'max_planets_per_sector' => 5,  // a genesis torpedo cannot add a planet past this
+        'planet_name_max_length' => 40, // characters in a genesis planet's name
     ],
     'trading' => [
         'ore' => [

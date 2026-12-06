@@ -30,6 +30,9 @@ class ApiDeviceController extends ApiBaseController
             'sector' => $sector,
             'usable_here' => $this->devices->restricted($sector) === null,
             'beacon_max_length' => $this->devices->beaconMaxLength(),
+            'genesis_blocked' => ($b = $this->devices->genesisBlocked($ship)) ? ['error' => $b[0], 'code' => $b[1]] : null,
+            'max_planets_per_sector' => $this->devices->maxPlanetsPerSector(),
+            'planet_name_max_length' => $this->devices->planetNameMaxLength(),
         ]);
     }
 
@@ -47,6 +50,15 @@ class ApiDeviceController extends ApiBaseController
         $ship = $this->requireAuth();
         $result = $this->devices->setBeacon($ship, (string)($this->body()['text'] ?? ''));
         $this->respondWithShip($result, (int)$ship['ship_id'], ['sector' => $result['sector'] ?? null, 'beacon' => $result['beacon'] ?? null]);
+    }
+
+    /** POST /game/devices/genesis  {name} */
+    public function genesis(): void
+    {
+        $ship = $this->requireAuth();
+        $result = $this->devices->launchGenesis($ship, (string)($this->body()['name'] ?? ''));
+        $this->respondWithShip($result, (int)$ship['ship_id'], ['planet_id' => $result['planet_id'] ?? null,
+            'sector' => $result['sector'] ?? null, 'name' => $result['name'] ?? null]);
     }
 
     /** POST /game/devices/warp-edit  {target, action: create|destroy, both_ways?} */

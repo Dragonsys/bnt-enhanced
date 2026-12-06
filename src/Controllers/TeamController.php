@@ -14,7 +14,8 @@ class TeamController
         private Ship $shipModel,
         private Team $teamModel,
         private Session $session,
-        private array $config
+        private array $config,
+        private ?\BNT\Services\TeamTreasuryService $treasury = null
     ) {}
 
     private function requireAuth(): ?array
@@ -45,6 +46,7 @@ class TeamController
         $teams = $this->teamModel->getAll();
         $invitations = $this->teamModel->getInvitationsForPlayer((int)$ship['ship_id']);
 
+        $session = $this->session;
         $data = compact('ship', 'teams', 'invitations', 'session');
 
         ob_start();
@@ -66,6 +68,7 @@ class TeamController
             exit;
         }
 
+        $session = $this->session;
         $data = compact('ship', 'session');
 
         ob_start();
@@ -145,7 +148,13 @@ class TeamController
         $isFounder = $this->teamModel->isFounder($teamId, (int)$ship['ship_id']);
         $isMember = $ship['team'] == $teamId;
         $pendingInvitations = $isFounder ? $this->teamModel->getInvitationsForTeam($teamId) : [];
+        $treasury = $this->treasury;
+        $treasuryOn = $treasury && $treasury->enabled();
+        $treasuryLog = $isMember && $treasury ? $treasury->history($teamId, 15) : [];
+        $treasuryTotals = $isMember && $treasury ? $treasury->totals($teamId) : [];
+        $allowance = $isMember && $treasury ? $treasury->allowance($teamId, (int)$ship['ship_id']) : 0;
 
+        $session = $this->session;
         $data = compact('ship', 'team', 'members', 'statistics', 'messages', 'isFounder', 'isMember', 'pendingInvitations', 'session');
 
         ob_start();
@@ -193,6 +202,40 @@ class TeamController
         }
 
         header('Location: /teams');
+        exit;
+    }
+
+    /** POST /teams/treasury/deposit */
+    public function treasuryDeposit(): void
+    {
+        $this->treasuryAction(fn(array $ship) => $this->treasury->deposit((int)$ship['ship_id'], (int)($_POST['amount'] ?? 0)));
+    }
+
+    /** POST /teams/treasury/withdraw */
+    public function treasuryWithdraw(): void
+    {
+        $this->treasuryAction(fn(array $ship) => $this->treasury->withdraw((int)$ship['ship_id'], (int)($_POST['amount'] ?? 0)));
+    }
+
+    /** POST /teams/treasury/limit  (founder: daily withdrawal limit for the other members) */
+    public function treasuryLimit(): void
+    {
+        $this->treasuryAction(fn(array $ship) => $this->treasury->setMemberLimit((int)$ship['ship_id'], (int)($_POST['limit'] ?? 0)));
+    }
+
+    private function treasuryAction(callable $action): void
+    {
+        $ship = $this->requireAuth();
+        $back = (int)$ship['team'] > 0 ? '/teams/' . (int)$ship['team'] . '#treasury' : '/teams';
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+        } elseif (!$this->treasury) {
+            $this->session->set('error', 'The team treasury is not available');
+        } else {
+            $r = $action($ship);
+            $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
+        }
+        header('Location: ' . $back);
         exit;
     }
 

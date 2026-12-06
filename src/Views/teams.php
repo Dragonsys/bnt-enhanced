@@ -124,6 +124,7 @@ ob_start();
                 <li>Team members won't attack each other</li>
                 <li>Shared sector defenses protect allies</li>
                 <li>Team chat for coordination</li>
+                <li>A shared treasury the founder controls</li>
                 <li>Shared team treasury</li>
                 <li>Combined strength in combat</li>
             </ul>

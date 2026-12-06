@@ -14,6 +14,13 @@ ob_start();
     <?php endif; ?>
 </div>
 
+<?php if ($isMember && !empty($team['notes'])): ?>
+<div style="background: rgba(241, 196, 15, 0.08); padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid rgba(241, 196, 15, 0.3);">
+    <strong style="color: #f1c40f;">Team notes</strong>
+    <p style="color: #e0e0e0; margin: 5px 0 0 0;"><?= nl2br(htmlspecialchars($team['notes'])) ?></p>
+</div>
+<?php endif; ?>
+
 <?php if (!empty($team['description'])): ?>
 <div style="background: rgba(15, 76, 117, 0.2); padding: 15px; border-radius: 8px; margin-bottom: 20px;">
     <p style="color: #e0e0e0;"><?= nl2br(htmlspecialchars($team['description'])) ?></p>
@@ -25,27 +32,29 @@ ob_start();
 <div class="stat-grid">
     <div class="stat-card">
         <div class="stat-label">Members</div>
-        <div class="stat-value"><?= number_format($statistics['member_count']) ?></div>
+        <div class="stat-value"><?= number_format((int)$statistics['member_count']) ?></div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Total Credits</div>
-        <div class="stat-value"><?= number_format($statistics['total_credits']) ?></div>
+        <div class="stat-value"><?= number_format((int)$statistics['total_credits']) ?></div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Total Fighters</div>
-        <div class="stat-value"><?= number_format($statistics['total_fighters']) ?></div>
+        <div class="stat-value"><?= number_format((int)$statistics['total_fighters']) ?></div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Planets Owned</div>
-        <div class="stat-value"><?= number_format($statistics['planet_count']) ?></div>
+        <div class="stat-value"><?= number_format((int)$statistics['planet_count']) ?></div>
     </div>
+    <?php if ($isMember && $treasuryOn): ?>
     <div class="stat-card">
         <div class="stat-label">Team Treasury</div>
-        <div class="stat-value"><?= number_format($team['team_credits']) ?></div>
+        <div class="stat-value"><?= number_format((int)$statistics['treasury']) ?></div>
     </div>
+    <?php endif; ?>
     <div class="stat-card">
         <div class="stat-label">Average Turns</div>
-        <div class="stat-value"><?= number_format($statistics['avg_turns'], 1) ?></div>
+        <div class="stat-value"><?= number_format((float)$statistics['avg_turns'], 1) ?></div>
     </div>
 </div>
 
@@ -97,6 +106,86 @@ ob_start();
         <?php endforeach; ?>
     </tbody>
 </table>
+
+<?php if ($isMember && $treasuryOn): ?>
+<!-- Team Treasury -->
+<h3 id="treasury" style="margin-top: 30px;">Team Treasury</h3>
+<div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+    <p style="margin: 0 0 15px 0;">
+        Balance: <strong style="color: #f1c40f; font-size: 20px;"><?= number_format((int)$team['team_credits']) ?></strong> credits.
+        You have <?= number_format((int)$ship['credits']) ?> credits on your ship.
+    </p>
+    <p style="color: #95a5a6; margin: 0 0 15px 0; font-size: 14px;">
+        Any member can pay in from the credits on their ship.
+        <?php if ($isFounder): ?>
+            As founder you can withdraw any amount.
+        <?php elseif ((int)$team['member_withdraw_limit'] > 0): ?>
+            Members can withdraw up to <?= number_format((int)$team['member_withdraw_limit']) ?> credits a day; you have <?= number_format($allowance) ?> left today.
+        <?php else: ?>
+            Only the founder can withdraw.
+        <?php endif; ?>
+        If the team is disbanded, the balance goes to the founder.
+    </p>
+    <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+        <form action="/teams/treasury/deposit" method="post" style="display: flex; gap: 8px;">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <input type="number" name="amount" min="1" max="<?= (int)$ship['credits'] ?>" placeholder="Amount" required style="width: 160px;">
+            <button type="submit" class="btn">Deposit</button>
+        </form>
+        <?php if ($allowance > 0): ?>
+        <form action="/teams/treasury/withdraw" method="post" style="display: flex; gap: 8px;">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <input type="number" name="amount" min="1" max="<?= $allowance ?>" placeholder="Amount" required style="width: 160px;">
+            <button type="submit" class="btn">Withdraw</button>
+        </form>
+        <?php endif; ?>
+    </div>
+    <?php if ($isFounder): ?>
+    <form action="/teams/treasury/limit" method="post" style="display: flex; gap: 8px; align-items: center; margin-top: 15px; flex-wrap: wrap;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <label for="treasury-limit">Daily withdrawal limit for members (0 = founder only):</label>
+        <input id="treasury-limit" type="number" name="limit" min="0" value="<?= (int)$team['member_withdraw_limit'] ?>" style="width: 160px;">
+        <button type="submit" class="btn">Set limit</button>
+    </form>
+    <?php endif; ?>
+
+    <?php if ($treasuryTotals): ?>
+    <h4 style="margin: 20px 0 10px 0;">Contributions</h4>
+    <table>
+        <thead><tr><th>Member</th><th>Deposited</th><th>Withdrawn</th></tr></thead>
+        <tbody>
+        <?php foreach ($members as $member): $t = $treasuryTotals[(int)$member['ship_id']] ?? ['deposited' => 0, 'withdrawn' => 0]; ?>
+            <tr>
+                <td><?= htmlspecialchars($member['character_name']) ?></td>
+                <td><?= number_format($t['deposited']) ?></td>
+                <td><?= number_format($t['withdrawn']) ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    <?php endif; ?>
+
+    <?php if ($treasuryLog): ?>
+    <h4 style="margin: 20px 0 10px 0;">Recent activity</h4>
+    <table>
+        <thead><tr><th>When</th><th>Member</th><th>Action</th><th>Amount</th><th>Balance after</th></tr></thead>
+        <tbody>
+        <?php foreach ($treasuryLog as $entry): ?>
+            <tr>
+                <td><?= date('Y-m-d H:i', strtotime((string)$entry['created_at'])) ?></td>
+                <td><?= htmlspecialchars((string)($entry['character_name'] ?? 'Former member')) ?></td>
+                <td><?= ['deposit' => 'Deposit', 'withdraw' => 'Withdrawal', 'limit' => 'Set member limit', 'disband_payout' => 'Paid out on disband'][$entry['action']] ?? htmlspecialchars($entry['action']) ?></td>
+                <td style="color: <?= $entry['action'] === 'deposit' ? '#2ecc71' : ($entry['action'] === 'limit' ? '#95a5a6' : '#e74c3c') ?>;">
+                    <?= $entry['action'] === 'deposit' ? '+' : ($entry['action'] === 'limit' ? '' : '-') ?><?= number_format($entry['amount']) ?>
+                </td>
+                <td><?= number_format($entry['balance_after']) ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
 
 <?php if ($isMember): ?>
 <!-- Team Communication -->
@@ -170,7 +259,7 @@ ob_start();
         </div>
         <div style="margin-bottom: 15px;">
             <label style="display: block; margin-bottom: 5px;">Team Notes (members only):</label>
-            <textarea name="team_desc" rows="3"><?= htmlspecialchars($team['team_desc'] ?? '') ?></textarea>
+            <textarea name="team_desc" rows="3"><?= htmlspecialchars($team['notes'] ?? '') ?></textarea>
         </div>
         <button type="submit" class="btn">Update Settings</button>
     </form>
@@ -178,7 +267,7 @@ ob_start();
     <!-- Disband Team -->
     <h4 style="color: #e74c3c;">Danger Zone</h4>
     <form action="/teams/<?= (int)$team['team_id'] ?>/disband" method="post"
-          onsubmit="return confirm('Are you sure you want to disband this team? This action cannot be undone!');">
+          onsubmit="return confirm('Are you sure you want to disband this team?<?= (int)$team['team_credits'] > 0 ? ' The treasury (' . number_format((int)$team['team_credits']) . ' credits) will be paid to you.' : '' ?> This action cannot be undone!');">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
         <button type="submit" class="btn" style="background: rgba(231, 76, 60, 0.3); border-color: #e74c3c;">
             Disband Team

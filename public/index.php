@@ -83,6 +83,7 @@ use BNT\Controllers\DeviceController;
 use BNT\Controllers\ApiDeviceController;
 use BNT\Controllers\EventController;
 use BNT\Controllers\ApiEventController;
+use BNT\Controllers\ApiTeamController;
 
 // Load configuration
 $config = require __DIR__ . '/../config/config.php';
@@ -104,6 +105,7 @@ $playerInfoModel = new PlayerInfo($db);
 $ibankModel = new IBank($db);
 $ibankModel->setProtection($protectionService);
 $teamModel->setProtection($protectionService);
+$teamModel->setTreasury($teamTreasuryService);
 
 // Initialize scheduler
 $scheduler = new Scheduler($db, $config);
@@ -151,7 +153,7 @@ $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService,
 $deviceController = new DeviceController($shipModel, $universeModel, $deviceService, $session, $config);
 $combatController = new CombatController($shipModel, $universeModel, $planetModel, $combatModel, $attackLogModel, $skillModel, $session, $config, $combatService, $alignmentService);
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
-$teamController = new TeamController($shipModel, $teamModel, $session, $config);
+$teamController = new TeamController($shipModel, $teamModel, $session, $config, $teamTreasuryService);
 $messageController = new MessageController($shipModel, $messageModel, $session, $config);
 $rankingController = new RankingController($rankingModel, $shipModel, $session, $config, $alignmentService);
 $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillModel, $session, $config, $tradeService);
@@ -181,6 +183,7 @@ $apiTradeRouteController = new ApiTradeRouteController($shipModel, $tradeRouteSe
 $apiDeviceController = new ApiDeviceController($shipModel, $deviceService, $apiMiddleware);
 $eventController = new EventController($shipModel, $eventService, $session, $adminAuth, $config);
 $apiEventController = new ApiEventController($eventService, $apiMiddleware);
+$apiTeamController = new ApiTeamController($teamModel, $teamTreasuryService, $apiMiddleware);
 $contentWebController = new ContentWebController($shipModel, $protectionService, $rumourService, $session);
 $alignmentController = new AlignmentController($shipModel, $alignmentService, $bountyService, $session, $config);
 $npcAdminController = new NpcAdminController($db, $npcService, $npcSettings, $npcControl, $npcMonitor, $npcEvents,
@@ -256,6 +259,9 @@ $router->get('/teams/create', fn() => $teamController->create());
 $router->post('/teams/store', fn() => $teamController->store());
 $router->get('/teams/:id', fn($id) => $teamController->show((int)$id));
 $router->post('/teams/leave', fn() => $teamController->leave());
+$router->post('/teams/treasury/deposit', fn() => $teamController->treasuryDeposit());
+$router->post('/teams/treasury/withdraw', fn() => $teamController->treasuryWithdraw());
+$router->post('/teams/treasury/limit', fn() => $teamController->treasuryLimit());
 $router->post('/teams/members/:id/kick', fn($id) => $teamController->kick((int)$id));
 $router->post('/teams/:id/invite', fn($id) => $teamController->invite());
 $router->post('/teams/invitations/:id/accept', fn($id) => $teamController->acceptInvitation((int)$id));
@@ -369,6 +375,10 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/traderoutes/:id/delete', fn($id) => $apiTradeRouteController->delete((int)$id));
     $router->get('/api/v1/game/devices', fn() => $apiDeviceController->index());
     $router->get('/api/v1/game/events', fn() => $apiEventController->index());
+    $router->get('/api/v1/game/team', fn() => $apiTeamController->show());
+    $router->post('/api/v1/game/team/treasury/deposit', fn() => $apiTeamController->deposit());
+    $router->post('/api/v1/game/team/treasury/withdraw', fn() => $apiTeamController->withdraw());
+    $router->post('/api/v1/game/team/treasury/limit', fn() => $apiTeamController->limit());
     $router->post('/api/v1/game/devices/buy', fn() => $apiDeviceController->buy());
     $router->post('/api/v1/game/devices/beacon', fn() => $apiDeviceController->beacon());
     $router->post('/api/v1/game/devices/warp-edit', fn() => $apiDeviceController->warpEdit());

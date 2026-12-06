@@ -571,6 +571,25 @@ Server-wide effects: `sell_bonus_pct` raises every port's `sell` price (what you
 turn generation, `production_multiplier` raises planet production and `fine_discount_pct` lowers `fine` quotes and
 payments. They show up in the normal port, alignment and fine responses while the event runs.
 
+### GET `/api/v1/game/team`  ·  team treasury
+Your team (`"team": null` if you are not in one), its members and its treasury:
+
+```json
+{ "success": true, "data": { "team": {
+  "team_id": 3, "team_name": "Star Guild", "description": "...", "founder_id": 7, "founder_name": "Captain Vega", "is_founder": false,
+  "members": [ { "ship_id": 7, "character_name": "Captain Vega" } ],
+  "treasury": { "enabled": true, "balance": 38500, "member_withdraw_limit": 2000, "your_allowance": 500,
+                "recent": [ { "action": "withdraw", "amount": 1500, "balance_after": 38500, "character_name": "...", "created_at": "..." } ] } } } }
+```
+
+| Endpoint | Body | Notes |
+| --- | --- | --- |
+| `POST /api/v1/game/team/treasury/deposit` | `{"amount": 40000}` | From the credits on your ship. Returns `treasury` (new balance) |
+| `POST /api/v1/game/team/treasury/withdraw` | `{"amount": 1500}` | Founder: any amount. Others: up to `member_withdraw_limit` per day (403 `WITHDRAW_LIMIT`) |
+| `POST /api/v1/game/team/treasury/limit` | `{"limit": 2000}` | Founder only (403 `FORBIDDEN`); daily limit per member, `0` = founder only |
+
+Other errors: 403 `NOT_IN_TEAM`, 403 `TREASURY_DISABLED`, 400 `INSUFFICIENT_CREDITS`, `INSUFFICIENT_FUNDS`, `INVALID_AMOUNT`.
+
 ### POST `/api/v1/game/bounty`  ·  POST `/api/v1/game/fine`
 `{"target_id": 12, "amount": 20000, "anonymous": false}` funds a bounty from your IGB balance (min 10,000). Returns
 `{amount, fee, anonymous, expires_at}`: an anonymous bounty costs `alignment.anonymous_bounty_fee_pct` (10%) on top and never

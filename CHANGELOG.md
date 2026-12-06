@@ -289,3 +289,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the captain's milestones and their team's. The news page and `GET /api/v1/game/news` can be filtered by `type`
   (`combat`, `milestones`, `events`, `federation`). New `MilestoneService`; config `milestones.*` (levels per kind, empty
   to switch one off). Migration `database/migrations/add_milestones.sql`.
+- **Team treasury** - each team has a shared credit balance. Any member can deposit from the credits on their ship; the
+  founder can withdraw any amount and sets a daily withdrawal limit for the other members (0 = founder only). Every
+  deposit, withdrawal and limit change is logged in `team_treasury_log` and shown on the team page with per-member
+  contributions; only members see the treasury. Disbanding a team (or an admin deleting it) pays the balance to the
+  founder. New `TeamTreasuryService`; API: `GET /api/v1/game/team`, `POST /api/v1/game/team/treasury/deposit`,
+  `/withdraw` and `/limit`. Config `teams.treasury_enabled`, `teams.treasury_minimum`. Migration
+  `database/migrations/add_team_treasury.sql`. The team pages are repaired too: the `team_invitations` and `team_messages`
+  tables they used were never created (the teams list failed with a database error), the views read columns the team
+  query did not return and had no session for their forms, and founder notes now have their own `notes` column instead
+  of overwriting the public description.

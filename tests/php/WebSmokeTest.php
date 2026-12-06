@@ -115,6 +115,14 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/combat'), 'combat', ['Hostile Pete']);
         $this->assertPage($this->web('GET', '/status'), 'status');
         $this->assertPage($this->web('GET', '/news'), 'news', ['Federation declares ship Wanted']);
+        $this->db()->execute('UPDATE ships SET score = 3000 WHERE ship_id = :id', ['id' => $other]);
+        $this->svc('milestoneService')->scan();
+        $this->db()->execute('UPDATE ships SET score = 11000 WHERE ship_id = :id', ['id' => $other]);
+        $this->svc('milestoneService')->scan();
+        $milestones = $this->web('GET', '/news?type=milestones');
+        $this->assertPage($milestones, 'milestone news', ['Hostile Pete reaches a score of 10,000', 'aria-current']);
+        $this->assertNotContains('Federation declares ship Wanted', $milestones['body']);
+        $this->assertPage($this->web('GET', '/player/' . $other), 'profile milestones', ['Milestones', 'Score 10,000']);
         $this->assertPage($this->web('GET', '/alignment'), 'alignment', ['Tier', 'bounty board', 'How tiers work']);
         $rank = $this->web('GET', '/ranking?sort=alignment');
         $this->assertPage($rank, 'ranking', ['Alignment', 'Faction Rankings']);

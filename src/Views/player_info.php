@@ -210,6 +210,19 @@
     </div>
 </div>
 
+<?php if (!empty($milestones)): ?>
+<div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; border: 1px solid rgba(52, 152, 219, 0.3); margin-bottom: 30px;">
+    <h3 style="color: #f1c40f; margin: 0 0 15px 0;">Milestones</h3>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+        <?php foreach ($milestones as $m): ?>
+            <span title="<?= htmlspecialchars(date('M j, Y', strtotime((string)$m['achieved_at']))) ?>" style="padding: 6px 12px; background: rgba(241, 196, 15, 0.15); border: 1px solid rgba(241, 196, 15, 0.5); border-radius: 5px; font-size: 13px;">
+                <?= htmlspecialchars($milestoneService->label($m['kind'], $m['level'])) ?>
+            </span>
+        <?php endforeach; ?>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- Team Information -->
 <?php if ($targetPlayer['team_id']): ?>
 <div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; border: 1px solid rgba(52, 152, 219, 0.3); margin-bottom: 30px;">
@@ -225,6 +238,10 @@
         <?php endif; ?>
     </div>
 
+    <?php if (!empty($teamMilestones)): ?>
+        <p style="color: #95a5a6; margin: 0 0 10px 0; font-size: 13px;">Team milestones:
+            <?= htmlspecialchars(implode(' · ', array_map(fn($m) => $milestoneService->label($m['kind'], $m['level']), array_slice($teamMilestones, 0, 8)))) ?></p>
+    <?php endif; ?>
     <?php if (!empty($teamMembers)): ?>
         <h4 style="color: #95a5a6; margin: 20px 0 10px 0; font-size: 14px;">Team Members:</h4>
         <div style="display: flex; flex-wrap: wrap; gap: 10px;">

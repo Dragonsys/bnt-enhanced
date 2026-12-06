@@ -220,6 +220,7 @@ class TradeService
                 $message = "Sold $amount $commodity for $earn credits";
             }
             $traded = abs($delta);
+            $this->db->execute('UPDATE ships SET trade_volume = trade_volume + :t WHERE ship_id = :id', ['t' => $traded, 'id' => $shipId]);
             $points = (int)floor($traded / 50000);
             if ($points > 0) {
                 $this->skills->awardSkillPoints($shipId, $points);

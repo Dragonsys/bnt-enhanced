@@ -10,17 +10,30 @@ class News
 {
     public function __construct(private Database $db) {}
 
-    /** Published items, newest first. $source filters to 'journalist' or 'system'. */
-    public function recent(int $limit = 50, ?string $source = null): array
+    /** News types in each filter on the news page and the API (?type=). */
+    public const CATEGORIES = [
+        'combat' => ['ship_destroyed', 'planet_capture'],
+        'milestones' => ['trade_milestone', 'player_milestone', 'team_milestone'],
+        'events' => ['event'],
+        'federation' => ['wanted', 'mismatch', 'protection'],
+    ];
+
+    /** Published items, newest first. $source filters to 'journalist' or 'system', $category to a CATEGORIES key. */
+    public function recent(int $limit = 50, ?string $source = null, ?string $category = null): array
     {
         $limit = max(1, min($limit, 100));
         $source = in_array($source, ['journalist', 'system'], true) ? $source : null;
+        $types = self::CATEGORIES[$category ?? ''] ?? null;
+        $params = $source ? ['src' => $source] : [];
+        if ($types) {
+            $params['types'] = '{' . implode(',', $types) . '}';
+        }
         return $this->db->fetchAll(
             "SELECT n.headline, n.newstext, n.date, n.news_type, n.source, s.character_name AS byline
              FROM news n LEFT JOIN ships s ON s.ship_id = n.user_id AND n.source = 'journalist'
-             WHERE n.status = 'published'" . ($source ? ' AND n.source = :src' : '') . "
+             WHERE n.status = 'published'" . ($source ? ' AND n.source = :src' : '') . ($types ? ' AND n.news_type = ANY(CAST(:types AS TEXT[]))' : '') . "
              ORDER BY n.date DESC, n.news_id DESC LIMIT $limit",
-            $source ? ['src' => $source] : []
+            $params
         );
     }
 

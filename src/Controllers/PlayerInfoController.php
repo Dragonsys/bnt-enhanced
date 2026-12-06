@@ -15,7 +15,8 @@ class PlayerInfoController
         private Session $session,
         private array $config,
         private ?\BNT\Services\AlignmentService $alignment = null,
-        private ?\BNT\Services\BountyService $bounties = null
+        private ?\BNT\Services\BountyService $bounties = null,
+        private ?\BNT\Services\MilestoneService $milestones = null
     ) {}
 
     /**
@@ -86,6 +87,9 @@ class PlayerInfoController
             'alignmentService' => $this->alignment,
             'openBounty' => $this->bounties ? $this->bounties->openTotal($targetPlayerId) : 0,
             'canMessage' => $this->playerInfoModel->canMessage($targetPlayerId),
+            'milestones' => $this->milestones ? $this->milestones->of('ship', $targetPlayerId) : [],
+            'teamMilestones' => $this->milestones && !empty($targetPlayer['team_id']) ? $this->milestones->of('team', (int)$targetPlayer['team_id']) : [],
+            'milestoneService' => $this->milestones,
             'config' => $this->config,
             'session' => $this->session,
             'title' => 'Player Info: ' . htmlspecialchars($targetPlayer['character_name']),

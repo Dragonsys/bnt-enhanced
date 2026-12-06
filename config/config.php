@@ -329,6 +329,14 @@ return [
         'max_hops' => 20,               // longest allowed route in jumps (also capped by npc.max_path_depth)
     ],
 
+    // Milestone news (MilestoneService, milestone_news task every 30 minutes). Levels per kind are ascending;
+    // an empty list switches a kind off. Kinds and default levels: MilestoneService::KINDS.
+    'milestones' => [
+        'enabled' => true,
+        'include_npcs' => false,     // NPC captains and their teams earn milestones too
+        'levels' => [],              // e.g. 'trade_volume' => [5000000, 50000000], 'turns_used' => []
+    ],
+
     // Random and server-wide events (EventService, hourly random_events task). Admins can also start them.
     'events' => [
         'enabled' => filter_var(getenv('EVENTS_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),

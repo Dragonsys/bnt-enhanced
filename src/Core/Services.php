@@ -21,6 +21,7 @@ use BNT\Services\DeviceService;
 use BNT\Services\EventService;
 use BNT\Services\FeatureSettings;
 use BNT\Services\Mailer;
+use BNT\Services\MilestoneService;
 use BNT\Services\NewsService;
 use BNT\Services\PasswordResetService;
 use BNT\Services\RumourService;
@@ -78,6 +79,7 @@ class Services
         $s['pressService'] = $press = new PressService($db, $npcs, $config);
         $s['protectionService'] = $protection = new ProtectionService($db, $protRules, $ship, $press, $config);
         $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
+        $s['milestoneService'] = new MilestoneService($db, $config);
         $alignment->setEvents($gameEvents);
         $s['textFilter'] = $filter = new TextFilter($config);
         $s['contrabandService'] = $contraband = new ContrabandService($db, $alignment, $sectors, $config);

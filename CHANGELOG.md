@@ -281,3 +281,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on/off switch, start/end for server-wide events and a button to fire a random one. New `EventService`; API:
   `GET /api/v1/game/events`. Config `events.*` (odds, lengths, per-kind weights and effects). Migration
   `database/migrations/add_game_events.sql`.
+- **Milestone news** - a new `milestone_news` task (every 30 minutes) reports trade milestones (1 million to 1 billion
+  credits of lifetime trade, counted in the new `ships.trade_volume`), player milestones (score, planets owned, ships
+  destroyed, turns used) and team achievements (members, combined score, planets, trade and kills). Each level is recorded
+  once in the new `milestones` table and only the highest new one is announced; the first scan on a server records what was
+  already reached without announcing it. NPCs are left out unless `milestones.include_npcs` is on. Player profiles list
+  the captain's milestones and their team's. The news page and `GET /api/v1/game/news` can be filtered by `type`
+  (`combat`, `milestones`, `events`, `federation`). New `MilestoneService`; config `milestones.*` (levels per kind, empty
+  to switch one off). Migration `database/migrations/add_milestones.sql`.

@@ -547,6 +547,14 @@ planet, damages its base or harms your ship, so it softens a planet before a ful
 (no starbases, team mates, FedSpace protection or newbie-protected planets) and ends your own newbie protection.
 Turn it off with `combat.sofa_enabled`.
 
+**Bounties**: The Bounties page (`/bounties`, in the menu) is the public bounty board: every captain with an open bounty,
+largest first, with the Federation's and players' shares, who placed them and when the next one expires. Place a bounty
+there (or from a player's profile) from your IGB balance, minimum 10,000 credits. Tick "Anonymous" to hide your name from
+everyone, the target included, for a 10% fee on top (`alignment.anonymous_bounty_fee_pct`). Player bounties expire after
+30 days (`alignment.player_bounty_days`, 0 = never) and half is paid back to your IGB account
+(`alignment.player_bounty_expiry_refund_pct`); Federation bounties last as long as the target is Wanted. The page also
+lists the bounties on you and the ones you placed (open, claimed or expired).
+
 **Intergalactic Bank (IGB)**: Access from the main menu
 - Deposit credits for safekeeping
 - Withdraw when needed

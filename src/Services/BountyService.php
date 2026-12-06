@@ -12,7 +12,33 @@ use BNT\Core\Database;
  */
 class BountyService
 {
+    /** SQL condition for a bounty that can still be claimed (alias b). */
+    public const OPEN = 'b.claimed_by IS NULL AND b.expired_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > now())';
+
     public function __construct(private Database $db, private AlignmentRules $rules) {}
+
+    /** Days a player bounty stays open (0 = never expires). */
+    public function lifetimeDays(): int
+    {
+        return max(0, (int)$this->rules->config('player_bounty_days', 30));
+    }
+
+    /** Percentage of an expired player bounty paid back to the placer's IGB account. */
+    public function refundPct(): int
+    {
+        return min(100, max(0, (int)$this->rules->config('player_bounty_expiry_refund_pct', 50)));
+    }
+
+    /** Extra charge, as a percentage of the bounty, for keeping the placer's name hidden. */
+    public function anonymousFeePct(): int
+    {
+        return max(0, (int)$this->rules->config('anonymous_bounty_fee_pct', 10));
+    }
+
+    public function anonymousFee(int $amount): int
+    {
+        return (int)ceil($amount * $this->anonymousFeePct() / 100);
+    }
 
     /** Create or refresh the single open Federation bounty on a Wanted ship. */
     public function setFederationBounty(int $targetId, int $alignment): int
@@ -35,10 +61,11 @@ class BountyService
     }
 
     /**
-     * Fund a player bounty from the placer's IGB balance. Non-refundable.
-     * @return array{success: bool, error?: string, amount?: int}
+     * Fund a player bounty from the placer's IGB balance. Only refunded in part (refundPct) if it expires unclaimed.
+     * An anonymous bounty costs anonymousFee() on top and never shows the placer's name to players.
+     * @return array{success: bool, error?: string, amount?: int, fee?: int, anonymous?: bool, expires_at?: ?string}
      */
-    public function place(int $placerId, int $targetId, int $amount): array
+    public function place(int $placerId, int $targetId, int $amount, bool $anonymous = false): array
     {
         $min = (int)$this->rules->config('player_bounty_minimum', 10000);
         if ($placerId === $targetId) {
@@ -68,21 +95,26 @@ class BountyService
                 'SELECT balance FROM ibank_accounts WHERE ship_id = :id FOR UPDATE',
                 ['id' => $placerId]
             );
-            if (!$account || (int)$account['balance'] < $amount) {
-                throw new \DomainException('Insufficient IGB balance');
+            $fee = $anonymous ? $this->anonymousFee($amount) : 0;
+            if (!$account || (int)$account['balance'] < $amount + $fee) {
+                throw new \DomainException($fee > 0
+                    ? 'Insufficient IGB balance (an anonymous bounty costs ' . number_format($amount + $fee) . ' credits)'
+                    : 'Insufficient IGB balance');
             }
             $this->db->execute(
                 'UPDATE ibank_accounts SET balance = balance - :a WHERE ship_id = :id',
-                ['a' => $amount, 'id' => $placerId]
+                ['a' => $amount + $fee, 'id' => $placerId]
             );
-            $this->db->execute(
-                'INSERT INTO bounties (target_id, placed_by, amount) VALUES (:t, :p, :a)',
-                ['t' => $targetId, 'p' => $placerId, 'a' => $amount]
+            $days = $this->lifetimeDays();
+            $row = $this->db->fetchOne(
+                'INSERT INTO bounties (target_id, placed_by, amount, anonymous, expires_at)
+                 VALUES (:t, :p, :a, :anon, CASE WHEN :d > 0 THEN now() + make_interval(days => :d2) END) RETURNING expires_at',
+                ['t' => $targetId, 'p' => $placerId, 'a' => $amount, 'anon' => $anonymous ? 'true' : 'false', 'd' => $days, 'd2' => $days]
             );
             if ($own) {
                 $pdo->commit();
             }
-            return ['success' => true, 'amount' => $amount];
+            return ['success' => true, 'amount' => $amount, 'fee' => $fee, 'anonymous' => $anonymous, 'expires_at' => $row['expires_at'] ?? null];
         } catch (\DomainException $e) {
             if ($own && $pdo->inTransaction()) {
                 $pdo->rollBack();
@@ -99,7 +131,7 @@ class BountyService
     public function openTotal(int $targetId): int
     {
         $row = $this->db->fetchOne(
-            'SELECT COALESCE(SUM(amount), 0) AS total FROM bounties WHERE target_id = :t AND claimed_by IS NULL',
+            'SELECT COALESCE(SUM(b.amount), 0) AS total FROM bounties b WHERE b.target_id = :t AND ' . self::OPEN,
             ['t' => $targetId]
         );
         return (int)$row['total'];
@@ -129,21 +161,150 @@ class BountyService
         }
         $paid = (int)floor($total * $this->rules->bountyPayoutFactor((int)$killer['alignment']));
         $this->db->execute(
-            'UPDATE bounties SET claimed_by = :k, claimed_at = now() WHERE target_id = :t AND claimed_by IS NULL',
+            'UPDATE bounties b SET claimed_by = :k, claimed_at = now() WHERE b.target_id = :t AND ' . self::OPEN,
             ['k' => $killerId, 't' => $targetId]
         );
         $this->db->execute('UPDATE ships SET credits = credits + :a WHERE ship_id = :id', ['a' => $paid, 'id' => $killerId]);
         return $paid;
     }
 
-    /** Open bounties for display. */
+    /**
+     * Open bounties on one ship for display to players: anonymous placers are hidden
+     * (placed_by and placed_by_name are null, anonymous is true).
+     */
     public function openOn(int $targetId): array
     {
-        return $this->db->fetchAll(
-            'SELECT b.id, b.amount, b.placed_by, b.created_at, s.character_name AS placed_by_name
+        $rows = $this->db->fetchAll(
+            'SELECT b.id, b.amount, b.placed_by, b.anonymous, b.created_at, b.expires_at, s.character_name AS placed_by_name
              FROM bounties b LEFT JOIN ships s ON s.ship_id = b.placed_by
-             WHERE b.target_id = :t AND b.claimed_by IS NULL ORDER BY b.amount DESC',
+             WHERE b.target_id = :t AND ' . self::OPEN . ' ORDER BY b.amount DESC, b.id',
             ['t' => $targetId]
         );
+        return array_map([$this, 'publicRow'], $rows);
+    }
+
+    /**
+     * The public bounty board: one entry per wanted ship, largest total first.
+     * @return list<array{target_id:int, character_name:string, ship_name:?string, tier:string, total:int, federation:int,
+     *   player:int, count:int, placers:list<string>, anonymous:int, expires_at:?string}>
+     */
+    public function board(int $limit = 50): array
+    {
+        $rows = $this->db->fetchAll(
+            'SELECT b.target_id, t.character_name, t.ship_name, t.alignment, b.amount, b.placed_by, b.anonymous, b.expires_at,
+                    p.character_name AS placed_by_name
+             FROM bounties b
+             JOIN ships t ON t.ship_id = b.target_id AND t.ship_destroyed = FALSE
+             LEFT JOIN ships p ON p.ship_id = b.placed_by
+             WHERE ' . self::OPEN . '
+             ORDER BY b.target_id, b.amount DESC, b.id'
+        );
+        $board = [];
+        foreach ($rows as $r) {
+            $id = (int)$r['target_id'];
+            $board[$id] ??= ['target_id' => $id, 'character_name' => (string)$r['character_name'], 'ship_name' => $r['ship_name'],
+                'tier' => $this->rules->label((int)$r['alignment']), 'total' => 0, 'federation' => 0, 'player' => 0, 'count' => 0,
+                'placers' => [], 'anonymous' => 0, 'expires_at' => null];
+            $e = &$board[$id];
+            $amount = (int)$r['amount'];
+            $e['total'] += $amount;
+            $e['count']++;
+            if ($r['placed_by'] === null) {
+                $e['federation'] += $amount;
+            } else {
+                $e['player'] += $amount;
+                if ($r['anonymous']) {
+                    $e['anonymous']++;
+                } elseif (!in_array($r['placed_by_name'], $e['placers'], true)) {
+                    $e['placers'][] = (string)$r['placed_by_name'];
+                }
+                if ($r['expires_at'] !== null && ($e['expires_at'] === null || $r['expires_at'] < $e['expires_at'])) {
+                    $e['expires_at'] = $r['expires_at'];   // soonest expiring player bounty
+                }
+            }
+            unset($e);
+        }
+        usort($board, fn($a, $b) => [$b['total'], $a['target_id']] <=> [$a['total'], $b['target_id']]);
+        return array_slice($board, 0, max(1, $limit));
+    }
+
+    /** Bounties a player has placed, newest first, with their state: open, claimed or expired. */
+    public function placedBy(int $placerId, int $limit = 25): array
+    {
+        $rows = $this->db->fetchAll(
+            'SELECT b.id, b.target_id, t.character_name AS target_name, b.amount, b.anonymous, b.created_at, b.expires_at,
+                    b.claimed_at, b.expired_at, b.refunded, c.character_name AS claimed_by_name
+             FROM bounties b
+             LEFT JOIN ships t ON t.ship_id = b.target_id
+             LEFT JOIN ships c ON c.ship_id = b.claimed_by
+             WHERE b.placed_by = :p ORDER BY b.created_at DESC, b.id DESC LIMIT ' . max(1, $limit),
+            ['p' => $placerId]
+        );
+        foreach ($rows as &$r) {
+            $r['state'] = $r['claimed_at'] !== null ? 'claimed'
+                : ($r['expired_at'] !== null || ($r['expires_at'] !== null && strtotime((string)$r['expires_at']) <= time()) ? 'expired' : 'open');
+            $r['anonymous'] = (bool)$r['anonymous'];
+            $r['amount'] = (int)$r['amount'];
+            $r['refunded'] = (int)$r['refunded'];
+        }
+        return $rows;
+    }
+
+    /**
+     * Close player bounties past their expiry and pay refundPct() of each back to the placer's IGB
+     * account (or ship credits if they have none). Federation bounties never expire: they follow Wanted status.
+     * @return array{expired: int, refunded: int}
+     */
+    public function expireDue(): array
+    {
+        $pct = $this->refundPct();
+        $pdo = $this->db->getConnection();
+        $own = !$pdo->inTransaction();
+        if ($own) {
+            $pdo->beginTransaction();
+        }
+        try {
+        $rows = $this->db->fetchAll(
+            'UPDATE bounties SET expired_at = now(), refunded = FLOOR(amount * :pct / 100)
+             WHERE placed_by IS NOT NULL AND claimed_by IS NULL AND expired_at IS NULL
+               AND expires_at IS NOT NULL AND expires_at <= now()
+             RETURNING placed_by, refunded',
+            ['pct' => $pct]
+        );
+        $total = 0;
+        foreach ($rows as $r) {
+            $refund = (int)$r['refunded'];
+            if ($refund <= 0) {
+                continue;
+            }
+            $total += $refund;
+            $toBank = $this->db->execute('UPDATE ibank_accounts SET balance = balance + :a WHERE ship_id = :id',
+                ['a' => $refund, 'id' => (int)$r['placed_by']]);
+            if (!$toBank) {
+                $this->db->execute('UPDATE ships SET credits = credits + :a WHERE ship_id = :id', ['a' => $refund, 'id' => (int)$r['placed_by']]);
+            }
+        }
+        if ($own) {
+            $pdo->commit();
+        }
+        } catch (\Throwable $e) {
+            if ($own && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+        return ['expired' => count($rows), 'refunded' => $total];
+    }
+
+    private function publicRow(array $r): array
+    {
+        $r['anonymous'] = (bool)$r['anonymous'];
+        $r['amount'] = (int)$r['amount'];
+        $r['source'] = $r['placed_by'] === null ? 'federation' : 'player';
+        if ($r['anonymous']) {
+            $r['placed_by'] = null;
+            $r['placed_by_name'] = null;
+        }
+        return $r;
     }
 }

@@ -578,8 +578,14 @@ CREATE TABLE IF NOT EXISTS bounties (
   amount      BIGINT  NOT NULL CHECK (amount > 0),
   claimed_by  INTEGER NULL REFERENCES ships(ship_id),
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  claimed_at  TIMESTAMPTZ NULL
+  claimed_at  TIMESTAMPTZ NULL,
+  anonymous   BOOLEAN NOT NULL DEFAULT FALSE,           -- placer hidden from players
+  expires_at  TIMESTAMPTZ NULL,                         -- player bounties only; NULL = never
+  expired_at  TIMESTAMPTZ NULL,
+  refunded    BIGINT  NOT NULL DEFAULT 0                -- paid back to the placer on expiry
 );
+
+CREATE INDEX IF NOT EXISTS idx_bounties_expiry ON bounties (expires_at) WHERE claimed_by IS NULL AND expired_at IS NULL;
 
 -- One-time copy of legacy rows (only while the new table is still empty).
 INSERT INTO bounties (target_id, placed_by, amount, created_at)

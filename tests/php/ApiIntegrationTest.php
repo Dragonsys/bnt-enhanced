@@ -415,6 +415,18 @@ class ApiIntegrationTest extends DbTestCase
         $this->db()->execute('UPDATE ibank_accounts SET balance = 50000 WHERE ship_id = :id', ['id' => $a]);
         $this->assertSame(400, $this->http('POST', '/api/v1/game/bounty', $ta, ['target_id' => $b, 'amount' => 5000])['status']);
         $this->assertSame(200, $this->http('POST', '/api/v1/game/bounty', $ta, ['target_id' => $b, 'amount' => 20000])['status']);
+        $anon = $this->http('POST', '/api/v1/game/bounty', $ta, ['target_id' => $b, 'amount' => 10000, 'anonymous' => true]);
+        $this->assertSame(200, $anon['status']);
+        $this->assertSame(1000, $anon['json']['data']['fee']);
+        $this->assertTrue($anon['json']['data']['anonymous']);
+        $this->assertNotNull($anon['json']['data']['expires_at']);
+        $list = $this->http('GET', '/api/v1/game/bounties', $ta)['json']['data'];
+        $this->assertSame(30000, $list['board'][0]['total']);
+        $this->assertSame(['Funder'], $list['board'][0]['placers']);
+        $this->assertSame(1, $list['board'][0]['anonymous']);
+        $this->assertCount(2, $list['placed_by_you']);
+        $this->assertSame(30, $list['rules']['lifetime_days']);
+        $this->db()->execute('DELETE FROM bounties WHERE anonymous');
         [, $tb] = $this->player('Mark2', ['sector' => 5]);
         $this->db()->execute('UPDATE ships SET alignment = -300 WHERE ship_id = :id', ['id' => $b]);
         $tbTok = $this->svc('apiAuth')->generateToken($b, 'x')['token'];

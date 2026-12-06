@@ -66,17 +66,10 @@ $tiers = [
 </table>
 <?php endif; ?>
 
-<h3 style="margin-top: 30px;">Place a bounty</h3>
-<p style="color:#95a5a6; margin-bottom:10px;">
-    Fund a bounty on another captain from your Intergalactic Bank balance (minimum <?= number_format((int)$rules->config('player_bounty_minimum', 10000)) ?> credits, non-refundable).
-    Only Neutral-or-better captains can claim it, and never on a team-mate.
+<h3 style="margin-top: 30px;">Bounties</h3>
+<p style="color:#95a5a6; margin-bottom: 30px;">
+    See who is wanted and place your own bounties, openly or anonymously, on the <a href="/bounties">bounty board</a>.
 </p>
-<form method="POST" action="/alignment/bounty" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 30px;">
-    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
-    <input type="text" name="target" placeholder="Captain name" required maxlength="50">
-    <input type="number" name="amount" placeholder="Amount" min="<?= (int)$rules->config('player_bounty_minimum', 10000) ?>" required>
-    <button type="submit" class="btn" onclick="return confirm('Bounties are non-refundable. Place it?');">Place bounty</button>
-</form>
 
 <h3 style="margin-top: 30px;">How tiers work</h3>
 <table>

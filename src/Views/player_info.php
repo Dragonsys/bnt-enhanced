@@ -24,7 +24,8 @@
                 <p style="margin: 0 0 10px 0;">
                     Alignment: <strong><?= htmlspecialchars(\BNT\Core\ViewHelper::tierLabel($targetPlayer, $alignmentService)) ?></strong>
                     <?php if ($isOwnProfile): ?>(<?= number_format((int)$targetPlayer['alignment']) ?>) &middot; <a href="/alignment">details</a><?php endif; ?>
-                    <?php if ($openBounty > 0): ?> &middot; <span style="color:#e74c3c;">Bounty: <?= number_format($openBounty) ?> cr</span><?php endif; ?>
+                    <?php if ($openBounty > 0): ?> &middot; <a href="/bounties" style="color:#e74c3c;">Bounty: <?= number_format($openBounty) ?> cr</a><?php endif; ?>
+                    <?php if (!$isOwnProfile): ?> &middot; <a href="/bounties?target=<?= urlencode((string)$targetPlayer['character_name']) ?>#place">Place a bounty</a><?php endif; ?>
                 </p>
             <?php endif; ?>
             <?php if ($targetPlayer['ship_name']): ?>

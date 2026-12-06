@@ -149,6 +149,9 @@ return [
         'fine_minimum' => 10000,
         'bounty_credits_per_100_points' => 1000,
         'player_bounty_minimum' => 10000,
+        'player_bounty_days' => 30,               // player bounties expire after this many days (0 = never)
+        'player_bounty_expiry_refund_pct' => 50,  // share of an expired bounty paid back to the placer's IGB account
+        'anonymous_bounty_fee_pct' => 10,         // extra charge for hiding the placer's name
         'police_points_per_unit' => 500,
         'police_max_per_offender' => 5,
         'police_return_hours' => 48,

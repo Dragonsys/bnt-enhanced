@@ -8,7 +8,7 @@ use BNT\Core\SchedulerTasks;
 use BNT\Services\TradeService;
 use BNT\Services\UniverseGenerator;
 
-/** Map layouts: the Concentric Rings universe, its Super-Port and its rich core / poor rim. */
+/** Map layouts: the Concentric Rings universe (its Super-Port and rich core / poor rim) and The Gauntlet corridor. */
 final class TopologyTest extends DbTestCase
 {
     private function gen(): UniverseGenerator
@@ -93,6 +93,65 @@ final class TopologyTest extends DbTestCase
         $this->assertTrue($this->gen()->reset('wipe_all', 10, 0, 'concentric_rings')['success']);
         $this->assertSame(4, $this->count('SELECT COUNT(DISTINCT ring_tier) AS c FROM universe'));
         $this->assertSame(10, $this->reachableFromOne());
+    }
+
+    public function testTheGauntlet(): void
+    {
+        $this->db()->execute('TRUNCATE universe, links, planets RESTART IDENTITY CASCADE');
+        $r = $this->gen()->create(400, 20, 'the_gauntlet');
+        $this->assertTrue($r['success'], $r['error'] ?? '');
+        $this->assertContains('(The Gauntlet)', $r['message']);
+        $this->assertSame('the_gauntlet', $this->gen()->status()['layout']);
+
+        // One corridor: every link joins sectors at most 3 ids apart, so there is no loop back from the far end.
+        $this->assertSame(0, $this->count('SELECT COUNT(*) AS c FROM links WHERE ABS(link_start - link_dest) > 3'));
+        $this->assertSame(400, $this->reachableFromOne());
+        $this->assertSame(0, $this->count('SELECT COUNT(*) AS c FROM links l WHERE NOT EXISTS
+            (SELECT 1 FROM links b WHERE b.link_start = l.link_dest AND b.link_dest = l.link_start)'));
+
+        // Sparse: under 2.2 links a sector; 10-15% of sectors have a bypass or are a spur.
+        $avg = $this->count('SELECT COUNT(*) AS c FROM links') / 400;
+        $this->assertTrue($avg < 2.2, "about 2 links a sector, got $avg");
+        $extra = $this->count('SELECT COUNT(*) AS c FROM links WHERE link_dest - link_start IN (2, 3)');
+        $this->assertTrue($extra >= 15 && $extra <= 60, "bypasses and spurs: $extra");
+        $this->assertTrue($this->count('SELECT COUNT(*) AS c FROM universe u WHERE (SELECT COUNT(*) FROM links l WHERE l.link_start = u.sector_id) = 1') >= 2,
+            'dead ends: the far end and the spurs');
+
+        // Sector 1 is a starbase in Federation space; no ring tiers or Super-Port on this map.
+        $one = $this->db()->fetchOne('SELECT * FROM universe WHERE sector_id = 1');
+        $this->assertTrue((bool)$one['is_starbase']);
+        $this->assertSame(2, (int)$one['zone_id']);
+        $this->assertSame(0, $this->count("SELECT COUNT(*) AS c FROM universe WHERE ring_tier IS NOT NULL OR port_type = 'super'"));
+
+        // The smallest universe is a plain chain.
+        $this->assertTrue($this->gen()->reset('wipe_all', 10, 0, 'the_gauntlet')['success']);
+        $this->assertSame(10, $this->reachableFromOne());
+        $this->assertSame(0, $this->count('SELECT COUNT(*) AS c FROM links WHERE ABS(link_start - link_dest) > 3'));
+    }
+
+    public function testNoWarpEditorsOnTheGauntlet(): void
+    {
+        $this->makeUniverse(8);
+        $devices = $this->svc('deviceService');
+        $id = $this->makePlayer('Editor', ['sector' => 1, 'credits' => 10000000, 'dev_warpedit' => 2]);
+        $this->assertNull($devices->unavailable('warp_editor'), 'standard map: sold as usual');
+        $this->assertTrue($devices->catalogue($this->ship($id))['warp_editor']['can_buy']);
+
+        $this->db()->execute("INSERT INTO npc_settings (key, value, updated_at) VALUES ('universe.layout', 'the_gauntlet', now())");
+        $cat = $devices->catalogue($this->ship($id));
+        $this->assertFalse($cat['warp_editor']['can_buy']);
+        $this->assertContains('The Gauntlet', (string)$cat['warp_editor']['unavailable']);
+        $this->assertTrue($cat['beacon']['can_buy'], 'other devices still sold');
+        $this->assertSame('DEVICE_UNAVAILABLE', $devices->purchase($this->ship($id), 'warp_editor')['code']);
+        $this->assertSame(2, (int)$this->ship($id)['dev_warpedit']);
+        $this->db()->execute('UPDATE ships SET sector = 6 WHERE ship_id = :id', ['id' => $id]);
+        $this->assertSame('DEVICE_UNAVAILABLE', $devices->warpEdit($this->ship($id), 8, 'create', true)['code'], 'editors already carried cannot be used');
+        $this->assertSame(2, (int)$this->ship($id)['dev_warpedit']);
+
+        $cfg = self::$config;
+        $cfg['topology']['gauntlet']['warp_editors'] = true;
+        $this->assertNull((new \BNT\Services\DeviceService($this->db(), $this->svc('sectorRules'), $this->svc('sectorGraph'),
+            $this->svc('tradeService'), $this->svc('textFilter'), $cfg))->unavailable('warp_editor'), 'the setting turns them back on');
     }
 
     public function testSuperPortSellsEverythingAndBuysNothing(): void

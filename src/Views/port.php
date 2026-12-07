@@ -277,7 +277,7 @@ ob_start();
                 </button>
             </form>
             <?php else: ?>
-            <div style="font-size: 12px; color: #95a5a6;"><?= $dev['kind'] === 'flag' ? 'Already installed' : 'You are carrying the most allowed' ?></div>
+            <div style="font-size: 12px; color: #95a5a6;"><?= htmlspecialchars($dev['unavailable'] ?? ($dev['kind'] === 'flag' ? 'Already installed' : 'You are carrying the most allowed')) ?></div>
             <?php endif; ?>
         </div>
         <?php endforeach; ?>

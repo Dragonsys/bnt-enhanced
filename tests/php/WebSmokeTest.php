@@ -691,7 +691,7 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['No universe yet']);
         $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe', 'Map layout',
-            '<option value="concentric_rings">Concentric Rings</option>']);
+            '<option value="concentric_rings">Concentric Rings</option>', '<option value="the_gauntlet">The Gauntlet</option>']);
         $r = $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '3', 'planets' => '5']);
         $this->assertSame('/admin/universe', $r['location']);
         $this->assertContains('needs 10 to', $this->web('GET', '/admin/universe')['body']);

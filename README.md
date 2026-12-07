@@ -164,8 +164,8 @@ Generate sectors and planets:
 php scripts/create_universe.php 1000 200
 ```
 
-This creates 1000 sectors and 200 planets. Adjust as needed. Add `--layout=concentric_rings` for the Concentric Rings
-map (see [Map layouts](#map-layouts)); the default is the standard Random Web.
+This creates 1000 sectors and 200 planets. Adjust as needed. Add `--layout=concentric_rings` or `--layout=the_gauntlet`
+for another map (see [Map layouts](#map-layouts)); the default is the standard Random Web.
 
 **No terminal on the server?** Skip this step: once the web server is set up (step 7), sign in at `/admin/login`
 and open **Admin -> Universe**. With no universe yet it offers a **Create universe** form (sectors and planets), which
@@ -611,8 +611,12 @@ sells all four commodities, always fully stocked (so at the lowest prices) and b
 (10% of the sectors, about 5-6 links each, 70% have ports), a mid ring (30%, about 3-4 links, 57% ports) and an outer rim
 (60%, about 2 links, 35% ports), each a loop of its own joined to the next ring in by a few spokes. Core ports restock
 their product 1.5 times as fast as usual, rim ports half as fast. Each sector's ring is stored in `universe.ring_tier`
-(migration `add_ring_tier.sql`); the settings are under `topology.rings.*`. Every layout keeps every sector reachable
-from sector 1 and back. More layouts (The Gauntlet, Dead-End Tycoon) are planned in `docs/GAME_MODES.md`.
+(migration `add_ring_tier.sql`); the settings are under `topology.rings.*`. **The Gauntlet** is one long corridor from
+sector 1 to the last sector, not closed into a loop (about 2.1 links a sector): 10-15% of the sectors get a short
+bypass to a sector 2-3 ids away or become a dead-end spur that the corridor runs past. Warp editors would cut new paths
+through it, so they are not sold and the ones players already carry cannot be used (`topology.gauntlet.warp_editors`
+turns them back on); the other settings are under `topology.gauntlet.*`. Every layout keeps every sector reachable from
+sector 1 and back. Dead-End Tycoon is still to come (see `docs/GAME_MODES.md`).
 
 **Long-range scan**: From Scan or the main page, a long-range scan costs 1 turn and lists every sector within 2 jumps,
 nearest first, with its port, planets, ships and whether defences are deployed there. Every 10 levels of sensors add a

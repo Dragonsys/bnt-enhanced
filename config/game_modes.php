@@ -24,6 +24,9 @@
  *   upgrade_cost_percent  Cold War: ship upgrade prices, percent of normal
  *   gate_cost_percent     Cold War: Stellar Gate tier costs, percent of normal
  *   gate_tier_hours       Cold War: hours each Stellar Gate tier takes to build
+ *   port_percent          Pirate Havens: share of sectors with a port (applied when the universe is built)
+ *   infamy_target         Pirate Havens: team Infamy that wins
+ *   bounty_per_score      Pirate Havens: credits of automatic bounty on every captain per point of score
  *
  * 'rules' sets config values for the whole round (dotted paths), e.g. Citadel Control's citadel.sector, which opens
  * sector 1 to combat, sector defences and genesis torpedoes and stops the towing of large ships out of it.
@@ -93,11 +96,12 @@ return [
     'pirate_havens' => [
         'label' => 'Pirate Havens',
         'tagline' => 'Infamy',
-        'description' => 'Few ports and rich production. Infamy comes only from destroying ships, raiding planets and claiming bounties.',
-        'win' => 'The first team to the target Infamy.',
+        'description' => 'Ports in only one sector in ten and three times the production. Infamy comes only from destroying ships, raiding planets and claiming bounties; trading earns none. Every captain carries a bounty that grows with their score. Recommended modifiers: Living Galaxy, Alignment & Bounties, Smuggling.',
+        'win' => 'The first team to the target Infamy; if nobody gets there, the most infamous team when time runs out.',
         'win_condition' => 'infamy_target',
-        'available' => false,
-        'defaults' => ['round_hours' => 336],
+        'available' => true,
+        'defaults' => ['round_hours' => 336, 'production_multiplier' => 3.0, 'port_percent' => 10, 'infamy_target' => 2500, 'bounty_per_score' => 100],
+        'rules' => ['infamy.enabled' => true],
     ],
     'asymmetric_factions' => [
         'label' => 'Asymmetric Factions',

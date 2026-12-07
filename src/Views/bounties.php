@@ -20,7 +20,7 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, Y', strtotime($t))) :
     <ul style="margin: 8px 0 0 18px;">
     <?php foreach ($onMe as $b): ?>
         <li><?= number_format($b['amount']) ?> cr from
-            <?= $b['source'] === 'federation' ? 'the Federation' : ($b['anonymous'] ? 'an anonymous captain' : htmlspecialchars((string)$b['placed_by_name'])) ?>
+            <?= $b['source'] === 'havens' ? 'the Havens (it grows with their score)' : ($b['source'] === 'federation' ? 'the Federation' : ($b['anonymous'] ? 'an anonymous captain' : htmlspecialchars((string)$b['placed_by_name']))) ?>
             <?= $b['expires_at'] ? ' &middot; expires ' . $when($b['expires_at']) : '' ?></li>
     <?php endforeach; ?>
     </ul>

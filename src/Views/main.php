@@ -22,6 +22,17 @@ ob_start();
 <div class="alert alert-info" style="margin-bottom: 20px;">
     <strong><?= htmlspecialchars($round['label']) ?></strong> round<?= $round['over'] ? ' &middot; over' : ($round['ends_at'] ? ' &middot; ' . htmlspecialchars($round['time_left']) . ' left' : '') ?>.
     <?= htmlspecialchars($round['win']) ?> <a href="/round">Round details</a>
+    <?php if (!empty($round['infamy']) && !$round['over']): $inf = $round['infamy']; $mine = null;
+        foreach ($inf['teams'] as $t) { if ($t['key'] === ((int)$ship['team'] > 0 ? 'team:' . (int)$ship['team'] : 'ship:' . (int)$ship['ship_id'])) { $mine = $t; } }
+        $lead = $inf['teams'][0] ?? null; ?>
+    <div class="infamy-bar" style="margin-top: 10px;">
+        ☠️ Your Infamy: <strong><?= number_format((int)($ship['infamy'] ?? 0)) ?></strong>; your team: <?= number_format((int)($mine['infamy'] ?? 0)) ?> of <?= number_format((int)$inf['target']) ?>.
+        <?php if ($lead && $lead['infamy'] > 0): ?>Most infamous: <?= htmlspecialchars($lead['name']) ?> (<?= (int)$lead['percent'] ?>%).<?php endif; ?>
+        <div style="background: rgba(255,255,255,0.15); height: 8px; border-radius: 4px; margin-top: 6px;" title="Your team's Infamy">
+            <div style="background: #c0392b; height: 8px; border-radius: 4px; width: <?= (int)($mine['percent'] ?? 0) ?>%;"></div>
+        </div>
+    </div>
+    <?php endif; ?>
     <?php if (!empty($round['wonder']) && !$round['over']): $w = $round['wonder']; $top = $w['gates'][0] ?? null; ?>
     <div class="wonder-bar" style="margin-top: 10px;">
         <?= $w['ceasefire'] ? '🕊️ Ceasefire for another ' . htmlspecialchars($w['ceasefire_left']) . '.' : '⚔️ The ceasefire is over.' ?>

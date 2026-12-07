@@ -5,7 +5,8 @@ $standings ??= [];
 $reasons = ['target' => 'held the target score until the countdown ran out', 'time' => 'had the highest score when time ran out',
     'admin' => 'led when the administrators closed the round', 'citadel' => 'held sector 1 long enough to win',
     'hives' => 'destroyed every Xenobe hive together', 'swarm' => 'outlasted the captains: hives still stood when time ran out',
-    'planets' => 'took every planet the captains held', 'gate' => 'finished a tier-10 Stellar Gate first'];
+    'planets' => 'took every planet the captains held', 'gate' => 'finished a tier-10 Stellar Gate first',
+    'infamy' => 'reached the target Infamy first', 'infamy_time' => 'were the most infamous when time ran out'];
 ?>
 <h2>This Round: <?= htmlspecialchars($round['label']) ?></h2>
 <p style="color:#95a5a6; margin-bottom: 15px;"><?= htmlspecialchars($round['tagline']) ?></p>
@@ -14,6 +15,7 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     <?= htmlspecialchars($round['description']) ?><br>
     <strong>How to win:</strong> <?= htmlspecialchars($round['win']) ?>
     <?php if ($round['win_condition'] === 'exterminate_hives'): ?>Every captain plays on the same side: no captain can attack another.
+    <?php elseif ($round['win_condition'] === 'infamy_target'): ?>Teams win together: a team's Infamy is the sum of its members', and a captain without a team competes alone.
     <?php else: ?>Teams win together: a team's score is the sum of its members' scores, and a captain without a team competes alone.<?php endif; ?>
 </div>
 
@@ -71,6 +73,36 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
         <?php endforeach; ?>
     </tbody>
 </table>
+<?php endif; ?>
+<?php endif; ?>
+
+<?php if (!empty($round['infamy']) && !$round['over']): $inf = $round['infamy']; ?>
+<h3>Infamy</h3>
+<p style="margin-bottom: 10px;">The first team to <?= number_format((int)$inf['target']) ?> Infamy wins. Infamy comes from destroying ships,
+    raiding planets and claiming bounties; trading earns none.</p>
+<?php if ($inf['teams']): ?>
+<table style="margin-bottom: 25px;">
+    <thead><tr><th>Team</th><th>Infamy</th><th>Of the target</th></tr></thead>
+    <tbody>
+        <?php foreach ($inf['teams'] as $t): ?>
+        <tr><td><?= htmlspecialchars($t['name']) ?></td><td><?= number_format((int)$t['infamy']) ?></td><td><?= (int)$t['percent'] ?>%</td></tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+<?php endif; ?>
+<h3>Most Wanted</h3>
+<?php if ($inf['most_wanted']): ?>
+<table class="most-wanted" style="margin-bottom: 25px;">
+    <thead><tr><th>#</th><th>Captain</th><th>Team</th><th>Infamy</th><th>Bounty</th></tr></thead>
+    <tbody>
+        <?php foreach ($inf['most_wanted'] as $i => $wnt): ?>
+        <tr><td><?= $i + 1 ?></td><td><?= htmlspecialchars($wnt['name']) ?></td><td><?= htmlspecialchars((string)($wnt['team'] ?? '-')) ?></td>
+            <td><?= number_format($wnt['infamy']) ?></td><td><?= number_format($wnt['bounty']) ?> credits</td></tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+<?php else: ?>
+<p style="margin-bottom: 25px; color:#95a5a6;">Nobody has earned any Infamy yet.</p>
 <?php endif; ?>
 <?php endif; ?>
 

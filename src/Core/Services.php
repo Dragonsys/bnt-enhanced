@@ -115,6 +115,9 @@ class Services
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);
         $s['combatService'] = $combatService = new CombatService($db, $ship, $universe, $planet, $combat, $attackLog,
             $skill, $alignment, $sectors, $events, $config, $monitor, $contraband, $protection);
+        $s['infamyService'] = new \BNT\Services\InfamyService($db, $config);
+        $combatService->setInfamy($s['infamyService']);
+        $s['winConditions']->setInfamy($s['infamyService']);
         $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);
         $devices->setModifiers($modifiers);
         $devices->setContraband($contraband);

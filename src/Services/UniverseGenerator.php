@@ -285,6 +285,11 @@ class UniverseGenerator
             } else {
                 $portType = self::PORT_TYPES[array_rand(self::PORT_TYPES)];
             }
+            // Pirate Havens: ports in only port_percent of the sectors (sector 1 keeps its starbase).
+            if (isset($game['settings']['port_percent']) && $i > 1 && !$rings) {
+                $portType = random_int(1, 100) <= (int)$game['settings']['port_percent']
+                    ? TradeService::COMMODITIES[array_rand(TradeService::COMMODITIES)] : 'none';
+            }
             // The port's own products start full; the other commodities (its imports) start partly stocked.
             $stock = [];
             foreach (['ore', 'organics', 'goods', 'energy'] as $c) {

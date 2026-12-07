@@ -55,7 +55,7 @@ class BountyService
     public function clearFederationBounty(int $targetId): void
     {
         $this->db->execute(
-            'DELETE FROM bounties WHERE target_id = :t AND placed_by IS NULL AND claimed_by IS NULL',
+            'DELETE FROM bounties WHERE target_id = :t AND placed_by IS NULL AND claimed_by IS NULL AND NOT infamy',
             ['t' => $targetId]
         );
     }
@@ -175,7 +175,7 @@ class BountyService
     public function openOn(int $targetId): array
     {
         $rows = $this->db->fetchAll(
-            'SELECT b.id, b.amount, b.placed_by, b.anonymous, b.created_at, b.expires_at, s.character_name AS placed_by_name
+            'SELECT b.id, b.amount, b.placed_by, b.anonymous, b.infamy, b.created_at, b.expires_at, s.character_name AS placed_by_name
              FROM bounties b LEFT JOIN ships s ON s.ship_id = b.placed_by
              WHERE b.target_id = :t AND ' . self::OPEN . ' ORDER BY b.amount DESC, b.id',
             ['t' => $targetId]
@@ -309,7 +309,7 @@ class BountyService
     {
         $r['anonymous'] = (bool)$r['anonymous'];
         $r['amount'] = (int)$r['amount'];
-        $r['source'] = $r['placed_by'] === null ? 'federation' : 'player';
+        $r['source'] = !empty($r['infamy']) ? 'havens' : ($r['placed_by'] === null ? 'federation' : 'player');   // havens: Pirate Havens' score bounty
         if ($r['anonymous']) {
             $r['placed_by'] = null;
             $r['placed_by_name'] = null;

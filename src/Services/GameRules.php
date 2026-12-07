@@ -36,6 +36,9 @@ class GameRules
         'ceasefire_percent' => ['label' => 'Ceasefire between players (percent of the round, from its start)', 'type' => 'int', 'min' => 0, 'max' => 100, 'path' => null, 'default' => 50],
         'upgrade_cost_percent' => ['label' => 'Ship upgrade prices (percent of normal)', 'type' => 'int', 'min' => 10, 'max' => 1000, 'path' => 'game.upgrade_cost_percent', 'default' => 200],
         'gate_cost_percent' => ['label' => 'Stellar Gate tier costs (percent of normal)', 'type' => 'int', 'min' => 1, 'max' => 10000, 'path' => 'wonder.cost_percent', 'default' => 100],
+        'port_percent' => ['label' => 'Sectors with a port (percent)', 'type' => 'int', 'min' => 1, 'max' => 100, 'path' => null, 'default' => 57],
+        'infamy_target' => ['label' => 'Team Infamy to win', 'type' => 'int', 'min' => 1, 'max' => 1000000000, 'path' => null, 'default' => 2500],
+        'bounty_per_score' => ['label' => 'Automatic bounty per point of score (credits)', 'type' => 'int', 'min' => 0, 'max' => 1000000, 'path' => 'infamy.bounty_per_score', 'default' => 100],
         'gate_tier_hours' => ['label' => 'Hours to build each Stellar Gate tier', 'type' => 'int', 'min' => 0, 'max' => 720, 'path' => 'wonder.tier_hours', 'default' => 12],
     ];
 
@@ -214,7 +217,7 @@ class GameRules
             'countdown_minutes' => number_format((int)$value) . ' minutes',
             'control_hours' => self::hours((int)$value),
             'wave_minutes' => number_format((int)$value) . ' minutes',
-            'ceasefire_percent', 'upgrade_cost_percent', 'gate_cost_percent' => number_format((int)$value) . '%',
+            'ceasefire_percent', 'upgrade_cost_percent', 'gate_cost_percent', 'port_percent' => number_format((int)$value) . '%',
             'gate_tier_hours' => self::hours((int)$value),
             default => number_format((int)$value),
         };
@@ -297,6 +300,27 @@ class GameRules
             'citadel' => $round !== null && $preset['win_condition'] === 'citadel_timer' ? $this->citadel($round) : null,
             'swarm' => $round !== null && $preset['win_condition'] === 'exterminate_hives' ? $this->swarm($round) : null,
             'wonder' => $round !== null && $preset['win_condition'] === 'wonder_tier' ? $this->wonder($round) : null,
+            'infamy' => $round !== null && $preset['win_condition'] === 'infamy_target' ? $this->infamy($round) : null,
+        ];
+    }
+
+    /** Pirate Havens: the target, the teams' Infamy and the Most Wanted board. */
+    private function infamy(array $round): array
+    {
+        $target = (int)($round['settings']['infamy_target'] ?? self::defaultFor((string)$round['game_mode'], 'infamy_target', $this->config));
+        try {
+            $service = new InfamyService($this->db, $this->config);
+            $teams = $service->teams((new WinConditions($this->db, $this->config))->standings());
+            $wanted = $service->mostWanted();
+        } catch (\Throwable) {
+            [$teams, $wanted] = [[], []];
+        }
+        return [
+            'target' => $target,
+            'teams' => array_map(fn($t) => ['key' => $t['key'], 'name' => $t['name'], 'infamy' => $t['infamy'],
+                'percent' => $target > 0 ? min(100, intdiv($t['infamy'] * 100, $target)) : 0], array_slice($teams, 0, 10)),
+            'most_wanted' => array_map(fn($w) => ['name' => $w['character_name'], 'team' => $w['team_name'], 'infamy' => (int)$w['infamy'],
+                'bounty' => (int)$w['bounty']], $wanted),
         ];
     }
 

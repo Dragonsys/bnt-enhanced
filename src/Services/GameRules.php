@@ -26,7 +26,8 @@ class GameRules
         'start_credits' => ['label' => 'Starting credits (Balanced ship)', 'type' => 'int', 'min' => 0, 'max' => 1000000000000, 'path' => 'game.round_start_credits', 'default' => 3000],
         'turns_per_tick' => ['label' => 'Turns added every 2 minutes', 'type' => 'int', 'min' => 0, 'max' => 1000, 'path' => 'scheduler.turns', 'default' => 2],
         'production_multiplier' => ['label' => 'Production (times normal)', 'type' => 'float', 'min' => 0.1, 'max' => 20, 'path' => null, 'default' => 1.0],
-        'target_score' => ['label' => 'Target team score', 'type' => 'int', 'min' => 1, 'max' => 1000000000000000, 'path' => null, 'default' => 10000000000],
+        // A score is the square root of net worth: 100,000 points is 10 billion credits.
+        'target_score' => ['label' => 'Target team score (100,000 = a net worth of 10 billion)', 'type' => 'int', 'min' => 1, 'max' => 1000000000, 'path' => null, 'default' => 100000],
         'countdown_minutes' => ['label' => 'Countdown (minutes)', 'type' => 'int', 'min' => 1, 'max' => 10080, 'path' => null, 'default' => 60],
     ];
 
@@ -135,12 +136,14 @@ class GameRules
     /** The newest round, decoded, or null when no universe has been built with rounds yet. */
     private static function latest(Database $db): ?array
     {
-        $row = $db->fetchOne('SELECT *, CAST(EXTRACT(EPOCH FROM ends_at - now()) AS BIGINT) AS seconds_left FROM rounds ORDER BY round_id DESC LIMIT 1');
+        $row = $db->fetchOne('SELECT *, CAST(EXTRACT(EPOCH FROM ends_at - now()) AS BIGINT) AS seconds_left,
+            CAST(EXTRACT(EPOCH FROM countdown_ends_at - now()) AS BIGINT) AS countdown_left FROM rounds ORDER BY round_id DESC LIMIT 1');
         if (!$row) {
             return null;
         }
         $row['modifiers'] = json_decode((string)$row['modifiers'], true) ?: [];
         $row['settings'] = json_decode((string)$row['settings'], true) ?: [];
+        $row['winner'] = isset($row['winner']) ? json_decode((string)$row['winner'], true) : null;
         return $row;
     }
 
@@ -168,7 +171,7 @@ class GameRules
         }
     }
 
-    /** A setting's value for showing to players, e.g. "48 hours", "10,000,000,000", "5x". */
+    /** A setting's value for showing to players, e.g. "48 hours", "100,000", "5x". */
     public static function format(string $key, int|float $value): string
     {
         return match ($key) {
@@ -245,6 +248,14 @@ class GameRules
             'seconds_left' => isset($round['seconds_left']) ? max(0, (int)$round['seconds_left']) : null,
             'time_left' => self::timeLeft(isset($round['seconds_left']) ? (int)$round['seconds_left'] : null),
             'settings' => $settings,
+            // Blitz: the team holding the target score, and when its countdown ends.
+            'countdown' => ($round['state'] ?? null) === 'countdown' ? [
+                'team' => $round['countdown_name'], 'ends_at' => $round['countdown_ends_at'],
+                'seconds_left' => max(0, (int)$round['countdown_left']), 'time_left' => self::timeLeft(max(0, (int)$round['countdown_left'])),
+            ] : null,
+            'over' => ($round['state'] ?? null) === 'ended',
+            'ended_at' => $round['ended_at'] ?? null,
+            'winner' => $round['winner'] ?? null,   // {name, score, members, reason} once the round is over
         ];
     }
 }

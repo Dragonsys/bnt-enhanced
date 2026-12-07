@@ -137,9 +137,28 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     <?php if (!empty($st['round'])): $rp = \BNT\Services\GameRules::modes()[$st['round']['game_mode']] ?? null; ?>
     <br><strong>Round <?= (int)$st['round']['round_id'] ?>:</strong> <?= htmlspecialchars($rp['label'] ?? $st['round']['game_mode']) ?>,
     started <?= htmlspecialchars(substr((string)$st['round']['started_at'], 0, 16)) ?>,
+    <?php if ($st['round']['state'] === 'ended'): ?>
+    ended <?= htmlspecialchars(substr((string)$st['round']['ended_at'], 0, 16)) ?>:
+    <?= !empty($st['round']['winner']['name']) ? htmlspecialchars($st['round']['winner']['name']) . ' won with ' . number_format((int)$st['round']['winner']['score']) : 'no winner' ?>.
+    The game is locked until you start the next round below. <a href="/hall-of-fame">Hall of Fame</a>
+    <?php else: ?>
     <?= $st['round']['ends_at'] ? 'ends ' . htmlspecialchars(substr((string)$st['round']['ends_at'], 0, 16)) . ' (' . htmlspecialchars(\BNT\Services\GameRules::timeLeft(isset($st['round']['seconds_left']) ? (int)$st['round']['seconds_left'] : null)) . ' left)' : 'no end set' ?>.
+    <?php if ($st['round']['state'] === 'countdown'): ?>
+    <strong>Countdown:</strong> <?= htmlspecialchars((string)$st['round']['countdown_name']) ?> wins at <?= htmlspecialchars(substr((string)$st['round']['countdown_ends_at'], 0, 16)) ?> unless their score drops below the target.
+    <?php endif; ?>
+    <?php endif; ?>
     <?php endif; ?>
 </div>
+
+<?php if (!empty($st['round']) && $st['round']['state'] !== 'ended'): ?>
+<form action="/admin/universe/end-round" method="post" autocomplete="off" style="margin-bottom: 25px; padding: 15px; border: 1px solid rgba(231, 76, 60, 0.5); border-radius: 8px;">
+    <input type="hidden" name="csrf_token" value="<?= $csrfU ?>">
+    <strong>End the round now:</strong> the team with the highest score wins, the Hall of Fame entry is written and the game
+    is locked until you start the next round.
+    <input type="password" name="admin_password" placeholder="Admin password" required style="margin-left: 10px; width: 180px;">
+    <button type="submit" class="btn btn-danger">End round</button>
+</form>
+<?php endif; ?>
 
 <div id="universe-setup" style="background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; margin-bottom: 30px; border: 1px solid rgba(231, 76, 60, 0.5);">
     <h3 style="color: #e74c3c;">Danger zone: reset the universe</h3>

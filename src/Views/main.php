@@ -20,7 +20,7 @@ ob_start();
 
 <?php if (!empty($round) && $round['round_id'] !== null): ?>
 <div class="alert alert-info" style="margin-bottom: 20px;">
-    <strong><?= htmlspecialchars($round['label']) ?></strong> round<?= $round['ends_at'] ? ' &middot; ' . htmlspecialchars($round['time_left']) . ' left' : '' ?>.
+    <strong><?= htmlspecialchars($round['label']) ?></strong> round<?= $round['over'] ? ' &middot; over' : ($round['ends_at'] ? ' &middot; ' . htmlspecialchars($round['time_left']) . ' left' : '') ?>.
     <?= htmlspecialchars($round['win']) ?> <a href="/round">Round details</a>
 </div>
 <?php endif; ?>

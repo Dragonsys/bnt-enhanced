@@ -10,6 +10,8 @@ class Scheduler
 {
     private array $tasks = [];
     private array $lastRun = [];
+    /** @var ?list<string> while set, only these tasks run; the others are skipped and their clocks reset (round over) */
+    private ?array $onlyRun = null;
 
     public function __construct(
         private Database $db,
@@ -30,6 +32,12 @@ class Scheduler
             'handler' => $handler,
             'interval' => $intervalMinutes * 60, // Convert to seconds
         ];
+    }
+
+    /** Hold every task except these: a held task that comes due is skipped and its clock restarted. */
+    public function hold(array $except): void
+    {
+        $this->onlyRun = $except;
     }
 
     /**
@@ -79,6 +87,12 @@ class Scheduler
             if (!$force && (!$row['enabled'] || $elapsed < $task['interval'])) {
                 $pdo->commit();
                 return ['status' => 'skipped', 'next_run_in' => round(max(0, $task['interval'] - $elapsed) / 60, 1) . ' minutes'];
+            }
+            if (!$force && $this->onlyRun !== null && !in_array($name, $this->onlyRun, true)) {
+                $this->db->execute('UPDATE scheduler_tasks SET last_run = to_timestamp(:epoch) WHERE task_name = :name',
+                    ['epoch' => $row['now_epoch'], 'name' => $name]);
+                $pdo->commit();
+                return ['status' => 'skipped', 'reason' => 'The round is over'];
             }
             $cycles = $force ? 1 : max(1, min((int)floor($elapsed / $task['interval']), 720));
             $start = microtime(true);

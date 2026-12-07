@@ -13,7 +13,8 @@
  *   start_credits         credits a new Balanced ship starts with; other ship types in proportion
  *   turns_per_tick        turns added every 2 minutes              (scheduler.turns)
  *   production_multiplier planet production and port restocking   (planet_economy.production_rate, trading.*.regeneration_rate)
- *   target_score          Blitz: the team score that starts the countdown
+ *   target_score          Blitz: the team score that starts the countdown. Scores are the square root of net worth
+ *                         (Ship::calculateScore), so 100,000 points is a net worth of 10 billion credits.
  *   countdown_minutes     Blitz: how long a team must stay at the target to win
  *
  * 'available' => false lists a mode as coming later: it is shown but cannot be chosen yet.
@@ -44,7 +45,7 @@ return [
             'start_credits' => 50000,
             'turns_per_tick' => 4,
             'production_multiplier' => 5.0,
-            'target_score' => 10000000000,
+            'target_score' => 100000,
             'countdown_minutes' => 60,
         ],
     ],

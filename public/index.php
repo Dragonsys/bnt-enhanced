@@ -131,15 +131,16 @@ $teamModel->setProtection($protectionService);
 $teamModel->setTreasury($teamTreasuryService);
 
 // Maintenance mode and bans: blocked requests stop here (admin pages always pass).
-(new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth, $ironmanService))->check($_SERVER['REQUEST_URI'] ?? '/');
+(new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth, $ironmanService, $winConditions))->check($_SERVER['REQUEST_URI'] ?? '/');
 
 // Run the game's timed tasks that are due (the same list bin/scheduler.php runs from cron). Paused during maintenance;
 // skipped when cron runs them (see GameSchedule::runOnPageLoad).
 if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $config)) {
-    \BNT\Core\GameSchedule::build($db, $config, compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService'))->run();
+    \BNT\Core\GameSchedule::build($db, $config, compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService', 'winConditions'))->run();
 }
 \BNT\Services\EventService::$banner = $eventService->active();
 \BNT\Services\AnnouncementService::$banner = $announcementService->active();
+\BNT\Services\WinConditions::$banner = $gameRules->summary();
 
 // Keep "Online" accurate: a logged-in player counts as active on every page load (written at most once a minute).
 if ($session->isLoggedIn() && $session->getUserId()) {
@@ -155,7 +156,7 @@ $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
 $gameController->setContraband($contrabandService);
 $gameController->setGameRules($gameRules);
-$roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, $session, $config);
+$roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, $session, $config, $winConditions);
 $gameController->setRealspace($realspaceService);
 $portController = new PortController($shipModel, $universeModel, $skillModel, $session, $config, $tradeService, $alignmentService, $contrabandService, $rumourService, $deviceService);
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);
@@ -251,6 +252,7 @@ $router->post('/traderoutes/:id/delete', fn($id) => $tradeRouteController->delet
 $router->get('/devices', fn() => $deviceController->index());
 $router->get('/events', fn() => $eventController->index());
 $router->get('/round', fn() => $roundController->index());
+$router->get('/hall-of-fame', fn() => $roundController->hallOfFame());
 $router->post('/devices/beacon', fn() => $deviceController->beacon());
 $router->post('/devices/warp-edit', fn() => $deviceController->warpEdit());
 $router->post('/devices/genesis', fn() => $deviceController->genesis());
@@ -348,6 +350,7 @@ $router->post('/admin/universe/sector/:id/link/delete', fn($id) => $adminControl
 $router->post('/admin/universe/sector/:id/planet/create', fn($id) => $adminController->createPlanet((int)$id));
 $router->post('/admin/universe/sector/:sid/planet/:pid/delete', fn($sid, $pid) => $adminController->deletePlanet((int)$sid, (int)$pid));
 $router->post('/admin/universe/regenerate', fn() => $adminController->regenerateUniverse());
+$router->post('/admin/universe/end-round', fn() => $adminController->endRound());
 $router->post('/admin/universe/create', fn() => $adminController->createUniverse());
 $router->get('/admin/players/:id/alignment', fn($id) => $npcAdminController->alignmentPage((int)$id));
 $router->post('/admin/players/:id/alignment', fn($id) => $npcAdminController->adjustAlignment((int)$id));
@@ -406,6 +409,7 @@ $router->post('/api/v1/game/move/:sector', fn($sector) => $apiGameController->mo
 $router->get('/api/v1/game/scan', fn() => $apiGameController->scan());
 $router->get('/api/v1/game/status', fn() => $apiGameController->status());
 $router->get('/api/v1/game/round', fn() => $roundController->api());
+$router->get('/api/v1/game/hall-of-fame', fn() => $roundController->hallOfFameApi());
 $router->get('/api/v1/game/planet/:id', fn($id) => $apiGameController->planet((int)$id));
 $router->post('/api/v1/game/land/:id', fn($id) => $apiGameController->landOnPlanet((int)$id));
 $router->post('/api/v1/game/leave', fn() => $apiGameController->leavePlanet());

@@ -675,6 +675,19 @@ class AdminController
             (string)($_POST['layout'] ?? 'random_web'), (array)($_POST['modifiers'] ?? []), $this->roundChoice()));
     }
 
+    /** POST /admin/universe/end-round: close the round now; the highest team score wins. */
+    public function endRound(): void
+    {
+        $this->adminAuth->requireAuth();
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->universeResult(['success' => false, 'error' => 'Invalid request']);
+        }
+        if (!$this->adminAuth->verifyPassword((string)($_POST['admin_password'] ?? ''))) {
+            $this->universeResult(['success' => false, 'error' => 'Wrong admin password: the round was not ended']);
+        }
+        $this->universeResult(\BNT\Core\Services::create($this->config, $this->universeModel->getDb())['winConditions']->endNow());
+    }
+
     /** The game mode and its settings from the Create / Reset form (only the chosen mode's fields count). */
     private function roundChoice(): array
     {

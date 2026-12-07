@@ -65,6 +65,7 @@ class Services
         $config = GameRules::apply($db, $config);       // the current round's game-mode settings
         $s = ['config' => $config];
         $s['gameRules'] = new GameRules($db, $config);
+        $s['winConditions'] = new \BNT\Services\WinConditions($db, $config);
         $s['shipModel'] = $ship = new Ship($db);
         $s['universeModel'] = $universe = new Universe($db);
         $s['planetModel'] = $planet = new Planet($db);

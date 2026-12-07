@@ -52,6 +52,16 @@ final class GameSchedule
             return $milestones->enabled() ? "Milestones reached {$r['reached']}, announced {$r['announced']}" . ($r['baseline'] ? ' (baseline)' : '') : 'milestones disabled';
         }, 30);
 
+        // Game modes: after everything else, see whether the round is won. Once it is over the galaxy stands still:
+        // the other tasks are held (their clocks keep moving, so the next round does not get a burst of catch-up).
+        if (isset($services['winConditions'])) {
+            $win = $services['winConditions'];
+            $scheduler->registerTask('round_check', [$win, 'check'], 1);
+            if ($win->isOver()) {
+                $scheduler->hold(['round_check', 'cleanup']);
+            }
+        }
+
         return $scheduler;
     }
 

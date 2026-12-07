@@ -57,7 +57,7 @@ final class GameRulesTest extends DbTestCase
         $this->assertSame(24, $blitz['round_hours']);
         $this->assertSame(2.5, $blitz['production_multiplier']);
         $this->assertSame(250, $blitz['max_turns'], 'blank takes the preset');
-        $this->assertSame(10000000000, $blitz['target_score']);
+        $this->assertSame(100000, $blitz['target_score']);
         $this->assertFalse(isset($std['target_score']), 'Standard has no target');
     }
 
@@ -110,7 +110,7 @@ final class GameRulesTest extends DbTestCase
         $texts = array_column($s['settings'], 'text', 'key');
         $this->assertSame('5x', $texts['production_multiplier']);
         $this->assertSame('2 days', $texts['round_hours']);
-        $this->assertSame('10,000,000,000', $texts['target_score']);
+        $this->assertSame('100,000', $texts['target_score']);
     }
 
     public function testAResetStartsTheNextRoundFromTheServerSettingsNotTheLastRound(): void

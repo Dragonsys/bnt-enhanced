@@ -8,8 +8,8 @@ use BNT\Services\BanService;
 use BNT\Services\MaintenanceMode;
 
 /**
- * Runs before routing: maintenance mode, bans and eliminated Ironman players. Admin pages always pass, and a signed-in
- * admin may play during maintenance. Account bans for API tokens are checked in ApiMiddleware, where the token's ship is known.
+ * Runs before routing: maintenance mode, bans, eliminated Ironman players and the round lock (a finished round).
+ * Admin pages always pass, and a signed-in admin may play during maintenance. Account bans for API tokens are checked in ApiMiddleware, where the token's ship is known.
  */
 class AccessGate
 {
@@ -18,8 +18,13 @@ class AccessGate
         private BanService $bans,
         private Session $session,
         private AdminAuth $adminAuth,
-        private ?\BNT\Services\IronmanService $ironman = null
+        private ?\BNT\Services\IronmanService $ironman = null,
+        private ?\BNT\Services\WinConditions $win = null
     ) {}
+
+    /** What still works after the round is over: signing in and out, password resets and messages. */
+    private const ROUND_OVER_OPEN = ['/login', '/register', '/forgot-password', '/reset-password', '/messages/send',
+        '/messages/mark-all-read', '/settings/interviews'];
 
     /** Pages an eliminated Ironman player may still open. */
     private const SPECTATOR_PATHS = ['/', '/fallen', '/fallen/restart', '/logout', '/news', '/ranking', '/ranking/teams', '/ranking/factions'];
@@ -58,6 +63,16 @@ class AccessGate
             $this->page(403, 'Access suspended', BanService::describe($ban));
         }
 
+        // Round lock: once the round is won, every game action is refused until the admin starts the next round.
+        // Reading (GET) still works, so players can see the results, the news and the Hall of Fame.
+        if ($this->win && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !self::openAfterRound($path) && $this->win->isOver()) {
+            $text = 'The round is over. No more moves, trades or fights until the next round starts.';
+            if ($api) {
+                ApiResponse::error($text, 'ROUND_OVER', 409);
+            }
+            $this->page(409, 'The round is over', $text, ['/round' => 'See the results', '/hall-of-fame' => 'Hall of Fame']);
+        }
+
         // Ironman: a player knocked out of the game only sees the Fallen Commander page, the news and the rankings.
         if ($shipId && $this->ironman && !in_array($path, self::SPECTATOR_PATHS, true) && !str_starts_with($path, '/player/')
             && $this->ironman->state($shipId) !== null) {
@@ -66,7 +81,14 @@ class AccessGate
         }
     }
 
-    private function page(int $status, string $heading, string $text): never
+    private static function openAfterRound(string $path): bool
+    {
+        return in_array($path, self::ROUND_OVER_OPEN, true) || str_starts_with($path, '/api/v1/auth/')
+            || preg_match('#^/messages/\d+/delete$|^/teams/\d+/messages$|^/api/v1/game/messages#', $path) === 1;
+    }
+
+    /** @param array<string, string> $links path => text, shown under the message */
+    private function page(int $status, string $heading, string $text, array $links = []): never
     {
         http_response_code($status);
         if ($status === 503) {
@@ -77,7 +99,9 @@ class AccessGate
         $session = $this->session;   // footer link to the admin login
         $content = '<div style="max-width: 640px; margin: 40px auto; text-align: center;">'
             . '<h2>' . htmlspecialchars($heading) . '</h2>'
-            . '<p style="margin-top: 15px; font-size: 1.1em;">' . htmlspecialchars($text) . '</p></div>';
+            . '<p style="margin-top: 15px; font-size: 1.1em;">' . htmlspecialchars($text) . '</p>'
+            . ($links ? '<p style="margin-top: 15px;">' . implode(' ', array_map(fn($href, $t) => '<a class="btn" href="' . htmlspecialchars($href) . '">' . htmlspecialchars($t) . '</a>', array_keys($links), $links)) . '</p>' : '')
+            . '</div>';
         include __DIR__ . '/../Views/layout.php';
         exit;
     }

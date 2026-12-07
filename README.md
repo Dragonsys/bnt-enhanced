@@ -632,10 +632,20 @@ there (`--round-hours=N`, `--set=KEY=VALUE`): round length, starting turns and c
 ship types keep their proportion), most turns a ship can bank, turns per tick, a production multiplier (planets and
 port restocking) and, where the mode has one, its target. A round's settings override the config for that round only.
 **Standard** (30 days, highest score wins) and **Blitz / Weekend War** (48 hours, 250 turns, 50,000 credits, four turns
-a tick, five times the production; the first team to 10 billion starts a 60-minute countdown) can be picked now; the
+a tick, five times the production; the first team to a score of 100,000, a net worth of 10 billion, starts a 60-minute countdown) can be picked now; the
 other modes in `config/game_modes.php` are listed as coming later. Players see the round on the main page and on the
-public **Round** page (`/round`, `GET /api/v1/game/round` without a token). How rounds are won, the Hall of Fame and the
-other modes are described in `docs/GAME_MODES.md` on the `docs/game-modes` branch and follow in later releases.
+public **Round** page (`/round`, `GET /api/v1/game/round` without a token), with live team standings for signed-in players.
+**Teams win**: a team's score is the sum of its members' scores (a captain without a team competes alone; NPCs never
+count). A score is the square root of net worth, so Blitz's target of 100,000 is a net worth of 10 billion. The scheduler's
+`round_check` task (every minute) refreshes the scores and decides: in Standard the highest team score wins when time runs
+out; in Blitz the first team at or above the target starts a countdown, shown on every page and in the news, which is
+cancelled if its score drops below the target and wins the round if it holds to the end (otherwise the highest team score
+wins when time runs out). An admin can also **End the round now** on Admin -> Universe (admin password). When a round
+ends, its winner and final top 10 go to the **Hall of Fame** (`/hall-of-fame`, `GET /api/v1/game/hall-of-fame`), which
+every reset keeps, even "Start a new game" (migration `add_hall_of_fame.sql`). The game is then **locked**: every action
+is refused (web: "The round is over", API: `409 ROUND_OVER`) except signing in and out, password resets and messages,
+and the scheduler stands still, until the admin starts the next round from Admin -> Universe. The other modes are
+described in `docs/GAME_MODES.md` on the `docs/game-modes` branch and follow in later releases.
 
 <a id="universe-modifiers"></a>**Universe modifiers**: Switches ticked when the universe is created or reset (Admin ->
 Universe, or options on `scripts/create_universe.php`), fixed until the next reset and shown in the universe status.

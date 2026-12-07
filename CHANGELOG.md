@@ -11,8 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Game-mode variants** - Xenobe Swarm, Cold War and Pirate Havens each have a Variant list on Admin -> Universe,
   shown when the mode is picked (`--variant=KEY` on `scripts/create_universe.php`). A variant is an entry of its own in
   `config/game_modes.php` (`variant_of`), so it has its own settings, rules and win condition; rounds, the Round page and
-  the Hall of Fame show the mode with its variant. Ascension (Cold War) and Bounty Target (Pirate Havens) are listed as
-  coming later.
+  the Hall of Fame show the mode with its variant. Ascension (Cold War) is listed as coming later.
+- **Pirate Havens: Bounty Target** - the second Pirate Havens variant (14-day round, ports in 10% of sectors,
+  production x3). Infamy is earned as in Infamy, but the Havens' automatic bounty follows it (`bounty_per_infamy`, 1,000
+  credits a point) instead of the score, and a destroyed captain loses their Infamy and price to the killer. The first
+  team whose open bounties (not counting bounties its own members placed) reach `bounty_target` (5,000,000) wins; at the
+  end the most wanted team. Your price and team progress on the main page; team bounties and the Most Wanted board on
+  the Round page.
 - **Xenobe Swarm: Last Stand** - the co-op defence variant (7-day round, Living Galaxy always on, no PvP). No hives:
   ever larger, better-armed raider waves come in from the rim every `wave_minutes`, starting at `wave_size` raiders;
   half march on the core (the five sectors nearest sector 1 outside FedSpace) and half hunt the captains' planets. The

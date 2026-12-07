@@ -33,6 +33,18 @@ ob_start();
         </div>
     </div>
     <?php endif; ?>
+    <?php if (!empty($round['bounty']) && !$round['over']): $bt = $round['bounty']; $mine = null;
+        foreach ($bt['teams'] as $t) { if ($t['key'] === ((int)$ship['team'] > 0 ? 'team:' . (int)$ship['team'] : 'ship:' . (int)$ship['ship_id'])) { $mine = $t; } }
+        $lead = $bt['teams'][0] ?? null; ?>
+    <div class="bounty-bar" style="margin-top: 10px;">
+        💰 The price on your head: <strong><?= number_format((int)($mine['members'][(int)$ship['ship_id']] ?? 0)) ?></strong> credits (Infamy <?= number_format((int)($ship['infamy'] ?? 0)) ?>);
+        your team: <?= number_format((int)($mine['bounty'] ?? 0)) ?> of <?= number_format((int)$bt['target']) ?>.
+        <?php if ($lead && $lead['bounty'] > 0): ?>Most wanted: <?= htmlspecialchars($lead['name']) ?> (<?= (int)$lead['percent'] ?>%).<?php endif; ?>
+        <div style="background: rgba(255,255,255,0.15); height: 8px; border-radius: 4px; margin-top: 6px;" title="Your team's bounty">
+            <div style="background: #f1c40f; height: 8px; border-radius: 4px; width: <?= (int)($mine['percent'] ?? 0) ?>%;"></div>
+        </div>
+    </div>
+    <?php endif; ?>
     <?php if (!empty($round['wonder']) && !$round['over']): $w = $round['wonder']; $top = $w['gates'][0] ?? null; ?>
     <div class="wonder-bar" style="margin-top: 10px;">
         <?= $w['ceasefire'] ? '🕊️ Ceasefire for another ' . htmlspecialchars($w['ceasefire_left']) . '.' : '⚔️ The ceasefire is over.' ?>

@@ -637,7 +637,7 @@ a tick, five times the production; the first team to a score of 100,000, a net w
 Empire against Rebels) can be picked; a mode marked `'available' => false` in `config/game_modes.php` is listed as coming
 later. Three modes have **variants**, picked after the mode (a Variant list on Admin -> Universe, `--variant=KEY` on the
 script): Xenobe Swarm (Extermination, or Last Stand), Cold War (Wonder Project; Ascension coming later) and Pirate Havens
-(Infamy; Bounty Target coming later). Each variant is an entry of its own in `config/game_modes.php` (`variant_of`), with
+(Infamy, or Bounty Target). Each variant is an entry of its own in `config/game_modes.php` (`variant_of`), with
 its own settings, rules and win condition, and rounds show the mode with its variant, e.g. "Xenobe Swarm: Last Stand". Players see the round on the main page and on the
 public **Round** page (`/round`, `GET /api/v1/game/round` without a token), with live team standings for signed-in players.
 **Teams win**: a team's score is the sum of its members' scores (a captain without a team competes alone; NPCs never
@@ -685,7 +685,14 @@ Outlaws included, so Infamy from bounties never dries up; Federation and player 
 captains and stay open for a lawful hunter when an Outlaw makes the kill. The first team to
 `infamy_target` (2,500) wins; at the end of the round the most infamous team wins (the highest score if nobody earned
 any). The main page shows your Infamy and your team's progress, the Round page the teams' Infamy and the **Most Wanted**
-board (migration `add_pirate_havens.sql`). In **Asymmetric Factions** the round starts with two teams, **The Empire** and
+board (migration `add_pirate_havens.sql`). **Pirate Havens: Bounty Target** plays the same (sparse ports, production
+tripled, Infamy from kills, captures, raids and bounties claimed) but wins on the price on a team's heads: the Havens'
+bounty on each captain is `bounty_per_infamy` (1,000) credits per point of Infamy, not per point of score, and a captain
+who is destroyed (by anyone or anything) loses their Infamy and their price, which the killer collects. A team's bounty
+is every open bounty on its members (the Havens', the Federation's and players'), except those its own members placed.
+The first team to `bounty_target` (5,000,000) credits wins; at the end the most wanted team wins (the highest score if
+nobody is wanted). The main page shows the price on your head and your team's progress, the Round page each team's
+bounty and the Most Wanted board. In **Asymmetric Factions** the round starts with two teams, **The Empire** and
 **The Rebellion**, each led by a command NPC that owns its side's planets and never plays: a **Capital** with
 `capital_fighters` (50,000) and `relays` (3) relay planets with `relay_fighters` (10,000) each, the Empire's nearest
 sector 1 and the Rebellion's far out on the rim (never sector 1, a starbase or FedSpace). Every captain is dealt to the

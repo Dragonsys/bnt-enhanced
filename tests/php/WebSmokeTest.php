@@ -743,7 +743,7 @@ class WebSmokeTest extends DbTestCase
             // A mode with variants: the variant is picked next; one not built yet is listed as coming later.
             '<select name="game_variant[xenobe_swarm]" class="game-variant-select"', '<option value="xenobe_swarm">Extermination - Co-op extermination</option>',
             '<option value="xenobe_last_stand">Last Stand - Co-op defence</option>', '<option value="cold_war_ascension" disabled>Ascension - The upgrade race (coming later)</option>',
-            '<option value="pirate_bounty_target" disabled>Bounty Target - Most wanted (coming later)</option>', 'name="round[xenobe_last_stand][core_raiders]"', '<option value="asymmetric_factions">Asymmetric Factions - Empire against Rebels</option>']);
+            '<option value="pirate_bounty_target">Bounty Target - Most wanted</option>', 'name="round[xenobe_last_stand][core_raiders]"', '<option value="asymmetric_factions">Asymmetric Factions - Empire against Rebels</option>']);
         $r = $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '3', 'planets' => '5']);
         $this->assertSame('/admin/universe', $r['location']);
         $this->assertContains('needs 10 to', $this->web('GET', '/admin/universe')['body']);

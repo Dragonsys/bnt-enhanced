@@ -769,8 +769,8 @@ class WebSmokeTest extends DbTestCase
         // Only the chosen mode's fields count: Blitz with a 24-hour round, the Standard fields ignored.
         $this->web('POST', '/admin/universe/regenerate', $form(['layout' => 'concentric_rings', 'game_mode' => 'blitz',
             'round' => ['blitz' => ['round_hours' => '24', 'max_turns' => '300'], 'standard' => ['round_hours' => '5']]]));
-        $this->assertPage($this->web('GET', '/admin/universe'), 'universe reset', ['A new universe of 25 sectors and 3 planets (Blitz / Weekend War, Concentric Rings) was created',
-            'Concentric Rings, 25 sectors', '<option value="concentric_rings" selected>', 'Round 2:</strong> Blitz / Weekend War',
+        $this->assertPage($this->web('GET', '/admin/universe'), 'universe reset', ['A new universe of 25 sectors and 3 planets (Blitz, Concentric Rings) was created',
+            'Concentric Rings, 25 sectors', '<option value="concentric_rings" selected>', 'Round 2:</strong> Blitz',
             '<option value="blitz" selected>', 'name="round[blitz][max_turns]" min="1" max="1000000" step="1" value="300"']);
         $round = $this->db()->fetchOne('SELECT game_mode, settings FROM rounds ORDER BY round_id DESC LIMIT 1');
         $this->assertSame('blitz', $round['game_mode']);
@@ -780,8 +780,8 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(1, (int)$this->ship($player)['sector']);
         $this->assertSame(4242, (int)$this->ship($player)['credits']);
         $this->login($player);
-        $this->assertPage($this->web('GET', '/main'), 'player after reset', ['Sector 1', 'Blitz / Weekend War</strong> round', 'Round details']);
-        $this->assertPage($this->web('GET', '/round'), 'round page', ['This Round: Blitz / Weekend War', 'First to the billions',
+        $this->assertPage($this->web('GET', '/main'), 'player after reset', ['Sector 1', 'Blitz</strong> round', 'Round details']);
+        $this->assertPage($this->web('GET', '/round'), 'round page', ['This Round: Blitz', 'First to the billions',
             'Concentric Rings', 'Most turns a ship can bank', '300', 'Target team score', '100,000', 'Production (times normal)', '5x']);
     }
 
@@ -804,14 +804,14 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('/admin/universe/end-round', $page['body']);
         $this->web('GET', '/admin/logout');
 
-        $this->assertPage($this->web('GET', '/main'), 'banner', ['The round is over.', 'Victor won with a score of', 'Blitz / Weekend War</strong> round &middot; over']);
+        $this->assertPage($this->web('GET', '/main'), 'banner', ['The round is over.', 'Victor won with a score of', 'Blitz</strong> round &middot; over']);
         $r = $this->web('POST', '/move/6', ['csrf_token' => $this->csrf('/main')]);
         $this->assertSame(409, $r['status']);
         $this->assertContains('No more moves, trades or fights until the next round starts', $r['body']);
         $this->assertSame(5, (int)$this->ship($player)['sector']);
         $this->assertPage($this->web('GET', '/round'), 'results', ['The round is over.', 'Victor won: they led when the administrators closed the round',
             'Final standings', 'Runner Up']);
-        $this->assertPage($this->web('GET', '/hall-of-fame'), 'hall', ['Round 1: Blitz / Weekend War', 'Winner: Victor', 'Runner Up']);
+        $this->assertPage($this->web('GET', '/hall-of-fame'), 'hall', ['Round 1: Blitz', 'Winner: Victor', 'Runner Up']);
         $this->assertPage($this->web('GET', '/news'), 'news', ['Victor wins the round']);
     }
 

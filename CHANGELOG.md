@@ -183,6 +183,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Migration `add_contraband.sql`, `scripts/mark_blackmarkets.php`.
 
 ### Changed
+- **Blitz** - the game mode is now called just "Blitz" (it was "Blitz / Weekend War"). Hall of Fame entries for
+  rounds that already ended keep the name they were played under.
 - The `ranking_update` scheduler task now recalculates every ship's score, so the rankings board is current for
   players who have not logged in. It used to fill a `rankings` table that never existed and failed on every run.
 - Three more scheduler tasks that failed on every run now work: bank interest (`igb_interest`) and fighter decay

@@ -71,7 +71,7 @@ final class GameRulesTest extends DbTestCase
         $r = $gen->create(30, 5, 'random_web', [], ['mode' => 'blitz', 'settings' => ['round_hours' => '48']]);
         $this->assertTrue($r['success'], $r['error'] ?? '');
         $this->assertSame('blitz', $r['game_mode']);
-        $this->assertContains('(Blitz / Weekend War, Random Web (standard map))', $r['message']);
+        $this->assertContains('(Blitz, Random Web (standard map))', $r['message']);
         $round = $gen->status()['round'];
         $this->assertSame('blitz', $round['game_mode']);
         $this->assertSame('running', $round['state']);
@@ -102,7 +102,7 @@ final class GameRulesTest extends DbTestCase
 
         // What players see.
         $s = $this->svc('gameRules')->summary();
-        $this->assertSame('Blitz / Weekend War', $s['label']);
+        $this->assertSame('Blitz', $s['label']);
         $this->assertSame('Random Web (standard map)', $s['layout_label']);
         $this->assertSame('none', $s['modifiers']);
         $this->assertTrue($s['seconds_left'] > 47 * 3600 && $s['seconds_left'] <= 48 * 3600);

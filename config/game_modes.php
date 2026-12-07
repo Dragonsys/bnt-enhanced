@@ -46,7 +46,7 @@ return [
         ],
     ],
     'blitz' => [
-        'label' => 'Blitz / Weekend War',
+        'label' => 'Blitz',
         'tagline' => 'First to the billions',
         'description' => 'A short, fast round: more turns, five times the production and a bigger starting purse. The first team to reach the target score starts a countdown that everyone is told about; stay above the target until it runs out to win.',
         'win' => 'Reach the target team score and hold it until the countdown ends; otherwise the highest team score when the round ends.',

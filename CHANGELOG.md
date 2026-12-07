@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Game mode: Asymmetric Factions** - Empire against Rebels, now selectable (30-day round), so every game mode
+  can be picked. When the round starts two teams are made, The Empire and The Rebellion, each led by a command NPC that
+  owns its side's planets and never plays: a **Capital** (`capital_fighters`, 50,000) and `relays` (3) relay planets
+  (`relay_fighters`, 10,000), the Empire's nearest sector 1, the Rebellion's far out on the rim. Every captain is dealt
+  to the side with fewer players (at the reset and when signing up): Empire ships get +2 hull, beams, armour and shields
+  and start in sector 1; Rebel ships +2 engines, cloak and sensors and start at the Rebel Capital. Teams are locked for
+  the round (no creating, joining, leaving, kicking, inviting or disbanding). A Capital cannot be attacked while its side
+  holds any of its relays (`CAPITAL_SHIELDED`); the side that takes the enemy Capital wins, else the side with the
+  higher score when time runs out. Side status on the main page, both sides' Capitals and relays on the Round page
+  (migration `add_asymmetric_factions.sql`: `rounds.empire_team`, `rebel_team`, `planets.faction_side`, `faction_role`).
 - **Game mode: Pirate Havens** - Infamy, now selectable (14-day round, production x3). Ports in only `port_percent`
   (10%) of sectors. Infamy (`ships.infamy`) comes only from destroying ships (100 plus a tenth of the captain's score; 25
   for an NPC), capturing planets (75 from a captain, 25 otherwise), knocking out bases (10) and claiming bounties (1 per

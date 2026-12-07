@@ -6,7 +6,8 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     'admin' => 'led when the administrators closed the round', 'citadel' => 'held sector 1 long enough to win',
     'hives' => 'destroyed every Xenobe hive together', 'swarm' => 'outlasted the captains: hives still stood when time ran out',
     'planets' => 'took every planet the captains held', 'gate' => 'finished a tier-10 Stellar Gate first',
-    'infamy' => 'reached the target Infamy first', 'infamy_time' => 'were the most infamous when time ran out'];
+    'infamy' => 'reached the target Infamy first', 'infamy_time' => 'were the most infamous when time ran out',
+    'capital' => 'took the enemy Capital'];
 ?>
 <h2>This Round: <?= htmlspecialchars($round['label']) ?></h2>
 <p style="color:#95a5a6; margin-bottom: 15px;"><?= htmlspecialchars($round['tagline']) ?></p>
@@ -15,6 +16,7 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     <?= htmlspecialchars($round['description']) ?><br>
     <strong>How to win:</strong> <?= htmlspecialchars($round['win']) ?>
     <?php if ($round['win_condition'] === 'exterminate_hives'): ?>Every captain plays on the same side: no captain can attack another.
+    <?php elseif ($round['win_condition'] === 'destroy_enemy_capital'): ?>Every captain flies for one of the two sides, which win together; a side's score is the sum of its captains' scores.
     <?php elseif ($round['win_condition'] === 'infamy_target'): ?>Teams win together: a team's Infamy is the sum of its members', and a captain without a team competes alone.
     <?php else: ?>Teams win together: a team's score is the sum of its members' scores, and a captain without a team competes alone.<?php endif; ?>
 </div>
@@ -74,6 +76,21 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     </tbody>
 </table>
 <?php endif; ?>
+<?php endif; ?>
+
+<?php if (!empty($round['factions']) && !$round['over']): ?>
+<h3>The two sides</h3>
+<p style="margin-bottom: 10px;">Take the enemy Capital to win. A Capital cannot be attacked while its side holds any of its relays.</p>
+<table class="factions-table" style="margin-bottom: 25px;">
+    <thead><tr><th>Side</th><th>Captains</th><th>Capital</th><th>Relays held</th></tr></thead>
+    <tbody>
+        <?php foreach ($round['factions'] as $side): ?>
+        <tr><td><?= htmlspecialchars($side['name']) ?></td><td><?= (int)$side['players'] ?></td>
+            <td><?php if ($side['capital']): ?><?= htmlspecialchars($side['capital']['name']) ?> (sector <?= (int)$side['capital']['sector'] ?>), <?= $side['shielded'] ? 'shielded' : '<strong>open to attack</strong>' ?><?php else: ?>gone<?php endif; ?></td>
+            <td><?= count($side['relays']) ?> of <?= (int)$side['relays_total'] ?><?= $side['relays'] ? ': ' . htmlspecialchars(implode(', ', array_map(fn($r) => $r['name'] . ' (sector ' . $r['sector'] . ')', $side['relays']))) : '' ?></td></tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
 <?php endif; ?>
 
 <?php if (!empty($round['infamy']) && !$round['over']): $inf = $round['infamy']; ?>

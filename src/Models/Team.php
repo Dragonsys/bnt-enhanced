@@ -10,6 +10,9 @@ class Team
 {
     private ?\BNT\Services\ProtectionService $protection = null;
     private ?\BNT\Services\TeamTreasuryService $treasury = null;
+    private ?\BNT\Services\AsymmetricFactions $factions = null;
+
+    public const LOCKED_MESSAGE = 'Teams are locked this round: you stay on your side (Empire or Rebellion) until the round ends.';
 
     public function __construct(private Database $db) {}
 
@@ -22,6 +25,18 @@ class Team
     public function setTreasury(\BNT\Services\TeamTreasuryService $treasury): void
     {
         $this->treasury = $treasury;
+    }
+
+    /** Asymmetric Factions: teams are fixed for the round. */
+    public function setFactions(\BNT\Services\AsymmetricFactions $factions): void
+    {
+        $this->factions = $factions;
+    }
+
+    /** Teams cannot be created, joined or left this round (Asymmetric Factions). */
+    public function locked(): bool
+    {
+        return $this->factions?->teamsLocked() ?? false;
     }
 
     /** A team may hold at most N protected members (newbie protection). */
@@ -92,8 +107,8 @@ class Team
      */
     public function create(int $founderId, string $name, string $description = ''): ?int
     {
-        // Check if name already exists
-        if ($this->findByName($name)) {
+        // Check if name already exists (and no new teams while the sides are locked)
+        if ($this->locked() || $this->findByName($name)) {
             return null;
         }
 
@@ -205,7 +220,7 @@ class Team
      */
     public function addMember(int $shipId, int $teamId): bool
     {
-        if (!$this->canJoin($shipId, $teamId)) {
+        if ($this->locked() || !$this->canJoin($shipId, $teamId)) {
             return false;
         }
         return $this->db->execute(

@@ -37,6 +37,16 @@ class TeamController
         return $ship;
     }
 
+    /** Asymmetric Factions: the sides are fixed for the round, so teams cannot be created, joined or left. */
+    private function refuseIfLocked(): void
+    {
+        if ($this->teamModel->locked()) {
+            $this->session->set('error', \BNT\Models\Team::LOCKED_MESSAGE);
+            header('Location: /teams');
+            exit;
+        }
+    }
+
     /**
      * List all teams
      */
@@ -60,6 +70,7 @@ class TeamController
     public function create(): void
     {
         $ship = $this->requireAuth();
+        $this->refuseIfLocked();
 
         // Check if already in a team
         if ($ship['team'] != 0) {
@@ -82,6 +93,7 @@ class TeamController
     public function store(): void
     {
         $ship = $this->requireAuth();
+        $this->refuseIfLocked();
 
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
@@ -168,6 +180,7 @@ class TeamController
     public function leave(): void
     {
         $ship = $this->requireAuth();
+        $this->refuseIfLocked();
 
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
@@ -245,6 +258,7 @@ class TeamController
     public function kick(int $memberId): void
     {
         $ship = $this->requireAuth();
+        $this->refuseIfLocked();
 
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
@@ -294,6 +308,7 @@ class TeamController
     public function invite(): void
     {
         $ship = $this->requireAuth();
+        $this->refuseIfLocked();
 
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
@@ -363,6 +378,7 @@ class TeamController
     public function acceptInvitation(int $invitationId): void
     {
         $ship = $this->requireAuth();
+        $this->refuseIfLocked();
 
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
@@ -495,6 +511,7 @@ class TeamController
     public function disband(int $teamId): void
     {
         $ship = $this->requireAuth();
+        $this->refuseIfLocked();
 
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';

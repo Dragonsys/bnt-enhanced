@@ -39,6 +39,13 @@ ob_start();
         <?php if ($top): ?>Leading Stellar Gate: <?= htmlspecialchars($top['planet']) ?> in sector <?= (int)$top['sector'] ?>, tier <?= (int)$top['tier'] ?> of <?= (int)$w['tiers'] ?>.<?php else: ?>No Stellar Gate started yet.<?php endif; ?>
     </div>
     <?php endif; ?>
+    <?php if (!empty($round['factions']) && !$round['over']): $mySide = null; $enemy = null;
+        foreach ($round['factions'] as $f) { if ($f['team'] === (int)$ship['team']) { $mySide = $f; } else { $enemy = $f; } } ?>
+    <div class="factions-bar" style="margin-top: 10px;">
+        <?php if ($mySide): ?>⚔️ You fly for <strong><?= htmlspecialchars($mySide['name']) ?></strong>; your side holds <?= count($mySide['relays']) ?> of <?= (int)$mySide['relays_total'] ?> relays.<?php endif; ?>
+        <?php if ($enemy && $enemy['capital']): ?>The enemy <?= htmlspecialchars($enemy['capital']['name']) ?> is in sector <?= (int)$enemy['capital']['sector'] ?>: <?= $enemy['shielded'] ? 'shielded by ' . count($enemy['relays']) . ' relay' . (count($enemy['relays']) === 1 ? '' : 's') : '<strong>open to attack</strong>' ?>.<?php endif; ?>
+    </div>
+    <?php endif; ?>
     <?php if (!empty($round['swarm']) && !$round['over']): $sw = $round['swarm']; ?>
     <div class="swarm-bar" style="margin-top: 10px;">
         🐝 <strong><?= (int)$sw['alive'] ?> of <?= (int)$sw['total'] ?></strong> Xenobe hives still stand;

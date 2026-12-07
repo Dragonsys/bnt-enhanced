@@ -247,6 +247,13 @@ class UniverseGenerator
     /** @return array{success: bool, sectors: int, links: int, planets: int, starbases: int, black_markets: int, message: string} */
     private ?XenobeSwarm $swarm = null;
 
+    private ?AsymmetricFactions $factions = null;
+
+    public function setFactions(AsymmetricFactions $factions): void
+    {
+        $this->factions = $factions;
+    }
+
     public function setSwarm(XenobeSwarm $swarm): void
     {
         $this->swarm = $swarm;
@@ -451,6 +458,10 @@ class UniverseGenerator
         if ($game['mode'] === 'xenobe_swarm' && $this->swarm) {
             $this->say('Placing the Xenobe hives...');
             $this->swarm->seed($roundId, $game['settings']);
+        }
+        if ($game['mode'] === 'asymmetric_factions' && $this->factions) {
+            $this->say('Placing the Empire and the Rebellion...');
+            $this->factions->seed($roundId, $game['settings']);
         }
         $modeLabel = GameRules::modes()[$game['mode']]['label'];
 

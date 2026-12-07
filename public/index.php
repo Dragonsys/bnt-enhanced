@@ -129,6 +129,7 @@ $ibankModel = new IBank($db);
 $ibankModel->setProtection($protectionService);
 $teamModel->setProtection($protectionService);
 $teamModel->setTreasury($teamTreasuryService);
+$teamModel->setFactions($asymmetricFactions);
 
 // Maintenance mode and bans: blocked requests stop here (admin pages always pass).
 (new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth, $ironmanService, $winConditions))->check($_SERVER['REQUEST_URI'] ?? '/');
@@ -150,6 +151,7 @@ if ($session->isLoggedIn() && $session->getUserId()) {
 // Initialize controllers
 $authController = new AuthController($shipModel, $session, $config);
 $authController->setBans($banService);
+$authController->setFactions($asymmetricFactions);
 $adminToolsController = new \BNT\Controllers\AdminToolsController($db, $session, $adminAuth, $banService, $announcementService, $maintenanceMode, $config);
 $gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService, $deviceService);
 $gameController->setIronman($ironmanService);
@@ -182,6 +184,7 @@ $apiMiddleware->setBans($banService);
 // Initialize API controllers
 $apiAuthController = new ApiAuthController($shipModel, $apiAuth, $session, $config);
 $apiAuthController->setBans($banService);
+$apiAuthController->setFactions($asymmetricFactions);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
     $movementService, $alignmentService, $tradeService, $deviceService);
 $apiGameController->setSalvage($salvageService);

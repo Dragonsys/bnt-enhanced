@@ -37,11 +37,26 @@ final class GameRulesTest extends DbTestCase
         $this->assertSame(array_merge(GameRules::COMMON, ['target_score', 'countdown_minutes']), GameRules::settingsFor('blitz'));
     }
 
+    /** Every game mode is available now: a made-up one marked "coming later" checks that such a mode is refused. */
+    private function withComingMode(callable $fn): mixed
+    {
+        $prop = new \ReflectionProperty(GameRules::class, 'modes');
+        $prop->setAccessible(true);
+        $saved = GameRules::modes();
+        $prop->setValue(null, $saved + ['coming_soon' => ['label' => 'Coming Soon', 'tagline' => '', 'description' => '', 'win' => '',
+            'win_condition' => 'net_worth_timer', 'available' => false, 'defaults' => []]]);
+        try {
+            return $fn();
+        } finally {
+            $prop->setValue(null, $saved);
+        }
+    }
+
     public function testChoicesAreCheckedAndBlanksTakeTheModeOrServerDefault(): void
     {
         $c = self::$config;
         $this->assertSame('INVALID_GAME_MODE', GameRules::normalise('chess', [], $c)['code']);
-        $this->assertSame('GAME_MODE_NOT_AVAILABLE', GameRules::normalise('asymmetric_factions', [], $c)['code']);
+        $this->assertSame('GAME_MODE_NOT_AVAILABLE', $this->withComingMode(fn() => GameRules::normalise('coming_soon', [], $c)['code']));
         $this->assertSame('INVALID_ROUND_SETTING', GameRules::normalise('standard', ['round_hours' => '0'], $c)['code']);
         $this->assertSame('INVALID_ROUND_SETTING', GameRules::normalise('standard', ['max_turns' => '2.5'], $c)['code']);
         $this->assertSame('INVALID_ROUND_SETTING', GameRules::normalise('standard', ['start_credits' => 'lots'], $c)['code']);
@@ -65,7 +80,7 @@ final class GameRulesTest extends DbTestCase
     {
         $gen = $this->svc('universeGenerator');
         $this->db()->execute('TRUNCATE universe, links, planets RESTART IDENTITY CASCADE');
-        $this->assertSame('GAME_MODE_NOT_AVAILABLE', $gen->create(30, 5, 'random_web', [], ['mode' => 'asymmetric_factions'])['code']);
+        $this->assertSame('GAME_MODE_NOT_AVAILABLE', $this->withComingMode(fn() => $gen->create(30, 5, 'random_web', [], ['mode' => 'coming_soon'])['code']));
         $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c']);
 
         $r = $gen->create(30, 5, 'random_web', [], ['mode' => 'blitz', 'settings' => ['round_hours' => '48']]);

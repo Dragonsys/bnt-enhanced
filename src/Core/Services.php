@@ -110,6 +110,9 @@ class Services
         $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $serverConfig, $contraband, $graph, $sectors, $realspace);
         $s['universeGenerator']->setNpcSettings($settings);
         $s['universeGenerator']->setSwarm(new \BNT\Services\XenobeSwarm($db, $serverConfig, $npcs));
+        $s['asymmetricFactions'] = $factions = new \BNT\Services\AsymmetricFactions($db, $npcs);
+        $s['universeGenerator']->setFactions($factions);
+        $s['winConditions']->setFactions($factions);
         $trade->setEvents($gameEvents);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);
@@ -117,6 +120,7 @@ class Services
             $skill, $alignment, $sectors, $events, $config, $monitor, $contraband, $protection);
         $s['infamyService'] = new \BNT\Services\InfamyService($db, $config);
         $combatService->setInfamy($s['infamyService']);
+        $combatService->setFactions($factions);
         $s['winConditions']->setInfamy($s['infamyService']);
         $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);
         $devices->setModifiers($modifiers);

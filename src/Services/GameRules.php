@@ -39,6 +39,9 @@ class GameRules
         'port_percent' => ['label' => 'Sectors with a port (percent)', 'type' => 'int', 'min' => 1, 'max' => 100, 'path' => null, 'default' => 57],
         'infamy_target' => ['label' => 'Team Infamy to win', 'type' => 'int', 'min' => 1, 'max' => 1000000000, 'path' => null, 'default' => 2500],
         'bounty_per_score' => ['label' => 'Automatic bounty per point of score (credits)', 'type' => 'int', 'min' => 0, 'max' => 1000000, 'path' => 'infamy.bounty_per_score', 'default' => 100],
+        'relays' => ['label' => 'Relay planets shielding each Capital', 'type' => 'int', 'min' => 1, 'max' => 20, 'path' => null, 'default' => 3],
+        'capital_fighters' => ['label' => 'Fighters defending each Capital', 'type' => 'int', 'min' => 0, 'max' => 10000000, 'path' => null, 'default' => 50000],
+        'relay_fighters' => ['label' => 'Fighters defending each relay', 'type' => 'int', 'min' => 0, 'max' => 10000000, 'path' => null, 'default' => 10000],
         'gate_tier_hours' => ['label' => 'Hours to build each Stellar Gate tier', 'type' => 'int', 'min' => 0, 'max' => 720, 'path' => 'wonder.tier_hours', 'default' => 12],
     ];
 
@@ -301,7 +304,21 @@ class GameRules
             'swarm' => $round !== null && $preset['win_condition'] === 'exterminate_hives' ? $this->swarm($round) : null,
             'wonder' => $round !== null && $preset['win_condition'] === 'wonder_tier' ? $this->wonder($round) : null,
             'infamy' => $round !== null && $preset['win_condition'] === 'infamy_target' ? $this->infamy($round) : null,
+            'factions' => $round !== null && $preset['win_condition'] === 'destroy_enemy_capital' && !empty($round['empire_team']) ? $this->factions($round) : null,
         ];
+    }
+
+    /** Asymmetric Factions: each side's players, Capital and relays still held. */
+    private function factions(array $round): array
+    {
+        $out = [];
+        foreach ((new AsymmetricFactions($this->db))->status($round) as $side => $s) {
+            $out[$side] = ['name' => $s['name'], 'team' => $s['team'], 'players' => $s['players'], 'fallen' => $s['fallen'],
+                'capital' => $s['capital'] ? ['name' => $s['capital']['planet_name'], 'sector' => (int)$s['capital']['sector_id']] : null,
+                'shielded' => count($s['relays']) > 0, 'relays_total' => $s['relays_total'],
+                'relays' => array_map(fn($r) => ['name' => $r['planet_name'], 'sector' => (int)$r['sector_id']], $s['relays'])];
+        }
+        return $out;
     }
 
     /** Pirate Havens: the target, the teams' Infamy and the Most Wanted board. */

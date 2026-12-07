@@ -223,7 +223,9 @@ class CombatService
         }
         ['planet' => $planet, 'sector' => $sectorId, 'owner_id' => $ownerId, 'attacker' => $attackerProfile,
          'in_fed' => $inFed, 'offence' => $offence] = $target;
-        $this->protection?->onAggressiveAction($ship);
+        if (empty($planet['derelict'])) {
+            $this->protection?->onAggressiveAction($ship);
+        }
 
         $skills = $this->skills->getSkills((int)$ship['ship_id']);
         $total = $this->skills->getCombatMultiplier($skills['combat']) * ShipType::getCombatMultiplier($ship['ship_type']);
@@ -338,7 +340,9 @@ class CombatService
         if ((int)$ship['ship_fighters'] <= 0) {
             return $this->refuse('You have no fighters to launch', 'NO_FIGHTERS');
         }
-        $this->protection?->onAggressiveAction($ship);
+        if (empty($planet['derelict'])) {
+            $this->protection?->onAggressiveAction($ship);
+        }
 
         $this->db->beginTransaction();
         try {
@@ -423,7 +427,8 @@ class CombatService
                 if ($this->protection->hostileDefencesIn($sectorId, $ship)) {
                     return ['refusal' => $this->refuse('A protected ship cannot claim or capture a planet in a sector where another player has defences', 'PROTECTED_NO_DEFENCE_WALL')];
                 }
-                if (!$confirmEndProtection) {
+                // A derelict planet (Ironman) belongs to nobody: fighting it does not end newbie protection.
+                if (!$confirmEndProtection && empty($planet['derelict'])) {
                     return ['refusal' => $this->refuse('Attacking will end your newbie protection. Confirm to continue.', 'PROTECTION_CONFIRM')];
                 }
             }

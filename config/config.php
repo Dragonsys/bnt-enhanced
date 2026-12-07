@@ -395,6 +395,18 @@ return [
         ],
     ],
 
+    // Universe modifiers (UniverseModifiers), switched on when a universe is created or reset and fixed until the next
+    // reset. These are the defaults the Admin -> Universe form starts from.
+    'modifiers' => [
+        // Sudden Death / Ironman: no escape pods or emergency warp drives; a destroyed player is eliminated and their
+        // planets turn derelict. death_penalty 'cooldown_reset' (start over with a new ship after cooldown_hours) or
+        // 'permadeath_spectator' (out until the next reset).
+        'ironman' => [
+            'death_penalty' => 'cooldown_reset',
+            'cooldown_hours' => 24,
+        ],
+    ],
+
     // Universe generation (UniverseGenerator: scripts/create_universe.php and Admin -> Universe).
     // The largest universe is game.sector_max.
     'universe' => [

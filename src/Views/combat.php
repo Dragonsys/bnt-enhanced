@@ -115,7 +115,7 @@ ob_start();
             <?php foreach ($planets as $planet): ?>
             <tr>
                 <td><?= htmlspecialchars($planet['planet_name']) ?></td>
-                <td><?= $planet['owner'] ? htmlspecialchars($planet['owner_name']) : 'Unowned' ?></td>
+                <td><?= $planet['owner'] ? htmlspecialchars($planet['owner_name']) : (!empty($planet['derelict']) ? 'Derelict' : 'Unowned') ?></td>
                 <td><?= number_format($planet['fighters']) ?></td>
                 <td><?= $planet['base'] ? '<span style="color: #e74c3c;">Yes</span>' : 'No' ?></td>
                 <td>

@@ -11,7 +11,7 @@ ob_start();
 
 <div class="alert alert-info">
     Sector <?= (int)$planet['sector_id'] ?> |
-    Owner: <?= $planet['owner'] == 0 ? 'Unclaimed' : ($planet['owner'] == $ship['ship_id'] ? 'You' : 'Other Player') ?>
+    Owner: <?= $planet['owner'] == 0 ? (!empty($planet['derelict']) ? 'Derelict: its owner was knocked out of the game; defeat its fighters to claim it' : 'Unclaimed') : ($planet['owner'] == $ship['ship_id'] ? 'You' : 'Other Player') ?>
 </div>
 
 <div class="stat-grid">

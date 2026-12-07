@@ -6,6 +6,7 @@ declare(strict_types=1);
 /**
  * Create the universe, or rebuild it:
  *   php scripts/create_universe.php [sectors=1000] [planets=200] [--layout=random_web|concentric_rings|the_gauntlet|dead_end_tycoon]
+ *       [--ironman[=cooldown_reset|permadeath_spectator]] [--cooldown-hours=24]
  *   php scripts/create_universe.php 1000 200 --reset=keep_players   (new map; accounts kept, ships moved to sector 1)
  *   php scripts/create_universe.php 1000 200 --reset=wipe_all       (new game: every account deleted)
  * The admin Universe page does the same from the browser.
@@ -27,17 +28,26 @@ $generator->setLogger(fn(string $line) => print("  $line\n"));
 $args = array_values(array_filter(array_slice($argv, 1), fn($a) => !str_starts_with($a, '--')));
 $reset = null;
 $layout = 'random_web';
+$modifiers = [];
 foreach ($argv as $a) {
     if (str_starts_with($a, '--reset=')) {
         $reset = substr($a, 8);
     } elseif (str_starts_with($a, '--layout=')) {
         $layout = substr($a, 9);
+    } elseif ($a === '--ironman' || str_starts_with($a, '--ironman=')) {
+        $modifiers['ironman'] = 1;
+        if ($a !== '--ironman') {
+            $modifiers['ironman_death_penalty'] = substr($a, 10);
+        }
+    } elseif (str_starts_with($a, '--cooldown-hours=')) {
+        $modifiers['ironman_cooldown_hours'] = substr($a, 17);
     }
 }
 $numSectors = (int)($args[0] ?? ($config['universe']['default_sectors'] ?? 1000));
 $numPlanets = (int)($args[1] ?? ($config['universe']['default_planets'] ?? 200));
 
-$result = $reset !== null ? $generator->reset($reset, $numSectors, $numPlanets, $layout) : $generator->create($numSectors, $numPlanets, $layout);
+$result = $reset !== null ? $generator->reset($reset, $numSectors, $numPlanets, $layout, $modifiers)
+    : $generator->create($numSectors, $numPlanets, $layout, $modifiers);
 if (!$result['success']) {
     fwrite(STDERR, "\n{$result['error']}\n");
     if (($result['code'] ?? '') === 'UNIVERSE_EXISTS') {

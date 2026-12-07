@@ -249,6 +249,9 @@ class ApiGameController
         if ($planet['owner'] != 0 && $planet['owner'] != $ship['ship_id']) {
             ApiResponse::error('This planet is owned by another player', 'PLANET_OWNED', 403);
         }
+        if (!empty($planet['derelict']) && (int)$planet['fighters'] > 0) {
+            ApiResponse::error('This derelict planet\'s fighters still guard it: defeat them before landing', 'DERELICT_DEFENDED', 403);
+        }
         
         $this->shipModel->getDb()->execute(
             'UPDATE ships SET on_planet = TRUE, planet_id = :planet_id WHERE ship_id = :id',

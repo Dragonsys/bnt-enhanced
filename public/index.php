@@ -131,7 +131,7 @@ $teamModel->setProtection($protectionService);
 $teamModel->setTreasury($teamTreasuryService);
 
 // Maintenance mode and bans: blocked requests stop here (admin pages always pass).
-(new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth))->check($_SERVER['REQUEST_URI'] ?? '/');
+(new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth, $ironmanService))->check($_SERVER['REQUEST_URI'] ?? '/');
 
 // Run the game's timed tasks that are due (the same list bin/scheduler.php runs from cron). Paused during maintenance;
 // skipped when cron runs them (see GameSchedule::runOnPageLoad).
@@ -151,6 +151,7 @@ $authController = new AuthController($shipModel, $session, $config);
 $authController->setBans($banService);
 $adminToolsController = new \BNT\Controllers\AdminToolsController($db, $session, $adminAuth, $banService, $announcementService, $maintenanceMode, $config);
 $gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService, $deviceService);
+$gameController->setIronman($ironmanService);
 $gameController->setRealspace($realspaceService);
 $portController = new PortController($shipModel, $universeModel, $skillModel, $session, $config, $tradeService, $alignmentService, $contrabandService, $rumourService, $deviceService);
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);
@@ -212,6 +213,8 @@ $router->get('/logout', fn() => $authController->logout());
 $router->get('/news', fn() => $newsController->index());
 
 $router->get('/main', fn() => $gameController->main());
+$router->get('/fallen', fn() => $gameController->fallen());
+$router->post('/fallen/restart', fn() => $gameController->restartAfterFall());
 $router->post('/move/:sector', fn($sector) => $gameController->move((int)$sector));
 $router->get('/galaxy', fn() => $gameController->galaxy());
 $router->get('/scan', fn() => $gameController->scan());

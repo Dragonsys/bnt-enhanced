@@ -963,3 +963,8 @@ ALTER TABLE universe ADD COLUMN IF NOT EXISTS z DOUBLE PRECISION;
 ALTER TABLE universe ADD COLUMN IF NOT EXISTS ring_tier SMALLINT;
 ALTER TABLE universe DROP CONSTRAINT IF EXISTS chk_port_type;
 ALTER TABLE universe ADD CONSTRAINT chk_port_type CHECK (port_type IN ('none', 'ore', 'organics', 'goods', 'energy', 'special', 'super'));
+
+-- Sudden Death / Ironman (identical to database/migrations/add_ironman.sql): eliminated players and derelict planets.
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS eliminated_at TIMESTAMP;
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS respawn_at TIMESTAMP;
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS derelict BOOLEAN NOT NULL DEFAULT FALSE;

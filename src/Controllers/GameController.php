@@ -50,6 +50,45 @@ class GameController
         return $ship;
     }
 
+    private ?\BNT\Services\IronmanService $ironman = null;
+
+    public function setIronman(\BNT\Services\IronmanService $ironman): void
+    {
+        $this->ironman = $ironman;
+    }
+
+    /** GET /fallen: Ironman, the page an eliminated player sees instead of the game. */
+    public function fallen(): void
+    {
+        $ship = $this->requireAuth();
+        $state = $this->ironman?->state((int)$ship['ship_id']);
+        if ($state === null) {
+            header('Location: /main');
+            exit;
+        }
+        $name = (string)$ship['character_name'];
+        unset($ship);   // no game menu: its pages are closed to a fallen commander
+        $session = $this->session;
+        $title = 'Fallen Commander - BlackNova Traders';
+        $showHeader = true;
+        include __DIR__ . '/../Views/fallen.php';
+    }
+
+    /** POST /fallen/restart: start over with a new ship once the Ironman cooldown is up. */
+    public function restartAfterFall(): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->ironman) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /fallen');
+            exit;
+        }
+        $result = $this->ironman->restart((int)$ship['ship_id']);
+        $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
+        header('Location: ' . ($result['success'] ? '/main' : '/fallen'));
+        exit;
+    }
+
     public function main(): void
     {
         $ship = $this->requireAuth();
@@ -260,6 +299,11 @@ class GameController
         // Check if player owns the planet or it's unowned
         if ($planet['owner'] != 0 && $planet['owner'] != $ship['ship_id']) {
             $this->session->set('error', 'This planet is owned by another player');
+            header('Location: /main');
+            exit;
+        }
+        if (!empty($planet['derelict']) && (int)$planet['fighters'] > 0) {
+            $this->session->set('error', 'This derelict planet\'s fighters still guard it: defeat them before landing');
             header('Location: /main');
             exit;
         }

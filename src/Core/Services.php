@@ -71,6 +71,9 @@ class Services
         $s['sectorRules'] = $sectors = new SectorRules($db);
         $s['protectionRules'] = $protRules = new ProtectionRules($config);
         $s['combatModel'] = $combat = new Combat($db, $rules, $sectors, $bounty, $protRules);
+        $s['universeModifiers'] = $modifiers = new \BNT\Services\UniverseModifiers($db);
+        $s['ironmanService'] = $ironman = new \BNT\Services\IronmanService($db, $modifiers, $config);
+        $combat->setOnDestroyed([$ironman, 'shipDestroyed']);
         $s['attackLogModel'] = $attackLog = new AttackLog($db, $rules);
         $s['npcSettings'] = $settings = new NpcSettings($db, $config);
         $s['npcEvents'] = $events = new NpcEvents($db);
@@ -98,6 +101,7 @@ class Services
         $s['combatService'] = $combatService = new CombatService($db, $ship, $universe, $planet, $combat, $attackLog,
             $skill, $alignment, $sectors, $events, $config, $monitor, $contraband, $protection);
         $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);
+        $devices->setModifiers($modifiers);
         $s['movementService'] = $movement = new MovementService($db, $ship, $universe, $combat, $alignment,
             $sectors, $trade, $events, $graph, $config, $contraband, $protection, $devices);
         $movement->setRealspace($realspace);

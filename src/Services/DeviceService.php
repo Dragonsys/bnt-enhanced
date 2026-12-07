@@ -44,6 +44,13 @@ class DeviceService
             'description' => 'Creates a new, empty planet that you own in the current sector. Not usable in Federation space, at a starbase, where another player has sector defences, or in a sector that already has the most planets allowed. Single use.'],
     ];
 
+    private ?UniverseModifiers $modifiers = null;
+
+    public function setModifiers(UniverseModifiers $modifiers): void
+    {
+        $this->modifiers = $modifiers;
+    }
+
     public function __construct(
         private Database $db,
         private SectorRules $sectors,
@@ -73,11 +80,15 @@ class DeviceService
     }
 
     /**
-     * Why a device cannot be bought or used in this universe, or null. On The Gauntlet map warp editors would cut new
-     * paths through the corridor, so they are off unless topology.gauntlet.warp_editors is true.
+     * Why a device cannot be bought or used in this universe, or null. Ironman allows no escape pods or emergency warp
+     * drives. On The Gauntlet map warp editors would cut new paths through the corridor, so they are off unless
+     * topology.gauntlet.warp_editors is true.
      */
     public function unavailable(string $device): ?string
     {
+        if (($device === 'escape_pod' || $device === 'emergency_warp') && $this->modifiers?->ironman() !== null) {
+            return self::DEVICES[$device]['name'] . 's are not allowed in Sudden Death / Ironman';
+        }
         if ($device !== 'warp_editor' || !empty($this->config['topology']['gauntlet']['warp_editors'])) {
             return null;
         }

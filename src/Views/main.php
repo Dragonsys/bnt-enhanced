@@ -103,7 +103,7 @@ ob_start();
         <?php foreach ($planets as $planet): ?>
         <tr>
             <td><?= htmlspecialchars($planet['planet_name']) ?></td>
-            <td><?= $planet['owner'] ? htmlspecialchars($planet['owner_name']) : 'Unowned' ?></td>
+            <td><?= $planet['owner'] ? htmlspecialchars($planet['owner_name']) : (!empty($planet['derelict']) ? 'Derelict' : 'Unowned') ?></td>
             <td><?= $planet['base'] ? 'Yes' : 'No' ?></td>
             <td>
                 <a href="/planet/<?= (int)$planet['planet_id'] ?>" class="btn">View</a>

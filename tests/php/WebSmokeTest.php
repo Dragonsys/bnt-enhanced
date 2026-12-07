@@ -684,6 +684,46 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($page, 'reopened');
         $this->assertNotContains('Maintenance mode is on', $page['body']);
     }
+    public function testIronmanFallenCommander(): void
+    {
+        $this->db()->execute("INSERT INTO npc_settings (key, value, updated_at) VALUES ('universe.modifiers', :v, now())",
+            ['v' => json_encode(['ironman' => ['death_penalty' => 'cooldown_reset', 'cooldown_hours' => 24]])]);
+        $gone = $this->makePlayer('Gone');
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, fighters) VALUES ('Ruin', 5, :o, 40)", ['o' => $gone]);
+        $ruin = (int)$this->db()->fetchOne('SELECT MAX(planet_id) AS id FROM planets')['id'];
+        $player = $this->makePlayer('Victim', ['sector' => 5, 'ship_colonists' => 200]);
+        $this->login($player);
+
+        // Derelict planets are fought for: no landing or colonising while their fighters stand.
+        $this->svc('combatModel')->destroyShip($gone);
+        $this->assertPage($this->web('GET', '/main'), 'main', ['Derelict']);
+        $r = $this->web('POST', "/planet/colonize/$ruin", ['csrf_token' => $this->csrf("/planet/$ruin")]);
+        $this->assertContains('still has 40 fighters', $this->web('GET', "/planet/$ruin")['body']);
+        $this->web('POST', "/land/$ruin", ['csrf_token' => $this->csrf('/main')]);
+        $this->assertContains('fighters still guard it', $this->web('GET', '/main')['body']);
+        $this->assertFalse((bool)$this->ship($player)['on_planet']);
+
+        // Once destroyed the player sees only the Fallen Commander page, the news and the rankings.
+        $this->svc('combatModel')->destroyShip($player);
+        $this->assertSame('/fallen', $this->web('GET', '/main')['location']);
+        $this->assertSame('/fallen', $this->web('GET', '/port')['location']);
+        $this->assertPage($this->web('GET', '/fallen'), 'fallen', ['Fallen Commander', 'Sudden Death / Ironman', 'You can start over with a new ship at']);
+        $this->assertPage($this->web('GET', '/news'), 'news while fallen');
+        $this->assertPage($this->web('GET', '/ranking'), 'rankings while fallen');
+        $this->assertNotContains('/fallen/restart', $this->web('GET', '/fallen')['body'], 'no restart button during the cooldown');
+
+        // Signing in again lands on the same page; after the cooldown they start over.
+        $this->web('GET', '/logout');
+        $email = $this->ship($player)['email'];
+        $r = $this->web('POST', '/login', ['csrf_token' => $this->csrf('/'), 'email' => $email, 'password' => 'password123']);
+        $this->assertSame('/fallen', $r['location']);
+        $this->db()->execute("UPDATE ships SET respawn_at = now() - interval '1 minute' WHERE ship_id = :id", ['id' => $player]);
+        $this->assertPage($this->web('GET', '/fallen'), 'ready', ['Start over']);
+        $this->assertSame('/main', $this->web('POST', '/fallen/restart', ['csrf_token' => $this->csrf('/fallen')])['location']);
+        $this->assertPage($this->web('GET', '/main'), 'back in the game', ['A new ship is waiting for you in sector 1']);
+        $this->assertSame('/main', $this->web('GET', '/fallen')['location'], 'the page is only for the fallen');
+    }
+
     public function testUniverseCanBeCreatedAndResetFromTheAdminPages(): void
     {
         // A fresh install: no universe yet.
@@ -692,7 +732,7 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['No universe yet']);
         $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe', 'Map layout',
             '<option value="concentric_rings">Concentric Rings</option>', '<option value="the_gauntlet">The Gauntlet</option>',
-            '<option value="dead_end_tycoon">Dead-End Tycoon</option>']);
+            '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman']);
         $r = $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '3', 'planets' => '5']);
         $this->assertSame('/admin/universe', $r['location']);
         $this->assertContains('needs 10 to', $this->web('GET', '/admin/universe')['body']);

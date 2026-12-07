@@ -166,10 +166,12 @@ php scripts/create_universe.php 1000 200
 
 This creates 1000 sectors and 200 planets. Adjust as needed. Add `--layout=concentric_rings`, `--layout=the_gauntlet` or
 `--layout=dead_end_tycoon` for another map (see [Map layouts](#map-layouts)); the default is the standard Random Web.
+Add `--ironman` (or `--ironman=permadeath_spectator`, and `--cooldown-hours=N`) for the Sudden Death / Ironman
+[modifier](#universe-modifiers).
 
 **No terminal on the server?** Skip this step: once the web server is set up (step 7), sign in at `/admin/login`
 and open **Admin -> Universe**. With no universe yet it offers a **Create universe** form (sectors and planets), which
-does the same as the script, with a **Map layout** choice. The admin dashboard reminds you while the universe is missing.
+does the same as the script, with a **Map layout** choice and the **Modifiers**. The admin dashboard reminds you while the universe is missing.
 
 **Starting over.** The same page can reset an existing universe. You choose between a new map that keeps the
 players (accounts, ships, credits, teams and news stay; every ship moves to sector 1; planets, sector defences and
@@ -621,6 +623,19 @@ Federation space. Clusters are joined only by one or two **one-way exits** each 
 the whole map, so the trip back home can be long. The first exit out of each cluster is part of a loop through every
 cluster in random order, so no cluster is a trap. Settings `topology.dead_end.*`. Every layout keeps every sector
 reachable from sector 1 and back.
+
+<a id="universe-modifiers"></a>**Universe modifiers**: Switches ticked when the universe is created or reset (Admin ->
+Universe, or options on `scripts/create_universe.php`), fixed until the next reset and shown in the universe status.
+**Sudden Death / Ironman**: escape pods and emergency warp drives are not sold or carried (ships kept from the last round
+lose them). A player whose ship is destroyed is knocked out: they only see the **Fallen Commander** page, the news and
+the rankings. The admin picks what happens next for the round: **start over after a cooldown** (24 hours by default: a
+new ship with the starting credits and equipment in sector 1, skills and IGB account back to zero; name, team and
+alignment kept) or **permadeath** (out until the next universe reset, when everyone knocked out may start over). Every
+planet the destroyed ship owned turns **derelict**: no owner and no production, its fighters and goods left in place.
+Nobody can land on or colonise a derelict planet while it still has fighters; attacking one costs no alignment and does
+not end newbie protection, and capturing it makes it an ordinary planet again. NPCs are never knocked out (they respawn
+as usual), but their planets turn derelict too. Defaults under `modifiers.ironman.*`; migration `add_ironman.sql`.
+Rogue sector defences and salvage are still to come.
 
 **Long-range scan**: From Scan or the main page, a long-range scan costs 1 turn and lists every sector within 2 jumps,
 nearest first, with its port, planets, ships and whether defences are deployed there. Every 10 levels of sensors add a

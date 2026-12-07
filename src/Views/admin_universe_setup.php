@@ -12,7 +12,25 @@ $layoutNotes = [
     'the_gauntlet' => 'One long corridor from sector 1 to the last sector, with rare short bypasses and dead-end spurs: whoever holds a stretch of it controls who gets past. Warp editors are not sold or usable.',
     'dead_end_tycoon' => 'Isolated clusters of 10-15 sectors (sector 1\'s cluster is Federation space), joined only by one-way exits and one or two two-way wormholes: the way back home can be long. Every sector can still reach sector 1.',
 ];
-$sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets, $layoutNotes, $st): string {
+$ironmanDefaults = $config['modifiers']['ironman'] ?? [];
+$sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets, $layoutNotes, $st, $ironmanDefaults): string {
+    $current = $st['modifiers']['ironman'] ?? null;
+    $penalty = $current['death_penalty'] ?? ($ironmanDefaults['death_penalty'] ?? 'cooldown_reset');
+    $penalties = '';
+    foreach (\BNT\Services\UniverseModifiers::DEATH_PENALTIES as $key => $label) {
+        $penalties .= '<option value="' . $key . '"' . ($key === $penalty ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
+    }
+    $modifierFields = '<fieldset style="margin: 12px 0; padding: 10px 14px; border: 1px solid rgba(149,165,166,0.4); border-radius: 6px;">'
+        . '<legend>Modifiers</legend>'
+        . '<label><input type="checkbox" name="modifiers[ironman]" value="1"' . ($current ? ' checked' : '') . '> <strong>Sudden Death / Ironman</strong></label>'
+        . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">No escape pods or emergency warp drives (ships kept from the last round lose them).'
+        . ' A destroyed player is knocked out and every planet they owned turns derelict: no owner and no production, its defences'
+        . ' and goods left for whoever fights through them.</p>'
+        . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin-left: 22px;">'
+        . '<label>When a player is destroyed<br><select name="modifiers[ironman_death_penalty]">' . $penalties . '</select></label>'
+        . '<label>Cooldown (hours)<br><input type="number" name="modifiers[ironman_cooldown_hours]" min="0" max="720" value="'
+        . (int)($current['cooldown_hours'] ?? ($ironmanDefaults['cooldown_hours'] ?? 24)) . '" style="width: 100px;"></label>'
+        . '</div></fieldset>';
     $options = '';
     foreach (\BNT\Services\UniverseGenerator::LAYOUTS as $key => $label) {
         $options .= '<option value="' . $key . '"' . ($key === ($st['layout'] ?? 'random_web') ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
@@ -23,6 +41,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     }
     return '<div style="margin: 10px 0;"><label>Map layout<br><select name="layout" style="width: 260px;">' . $options . '</select></label>'
         . '<ul style="color:#95a5a6; font-size: 13px; margin: 6px 0 0 18px;">' . $notes . '</ul></div>'
+        . $modifierFields
         . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 10px 0;">'
         . '<label>Sectors<br><input type="number" name="sectors" min="' . $minSectors . '" max="' . $maxSectors . '" value="' . (int)($defaults['default_sectors'] ?? 1000) . '" required style="width: 140px;"></label>'
         . '<label>Planets<br><input type="number" name="planets" min="0" max="' . $maxPlanets . '" value="' . (int)($defaults['default_planets'] ?? 200) . '" required style="width: 140px;"></label>'
@@ -46,6 +65,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     <strong>Universe Status:</strong> <?= htmlspecialchars(\BNT\Services\UniverseGenerator::LAYOUTS[$st['layout'] ?? 'random_web'] ?? '') ?>, <?= number_format($st['sectors']) ?> sectors, <?= number_format($st['links']) ?> warp links,
     <?= number_format($st['planets']) ?> planets (<?= number_format($st['owned_planets']) ?> owned);
     <?= number_format($st['players']) ?> players, <?= number_format($st['npcs']) ?> NPCs, <?= number_format($st['teams']) ?> teams.
+    Modifiers: <?= htmlspecialchars(\BNT\Services\UniverseModifiers::describe($st['modifiers'] ?? [])) ?>.
 </div>
 
 <div id="universe-setup" style="background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; margin-bottom: 30px; border: 1px solid rgba(231, 76, 60, 0.5);">

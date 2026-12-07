@@ -75,6 +75,7 @@ class UniverseGenerator
         $n = fn(string $sql) => (int)($this->db->fetchOne($sql)['c'] ?? 0);
         return [
             'layout' => $this->layout(),
+            'modifiers' => (new UniverseModifiers($this->db))->active(),
             'sectors' => $n('SELECT COUNT(*) AS c FROM universe'),
             'links' => $n('SELECT COUNT(*) AS c FROM links'),
             'planets' => $n('SELECT COUNT(*) AS c FROM planets'),
@@ -101,15 +102,15 @@ class UniverseGenerator
      *
      * @return array{success: bool, error?: string, code?: string, sectors?: int, links?: int, planets?: int, starbases?: int, black_markets?: int, message?: string}
      */
-    public function create(int $sectors, int $planets, string $layout = 'random_web'): array
+    public function create(int $sectors, int $planets, string $layout = 'random_web', array $modifiers = []): array
     {
-        if ($error = $this->validate($sectors, $planets, $layout)) {
+        if ($error = $this->validate($sectors, $planets, $layout, $modifiers)) {
             return $error;
         }
         if ($this->status()['sectors'] > 0) {
             return ['success' => false, 'error' => 'A universe already exists; reset it instead', 'code' => 'UNIVERSE_EXISTS'];
         }
-        return $this->inTransaction(fn() => $this->build($sectors, $planets, $layout));
+        return $this->inTransaction(fn() => $this->build($sectors, $planets, $layout, $modifiers));
     }
 
     /**
@@ -118,15 +119,15 @@ class UniverseGenerator
      *
      * @return array{success: bool, error?: string, code?: string, sectors?: int, links?: int, planets?: int, message?: string}
      */
-    public function reset(string $mode, int $sectors, int $planets, string $layout = 'random_web'): array
+    public function reset(string $mode, int $sectors, int $planets, string $layout = 'random_web', array $modifiers = []): array
     {
         if (!in_array($mode, self::MODES, true)) {
             return ['success' => false, 'error' => 'Choose whether to keep or wipe the players', 'code' => 'INVALID_MODE'];
         }
-        if ($error = $this->validate($sectors, $planets, $layout)) {
+        if ($error = $this->validate($sectors, $planets, $layout, $modifiers)) {
             return $error;
         }
-        return $this->inTransaction(function () use ($mode, $sectors, $planets, $layout) {
+        return $this->inTransaction(function () use ($mode, $sectors, $planets, $layout, $modifiers) {
             $this->say('Clearing the old universe...');
             $this->truncate(self::MAP_TABLES);
             if ($mode === 'wipe_all') {
@@ -138,8 +139,10 @@ class UniverseGenerator
                 $this->db->execute('UPDATE zones SET owner = NULL');
             } else {
                 $this->db->execute('UPDATE ships SET sector = 1, on_planet = FALSE, planet_id = 0');
+                // Players knocked out of the last round (Ironman) may start over at once in the new one.
+                $this->db->execute('UPDATE ships SET respawn_at = now() WHERE eliminated_at IS NOT NULL AND ship_destroyed = TRUE');
             }
-            $result = $this->build($sectors, $planets, $layout);
+            $result = $this->build($sectors, $planets, $layout, $modifiers);
             $this->db->execute(
                 "INSERT INTO news (headline, newstext, user_id, news_type) VALUES (:h, :t, NULL, 'event')",
                 $mode === 'wipe_all'
@@ -147,16 +150,21 @@ class UniverseGenerator
                     : ['h' => 'The galaxy has been remade', 't' => "A new universe of {$result['sectors']} sectors has formed. Every ship has been recalled to sector 1; planets, sector defences and trade routes from the old universe are gone."]
             );
             $result['message'] = ($mode === 'wipe_all' ? 'Everything was wiped and a new universe' : 'A new universe')
-                . " of {$result['sectors']} sectors and {$result['planets']} planets (" . self::LAYOUTS[$layout] . ') was created'
+                . " of {$result['sectors']} sectors and {$result['planets']} planets (" . self::LAYOUTS[$layout]
+                . ($result['modifiers'] ? '; modifiers: ' . UniverseModifiers::describe($result['modifiers']) : '') . ') was created'
                 . ($mode === 'wipe_all' ? '' : '; all ships are in sector 1');
             return $result;
         });
     }
 
-    private function validate(int $sectors, int $planets, string $layout = 'random_web'): ?array
+    private function validate(int $sectors, int $planets, string $layout = 'random_web', array $modifiers = []): ?array
     {
         if (!isset(self::LAYOUTS[$layout])) {
             return ['success' => false, 'code' => 'INVALID_LAYOUT', 'error' => 'Choose a map layout'];
+        }
+        $checked = UniverseModifiers::normalise($modifiers, $this->config);
+        if (isset($checked['error'])) {
+            return $checked;
         }
         if ($sectors < $this->minSectors() || $sectors > $this->maxSectors()) {
             return ['success' => false, 'code' => 'INVALID_SECTORS',
@@ -201,8 +209,9 @@ class UniverseGenerator
     }
 
     /** @return array{success: bool, sectors: int, links: int, planets: int, starbases: int, black_markets: int, message: string} */
-    private function build(int $numSectors, int $numPlanets, string $layout = 'random_web'): array
+    private function build(int $numSectors, int $numPlanets, string $layout = 'random_web', array $modifiers = []): array
     {
+        $modifiers = UniverseModifiers::normalise($modifiers, $this->config)['modifiers'];
         $this->say("Creating $numSectors sectors (" . self::LAYOUTS[$layout] . ')...');
         $starbasePct = (float)($this->config['game']['starbase_percentage'] ?? 5.0);
         $economy = $this->config['port_economy'];
@@ -352,10 +361,19 @@ class UniverseGenerator
             'INSERT INTO npc_settings (key, value, updated_at) VALUES (:k, :v, now())
              ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()'
         )->execute(['k' => self::LAYOUT_KEY, 'v' => $layout]);
+        $this->db->getConnection()->prepare(
+            'INSERT INTO npc_settings (key, value, updated_at) VALUES (:k, :v, now())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()'
+        )->execute(['k' => UniverseModifiers::KEY, 'v' => json_encode($modifiers, JSON_FORCE_OBJECT)]);
+        if (isset($modifiers['ironman'])) {
+            // Ironman: escape pods and emergency warp drives are not allowed, so ships kept from the last round lose them.
+            $this->db->execute('UPDATE ships SET dev_escapepod = FALSE, dev_emerwarp = 0');
+        }
 
         return ['success' => true, 'sectors' => $numSectors, 'links' => count($linkRows), 'planets' => $numPlanets,
-            'starbases' => $starbases + 1, 'black_markets' => $markets, 'layout' => $layout,
-            'message' => "Universe created: $numSectors sectors, $numPlanets planets (" . self::LAYOUTS[$layout] . ')'];
+            'starbases' => $starbases + 1, 'black_markets' => $markets, 'layout' => $layout, 'modifiers' => $modifiers,
+            'message' => "Universe created: $numSectors sectors, $numPlanets planets (" . self::LAYOUTS[$layout]
+                . ($modifiers ? '; modifiers: ' . UniverseModifiers::describe($modifiers) : '') . ')'];
     }
 
     /**

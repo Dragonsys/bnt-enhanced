@@ -78,7 +78,7 @@ class SchedulerTasks
     public function portProduction(): string
     {
         $ports = $this->db->fetchAll(
-            "SELECT sector_id, port_type, port_ore, port_organics, port_goods, port_energy, port_colonists 
+            "SELECT sector_id, port_type, port_ore, port_organics, port_goods, port_energy, port_colonists, ring_tier 
              FROM universe 
              WHERE port_type IS NOT NULL AND port_type != 'none' AND port_type != 'special'"
         );
@@ -95,9 +95,13 @@ class SchedulerTasks
         }
 
         $updated = 0;
+        $restock = $this->config['topology']['rings']['restock_factor'] ?? [];
         foreach ($ports as $port) {
             $portType = $port['port_type'];
             $updates = [];
+            // Concentric Rings: core ports restock faster, rim ports slower; the Super-Port is always full.
+            $factor = $portType === \BNT\Services\TradeService::SUPER_PORT ? INF
+                : ($port['ring_tier'] !== null ? (float)($restock[(int)$port['ring_tier']] ?? 1.0) : 1.0);
 
             // Get what this port exports (sells) and imports (buys)
             $exportCommodities = $this->getPortExportCommodities($portType);
@@ -109,7 +113,7 @@ class SchedulerTasks
                 $config = $this->config['trading'][$commodity];
                 $currentStock = min((int)$port["port_$commodity"], (int)$config['limit']);
                 $emptySpace = $config['limit'] - $currentStock;
-                $regeneration = (int)ceil($emptySpace * $config['regeneration_rate']);
+                $regeneration = $factor === INF ? $emptySpace : (int)ceil($emptySpace * min(1.0, $config['regeneration_rate'] * $factor));
                 $newStock = min($currentStock + $regeneration, $config['limit']);
                 if ($newStock != (int)$port["port_$commodity"]) {
                     $updates["port_$commodity"] = $newStock;
@@ -170,13 +174,7 @@ class SchedulerTasks
      */
     private function getPortExportCommodities(string $portType): array
     {
-        return match ($portType) {
-            'ore' => ['ore'],
-            'organics' => ['organics'],
-            'goods' => ['goods'],
-            'energy' => ['energy'],
-            default => []
-        };
+        return \BNT\Services\TradeService::portSells($portType);
     }
 
     /**
@@ -184,13 +182,7 @@ class SchedulerTasks
      */
     private function getPortImportCommodities(string $portType): array
     {
-        return match ($portType) {
-            'ore' => ['organics', 'goods', 'energy'],
-            'organics' => ['ore', 'goods', 'energy'],
-            'goods' => ['ore', 'organics', 'energy'],
-            'energy' => ['ore', 'organics', 'goods'],
-            default => []
-        };
+        return \BNT\Services\TradeService::portBuys($portType);
     }
 
     /**

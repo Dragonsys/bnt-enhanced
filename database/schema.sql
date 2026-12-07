@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS universe (
     port_energy BIGINT DEFAULT 0,
     beacon TEXT DEFAULT '',
 
-    CONSTRAINT chk_port_type CHECK (port_type IN ('none', 'ore', 'organics', 'goods', 'energy', 'special'))
+    CONSTRAINT chk_port_type CHECK (port_type IN ('none', 'ore', 'organics', 'goods', 'energy', 'special', 'super'))
 );
 
 CREATE INDEX idx_universe_zone ON universe(zone_id);
@@ -957,3 +957,9 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 ALTER TABLE universe ADD COLUMN IF NOT EXISTS x DOUBLE PRECISION;
 ALTER TABLE universe ADD COLUMN IF NOT EXISTS y DOUBLE PRECISION;
 ALTER TABLE universe ADD COLUMN IF NOT EXISTS z DOUBLE PRECISION;
+
+-- Map layouts (identical to database/migrations/add_ring_tier.sql): the sector's ring in a Concentric Rings universe,
+-- and the 'super' port type.
+ALTER TABLE universe ADD COLUMN IF NOT EXISTS ring_tier SMALLINT;
+ALTER TABLE universe DROP CONSTRAINT IF EXISTS chk_port_type;
+ALTER TABLE universe ADD CONSTRAINT chk_port_type CHECK (port_type IN ('none', 'ore', 'organics', 'goods', 'energy', 'special', 'super'));

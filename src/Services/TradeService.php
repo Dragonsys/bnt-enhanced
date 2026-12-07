@@ -40,10 +40,14 @@ class TradeService
 
     // ------------------------------------------------------------ port maths
 
+    /** Port type of the Super-Port at the centre of a Concentric Rings universe: sells everything, buys nothing. */
+    public const SUPER_PORT = 'super';
+
     public static function portSells(string $portType): array
     {
         return match ($portType) {
             'ore', 'organics', 'goods', 'energy' => [$portType],
+            self::SUPER_PORT => self::COMMODITIES,
             default => [],
         };
     }

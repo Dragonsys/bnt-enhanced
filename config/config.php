@@ -367,6 +367,20 @@ return [
         'scoop_energy_per_ly' => 1,       // fuel scoop: energy gathered per light-year flown (warp jumps: devices.fuel_scoop_energy)
     ],
 
+    // Map layouts (chosen when a universe is created or reset). Concentric Rings: a rich, dense core around sector 1 and
+    // a sparse, poor outer rim. Tiers: 1 = inner ring, 2 = mid ring, 3 = outer rim (sector 1 is tier 0, the Super-Port).
+    'topology' => [
+        'rings' => [
+            'tier_share_pct' => [1 => 10, 2 => 30, 3 => 60],    // share of the sectors in each ring
+            'port_pct' => [1 => 70, 2 => 57, 3 => 35],          // chance a sector has a port (the standard map: 57)
+            'restock_factor' => [1 => 1.5, 2 => 1.0, 3 => 0.5], // times trading.*.regeneration_rate for a port's product
+            'core_links' => [6, 8],                             // sector 1 links to this many inner-ring sectors
+            'extra_links' => [1 => [1, 2], 2 => [0, 1], 3 => [0, 0]], // links each sector adds to nearby sectors of its ring,
+                                                                    // on top of the ring itself (each counts at both ends)
+            'spoke_every' => [2 => 4, 3 => 5],                  // about one link inward per this many sectors of the ring
+        ],
+    ],
+
     // Universe generation (UniverseGenerator: scripts/create_universe.php and Admin -> Universe).
     // The largest universe is game.sector_max.
     'universe' => [

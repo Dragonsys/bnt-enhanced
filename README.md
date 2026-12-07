@@ -164,11 +164,12 @@ Generate sectors and planets:
 php scripts/create_universe.php 1000 200
 ```
 
-This creates 1000 sectors and 200 planets. Adjust as needed.
+This creates 1000 sectors and 200 planets. Adjust as needed. Add `--layout=concentric_rings` for the Concentric Rings
+map (see [Map layouts](#map-layouts)); the default is the standard Random Web.
 
 **No terminal on the server?** Skip this step: once the web server is set up (step 7), sign in at `/admin/login`
 and open **Admin -> Universe**. With no universe yet it offers a **Create universe** form (sectors and planets), which
-does the same as the script. The admin dashboard reminds you while the universe is missing.
+does the same as the script, with a **Map layout** choice. The admin dashboard reminds you while the universe is missing.
 
 **Starting over.** The same page can reset an existing universe. You choose between a new map that keeps the
 players (accounts, ships, credits, teams and news stay; every ship moves to sector 1; planets, sector defences and
@@ -602,6 +603,16 @@ inspections wait as usual. Close by, warp is usually cheaper; across the galaxy,
 scoop gathers 1 energy per light-year flown. Trade routes can travel by realspace too. Settings are under `realspace.*`;
 admins can switch it off with `realspace.enabled` (env `REALSPACE_ENABLED`). Galaxies created before realspace get their
 positions automatically the first time they are needed.
+
+<a id="map-layouts"></a>**Map layouts**: Chosen when the universe is created or reset (Admin -> Universe, or
+`--layout=` on `scripts/create_universe.php`). **Random Web (standard map)** links every sector in a loop plus 2-5
+random links each. **Concentric Rings** builds a rich core and a poor rim: sector 1 is a **Super-Port** starbase that
+sells all four commodities, always fully stocked (so at the lowest prices) and buys nothing; around it an inner ring
+(10% of the sectors, about 5-6 links each, 70% have ports), a mid ring (30%, about 3-4 links, 57% ports) and an outer rim
+(60%, about 2 links, 35% ports), each a loop of its own joined to the next ring in by a few spokes. Core ports restock
+their product 1.5 times as fast as usual, rim ports half as fast. Each sector's ring is stored in `universe.ring_tier`
+(migration `add_ring_tier.sql`); the settings are under `topology.rings.*`. Every layout keeps every sector reachable
+from sector 1 and back. More layouts (The Gauntlet, Dead-End Tycoon) are planned in `docs/GAME_MODES.md`.
 
 **Long-range scan**: From Scan or the main page, a long-range scan costs 1 turn and lists every sector within 2 jumps,
 nearest first, with its port, planets, ships and whether defences are deployed there. Every 10 levels of sensors add a

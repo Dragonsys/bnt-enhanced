@@ -8,7 +8,8 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     'planets' => 'took every planet the captains held', 'gate' => 'finished a tier-10 Stellar Gate first',
     'infamy' => 'reached the target Infamy first', 'infamy_time' => 'were the most infamous when time ran out',
     'capital' => 'took the enemy Capital', 'overrun' => 'overran the core around sector 1', 'held_out' => 'held out against every Xenobe wave',
-    'bounty' => 'had the target price on their heads first', 'bounty_time' => 'were the most wanted when time ran out'];
+    'bounty' => 'had the target price on their heads first', 'bounty_time' => 'were the most wanted when time ran out',
+    'ascension' => 'raised their ships to the target upgrade level first', 'ascension_time' => 'had the most upgrade levels when time ran out'];
 ?>
 <h2>This Round: <?= htmlspecialchars($round['label']) ?></h2>
 <p style="color:#95a5a6; margin-bottom: 15px;"><?= htmlspecialchars($round['tagline']) ?></p>
@@ -19,6 +20,7 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     <?php if (in_array($round['win_condition'], ['exterminate_hives', 'survive_waves'], true)): ?>Every captain plays on the same side: no captain can attack another.
     <?php elseif ($round['win_condition'] === 'destroy_enemy_capital'): ?>Every captain flies for one of the two sides, which win together; a side's score is the sum of its captains' scores.
     <?php elseif ($round['win_condition'] === 'infamy_target'): ?>Teams win together: a team's Infamy is the sum of its members', and a captain without a team competes alone.
+    <?php elseif ($round['win_condition'] === 'ascension_level'): ?>Teams win together: a team's upgrade levels are the sum of its members' ships', and a captain without a team competes alone.
     <?php elseif ($round['win_condition'] === 'bounty_target'): ?>Teams win together: a team's bounty is the sum of the bounties on its members, and a captain without a team competes alone.
     <?php else: ?>Teams win together: a team's score is the sum of its members' scores, and a captain without a team competes alone.<?php endif; ?>
 </div>
@@ -152,6 +154,24 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
 </table>
 <?php else: ?>
 <p style="margin-bottom: 25px; color:#95a5a6;">Nobody has earned any Infamy yet.</p>
+<?php endif; ?>
+<?php endif; ?>
+
+<?php if (!empty($round['ascension']) && !$round['over']): $asc = $round['ascension']; ?>
+<h3>Ascension</h3>
+<p style="margin-bottom: 10px;"><?= $asc['ceasefire'] ? 'Ceasefire: captains cannot attack each other for another ' . htmlspecialchars($asc['ceasefire_left']) . '.' : 'The ceasefire is over: a destroyed captain starts over in a new ship.' ?>
+    The first team whose ships reach <?= number_format((int)$asc['target']) ?> upgrade levels (every component of every member's ship) wins.</p>
+<?php if ($asc['teams']): ?>
+<table class="ascension" style="margin-bottom: 25px;">
+    <thead><tr><th>Team</th><th>Upgrade levels</th><th>Of the target</th></tr></thead>
+    <tbody>
+        <?php foreach ($asc['teams'] as $t): ?>
+        <tr><td><?= htmlspecialchars($t['name']) ?></td><td><?= number_format((int)$t['levels']) ?></td><td><?= (int)$t['percent'] ?>%</td></tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+<?php else: ?>
+<p style="margin-bottom: 25px; color:#95a5a6;">No captain is playing yet.</p>
 <?php endif; ?>
 <?php endif; ?>
 

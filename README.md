@@ -636,7 +636,7 @@ a tick, five times the production; the first team to a score of 100,000, a net w
 **Citadel Control** (14 days; hold sector 1 for 24 hours in total), **Xenobe Swarm** (14 days, co-op), **Cold War** (30 days, Stellar Gate), **Pirate Havens** (14 days, Infamy) and **Asymmetric Factions** (30 days,
 Empire against Rebels) can be picked; a mode marked `'available' => false` in `config/game_modes.php` is listed as coming
 later. Three modes have **variants**, picked after the mode (a Variant list on Admin -> Universe, `--variant=KEY` on the
-script): Xenobe Swarm (Extermination, or Last Stand), Cold War (Wonder Project; Ascension coming later) and Pirate Havens
+script): Xenobe Swarm (Extermination, or Last Stand), Cold War (Wonder Project, or Ascension) and Pirate Havens
 (Infamy, or Bounty Target). Each variant is an entry of its own in `config/game_modes.php` (`variant_of`), with
 its own settings, rules and win condition, and rounds show the mode with its variant, e.g. "Xenobe Swarm: Last Stand". Players see the round on the main page and on the
 public **Round** page (`/round`, `GET /api/v1/game/round` without a token), with live team standings for signed-in players.
@@ -675,7 +675,12 @@ A captain landed on their planet can start the next tier of its **Stellar Gate**
 the planet (`gate_cost_percent`), takes `gate_tier_hours` (12), and is announced in the news with the sector. The gate
 belongs to the planet, so whoever captures it carries on. The first team owning a tier-10 gate wins; otherwise the
 highest team score wins when time runs out. The main page shows the ceasefire and the leading gate, the Round page the
-most advanced gates (migration `add_cold_war.sql`). In **Pirate Havens** only `port_percent` (10%) of sectors get a port
+most advanced gates (migration `add_cold_war.sql`). **Cold War: Ascension** keeps the ceasefire and the dearer upgrades
+but has no gates: a team's upgrade levels (every component of every member's ship; destroyed ships and NPCs never
+count) race to `ascension_target` (750, three captains with every component at level 25). The first team there wins;
+at the end the team with the most levels (the highest score if nobody has any). A team passing 25, 50, 75 or 90% of the
+target is announced in the news, so rivals know whom to strike once the ceasefire ends. The main page shows your ship's
+and your team's levels, the Round page every team's (migration `add_ascension.sql`). In **Pirate Havens** only `port_percent` (10%) of sectors get a port
 when the universe is built, and production is tripled. Only **Infamy** wins (`ships.infamy`; a team's is the sum of its
 members'), and trading earns none: destroying a captain's ship gives 100 plus a tenth of their score (an NPC ship 25),
 capturing a captain's planet 75 (another planet 25), knocking out a planet's base 10, and every 1,000 credits of bounty

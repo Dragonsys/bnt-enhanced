@@ -31,6 +31,7 @@
  *   bounty_per_score      Pirate Havens: credits of automatic bounty on every captain per point of score
  *   bounty_target         Bounty Target: the team bounty (the price on its captains' heads) that wins
  *   bounty_per_infamy     Bounty Target: credits of automatic bounty on a captain per point of Infamy
+ *   ascension_target      Ascension: the team's ship upgrade levels (every component of every member's ship) that win
  *
  * 'rules' sets config values for the whole round (dotted paths), e.g. Citadel Control's citadel.sector, which opens
  * sector 1 to combat, sector defences and genesis torpedoes and stops the towing of large ships out of it.
@@ -122,11 +123,11 @@ return [
         'variant_of' => 'cold_war',
         'variant' => 'Ascension',
         'tagline' => 'The upgrade race',
-        'description' => 'No fighting between players for the first half of the round. Race your team\'s ships up the upgrade levels.',
-        'win' => 'The first team whose ships reach the target total upgrade level.',
+        'description' => 'No fighting between players for the first half of the round, and ship upgrades cost twice as much. Race your team\'s ships up the upgrade levels: every level of every component (hull, engines, power, computer, sensors, beams, torpedo launchers, shields, armor and cloak) on every member\'s ship counts, and a team passing a quarter, half, three quarters or 90% of the way is announced in the news. A captain who is destroyed starts over in a new ship. Recommended map: Dead-End Tycoon.',
+        'win' => 'The first team whose ships reach the target total upgrade level; if nobody does, the team with the most upgrade levels when time runs out.',
         'win_condition' => 'ascension_level',
-        'available' => false,
-        'defaults' => ['round_hours' => 720, 'ceasefire_percent' => 50],
+        'available' => true,
+        'defaults' => ['round_hours' => 720, 'ceasefire_percent' => 50, 'upgrade_cost_percent' => 200, 'ascension_target' => 750],
     ],
     'pirate_havens' => [
         'label' => 'Pirate Havens',

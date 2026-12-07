@@ -69,8 +69,7 @@ final class LastStandTest extends DbTestCase
         $this->assertSame('xenobe_swarm', GameRules::parentOf('xenobe_last_stand'));
         $this->assertSame(['Xenobe Swarm: Last Stand', 'Xenobe Swarm: Extermination', 'Blitz'],
             [GameRules::title('xenobe_last_stand'), GameRules::title('xenobe_swarm'), GameRules::title('blitz')]);
-        $refused = GameRules::normalise('cold_war_ascension', [], self::$config);
-        $this->assertSame(['GAME_MODE_NOT_AVAILABLE', 'Cold War: Ascension is not available yet'], [$refused['code'], $refused['error']]);
+        $this->assertTrue(isset(GameRules::normalise('cold_war_ascension', [], self::$config)['settings']), 'every variant can be picked');
 
         $this->assertSame(array_merge(GameRules::COMMON, ['wave_minutes', 'wave_size', 'core_raiders']), GameRules::settingsFor('xenobe_last_stand'));
         $s = GameRules::normalise('xenobe_last_stand', [], self::$config)['settings'];

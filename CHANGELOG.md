@@ -11,7 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Game-mode variants** - Xenobe Swarm, Cold War and Pirate Havens each have a Variant list on Admin -> Universe,
   shown when the mode is picked (`--variant=KEY` on `scripts/create_universe.php`). A variant is an entry of its own in
   `config/game_modes.php` (`variant_of`), so it has its own settings, rules and win condition; rounds, the Round page and
-  the Hall of Fame show the mode with its variant. Ascension (Cold War) is listed as coming later.
+  the Hall of Fame show the mode with its variant.
+- **Cold War: Ascension** - the second Cold War variant (30-day round, a ceasefire between captains for the first half,
+  upgrades at twice the price, no Stellar Gates). A team's upgrade levels are every component level of every member's
+  ship (NPCs and destroyed ships never count); the first team to `ascension_target` (750) wins, and at the end the team
+  with the most levels. A team passing 25, 50, 75 or 90% of the target is announced in the news. Your ship's and team's
+  levels on the main page, every team's on the Round page (migration `add_ascension.sql`).
 - **Pirate Havens: Bounty Target** - the second Pirate Havens variant (14-day round, ports in 10% of sectors,
   production x3). Infamy is earned as in Infamy, but the Havens' automatic bounty follows it (`bounty_per_infamy`, 1,000
   credits a point) instead of the score, and a destroyed captain loses their Infamy and price to the killer. The first
@@ -209,6 +214,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Migration `add_contraband.sql`, `scripts/mark_blackmarkets.php`.
 
 ### Changed
+- Fixed: a ship's score raised 2 to the power of its upgrade levels added together, so a ship past about 52 levels in
+  all overflowed the `score` column and the round check failed. Each component counts on its own (2^level x 1,000
+  credits, as in BlackNova), and the score is capped at the column's limit.
 - **Blitz** - the game mode is now called just "Blitz" (it was "Blitz / Weekend War"). Hall of Fame entries for
   rounds that already ended keep the name they were played under.
 - The `ranking_update` scheduler task now recalculates every ship's score, so the rankings board is current for

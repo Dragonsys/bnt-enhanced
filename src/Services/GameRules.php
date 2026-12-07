@@ -38,6 +38,8 @@ class GameRules
         'gate_cost_percent' => ['label' => 'Stellar Gate tier costs (percent of normal)', 'type' => 'int', 'min' => 1, 'max' => 10000, 'path' => 'wonder.cost_percent', 'default' => 100],
         'port_percent' => ['label' => 'Sectors with a port (percent)', 'type' => 'int', 'min' => 1, 'max' => 100, 'path' => null, 'default' => 57],
         'bounty_target' => ['label' => 'Team bounty to win (credits)', 'type' => 'int', 'min' => 1, 'max' => 1000000000000, 'path' => null, 'default' => 5000000],
+        // Three captains with every component at level 25 is 750 levels.
+        'ascension_target' => ['label' => 'Team upgrade levels to win (every component of every member\'s ship)', 'type' => 'int', 'min' => 1, 'max' => 100000, 'path' => null, 'default' => 750],
         'bounty_per_infamy' => ['label' => 'Automatic bounty per point of Infamy (credits)', 'type' => 'int', 'min' => 1, 'max' => 10000000, 'path' => 'infamy.bounty_per_infamy', 'default' => 1000],
         'infamy_target' => ['label' => 'Team Infamy to win', 'type' => 'int', 'min' => 1, 'max' => 1000000000, 'path' => null, 'default' => 2500],
         'bounty_per_score' => ['label' => 'Automatic bounty per point of score (credits)', 'type' => 'int', 'min' => 0, 'max' => 1000000, 'path' => 'infamy.bounty_per_score', 'default' => 100],
@@ -346,6 +348,7 @@ class GameRules
             'wonder' => $round !== null && $preset['win_condition'] === 'wonder_tier' ? $this->wonder($round) : null,
             'infamy' => $round !== null && $preset['win_condition'] === 'infamy_target' ? $this->infamy($round) : null,
             'bounty' => $round !== null && $preset['win_condition'] === 'bounty_target' ? $this->bounty($round) : null,
+            'ascension' => $round !== null && $preset['win_condition'] === 'ascension_level' ? $this->ascension($round) : null,
             'factions' => $round !== null && $preset['win_condition'] === 'destroy_enemy_capital' && !empty($round['empire_team']) ? $this->factions($round) : null,
         ];
     }
@@ -401,6 +404,25 @@ class GameRules
                 'percent' => $target > 0 ? (int)min(100, intdiv($t['bounty'] * 100, $target)) : 0], array_slice($teams, 0, 10)),
             'most_wanted' => array_map(fn($w) => ['name' => $w['character_name'], 'team' => $w['team_name'], 'infamy' => (int)$w['infamy'],
                 'bounty' => (int)$w['bounty']], $wanted),
+        ];
+    }
+
+    /** Cold War: Ascension: the ceasefire and each team's upgrade levels towards the target. */
+    private function ascension(array $round): array
+    {
+        $target = (int)($round['settings']['ascension_target'] ?? self::defaultFor((string)$round['game_mode'], 'ascension_target', $this->config));
+        $left = self::ceasefireLeft($round);
+        try {
+            $teams = (new Ascension($this->db))->teams((new WinConditions($this->db, $this->config))->standings());
+        } catch (\Throwable) {
+            $teams = [];
+        }
+        return [
+            'target' => $target,
+            'ceasefire' => $left !== null,
+            'ceasefire_left' => $left !== null ? self::timeLeft($left) : null,
+            'teams' => array_map(fn($t) => ['key' => $t['key'], 'name' => $t['name'], 'levels' => $t['levels'], 'members' => $t['ship_levels'],
+                'percent' => $target > 0 ? (int)min(100, intdiv($t['levels'] * 100, $target)) : 0], array_slice($teams, 0, 10)),
         ];
     }
 

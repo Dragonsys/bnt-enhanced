@@ -27,6 +27,9 @@ use BNT\Models\Ship;
  *   time runs out, or when the captains held planets and, after the first day, hold none.
  * - Cold War (wonder_tier): every check finishes the Stellar Gate tiers whose time is up (StellarGate). The team owning
  *   the first planet with a tier-10 gate wins; if none is finished in time, the highest team score wins.
+ * - Cold War: Ascension (ascension_level): every check announces teams passing 25/50/75/90% of the target (Ascension).
+ *   The first team whose ships' upgrade levels reach `ascension_target` wins; at the end of the round the team with
+ *   the most levels (the highest score if nobody has any).
  * - Pirate Havens (infamy_target): every check refreshes the automatic score bounties (InfamyService). The first team
  *   whose Infamy reaches the target wins; at the end of the round the most infamous team wins (the highest score if
  *   nobody earned any).
@@ -226,6 +229,23 @@ class WinConditions
                 return 'Round over: time ran out' . ($winner ? ", {$winner['name']} wins" : '');
             }
             return 'Round running' . ($top ? ", most wanted {$top['name']} (" . number_format($top['bounty']) . ' of ' . number_format($target) . ' credits)' : '');
+        }
+        if ($condition === 'ascension_level') {
+            $ascension = new Ascension($this->db);
+            $teams = $ascension->teams($standings);
+            $target = (int)($settings['ascension_target'] ?? 750);
+            $top = $teams[0] ?? null;
+            if ($top && $top['levels'] >= $target) {
+                $this->end((int)$round['round_id'], $top, 'ascension');
+                return "Round over: {$top['name']} reached " . number_format($top['levels']) . ' upgrade levels';
+            }
+            if ($round['seconds_left'] !== null && (int)$round['seconds_left'] <= 0) {
+                $winner = $top && $top['levels'] > 0 ? $top : ($standings[0] ?? null);
+                $this->end((int)$round['round_id'], $winner, $top && $top['levels'] > 0 ? 'ascension_time' : 'time');
+                return 'Round over: time ran out' . ($winner ? ", {$winner['name']} wins" : '');
+            }
+            $ascension->announce((int)$round['round_id'], $teams, $target);
+            return 'Round running' . ($top ? ", most advanced {$top['name']} (" . number_format($top['levels']) . ' of ' . number_format($target) . ' levels)' : '');
         }
         if ($condition === 'wonder_tier' && $this->gate) {
             foreach ($this->gate->advance() as $p) {
@@ -550,6 +570,8 @@ class WinConditions
                     'infamy' => 'reached the target Infamy first (' . number_format((int)($winner['infamy'] ?? 0)) . ')',
                     'bounty' => 'had the target price on their heads first (' . number_format((int)($winner['bounty'] ?? 0)) . ' credits)',
                     'bounty_time' => 'were the most wanted when time ran out (' . number_format((int)($winner['bounty'] ?? 0)) . ' credits of bounty)',
+                    'ascension' => 'raised their ships to the target upgrade level first (' . number_format((int)($winner['levels'] ?? 0)) . ' levels)',
+                    'ascension_time' => 'had the most upgrade levels when time ran out (' . number_format((int)($winner['levels'] ?? 0)) . ')',
                     'infamy_time' => 'was the most infamous when time ran out (' . number_format((int)($winner['infamy'] ?? 0)) . ' Infamy)',
                     'swarm' => 'outlasted the captains: hives still stood when time ran out',
                     'planets' => 'took every planet the captains held',

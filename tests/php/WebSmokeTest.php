@@ -740,9 +740,9 @@ class WebSmokeTest extends DbTestCase
             '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman',
             'Game mode', '<option value="standard" selected>Standard - The classic game</option>', 'name="round[blitz][target_score]"',
             '<option value="citadel_control">Citadel Control - King of the hill</option>', '<option value="xenobe_swarm">Xenobe Swarm - Co-op against the Xenobe</option>', '<option value="cold_war">Cold War - The tech race</option>', '<option value="pirate_havens">Pirate Havens - The no-port economy</option>',
-            // A mode with variants: the variant is picked next; one not built yet is listed as coming later.
+            // A mode with variants: the variant is picked next.
             '<select name="game_variant[xenobe_swarm]" class="game-variant-select"', '<option value="xenobe_swarm">Extermination - Co-op extermination</option>',
-            '<option value="xenobe_last_stand">Last Stand - Co-op defence</option>', '<option value="cold_war_ascension" disabled>Ascension - The upgrade race (coming later)</option>',
+            '<option value="xenobe_last_stand">Last Stand - Co-op defence</option>', '<option value="cold_war_ascension">Ascension - The upgrade race</option>',
             '<option value="pirate_bounty_target">Bounty Target - Most wanted</option>', 'name="round[xenobe_last_stand][core_raiders]"', '<option value="asymmetric_factions">Asymmetric Factions - Empire against Rebels</option>']);
         $r = $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '3', 'planets' => '5']);
         $this->assertSame('/admin/universe', $r['location']);

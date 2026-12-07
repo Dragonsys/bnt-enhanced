@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-07, against `main` at `5cee576` (after PR #46, Smuggling part 1). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `3c78fee` (after PR #47, Smuggling part 2). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -117,7 +117,7 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 | Trading skill bonus | ✅ | Reduces buy prices, increases sell |
 | Four commodities | ✅ | Ore, organics, goods, energy |
 | Port colonists | ✅ 🆕 | Load/unload colonists at ports for colonizing; they regenerate over time |
-| Contraband (Void Relics) | ✅ 🆕 | Illegal good at black-market sectors; alignment cost, confiscation, salvage. Switched per round by the Smuggling modifier |
+| Contraband (Void Relics) | ✅ 🆕 | Illegal good at black-market sectors; alignment cost, chance-based scans (starbase, FedSpace, police), shielded cargo holds, confiscation, salvage. Switched per round by the Smuggling modifier |
 | Cargo management | ✅ | Based on ship type |
 
 ### Trade Routes (Done)
@@ -496,12 +496,12 @@ modifiers say what is already in place to build on.
 |----------|-------------------------|--------|-------|
 | Living Galaxy (NPC Factions) | "Galactic Hegemony / Faction Dominance" (Ecosystem & Reputation Race) | ✅ 🆕 | PR #45. A checkbox on Admin -> Universe with an NPC population of 25-400% and LLM control on or off; it sets `npc.enabled` and `npc.llm_enabled` for the round. In a round without it the faction NPCs stand down until a later round brings them back. The NPC factions keep their faction leaderboard; faction dominance stays ordinary play, not a win condition (a design decision) |
 | Sudden Death / Ironman | | ✅ 🆕 | PRs #42, #43 and #44: switch on Admin -> Universe; no escape pods or emergency warp; a destroyed player is knocked out to a Fallen Commander page and starts over after a cooldown or sits out the round (permadeath); their planets turn derelict (no owner or production, defences kept, fought for); their sector fighters and mines go rogue and attack everyone until destroyed or cleared after a set time (24 hours by default); every destroyed ship, NPCs too, leaves salvage (35% of cargo, credits and upgrade/device value), first claim to the killer for 30 minutes, then anyone, gone after 48 hours (web and `POST /api/v1/salvage/{id}/claim`). All settings per round. NPCs do not scoop salvage on their own yet |
-| Smuggling | | 🚧 🆕 | PR #46 (part 1 of 4): a checkbox on Admin -> Universe switches contraband trading for the round (universes built before it follow `contraband.enabled`); without it black markets are closed. Still to come: detection (scan roll, shielded cargo holds, Federation Police scans), the customs choice when caught (submit, bribe, flee), last seen on the bounty board and the customs drop-off |
+| Smuggling | | 🚧 🆕 | PR #46 (part 1 of 4): a checkbox on Admin -> Universe switches contraband trading for the round (universes built before it follow `contraband.enabled`); without it black markets are closed. PR #47 (part 2): scans find contraband by chance (starbase 90%, FedSpace 60%, Federation Police ships 50%, less cloak), police seize and fine, and Shielded Cargo Holds hide 10 units each. Still to come: the customs choice when caught (submit, bribe, flee), last seen on the bounty board and the customs drop-off |
 
 **Work Required:**
 1. Let an admin set up a universe with a mode, and show the mode and modifiers to players (the map layout and the Modifiers section are done)
 2. Implement each mode's rules and win condition
-3. Finish Smuggling: detection, the customs choice, last seen and the customs drop-off
+3. Finish Smuggling: the customs choice, last seen and the customs drop-off
 
 ---
 

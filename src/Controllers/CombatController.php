@@ -102,7 +102,8 @@ class CombatController
         $showHeader = true;
         
         // Check if in starbase sector (no combat allowed)
-        $isStarbaseSector = $this->universeModel->isStarbase((int)$ship['sector']);
+        // (a contested starbase, Citadel Control's sector 1, is no safe zone)
+        $isStarbaseSector = $this->universeModel->isStarbase((int)$ship['sector']) && !((int)($this->config['citadel']['sector'] ?? 0) === (int)$ship['sector']);
         $alignmentService = $this->alignment;
         $sofaEnabled = $this->combatService?->sofaEnabled() ?? false;
         $sofaTurnCost = $this->combatService?->sofaTurnCost() ?? 1;

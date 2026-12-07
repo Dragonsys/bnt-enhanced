@@ -18,11 +18,21 @@ use BNT\Models\Ship;
  * - Blitz (target_networth_countdown): the first team to reach the target score starts a countdown, announced in the
  *   news; if it is still at or above the target when the countdown ends, it wins. Dropping below the target cancels
  *   the countdown. If nobody wins by the end of the round, the highest team score wins.
+ * - Citadel Control (citadel_timer): every check, the holder of sector 1 (the owner of its strongest planet, or with
+ *   no owned planet the captain with the most sector fighters there) adds the time since the last check to their
+ *   team's total (citadel_control). The first team to the target time wins; 25, 50, 75 and 90% are announced.
+ *   An NPC holder blocks everyone without gaining time. At the end of the round the highest team score wins.
  */
 class WinConditions
 {
     /** Teams kept in the Hall of Fame for each round. */
     public const TOP = 10;
+
+    /** Citadel Control: the share of the target time announced in the news. */
+    public const CITADEL_MILESTONES = [25, 50, 75, 90];
+
+    /** Citadel Control: most seconds one check may add (a scheduler that was silent for a while gives no windfall). */
+    public const CITADEL_MAX_STEP = 300;
 
     /** This request's round summary (GameRules::summary), for the countdown and round-over banner; set in public/index.php. */
     public static ?array $banner = null;
@@ -106,11 +116,110 @@ class WinConditions
                 return $result;
             }
         }
+        $note = '';
+        if ($condition === 'citadel_timer') {
+            [$ended, $note] = $this->citadel($round, $settings, $standings);
+            if ($ended) {
+                return $note;
+            }
+        }
         if ($round['seconds_left'] !== null && (int)$round['seconds_left'] <= 0) {
             $this->end((int)$round['round_id'], $standings[0] ?? null, 'time');
             return 'Round over: time ran out' . ($standings ? ", {$standings[0]['name']} wins" : '');
         }
-        return 'Round running' . ($standings ? ", leader {$standings[0]['name']} (" . number_format($standings[0]['score']) . ')' : '');
+        return 'Round running' . ($standings ? ", leader {$standings[0]['name']} (" . number_format($standings[0]['score']) . ')' : '') . $note;
+    }
+
+    /**
+     * Who holds the contested sector: the owner of its strongest planet (most fighters, then torpedoes), or with no
+     * owned planet there, the captain with the most sector fighters. @return ?array{key: ?string, name: string, npc: bool}
+     */
+    public function citadelHolder(int $sector): ?array
+    {
+        $row = $this->db->fetchOne(
+            'SELECT s.ship_id, s.character_name, s.team, s.is_npc, t.team_name FROM planets p JOIN ships s ON s.ship_id = p.owner
+             LEFT JOIN teams t ON t.id = s.team
+             WHERE p.sector_id = :s AND p.owner IS NOT NULL ORDER BY p.fighters DESC, p.torps DESC, p.planet_id LIMIT 1',
+            ['s' => $sector]
+        ) ?? $this->db->fetchOne(
+            "SELECT s.ship_id, s.character_name, s.team, s.is_npc, t.team_name FROM sector_defence sd JOIN ships s ON s.ship_id = sd.ship_id
+             LEFT JOIN teams t ON t.id = s.team
+             WHERE sd.sector_id = :s AND sd.defence_type = 'F' AND sd.quantity > 0 AND sd.rogue_since IS NULL
+             GROUP BY s.ship_id, s.character_name, s.team, s.is_npc, t.team_name ORDER BY SUM(sd.quantity) DESC, s.ship_id LIMIT 1",
+            ['s' => $sector]
+        );
+        if (!$row) {
+            return null;
+        }
+        if ($row['is_npc']) {
+            return ['key' => null, 'name' => (string)$row['character_name'], 'npc' => true];
+        }
+        $teamId = (int)$row['team'] > 0 && $row['team_name'] !== null ? (int)$row['team'] : null;
+        return ['key' => $teamId ? "team:$teamId" : 'ship:' . (int)$row['ship_id'],
+            'name' => $teamId ? (string)$row['team_name'] : (string)$row['character_name'], 'npc' => false];
+    }
+
+    /** Citadel Control: credit the holder with the time since the last check. @return array{0: bool, 1: string} [ended, note] */
+    private function citadel(array $round, array $settings, array $standings): array
+    {
+        $id = (int)$round['round_id'];
+        $sector = (int)($this->config['citadel']['sector'] ?? 1);
+        $target = 3600 * (int)($settings['control_hours'] ?? GameRules::defaultFor((string)$round['game_mode'], 'control_hours', $this->config));
+        $holder = $this->citadelHolder($sector);
+        $step = $this->db->fetchOne(
+            'SELECT CAST(LEAST(GREATEST(EXTRACT(EPOCH FROM now() - citadel_checked_at), 0), :max) AS INTEGER) AS s FROM rounds WHERE round_id = :id',
+            ['max' => self::CITADEL_MAX_STEP, 'id' => $id]
+        )['s'];
+        $step = (int)($step ?? 0);
+        $this->db->execute('UPDATE rounds SET citadel_holder = :k, citadel_holder_name = :n, citadel_checked_at = now() WHERE round_id = :id',
+            ['k' => $holder['key'] ?? null, 'n' => $holder['name'] ?? null, 'id' => $id]);
+        if ($holder === null) {
+            return [false, "; sector $sector is unheld"];
+        }
+        if ($holder['key'] === null) {
+            return [false, "; sector $sector is held by {$holder['name']} (NPC)"];
+        }
+        $row = $this->db->fetchOne(
+            'INSERT INTO citadel_control (round_id, team_key, name, seconds) VALUES (:r, :k, :n, :s)
+             ON CONFLICT (round_id, team_key) DO UPDATE SET seconds = citadel_control.seconds + EXCLUDED.seconds, name = EXCLUDED.name
+             RETURNING seconds, announced',
+            ['r' => $id, 'k' => $holder['key'], 'n' => $holder['name'], 's' => $step]
+        );
+        $seconds = (int)$row['seconds'];
+        $percent = $target > 0 ? intdiv($seconds * 100, $target) : 100;
+        $hours = GameRules::format('control_hours', $target / 3600);
+        // Announce the highest milestone newly passed (one news item even if a check passes two).
+        $passed = array_filter(self::CITADEL_MILESTONES, fn($m) => $m > (int)$row['announced'] && $percent >= $m && $percent < 100);
+        if ($passed) {
+            $m = max($passed);
+            $this->db->execute('UPDATE citadel_control SET announced = :m WHERE round_id = :r AND team_key = :k', ['m' => $m, 'r' => $id, 'k' => $holder['key']]);
+            $this->news("{$holder['name']} has held sector $sector for $m% of the time",
+                "{$holder['name']} has now held sector $sector for " . GameRules::timeLeft($seconds) . " in total, $m% of the $hours needed to win the round.");
+        }
+        if ($seconds >= $target) {
+            $winner = null;
+            foreach ($standings as $team) {
+                if ($team['key'] === $holder['key']) {
+                    $winner = $team;
+                }
+            }
+            $winner ??= ['key' => $holder['key'], 'name' => $holder['name'], 'score' => 0, 'members' => []];
+            $this->end($id, $winner, 'citadel');
+            return [true, "Round over: {$holder['name']} held sector $sector for $hours in total"];
+        }
+        return [false, "; sector $sector held by {$holder['name']} ($percent%)"];
+    }
+
+    /** Citadel Control: each team's time holding the sector this round, longest first. */
+    public function citadelTimes(int $roundId, int $limit = self::TOP): array
+    {
+        try {
+            return array_map(fn($r) => ['key' => $r['team_key'], 'name' => $r['name'], 'seconds' => (int)$r['seconds']],
+                $this->db->fetchAll('SELECT team_key, name, seconds FROM citadel_control WHERE round_id = :r AND seconds > 0
+                    ORDER BY seconds DESC, name LIMIT ' . max(1, $limit), ['r' => $roundId]));
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /** Blitz: start, cancel or finish the countdown. Returns a result when it decided something, else null. */
@@ -181,8 +290,10 @@ class WinConditions
     /** Close the round, record the winner, write the Hall of Fame entry and the news. */
     private function end(int $roundId, ?array $winner, string $reason): void
     {
-        $standings = array_map(fn($t) => ['name' => $t['name'], 'score' => $t['score'], 'members' => array_column($t['members'], 'name')],
-            $this->standings(self::TOP));
+        // Citadel Control: each team's time holding the sector goes with the standings.
+        $held = array_column($this->citadelTimes($roundId, 1000), 'seconds', 'key');
+        $standings = array_map(fn($t) => ['name' => $t['name'], 'score' => $t['score'], 'members' => array_column($t['members'], 'name')]
+            + ($held ? ['control_seconds' => (int)($held[$t['key']] ?? 0)] : []), $this->standings(self::TOP));
         // The scheduler runs each task inside its own transaction; only open one when called from elsewhere.
         $pdo = $this->db->getConnection();
         $own = !$pdo->inTransaction();
@@ -216,6 +327,7 @@ class WinConditions
             if ($winner) {
                 $how = match ($reason) {
                     'target' => 'held the target score until the countdown ran out',
+                    'citadel' => 'held sector ' . (int)($this->config['citadel']['sector'] ?? 1) . ' long enough to win',
                     'admin' => 'led when the administrators closed the round',
                     default => 'had the highest score when time ran out',
                 };

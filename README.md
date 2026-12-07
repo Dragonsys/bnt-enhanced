@@ -632,15 +632,23 @@ there (`--round-hours=N`, `--set=KEY=VALUE`): round length, starting turns and c
 ship types keep their proportion), most turns a ship can bank, turns per tick, a production multiplier (planets and
 port restocking) and, where the mode has one, its target. A round's settings override the config for that round only.
 **Standard** (30 days, highest score wins) and **Blitz / Weekend War** (48 hours, 250 turns, 50,000 credits, four turns
-a tick, five times the production; the first team to a score of 100,000, a net worth of 10 billion, starts a 60-minute countdown) can be picked now; the
-other modes in `config/game_modes.php` are listed as coming later. Players see the round on the main page and on the
+a tick, five times the production; the first team to a score of 100,000, a net worth of 10 billion, starts a 60-minute countdown) and
+**Citadel Control** (14 days; hold sector 1 for 24 hours in total) can be picked now; the other modes in
+`config/game_modes.php` are listed as coming later. Players see the round on the main page and on the
 public **Round** page (`/round`, `GET /api/v1/game/round` without a token), with live team standings for signed-in players.
 **Teams win**: a team's score is the sum of its members' scores (a captain without a team competes alone; NPCs never
 count). A score is the square root of net worth, so Blitz's target of 100,000 is a net worth of 10 billion. The scheduler's
 `round_check` task (every minute) refreshes the scores and decides: in Standard the highest team score wins when time runs
 out; in Blitz the first team at or above the target starts a countdown, shown on every page and in the news, which is
 cancelled if its score drops below the target and wins the round if it holds to the end (otherwise the highest team score
-wins when time runs out). An admin can also **End the round now** on Admin -> Universe (admin password). When a round
+wins when time runs out). In **Citadel Control** sector 1 loses its protection for the round (`citadel.sector`): it is no
+longer Federation space, its starbase is no safe zone (ships and planets there can be attacked, sector defences laid,
+genesis torpedoes and other devices used) but still trades and sells equipment, and large ships are not towed out. Every
+check, the owner of the strongest planet in sector 1 (most fighters, then torpedoes), or with no owned planet there the
+captain with the most sector fighters, holds it; the time since the last check (at most five minutes) goes to their
+team (`citadel_control`, migration `add_citadel.sql`). The first team to the target time (`control_hours`, 24) wins;
+25, 50, 75 and 90% are announced in the news. An NPC holder blocks everyone without gaining time. The main page shows
+a control bar and the Round page every team's time. An admin can also **End the round now** on Admin -> Universe (admin password). When a round
 ends, its winner and final top 10 go to the **Hall of Fame** (`/hall-of-fame`, `GET /api/v1/game/hall-of-fame`), which
 every reset keeps, even "Start a new game" (migration `add_hall_of_fame.sql`). The game is then **locked**: every action
 is refused (web: "The round is over", API: `409 ROUND_OVER`) except signing in and out, password resets and messages,

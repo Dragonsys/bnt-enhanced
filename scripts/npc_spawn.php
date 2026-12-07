@@ -38,7 +38,7 @@ $db = new Database($config);
 $rules = new AlignmentRules($config);
 $alignment = new AlignmentService($db, $rules, new BountyService($db, $rules), $config);
 $apiAuth = new ApiAuth($db, new Ship($db));
-$npcs = new NpcService($db, $alignment, $apiAuth, new SectorRules($db), $config);
+$npcs = new NpcService($db, $alignment, $apiAuth, new SectorRules($db, $config), $config);
 
 $tokenFile = $opts['token-file'] ?? getenv('NPC_TOKENS_FILE') ?: null;
 

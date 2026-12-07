@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Game mode: Citadel Control** - king of the hill on sector 1, now selectable (14-day round, 24 hours of control to
+  win, both editable). For the round, sector 1 is no longer Federation space and its starbase is no safe zone: combat,
+  sector defences, genesis torpedoes and other devices work there, while the port and device shop stay open, and large
+  ships are no longer towed out. The `round_check` task credits the holder (the owner of the strongest planet in sector 1,
+  else the captain with the most sector fighters there; NPCs block but never gain) with the time since the last check, at
+  most five minutes (`citadel_control` table, migration `add_citadel.sql`). 25/50/75/90% are announced; reaching the
+  target wins. A control bar on the main page, team times on the Round page and in the Hall of Fame. A mode's `rules`
+  in `config/game_modes.php` set config values for its rounds.
 - **Game modes: winning a round** (part B) - teams win: a team's score is the sum of its members' (NPCs never
   count). A new scheduler task, `round_check` (every minute), refreshes scores and ends the round: Standard when time runs
   out (highest team score), Blitz when a team holds the target score through the countdown (started, broken and won in the

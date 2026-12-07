@@ -442,7 +442,7 @@ class DeviceService
         if ($this->sectors->isFederation($sector)) {
             return 'in Federation space';
         }
-        if ($this->sectors->isStarbase($sector)) {
+        if ($this->sectors->isSafeStarbase($sector)) {
             return 'at a starbase';
         }
         return null;

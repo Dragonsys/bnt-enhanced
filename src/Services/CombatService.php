@@ -50,7 +50,7 @@ class CombatService
     {
         $sectorId = (int)$ship['sector'];
         $flags = $this->sectors->flags($sectorId);
-        if ($flags['starbase']) {
+        if ($flags['starbase'] && !$flags['contested']) {
             return $this->refuse(AlignmentRules::SAFE_ZONE_MESSAGE, 'STARBASE_NO_COMBAT');
         }
 
@@ -402,7 +402,7 @@ class CombatService
     {
         $sectorId = (int)$ship['sector'];
         $flags = $this->sectors->flags($sectorId);
-        if ($flags['starbase']) {
+        if ($flags['starbase'] && !$flags['contested']) {
             return ['refusal' => $this->refuse(AlignmentRules::SAFE_ZONE_MESSAGE, 'STARBASE_NO_COMBAT')];
         }
         $planet = $this->planetModel->find($planetId);
@@ -463,7 +463,7 @@ class CombatService
     {
         $sectorId = (int)$ship['sector'];
         $flags = $this->sectors->flags($sectorId);
-        if ($flags['starbase']) {
+        if ($flags['starbase'] && !$flags['contested']) {
             return $this->refuse('Defenses cannot be deployed in starbase sectors', 'STARBASE_NO_DEFENCES');
         }
         if (!in_array($type, ['F', 'M'], true)) {

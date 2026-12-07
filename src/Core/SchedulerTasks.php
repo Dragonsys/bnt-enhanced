@@ -359,6 +359,9 @@ class SchedulerTasks
      */
     public function towLargeShips(): string
     {
+        if (isset($this->config['citadel']['sector'])) {
+            return 'Citadel Control: large ships may stay in sector 1';
+        }
         $maxHullLevel = $this->config['starbase']['max_hull_level'] ?? 5;
         
         // Find ships in sector 1 with hull above threshold

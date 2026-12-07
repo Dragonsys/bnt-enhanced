@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **License** - the project is now explicitly licensed under the GNU AGPL v3 or later (`LICENSE`, README "License"),
+  matching the original BlackNova Traders (Affero GPL) and bnt2 (AGPL-3.0). Every page footer links to the source code
+  (config `game.source_url`, env `SOURCE_URL`, default https://github.com/upperdarkness/bnt) as the AGPL asks of
+  network servers.
 - **Game-mode variants** - Xenobe Swarm, Cold War and Pirate Havens each have a Variant list on Admin -> Universe,
   shown when the mode is picked (`--variant=KEY` on `scripts/create_universe.php`). A variant is an entry of its own in
   `config/game_modes.php` (`variant_of`), so it has its own settings, rules and win condition; rounds, the Round page and

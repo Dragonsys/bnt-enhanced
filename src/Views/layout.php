@@ -475,6 +475,8 @@
 
         <footer>
             BlackNova Traders v2.0 | Modern PHP Edition | &copy; <?= date('Y') ?>
+            <?php $sourceUrl = $config['game']['source_url'] ?? (getenv('SOURCE_URL') ?: 'https://github.com/upperdarkness/bnt'); ?>
+            | <a href="<?= htmlspecialchars((string)$sourceUrl) ?>" rel="noopener" style="color: #7f8c8d;">Source code</a> (AGPL-3.0)
             <?php if (isset($session)): ?>
             | <a href="/admin/login" style="color: #e74c3c; text-decoration: none;">Admin</a>
             <?php endif; ?>

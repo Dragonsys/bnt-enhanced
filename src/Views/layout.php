@@ -410,6 +410,7 @@
                 <a href="/news">News</a>
                 <a href="/events">Events</a>
                 <a href="/round">Round</a>
+                <a href="/hall-of-fame">Hall of Fame</a>
                 <a href="/planets">Planets</a>
                 <a href="/teams">Teams</a>
                 <a href="/messages">Messages</a>
@@ -444,6 +445,19 @@
                 <div class="alert alert-info" style="margin-bottom: 15px;">
                     <strong><?= htmlspecialchars($galacticEvent['label']) ?>:</strong> <?= htmlspecialchars($galacticEvent['description']) ?>
                     Ends <?= htmlspecialchars(date('M j, g:i A', strtotime((string)$galacticEvent['ends_at']))) ?>. <a href="/events">Events</a>
+                </div>
+            <?php endif; ?>
+            <?php $roundBanner = \BNT\Services\WinConditions::$banner; ?>
+            <?php if (!empty($showHeader) && $roundBanner && $roundBanner['over']): ?>
+                <div class="alert alert-info round-banner" style="margin-bottom: 15px;">
+                    <strong>The round is over.</strong>
+                    <?= !empty($roundBanner['winner']['name']) ? htmlspecialchars($roundBanner['winner']['name']) . ' won with a score of ' . number_format((int)$roundBanner['winner']['score']) . '.' : 'Nobody won.' ?>
+                    No more moves, trades or fights until the next round starts. <a href="/round">Results</a> &middot; <a href="/hall-of-fame">Hall of Fame</a>
+                </div>
+            <?php elseif (!empty($showHeader) && $roundBanner && $roundBanner['countdown']): ?>
+                <div class="alert alert-error round-banner" style="margin-bottom: 15px;">
+                    <strong>Countdown:</strong> <?= htmlspecialchars((string)$roundBanner['countdown']['team']) ?> reached the target score
+                    and wins in <?= htmlspecialchars($roundBanner['countdown']['time_left']) ?> unless their score drops below it. <a href="/round">Round</a>
                 </div>
             <?php endif; ?>
             <?php if (!empty($showHeader)): ?>

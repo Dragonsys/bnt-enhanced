@@ -782,7 +782,37 @@ class WebSmokeTest extends DbTestCase
         $this->login($player);
         $this->assertPage($this->web('GET', '/main'), 'player after reset', ['Sector 1', 'Blitz / Weekend War</strong> round', 'Round details']);
         $this->assertPage($this->web('GET', '/round'), 'round page', ['This Round: Blitz / Weekend War', 'First to the billions',
-            'Concentric Rings', 'Most turns a ship can bank', '300', 'Target team score', '10,000,000,000', 'Production (times normal)', '5x']);
+            'Concentric Rings', 'Most turns a ship can bank', '300', 'Target team score', '100,000', 'Production (times normal)', '5x']);
+    }
+
+    public function testEndingTheRoundLocksTheGameAndShowsTheResults(): void
+    {
+        $player = $this->makePlayer('Victor', ['credits' => 9000000]);
+        $this->makePlayer('Runner Up', ['credits' => 1000]);
+        \BNT\Services\GameRules::startRound($this->db(), 'blitz', ['round_hours' => 48, 'target_score' => 100000], 'random_web', []);
+        $this->login($player);
+        $this->assertPage($this->web('GET', '/round'), 'standings while running', ['Standings', 'Victor', 'Runner Up', 'updated every minute']);
+        $this->assertPage($this->web('GET', '/hall-of-fame'), 'empty hall', ['Hall of Fame', 'No round has finished yet']);
+
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin/universe'), 'end round form', ['End the round now', '/admin/universe/end-round']);
+        $this->web('POST', '/admin/universe/end-round', ['csrf_token' => $this->csrf('/admin/universe'), 'admin_password' => 'guess']);
+        $this->assertContains('Wrong admin password: the round was not ended', $this->web('GET', '/admin/universe')['body']);
+        $this->web('POST', '/admin/universe/end-round', ['csrf_token' => $this->csrf('/admin/universe'), 'admin_password' => 'secret']);
+        $page = $this->web('GET', '/admin/universe');
+        $this->assertPage($page, 'round ended', ['The round is over: Victor wins', 'Victor won with', 'The game is locked until you start the next round']);
+        $this->assertNotContains('/admin/universe/end-round', $page['body']);
+        $this->web('GET', '/admin/logout');
+
+        $this->assertPage($this->web('GET', '/main'), 'banner', ['The round is over.', 'Victor won with a score of', 'Blitz / Weekend War</strong> round &middot; over']);
+        $r = $this->web('POST', '/move/6', ['csrf_token' => $this->csrf('/main')]);
+        $this->assertSame(409, $r['status']);
+        $this->assertContains('No more moves, trades or fights until the next round starts', $r['body']);
+        $this->assertSame(5, (int)$this->ship($player)['sector']);
+        $this->assertPage($this->web('GET', '/round'), 'results', ['The round is over.', 'Victor won: they led when the administrators closed the round',
+            'Final standings', 'Runner Up']);
+        $this->assertPage($this->web('GET', '/hall-of-fame'), 'hall', ['Round 1: Blitz / Weekend War', 'Winner: Victor', 'Runner Up']);
+        $this->assertPage($this->web('GET', '/news'), 'news', ['Victor wins the round']);
     }
 
     public function testAdminDatabasePageListsAndAppliesMigrations(): void

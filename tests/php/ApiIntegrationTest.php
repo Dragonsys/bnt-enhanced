@@ -184,13 +184,30 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertNull($r['json']['data']['round_id']);
 
         // No token needed: anyone can see what kind of round is running.
-        \BNT\Services\GameRules::startRound(self::$db, 'blitz', ['round_hours' => 48, 'target_score' => 10000000000], 'rings', []);
+        \BNT\Services\GameRules::startRound(self::$db, 'blitz', ['round_hours' => 48, 'target_score' => 100000], 'rings', []);
         $d = $this->http('GET', '/api/v1/game/round')['json']['data'];
         $this->assertSame('blitz', $d['mode']);
         $this->assertSame('running', $d['state']);
         $this->assertTrue($d['seconds_left'] > 47 * 3600 && $d['seconds_left'] <= 48 * 3600);
         $keys = array_column($d['settings'], 'key');
         $this->assertTrue(in_array('target_score', $keys, true));
+        $this->assertNull($d['countdown']);
+        $this->assertFalse($d['over']);
+
+        // Once the round is over, game actions are refused with ROUND_OVER; reading still works.
+        [$id, $tok] = $this->player('Alice');
+        (new \BNT\Services\WinConditions(self::$db, self::$config))->endNow();
+        $move = $this->http('POST', '/api/v1/game/move/6', $tok);
+        $this->assertSame(409, $move['status']);
+        $this->assertSame('ROUND_OVER', $move['json']['error']['code'] ?? $move['json']['code'] ?? null);
+        $this->assertSame(5, (int)$this->ship($id)['sector'], 'did not move');
+        $this->assertSame(200, $this->http('GET', '/api/v1/game/main', $tok)['status']);
+        $d = $this->http('GET', '/api/v1/game/round')['json']['data'];
+        $this->assertTrue($d['over']);
+        $this->assertSame('Alice', $d['winner']['name']);
+        $this->assertSame('Alice', $d['results']['standings'][0]['name']);
+        $hof = $this->http('GET', '/api/v1/game/hall-of-fame')['json']['data']['entries'];
+        $this->assertSame('Blitz / Weekend War', $hof[0]['mode_label']);
     }
 
     public function testRateLimitReturns429WithRetryAfterAndRecovers(): void

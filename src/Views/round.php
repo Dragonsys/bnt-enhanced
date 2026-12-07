@@ -1,5 +1,9 @@
 <?php
-/** @var array $round GameRules::summary() @var ?array $ship */
+/** @var array $round GameRules::summary() @var ?array $ship @var ?array $results @var array $standings */
+$results ??= null;
+$standings ??= [];
+$reasons = ['target' => 'held the target score until the countdown ran out', 'time' => 'had the highest score when time ran out',
+    'admin' => 'led when the administrators closed the round'];
 ?>
 <h2>This Round: <?= htmlspecialchars($round['label']) ?></h2>
 <p style="color:#95a5a6; margin-bottom: 15px;"><?= htmlspecialchars($round['tagline']) ?></p>
@@ -10,12 +14,35 @@
     members' scores, and a captain without a team competes alone.
 </div>
 
+<?php if ($round['over']): ?>
+<div class="alert alert-success" style="margin-bottom: 20px;">
+    <strong>The round is over.</strong>
+    <?php if (!empty($round['winner']['name'])): ?>
+        <?= htmlspecialchars($round['winner']['name']) ?> won: they <?= htmlspecialchars($reasons[$round['winner']['reason']] ?? 'won') ?>,
+        with a score of <?= number_format((int)$round['winner']['score']) ?><?= count($round['winner']['members']) > 1 ? ' (' . htmlspecialchars(implode(', ', $round['winner']['members'])) . ')' : '' ?>.
+    <?php else: ?>
+        Nobody won.
+    <?php endif; ?>
+    The game is locked until the next round starts. <a href="/hall-of-fame">Hall of Fame</a>
+</div>
+<?php elseif ($round['countdown']): ?>
+<div class="alert alert-error" style="margin-bottom: 20px;">
+    <strong>Countdown:</strong> <?= htmlspecialchars((string)$round['countdown']['team']) ?> reached the target score and wins in
+    <?= htmlspecialchars($round['countdown']['time_left']) ?> (at <?= htmlspecialchars(substr((string)$round['countdown']['ends_at'], 0, 16)) ?>)
+    unless their score drops below it.
+</div>
+<?php endif; ?>
+
 <table style="margin-bottom: 25px;">
     <tbody>
         <?php if ($round['round_id'] !== null): ?>
         <tr><th style="width: 40%;">Round</th><td><?= (int)$round['round_id'] ?></td></tr>
         <tr><th>Started</th><td><?= htmlspecialchars(substr((string)$round['started_at'], 0, 16)) ?></td></tr>
+        <?php if ($round['over']): ?>
+        <tr><th>Ended</th><td><?= htmlspecialchars(substr((string)$round['ended_at'], 0, 16)) ?></td></tr>
+        <?php else: ?>
         <tr><th>Ends</th><td><?= $round['ends_at'] ? htmlspecialchars(substr((string)$round['ends_at'], 0, 16)) . ' (' . htmlspecialchars($round['time_left']) . ' left)' : 'No end set' ?></td></tr>
+        <?php endif; ?>
         <tr><th>Map</th><td><?= htmlspecialchars((string)$round['layout_label']) ?></td></tr>
         <tr><th>Modifiers</th><td><?= htmlspecialchars((string)$round['modifiers']) ?></td></tr>
         <?php foreach ($round['settings'] as $s): ?>
@@ -27,6 +54,22 @@
         <?php endif; ?>
     </tbody>
 </table>
+
+<?php $table = $results['standings'] ?? $standings; ?>
+<?php if ($table): ?>
+<h3><?= $results ? 'Final standings' : 'Standings' ?></h3>
+<p style="color:#95a5a6; margin-bottom: 10px;">Teams by total score<?= $results ? '' : ' (updated every minute)' ?>; a captain without a team is listed alone.</p>
+<table style="margin-bottom: 25px;">
+    <thead><tr><th>#</th><th>Team</th><th>Score</th><th>Members</th></tr></thead>
+    <tbody>
+        <?php foreach ($table as $i => $team): ?>
+        <?php $members = isset($team['members'][0]['name']) ? array_column($team['members'], 'name') : $team['members']; ?>
+        <tr><td><?= $i + 1 ?></td><td><?= htmlspecialchars($team['name']) ?></td><td><?= number_format((int)$team['score']) ?></td>
+            <td><?= htmlspecialchars(implode(', ', $members)) ?></td></tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+<?php endif; ?>
 
 <?php if ($ship): ?>
 <a href="/main" class="btn">Back to Main</a>

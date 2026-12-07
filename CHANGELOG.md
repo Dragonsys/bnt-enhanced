@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Game modes: winning a round** (part B) - teams win: a team's score is the sum of its members' (NPCs never
+  count). A new scheduler task, `round_check` (every minute), refreshes scores and ends the round: Standard when time runs
+  out (highest team score), Blitz when a team holds the target score through the countdown (started, broken and won in the
+  news and a banner on every page), or at the end of time. Admin -> Universe can **End the round now**. The winner and
+  final top 10 go to the new **Hall of Fame** (`/hall-of-fame`, `GET /api/v1/game/hall-of-fame`, table `hall_of_fame`,
+  migration `add_hall_of_fame.sql`), kept by every reset. A finished round locks the game: actions are refused (`409
+  ROUND_OVER` on the API) except signing in, password resets and messages, and the scheduler's other tasks are held. The
+  Round page shows live standings and, afterwards, the results. The Blitz target is now 100,000 points (a score is the
+  square root of net worth, so this is a net worth of 10 billion; 10 billion points could never be reached).
 - **Game modes: rounds** (part A) - creating or resetting the universe now starts a round (`rounds` table,
   migration `add_rounds.sql`) with a game mode from `config/game_modes.php`. Admin -> Universe has a **Game mode**
   choice whose settings can be changed per round (round length, starting turns and credits, most turns, turns per tick,

@@ -103,7 +103,7 @@ abstract class DbTestCase extends TestCase
     {
         self::$db->execute('TRUNCATE ships, universe, links, planets, sector_defence, messages, news, attack_logs, bounties, alignment_log,
             npc_events, npc_action_log, npc_alerts, movement_log, ibank_accounts, api_tokens, api_rate_buckets, ship_known_ports,
-            npc_settings, npc_worker_status, teams, scheduler_tasks, news_candidates, interview_requests, rumour_seeds, rumour_lines, rumour_purchases, igb_transfers, game_events, milestones, team_treasury_log, bans, announcements, rounds RESTART IDENTITY CASCADE');
+            npc_settings, npc_worker_status, teams, scheduler_tasks, news_candidates, interview_requests, rumour_seeds, rumour_lines, rumour_purchases, igb_transfers, game_events, milestones, team_treasury_log, bans, announcements, rounds, hall_of_fame RESTART IDENTITY CASCADE');
         self::$db->execute("TRUNCATE zones RESTART IDENTITY CASCADE");
         self::$db->execute("INSERT INTO zones (zone_id, zone_name, corp_zone, is_federation) VALUES
             (1, 'Neutral Zone', FALSE, FALSE), (2, 'Federation Space', TRUE, TRUE), (3, 'Free Trade Zone', FALSE, FALSE), (4, 'War Zone', FALSE, FALSE)");

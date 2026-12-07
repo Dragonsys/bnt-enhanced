@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-07, against `main` at `3cb747c` (after PR #49, Smuggling part 4). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `4b2831a` (after PR #50, game modes part A: rounds). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -471,13 +471,16 @@ Special rule sets now have their own section: [Special Game Modes, Map Topologie
 
 Ways to run a whole universe differently: a game mode sets the rules and how a game is won, a topology decides how the
 universe generates, and modifiers are switches ticked when the universe is set up. All three topologies are built and
-chosen in Admin -> Universe, beside a Modifiers section (Living Galaxy, Smuggling and Ironman); the notes on the modes and the other
-modifiers say what is already in place to build on.
+chosen in Admin -> Universe, beside a Game mode choice and a Modifiers section (Living Galaxy, Smuggling and Ironman). Since PR #50
+every creation or reset starts a **round** (`rounds` table) with its mode, layout, modifiers and per-round settings (length,
+starting turns and credits, most turns, turns per tick, production multiplier, target score, countdown), applied over the config
+by `GameRules` and shown to players on the main page and the public Round page (`/round`, `GET /api/v1/game/round`). Standard and
+Blitz can be chosen; the others are listed as coming later. The notes on the modes say what is already in place to build on.
 
 ### Special Game Modes
 | Mode | Variant / win condition | Status | Notes |
 |------|-------------------------|--------|-------|
-| Blitz / Weekend War | | ❌ | **MISSING** |
+| Blitz / Weekend War | First team to the target score holds it through a countdown | 🟡 🆕 | PR #50: selectable, with its preset (48 hours, 250 turns, 50,000 credits, 4 turns a tick, 5x production, 10 billion target, 60-minute countdown). The win condition, round lock and Hall of Fame are part B |
 | Asymmetric Factions (Empire vs. Rebels) | | ❌ | **MISSING** |
 | Xenobe Swarm (PvE Horde / Co-op) | "Extermination" vs. "Last Stand" | ❌ | **MISSING**. The NPC framework (raider faction) could supply the horde |
 | King of the Core (Centralized Map) | "Citadel Control" (King of the Hill Timer) | ❌ | **MISSING** |
@@ -499,8 +502,8 @@ modifiers say what is already in place to build on.
 | Smuggling | | ✅ 🆕 | PRs #46-#49. PR #46 (part 1): a checkbox on Admin -> Universe switches contraband trading for the round (universes built before it follow `contraband.enabled`); without it black markets are closed. PR #47 (part 2): scans find contraband by chance (starbase 90%, FedSpace 60%, Federation Police ships 50%, less cloak), police seize and fine, and Shielded Cargo Holds hide 10 units each. PR #48 (part 3): a player who is caught is stopped at customs and chooses submit (confiscation and fine), bribe (25% of credits, alignment down) or flee (chance on engines; Wanted and a Federation bounty if it works). PR #49 (part 4): the bounty board shows where and when a Wanted captain was last seen (48 hours), and contraband taken from kills and wrecks is seized evidence that customs ignores and Lawful captains hand in at a starbase's customs drop-off for credits and alignment |
 
 **Work Required:**
-1. Let an admin set up a universe with a mode, and show the mode and modifiers to players (the map layout and the Modifiers section are done)
-2. Implement each mode's rules and win condition
+1. Part B: the win condition for Standard and Blitz (team scores, the Blitz countdown), the round lock and the Hall of Fame (setting up a universe with a mode and showing the round to players is done, PR #50)
+2. One PR per remaining mode: Citadel Control, Xenobe Swarm, Cold War, Pirate Havens, Asymmetric Factions
 
 ---
 
@@ -553,7 +556,7 @@ None left.
 ### 🟢 LOW PRIORITY (Nice to Have)
 1. **Advanced Admin Panel** - Performance metrics and backup/restore (the settings editor, bans, announcements and maintenance mode are done)
 2. **Tournament Modes** - Ladders, brackets and prizes
-3. **Special Game Modes, Map Topologies & Modifiers** - Six game modes (see that section; all three map layouts and the Living Galaxy, Ironman and Smuggling modifiers are done)
+3. **Special Game Modes, Map Topologies & Modifiers** - Win conditions and the Hall of Fame, then five more game modes (see that section; rounds and mode selection with Blitz are in, all three map layouts and the Living Galaxy, Ironman and Smuggling modifiers are done)
 
 ---
 

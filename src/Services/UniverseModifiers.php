@@ -9,12 +9,13 @@ use BNT\Core\Database;
 /**
  * Universe modifiers: switches chosen when a universe is created or reset (Admin -> Universe or
  * scripts/create_universe.php) and fixed until the next reset. Stored as JSON in npc_settings under KEY, beside the
- * map layout. Today there is one: Sudden Death / Ironman (IronmanService).
+ * map layout: Living Galaxy (the NPC factions run this round, NpcService / NpcSettings) and Sudden Death / Ironman
+ * (IronmanService).
  */
 class UniverseModifiers
 {
     public const KEY = 'universe.modifiers';
-    public const LABELS = ['ironman' => 'Sudden Death / Ironman'];
+    public const LABELS = ['living_galaxy' => 'Living Galaxy', 'ironman' => 'Sudden Death / Ironman'];
     public const DEATH_PENALTIES = [
         'cooldown_reset' => 'Start over after a cooldown',
         'permadeath_spectator' => 'Out for the rest of the round (spectator)',
@@ -28,6 +29,12 @@ class UniverseModifiers
         $row = $this->db->fetchOne('SELECT value FROM npc_settings WHERE key = :k', ['k' => self::KEY]);
         $mods = json_decode((string)($row['value'] ?? ''), true);
         return is_array($mods) ? $mods : [];
+    }
+
+    /** Living Galaxy settings when the modifier is on, else null. */
+    public function livingGalaxy(): ?array
+    {
+        return $this->active()['living_galaxy'] ?? null;
     }
 
     /** Ironman settings when the modifier is on, else null. */
@@ -46,6 +53,16 @@ class UniverseModifiers
     public static function normalise(array $input, array $config): array
     {
         $mods = [];
+        if (!empty($input['living_galaxy'])) {
+            $d = $config['modifiers']['living_galaxy'] ?? [];
+            $pct = $input['living_galaxy_population_percent'] ?? ($d['population_percent'] ?? 100);
+            if (!is_numeric($pct) || (int)$pct < 25 || (int)$pct > 400) {
+                return ['success' => false, 'error' => 'The NPC population must be 25 to 400 percent', 'code' => 'INVALID_MODIFIER'];
+            }
+            $llm = array_key_exists('living_galaxy_llm', $input) ? !empty($input['living_galaxy_llm']) && $input['living_galaxy_llm'] !== '0'
+                : (bool)($d['llm'] ?? false);
+            $mods['living_galaxy'] = ['population_percent' => (int)$pct, 'llm' => $llm];
+        }
         if (!empty($input['ironman'])) {
             $defaults = $config['modifiers']['ironman'] ?? [];
             $penalty = (string)($input['ironman_death_penalty'] ?? ($defaults['death_penalty'] ?? 'cooldown_reset'));
@@ -79,6 +96,11 @@ class UniverseModifiers
     public static function describe(array $mods): string
     {
         $parts = [];
+        if (isset($mods['living_galaxy'])) {
+            $g = $mods['living_galaxy'];
+            $parts[] = self::LABELS['living_galaxy'] . ' (NPC population ' . (int)$g['population_percent'] . '%'
+                . (!empty($g['llm']) ? ', LLM on' : '') . ')';
+        }
         if (isset($mods['ironman'])) {
             $i = $mods['ironman'];
             $rogue = (int)($i['rogue_defence_hours'] ?? 24);

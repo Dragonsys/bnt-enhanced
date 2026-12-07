@@ -65,6 +65,8 @@ $pct = $settings['global_daily_budget_usd'] > 0 ? min(100, 100 * $spend['global'
     </button>
     <span style="margin-left:10px; color:#95a5a6;">Currently <?= $npcEnabled ? 'enabled' : 'disabled' ?>.</span>
 </form>
+<p style="color:#95a5a6;">Each round sets this, and LLM control, from the <a href="/admin/universe">Living Galaxy</a> modifier when the
+    universe is created or reset. The buttons here are for emergencies during the round.</p>
 
 <h3 style="margin-top:25px;">Alerts</h3>
 <?php if (!$alerts): ?>

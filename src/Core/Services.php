@@ -83,6 +83,7 @@ class Services
         $s['apiAuth'] = $apiAuth = new ApiAuth($db, $ship);
         $apiAuth->setNpcWorkerIps($config['npc']['worker_ips']);
         $s['npcService'] = $npcs = new NpcService($db, $alignment, $apiAuth, $sectors, $config);
+        $npcs->setModifiers($modifiers);
         $s['pressService'] = $press = new PressService($db, $npcs, $config);
         $s['protectionService'] = $protection = new ProtectionService($db, $protRules, $ship, $press, $config);
         $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
@@ -97,6 +98,7 @@ class Services
         $s['tradeService'] = $trade = new TradeService($db, $ship, $universe, $skill, $alignment, $sectors, $config, $contraband);
         $s['realspaceService'] = $realspace = new \BNT\Services\RealspaceService($db, $config);
         $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $config, $contraband, $graph, $sectors, $realspace);
+        $s['universeGenerator']->setNpcSettings($settings);
         $trade->setEvents($gameEvents);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);

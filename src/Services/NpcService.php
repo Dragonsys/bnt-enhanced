@@ -45,9 +45,18 @@ class NpcService
         return $this->config['npc']['factions'];
     }
 
+    private ?UniverseModifiers $modifiers = null;
+
+    /** Living Galaxy: the round's NPC population percent scales every faction's target count. */
+    public function setModifiers(UniverseModifiers $modifiers): void
+    {
+        $this->modifiers = $modifiers;
+    }
+
     public function targetCount(string $faction, int $sectorCount): int
     {
-        $per = (float)($this->config['npc']['factions'][$faction]['count_per_1000'] ?? 0);
+        $per = (float)($this->config['npc']['factions'][$faction]['count_per_1000'] ?? 0)
+            * (int)($this->modifiers?->livingGalaxy()['population_percent'] ?? 100) / 100;
         if ($per <= 0 || $sectorCount <= 0) {
             return 0;
         }

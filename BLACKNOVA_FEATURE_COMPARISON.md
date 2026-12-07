@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `f55b4b2` (after PR #40, The Gauntlet map layout). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `930c6e8` (after PR #41, Dead-End Tycoon map layout). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -463,15 +463,15 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 5. Implement prize distribution
 6. Add tournament history/archives
 
-Special rule sets now have their own section: [Special Game Modes, Map Topologies & Modifiers](#special-game-modes-map-topologies--modifiers-missing---low-priority).
+Special rule sets now have their own section: [Special Game Modes, Map Topologies & Modifiers](#special-game-modes-map-topologies--modifiers-partial---low-priority).
 
 ---
 
-## Special Game Modes, Map Topologies & Modifiers (Missing - LOW PRIORITY)
+## Special Game Modes, Map Topologies & Modifiers (Partial - LOW PRIORITY)
 
 Ways to run a whole universe differently: a game mode sets the rules and how a game is won, a topology decides how the
-universe generates, and modifiers are switches ticked when the universe is set up. Two topologies (Concentric Rings,
-The Gauntlet) are built; the notes on the rest say what is already in place to build on.
+universe generates, and modifiers are switches ticked when the universe is set up. All three topologies are built and
+chosen in Admin -> Universe; the notes on the modes and modifiers say what is already in place to build on.
 
 ### Special Game Modes
 | Mode | Variant / win condition | Status | Notes |
@@ -487,7 +487,7 @@ The Gauntlet) are built; the notes on the rest say what is already in place to b
 | Topology | Status | Notes |
 |----------|--------|-------|
 | The Gauntlet (Linear Corridor) | ✅ 🆕 | PR #40. One corridor from sector 1 to the last sector, not a loop; 10-15% of sectors get a short bypass or become a dead-end spur (about 2.1 links a sector). Warp editors are not sold or usable on this map (`topology.gauntlet.warp_editors`). Settings `topology.gauntlet.*` |
-| Dead-End Tycoon (Isolated Pockets) | ❌ | **MISSING**. The universe generator takes a layout (Admin -> Universe or `--layout=`), so it plugs in beside the other three |
+| Dead-End Tycoon (Isolated Pockets) | ✅ 🆕 | PR #41. Clusters of 10-15 sectors joined only by one-way exits (the first of each forms a loop through every cluster, so none is a trap) and 1-2 two-way wormholes; sector 1's cluster is Federation space. Settings `topology.dead_end.*` |
 | Concentric Rings (Tightly webbed core fading into sparse outer rings) | ✅ 🆕 | PR #39. Inner ring, mid ring and outer rim (10/30/60% of sectors), links and ports thinning out towards the rim; sector 1 is a Super-Port selling every commodity, always full; core ports restock faster, rim ports slower. Settings `topology.rings.*`. No higher planet limit at the Super-Port |
 
 ### Universe Modifiers (Toggleable Checkboxes)
@@ -498,10 +498,9 @@ The Gauntlet) are built; the notes on the rest say what is already in place to b
 | Smuggling | | 🚧 | Contraband (Void Relics) exists, switched by config `contraband.enabled` (off by default); not yet a checkbox per universe |
 
 **Work Required:**
-1. Let an admin set up a universe with a mode, a topology and modifiers, and show them to players
-2. Add Dead-End Tycoon to the universe generator (Concentric Rings and The Gauntlet are done)
-3. Implement each mode's rules and win condition
-4. Turn the existing NPC and contraband switches into universe checkboxes
+1. Let an admin set up a universe with a mode and modifiers, and show them to players (the map layout choice is done)
+2. Implement each mode's rules and win condition
+3. Turn the existing NPC and contraband switches into universe checkboxes
 
 ---
 
@@ -554,7 +553,7 @@ None left.
 ### 🟢 LOW PRIORITY (Nice to Have)
 1. **Advanced Admin Panel** - Performance metrics and backup/restore (the settings editor, bans, announcements and maintenance mode are done)
 2. **Tournament Modes** - Ladders, brackets and prizes
-3. **Special Game Modes, Map Topologies & Modifiers** - Six game modes, one more universe layout and three universe switches (see that section; Concentric Rings and The Gauntlet are done)
+3. **Special Game Modes, Map Topologies & Modifiers** - Six game modes and three universe switches (see that section; all three map layouts are done)
 
 ---
 

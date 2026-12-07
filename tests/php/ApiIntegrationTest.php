@@ -207,7 +207,7 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame('Alice', $d['winner']['name']);
         $this->assertSame('Alice', $d['results']['standings'][0]['name']);
         $hof = $this->http('GET', '/api/v1/game/hall-of-fame')['json']['data']['entries'];
-        $this->assertSame('Blitz / Weekend War', $hof[0]['mode_label']);
+        $this->assertSame('Blitz', $hof[0]['mode_label']);
     }
 
     public function testRateLimitReturns429WithRetryAfterAndRecovers(): void

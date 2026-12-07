@@ -631,7 +631,7 @@ admin picks the mode on Admin -> Universe (or `--mode=` on `scripts/create_unive
 there (`--round-hours=N`, `--set=KEY=VALUE`): round length, starting turns and credits (for a Balanced ship; the other
 ship types keep their proportion), most turns a ship can bank, turns per tick, a production multiplier (planets and
 port restocking) and, where the mode has one, its target. A round's settings override the config for that round only.
-**Standard** (30 days, highest score wins) and **Blitz / Weekend War** (48 hours, 250 turns, 50,000 credits, four turns
+**Standard** (30 days, highest score wins) and **Blitz** (48 hours, 250 turns, 50,000 credits, four turns
 a tick, five times the production; the first team to a score of 100,000, a net worth of 10 billion, starts a 60-minute countdown) and
 **Citadel Control** (14 days; hold sector 1 for 24 hours in total), **Xenobe Swarm** (14 days, co-op), **Cold War** (30 days, Stellar Gate) and **Pirate Havens** (14 days, Infamy) can be picked now; the other modes in
 `config/game_modes.php` are listed as coming later. Players see the round on the main page and on the

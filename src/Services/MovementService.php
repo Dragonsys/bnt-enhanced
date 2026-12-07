@@ -53,6 +53,9 @@ class MovementService
         if ((int)$ship['turns'] < $turnCost) {
             return ['success' => false, 'error' => 'Not enough turns', 'code' => 'INSUFFICIENT_TURNS'];
         }
+        if ($this->contraband?->pendingStop($shipId)) {
+            return ['success' => false, 'error' => 'Customs has stopped your ship: submit, bribe or flee first', 'code' => 'CUSTOMS_STOP'];
+        }
         if (!$this->universe->isLinked((int)$ship['sector'], $destination)) {
             return ['success' => false, 'error' => 'Sectors are not linked', 'code' => 'SECTORS_NOT_LINKED'];
         }
@@ -77,6 +80,9 @@ class MovementService
     {
         if (!$this->realspace) {
             return ['success' => false, 'error' => 'Realspace travel is switched off on this server', 'code' => 'REALSPACE_DISABLED'];
+        }
+        if ($this->contraband?->pendingStop((int)$ship['ship_id'])) {
+            return ['success' => false, 'error' => 'Customs has stopped your ship: submit, bribe or flee first', 'code' => 'CUSTOMS_STOP'];
         }
         $quote = $this->realspace->quote($ship, $destination);
         if (!$quote['success']) {
@@ -173,6 +179,7 @@ class MovementService
             return ['success' => true, 'path' => $path, 'steps' => [], 'stopped_because' => 'already_there', 'sector' => $from, 'turns_used' => 0, 'ship' => $ship];
         }
         $steps = [];
+        $contraband = null;
         $turnsUsed = 0;
         $stopped = 'arrived';
         $current = $ship;
@@ -186,7 +193,15 @@ class MovementService
             }
             $turnsUsed += $step['turns_used'];
             $current = $step['ship'];
-            $steps[] = ['sector' => $hop, 'mine' => $step['mine'], 'fighter' => $step['fighter'], 'fuel_scooped' => $step['fuel_scooped'] ?? 0];
+            $steps[] = ['sector' => $hop, 'mine' => $step['mine'], 'fighter' => $step['fighter'], 'fuel_scooped' => $step['fuel_scooped'] ?? 0,
+                'contraband' => $step['contraband'] ?? null];
+            if (!empty($step['contraband'])) {
+                $contraband = $step['contraband'];
+            }
+            if (($step['contraband']['type'] ?? null) === 'stopped') {
+                $stopped = 'customs';
+                break;
+            }
             if ($step['destroyed']) {
                 $stopped = 'destroyed';
                 break;
@@ -208,7 +223,7 @@ class MovementService
             }
         }
         return ['success' => true, 'path' => $path, 'steps' => $steps, 'stopped_because' => $stopped,
-            'sector' => (int)$current['sector'], 'turns_used' => $turnsUsed, 'ship' => $current];
+            'sector' => (int)$current['sector'], 'turns_used' => $turnsUsed, 'ship' => $current, 'contraband' => $contraband];
     }
 
     private function finish(array $out, int $shipId, bool $destroyed, ?string $by): array

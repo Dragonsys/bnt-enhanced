@@ -18,6 +18,26 @@ ob_start();
     <?php endif; ?>
 </section>
 
+<?php if (!empty($customs)): ?>
+<div class="alert alert-error" style="background: rgba(231, 76, 60, 0.25); border-color: #e74c3c; margin-bottom: 20px;">
+    <strong>🚨 Customs stop</strong><br>
+    <?= htmlspecialchars($customs['message']) ?> You cannot move or deal in <?= htmlspecialchars($contrabandName) ?> until you answer.
+    If you have not answered by <?= htmlspecialchars(substr($customs['expires_at'], 11, 5)) ?>, customs treats it as a submission.
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
+        <?php foreach ([
+            'submit' => 'Submit: lose ' . number_format($customs['units']) . ' units, fine ' . number_format($customs['fine']) . ' cr',
+            'bribe' => 'Bribe: ' . number_format($customs['bribe']) . ' cr, keep the cargo',
+            'flee' => 'Flee: ' . $customs['flee_chance'] . '% chance' . ($alignmentService && $alignmentService->enabled() ? ', Wanted if you get away' : ''),
+        ] as $choice => $label): ?>
+        <form action="/customs/<?= $choice ?>" method="post" style="display: inline;">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <button type="submit" class="btn"><?= htmlspecialchars($label) ?></button>
+        </form>
+        <?php endforeach; ?>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php if ($isStarbaseSector): ?>
 <div class="alert alert-success" style="background: rgba(46, 204, 113, 0.3); border-color: #2ecc71; margin-bottom: 20px;">
     <strong>🛡️ Starbase Sector</strong><br>

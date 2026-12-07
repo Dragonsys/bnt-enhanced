@@ -64,6 +64,28 @@ class GameController
         $this->salvage = $salvage;
     }
 
+    private ?\BNT\Services\ContrabandService $contraband = null;
+
+    public function setContraband(\BNT\Services\ContrabandService $contraband): void
+    {
+        $this->contraband = $contraband;
+    }
+
+    /** POST /customs/:choice: Smuggling, answer a customs stop (submit, bribe or flee). */
+    public function customs(string $choice): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->contraband) {
+            $this->session->set('error', 'Invalid request');
+        } else {
+            $r = $this->contraband->resolve((int)$ship['ship_id'], $choice);
+            $bad = !$r['success'] || $r['escaped'] === false || $r['choice'] === 'submit';
+            $this->session->set($bad ? 'error' : 'message', $r['success'] ? $r['message'] : $r['error']);
+        }
+        header('Location: /main');
+        exit;
+    }
+
     /** POST /salvage/:id/claim: Ironman, scoop a wreck in this sector (1 turn). */
     public function claimSalvage(int $salvageId): void
     {
@@ -146,13 +168,14 @@ class GameController
         $alignmentService = $this->alignment;
         $salvage = $this->salvage?->inSector((int)$ship['sector'], (int)$ship['ship_id']) ?? [];
         $contrabandName = (string)($this->config['contraband']['name'] ?? 'Void Relics');
+        $customs = $this->contraband?->pendingStop((int)$ship['ship_id']);
         
         $session = $this->session;
         $title = 'Main - BlackNova Traders';
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'alignmentService', 'salvage', 'contrabandName', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'session', 'title', 'showHeader'));
         
         ob_start();
         include __DIR__ . '/../Views/main.php';
@@ -188,7 +211,7 @@ class GameController
 
         $messages = array_filter([$result['mine']['message'] ?? null, $result['fighter']['message'] ?? null, $result['contraband']['message'] ?? null]);
         if ($messages) {
-            $hit = !empty($result['mine']['hit']) || !empty($result['fighter']['attacked']) || in_array($result['contraband']['type'] ?? null, ['confiscated', 'seized', 'wanted'], true);
+            $hit = !empty($result['mine']['hit']) || !empty($result['fighter']['attacked']) || in_array($result['contraband']['type'] ?? null, ['stopped', 'confiscated'], true);
             $this->session->set($hit ? 'error' : 'message', implode(' | ', $messages));
         } elseif (!empty($result['fuel_scooped'])) {
             $this->session->set('message', 'Your fuel scoop gathered ' . number_format((int)$result['fuel_scooped']) . ' energy');

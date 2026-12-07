@@ -24,7 +24,7 @@ class UniverseGenerator
 
     /** Map tables cleared by every reset (each is referenced only by others in the list). */
     private const MAP_TABLES = ['universe', 'links', 'planets', 'sector_defence', 'traderoutes', 'ship_known_ports',
-        'movement_log', 'game_events', 'rumour_seeds', 'rumour_purchases', 'salvage'];
+        'movement_log', 'game_events', 'rumour_seeds', 'rumour_purchases', 'salvage', 'customs_stops'];
 
     /** Player and history tables also cleared by a full wipe (ships themselves are deleted afterwards). */
     private const PLAYER_TABLES = ['alignment_log', 'api_tokens', 'api_rate_buckets', 'attack_logs', 'bounties', 'bounty',

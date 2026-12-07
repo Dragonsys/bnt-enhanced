@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Game mode: Pirate Havens** - Infamy, now selectable (14-day round, production x3). Ports in only `port_percent`
   (10%) of sectors. Infamy (`ships.infamy`) comes only from destroying ships (100 plus a tenth of the captain's score; 25
   for an NPC), capturing planets (75 from a captain, 25 otherwise), knocking out bases (10) and claiming bounties (1 per
-  1,000 credits). Every captain carries an automatic bounty that grows with their score (`bounty_per_score`). The first
+  1,000 credits). Every captain carries an automatic bounty that grows with their score (`bounty_per_score`), which any killer collects,
+  Outlaws included (Federation and player bounties still go only to law-abiding captains). The first
   team to `infamy_target` (2,500) wins; at the end, the most infamous team. Infamy bar on the main page, team Infamy and
   a Most Wanted board on the Round page (migration `add_pirate_havens.sql`).
 - **Game mode: Cold War** - the wonder project, now selectable (30-day round). A ceasefire between captains for the

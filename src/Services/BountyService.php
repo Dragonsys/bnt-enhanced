@@ -139,7 +139,8 @@ class BountyService
 
     /**
      * Pay out all open bounties on a destroyed ship to its killer.
-     * Only Neutral-or-better killers can claim, never on a team-mate.
+     * Neutral-or-better killers claim every open bounty; Outlaws claim only the Pirate Havens score bounty (bounties.infamy),
+     * so Federation and player bounties stay open for a lawful hunter. Never on a team-mate.
      * Returns the credits paid (0 if ineligible; bounties stay open).
      */
     public function claim(int $killerId, int $targetId): int
@@ -152,16 +153,17 @@ class BountyService
         if ((int)$killer['team'] !== 0 && (int)$killer['team'] === (int)$target['team']) {
             return 0;
         }
-        if (!$this->rules->isLawAbiding((int)$killer['alignment'])) {
-            return 0;
-        }
-        $total = $this->openTotal($targetId);
+        $which = $this->rules->isLawAbiding((int)$killer['alignment']) ? '' : ' AND b.infamy';
+        $total = (int)$this->db->fetchOne(
+            'SELECT COALESCE(SUM(b.amount), 0) AS total FROM bounties b WHERE b.target_id = :t AND ' . self::OPEN . $which,
+            ['t' => $targetId]
+        )['total'];
         if ($total <= 0) {
             return 0;
         }
         $paid = (int)floor($total * $this->rules->bountyPayoutFactor((int)$killer['alignment']));
         $this->db->execute(
-            'UPDATE bounties b SET claimed_by = :k, claimed_at = now() WHERE b.target_id = :t AND ' . self::OPEN,
+            'UPDATE bounties b SET claimed_by = :k, claimed_at = now() WHERE b.target_id = :t AND ' . self::OPEN . $which,
             ['k' => $killerId, 't' => $targetId]
         );
         $this->db->execute('UPDATE ships SET credits = credits + :a WHERE ship_id = :id', ['a' => $paid, 'id' => $killerId]);

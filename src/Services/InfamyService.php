@@ -14,7 +14,8 @@ use BNT\Core\Database;
  *   knocking out a planet's base without taking it.
  * - Claiming a bounty: one point per BOUNTY_CREDITS credits paid.
  * - Every captain carries an automatic bounty of `infamy.bounty_per_score` credits per score point, refreshed by the
- *   round check (bounties.infamy; it counts with the Federation's on the bounty board).
+ *   round check (bounties.infamy; it counts with the Federation's on the bounty board). Any killer claims it, Outlaws
+ *   included (BountyService::claim), so pirates keep earning Infamy from bounties.
  *
  * Only in rounds with `infamy.enabled`. A team's Infamy is the sum of its members'.
  */

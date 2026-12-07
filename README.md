@@ -668,7 +668,9 @@ when the universe is built, and production is tripled. Only **Infamy** wins (`sh
 members'), and trading earns none: destroying a captain's ship gives 100 plus a tenth of their score (an NPC ship 25),
 capturing a captain's planet 75 (another planet 25), knocking out a planet's base 10, and every 1,000 credits of bounty
 claimed 1 more. Every captain carries an automatic bounty of `bounty_per_score` (100) credits per point of score,
-refreshed each minute (`bounties.infamy`; shown with the Federation's on the bounty board). The first team to
+refreshed each minute (`bounties.infamy`; shown with the Federation's on the bounty board). Any killer collects it,
+Outlaws included, so Infamy from bounties never dries up; Federation and player bounties still pay only law-abiding
+captains and stay open for a lawful hunter when an Outlaw makes the kill. The first team to
 `infamy_target` (2,500) wins; at the end of the round the most infamous team wins (the highest score if nobody earned
 any). The main page shows your Infamy and your team's progress, the Round page the teams' Infamy and the **Most Wanted**
 board (migration `add_pirate_havens.sql`). An admin can also **End the round now** on Admin -> Universe (admin password). When a round

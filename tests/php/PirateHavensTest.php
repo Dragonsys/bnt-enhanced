@@ -100,6 +100,30 @@ final class PirateHavensTest extends DbTestCase
         $this->assertSame('havens', self::$svc['bountyService']->openOn($a)[0]['source']);
     }
 
+    public function testOutlawsClaimOnlyTheHavensBounty(): void
+    {
+        $this->makeUniverse(6);
+        $pirate = $this->makePlayer('Pirate', $this->strong(['sector' => 6, 'alignment' => -5000]));
+        $victim = $this->makePlayer('Victim', ['sector' => 6]);
+        $hunter = $this->makePlayer('Hunter', ['sector' => 6]);
+        $this->havens();
+        self::$db->execute('UPDATE ships SET score = 1000 WHERE ship_id = :v', ['v' => $victim]);
+        $this->infamy()->refreshBounties();   // 100,000 on the victim
+        self::$db->execute('INSERT INTO bounties (target_id, placed_by, amount) VALUES (:v, NULL, 40000), (:v2, :h, 7000)',
+            ['v' => $victim, 'v2' => $victim, 'h' => $hunter]);
+        $this->assertFalse(self::$svc['alignmentService']->rules()->isLawAbiding(-5000), 'the attacker is an Outlaw');
+
+        $r = $this->svc('combatService')->attackShip($this->ship($pirate), $victim);
+        $this->assertSame('destroyed', $r['data']['outcome'], $r['text']);
+        $this->assertSame(100000, $r['data']['bounty'], 'only the Havens bounty');
+        $this->assertSame(100 + 100 + 100, $r['data']['infamy']);
+        $this->assertSame(47000, self::$svc['bountyService']->openTotal($victim), 'Federation and player bounties stay open');
+
+        // A lawful hunter still collects them.
+        $this->assertSame(47000, self::$svc['bountyService']->claim($hunter, $victim));
+        $this->assertSame(0, self::$svc['bountyService']->openTotal($victim));
+    }
+
     public function testTheFirstTeamToTheTargetWinsAndTheMostWantedBoard(): void
     {
         $this->makeUniverse(6);

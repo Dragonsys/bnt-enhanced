@@ -450,6 +450,39 @@ Deliver organics or increase organic production.</div>
 </div>
 <?php endif; ?>
 
+<?php if (!empty($gate)): ?>
+<h3>Stellar Gate</h3>
+<div class="stellar-gate" style="background: rgba(142, 68, 173, 0.2); padding: 20px; border-radius: 8px; margin-bottom: 30px;">
+    <p style="margin-bottom: 15px;">
+        Tier <strong><?= (int)$gate['tier'] ?></strong> of <?= \BNT\Services\StellarGate::TIERS ?> finished. The first team to finish tier
+        <?= \BNT\Services\StellarGate::TIERS ?> wins the round. Each tier is paid from this planet's stock, takes
+        <?= (int)$gate['hours'] ?> hours, and is announced in the news with this sector.
+    </p>
+    <?php if ($gate['building']): ?>
+    <p>Tier <?= (int)$gate['building'] ?> is being built: done in <?= htmlspecialchars((string)$gate['time_left']) ?>.</p>
+    <?php elseif ($gate['next'] === null): ?>
+    <p><strong>The Stellar Gate is finished.</strong></p>
+    <?php else: ?>
+    <table style="margin-bottom: 15px;">
+        <tr><th>Tier <?= (int)$gate['next'] ?> needs</th><th>Needed</th><th>On the planet</th></tr>
+        <?php foreach ($gate['cost'] as $res => $need): ?>
+        <tr><td><?= ucfirst($res) ?></td><td><?= number_format($need) ?></td>
+            <td style="color: <?= (int)$planet[$res] >= $need ? '#2ecc71' : '#e74c3c' ?>;"><?= number_format((int)$planet[$res]) ?></td></tr>
+        <?php endforeach; ?>
+    </table>
+    <?php if ($gate['affordable']): ?>
+    <form action="/planet/gate/<?= (int)$planet['planet_id'] ?>" method="post"
+          onsubmit="return confirm('Start tier <?= (int)$gate['next'] ?> of the Stellar Gate? Everyone will learn this sector.');">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <button type="submit" class="btn">Start tier <?= (int)$gate['next'] ?></button>
+    </form>
+    <?php else: ?>
+    <p style="color: #e74c3c;">The planet does not have enough for the next tier.</p>
+    <?php endif; ?>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
+
 <?php endif; // end onSurface check ?>
 
 <div style="margin-top: 30px;">

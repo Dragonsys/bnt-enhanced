@@ -41,7 +41,7 @@ final class GameRulesTest extends DbTestCase
     {
         $c = self::$config;
         $this->assertSame('INVALID_GAME_MODE', GameRules::normalise('chess', [], $c)['code']);
-        $this->assertSame('GAME_MODE_NOT_AVAILABLE', GameRules::normalise('cold_war', [], $c)['code']);
+        $this->assertSame('GAME_MODE_NOT_AVAILABLE', GameRules::normalise('pirate_havens', [], $c)['code']);
         $this->assertSame('INVALID_ROUND_SETTING', GameRules::normalise('standard', ['round_hours' => '0'], $c)['code']);
         $this->assertSame('INVALID_ROUND_SETTING', GameRules::normalise('standard', ['max_turns' => '2.5'], $c)['code']);
         $this->assertSame('INVALID_ROUND_SETTING', GameRules::normalise('standard', ['start_credits' => 'lots'], $c)['code']);

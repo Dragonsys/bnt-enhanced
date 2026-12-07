@@ -25,6 +25,8 @@ use BNT\Models\Ship;
  * - Xenobe Swarm (exterminate_hives, co-op): every check launches the raider wave when it is due (XenobeSwarm) and
  *   announces hives the captains took. The captains win together when no hive is left. The Xenobe win when the round's
  *   time runs out, or when the captains held planets and, after the first day, hold none.
+ * - Cold War (wonder_tier): every check finishes the Stellar Gate tiers whose time is up (StellarGate). The team owning
+ *   the first planet with a tier-10 gate wins; if none is finished in time, the highest team score wins.
  */
 class WinConditions
 {
@@ -44,6 +46,13 @@ class WinConditions
     public const SWARM_GRACE = 86400;
 
     private ?XenobeSwarm $swarm = null;
+
+    private ?StellarGate $gate = null;
+
+    public function setGate(StellarGate $gate): void
+    {
+        $this->gate = $gate;
+    }
 
     public function __construct(private Database $db, private array $config) {}
 
@@ -135,6 +144,16 @@ class WinConditions
             [$ended, $note] = $this->citadel($round, $settings, $standings);
             if ($ended) {
                 return $note;
+            }
+        }
+        if ($condition === 'wonder_tier' && $this->gate) {
+            foreach ($this->gate->advance() as $p) {
+                foreach ($standings as $team) {
+                    if (in_array((int)$p['owner'], array_column($team['members'], 'ship_id'), true)) {
+                        $this->end((int)$round['round_id'], $team, 'gate');
+                        return "Round over: {$team['name']} finished a Stellar Gate on {$p['planet_name']}";
+                    }
+                }
             }
         }
         if ($condition === 'exterminate_hives' && $this->swarm) {
@@ -393,6 +412,7 @@ class WinConditions
                     'target' => 'held the target score until the countdown ran out',
                     'citadel' => 'held sector ' . (int)($this->config['citadel']['sector'] ?? 1) . ' long enough to win',
                     'hives' => 'destroyed every Xenobe hive together',
+                    'gate' => 'finished a tier-10 Stellar Gate first',
                     'swarm' => 'outlasted the captains: hives still stood when time ran out',
                     'planets' => 'took every planet the captains held',
                     'admin' => 'led when the administrators closed the round',

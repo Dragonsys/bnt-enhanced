@@ -91,6 +91,8 @@ class Services
         $s['npcService'] = $npcs = new NpcService($db, $alignment, $apiAuth, $sectors, $config);
         $s['xenobeSwarm'] = new \BNT\Services\XenobeSwarm($db, $config, $npcs);
         $s['winConditions']->setSwarm($s['xenobeSwarm']);
+        $s['stellarGate'] = new \BNT\Services\StellarGate($db, $config);
+        $s['winConditions']->setGate($s['stellarGate']);
         $npcs->setModifiers($modifiers);
         $s['pressService'] = $press = new PressService($db, $npcs, $config);
         $s['protectionService'] = $protection = new ProtectionService($db, $protRules, $ship, $press, $config);

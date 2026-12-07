@@ -109,7 +109,7 @@ class Upgrade
         $levelFactor = $config['level_factor'] ?? 1.5;
 
         // Cost increases exponentially with level
-        $cost = (int)round($baseCost * pow($levelFactor, $currentLevel));
+        $cost = (int)round($baseCost * pow($levelFactor, $currentLevel) * (int)($config['game']['upgrade_cost_percent'] ?? 100) / 100);   // Cold War raises prices
 
         return $cost;
     }

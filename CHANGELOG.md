@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Game mode: Cold War** - the wonder project, now selectable (30-day round). A ceasefire between captains for the
+  first half of the round (`ceasefire_percent`), ship upgrades at twice the price (`upgrade_cost_percent`). Captains
+  build a **Stellar Gate** on a planet they are landed on, one tier at a time up to 10: each tier is paid from the
+  planet's stock (growing with the tier, `gate_cost_percent`), takes `gate_tier_hours` (12) and is announced in the news
+  with the sector; the gate stays with the planet if it is captured. The first team to own a tier-10 gate wins, else the
+  highest team score at the end. Gate panel on Manage Planet, `POST /api/v1/game/planet/{id}/gate`, ceasefire and gate
+  standings on the main and Round pages (migration `add_cold_war.sql`: `planets.wonder_tier`, `wonder_ready_at`).
 - **Game mode: Xenobe Swarm** - co-op extermination, now selectable (14-day round; `hives`, `hive_fighters` and
   `wave_minutes` editable). The round starts with Xenobe hive planets owned by a hive mind, outside sector 1 and
   FedSpace; Living Galaxy is always on with three times the Xenobe Raiders. No player-versus-player combat: captains

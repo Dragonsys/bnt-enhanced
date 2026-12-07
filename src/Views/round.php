@@ -5,7 +5,7 @@ $standings ??= [];
 $reasons = ['target' => 'held the target score until the countdown ran out', 'time' => 'had the highest score when time ran out',
     'admin' => 'led when the administrators closed the round', 'citadel' => 'held sector 1 long enough to win',
     'hives' => 'destroyed every Xenobe hive together', 'swarm' => 'outlasted the captains: hives still stood when time ran out',
-    'planets' => 'took every planet the captains held'];
+    'planets' => 'took every planet the captains held', 'gate' => 'finished a tier-10 Stellar Gate first'];
 ?>
 <h2>This Round: <?= htmlspecialchars($round['label']) ?></h2>
 <p style="color:#95a5a6; margin-bottom: 15px;"><?= htmlspecialchars($round['tagline']) ?></p>
@@ -71,6 +71,27 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
         <?php endforeach; ?>
     </tbody>
 </table>
+<?php endif; ?>
+<?php endif; ?>
+
+<?php if (!empty($round['wonder']) && !$round['over']): $w = $round['wonder']; ?>
+<h3>Stellar Gates</h3>
+<p style="margin-bottom: 10px;"><?= $w['ceasefire'] ? 'Ceasefire: captains cannot attack each other for another ' . htmlspecialchars($w['ceasefire_left']) . '.' : 'The ceasefire is over: planets and their gates can be taken.' ?>
+    The first team to finish tier <?= (int)$w['tiers'] ?> wins.</p>
+<?php if ($w['gates']): ?>
+<table style="margin-bottom: 25px;">
+    <thead><tr><th>Planet</th><th>Sector</th><th>Owner</th><th>Tier</th><th>Building</th></tr></thead>
+    <tbody>
+        <?php foreach ($w['gates'] as $g): ?>
+        <tr><td><?= htmlspecialchars($g['planet']) ?></td><td><?= (int)$g['sector'] ?></td>
+            <td><?= htmlspecialchars((string)($g['owner'] ?? 'nobody')) ?><?= $g['team'] ? ' (' . htmlspecialchars($g['team']) . ')' : '' ?></td>
+            <td><?= (int)$g['tier'] ?> / <?= (int)$w['tiers'] ?></td>
+            <td><?= $g['building'] ? 'tier ' . ((int)$g['tier'] + 1) . ', done in ' . htmlspecialchars((string)$g['time_left']) : '-' ?></td></tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+<?php else: ?>
+<p style="margin-bottom: 25px; color:#95a5a6;">No gate has been started yet.</p>
 <?php endif; ?>
 <?php endif; ?>
 

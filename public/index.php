@@ -188,6 +188,8 @@ $apiGameController->setSalvage($salvageService);
 $apiGameController->setContraband($contrabandService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
     $messagingService, $alignmentService, $bountyService, $apiMiddleware, $config);
+$apiActionController->setStellarGate($stellarGate);
+$planetController->setStellarGate($stellarGate);
 $apiAgentController = new ApiAgentController($shipModel, $observationBuilder, $movementService, $agentService, $apiMiddleware, $config,
     $db, $newsService, $rumourService);
 $apiContentController = new ApiContentController($db, $shipModel, $protectionService, $rumourService, $apiMiddleware, $config);
@@ -281,6 +283,7 @@ $router->post('/planet/colonize/:id', fn($id) => $planetController->colonize((in
 $router->post('/planet/transfer/:id', fn($id) => $planetController->transfer((int)$id));
 $router->post('/planet/production/:id', fn($id) => $planetController->updateProduction((int)$id));
 $router->post('/planet/base/:id', fn($id) => $planetController->buildBase((int)$id));
+$router->post('/planet/gate/:id', fn($id) => $planetController->buildGate((int)$id));
 $router->post('/planet/share/:id', fn($id) => $planetController->share((int)$id));
 
 $router->get('/teams', fn() => $teamController->index());
@@ -442,6 +445,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/defences', fn() => $apiActionController->defences());
     $router->post('/api/v1/game/planet/:id/transfer', fn($id) => $apiActionController->planetTransfer((int)$id));
     $router->post('/api/v1/game/planet/:id/share', fn($id) => $apiActionController->planetShare((int)$id));
+    $router->post('/api/v1/game/planet/:id/gate', fn($id) => $apiActionController->planetGate((int)$id));
     $router->post('/api/v1/game/upgrade/:component', fn($component) => $apiActionController->upgrade($component));
     $router->get('/api/v1/game/messages', fn() => $apiActionController->messagesIndex());
     $router->post('/api/v1/game/messages', fn() => $apiActionController->messagesSend());

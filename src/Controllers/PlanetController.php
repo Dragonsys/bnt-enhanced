@@ -183,7 +183,8 @@ class PlanetController
         // Extract variables to make them available to the view
         $teamName = (int)$ship['team'] > 0 ? ($this->planetModel->getDb()->fetchOne('SELECT team_name FROM teams WHERE id = :t', ['t' => (int)$ship['team']])['team_name'] ?? null) : null;
         $isShared = Planet::isShared($planet, $ship);
-        extract(compact('ship', 'planet', 'isOnPlanet', 'maxHolds', 'usedHolds', 'session', 'title', 'showHeader', 'teamName', 'isShared'));
+        $gate = $this->gate?->enabled() ? $this->gate->status($planet) : null;
+        extract(compact('gate', 'ship', 'planet', 'isOnPlanet', 'maxHolds', 'usedHolds', 'session', 'title', 'showHeader', 'teamName', 'isShared'));
 
         ob_start();
         $config = $this->config;
@@ -381,6 +382,27 @@ class PlanetController
     /**
      * Build a base on the planet
      */
+    private ?\BNT\Services\StellarGate $gate = null;
+
+    public function setStellarGate(\BNT\Services\StellarGate $gate): void
+    {
+        $this->gate = $gate;
+    }
+
+    /** POST /planet/gate/:id - start the next tier of the planet's Stellar Gate (Cold War) */
+    public function buildGate(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+        } elseif ($this->gate) {
+            $r = $this->gate->start($ship, $planetId);
+            $this->session->set($r['success'] ? 'message' : 'error', $r['text']);
+        }
+        header('Location: /planet/manage/' . $planetId);
+        exit;
+    }
+
     public function buildBase(int $planetId): void
     {
         $ship = $this->requireAuth();

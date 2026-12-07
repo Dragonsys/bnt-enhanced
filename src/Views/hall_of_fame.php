@@ -3,7 +3,7 @@
 $reasons = ['target' => 'held the target score until the countdown ran out', 'time' => 'had the highest score when time ran out',
     'admin' => 'led when the administrators closed the round', 'citadel' => 'held sector 1 long enough to win',
     'hives' => 'destroyed every Xenobe hive together', 'swarm' => 'outlasted the captains: hives still stood when time ran out',
-    'planets' => 'took every planet the captains held'];
+    'planets' => 'took every planet the captains held', 'gate' => 'finished a tier-10 Stellar Gate first'];
 ?>
 <h2>Hall of Fame</h2>
 <p style="color:#95a5a6; margin-bottom: 20px;">The winner and final top 10 of every finished round. Kept through every reset.</p>

@@ -33,6 +33,10 @@ class GameRules
         'hives' => ['label' => 'Hive planets', 'type' => 'int', 'min' => 1, 'max' => 50, 'path' => null, 'default' => 5],
         'hive_fighters' => ['label' => 'Fighters defending each hive', 'type' => 'int', 'min' => 0, 'max' => 10000000, 'path' => null, 'default' => 20000],
         'wave_minutes' => ['label' => 'Minutes between raider waves', 'type' => 'int', 'min' => 5, 'max' => 10080, 'path' => null, 'default' => 60],
+        'ceasefire_percent' => ['label' => 'Ceasefire between players (percent of the round, from its start)', 'type' => 'int', 'min' => 0, 'max' => 100, 'path' => null, 'default' => 50],
+        'upgrade_cost_percent' => ['label' => 'Ship upgrade prices (percent of normal)', 'type' => 'int', 'min' => 10, 'max' => 1000, 'path' => 'game.upgrade_cost_percent', 'default' => 200],
+        'gate_cost_percent' => ['label' => 'Stellar Gate tier costs (percent of normal)', 'type' => 'int', 'min' => 1, 'max' => 10000, 'path' => 'wonder.cost_percent', 'default' => 100],
+        'gate_tier_hours' => ['label' => 'Hours to build each Stellar Gate tier', 'type' => 'int', 'min' => 0, 'max' => 720, 'path' => 'wonder.tier_hours', 'default' => 12],
     ];
 
     /** Settings every mode has; a mode adds its own (e.g. Blitz's target) by listing them in its defaults. */
@@ -129,6 +133,12 @@ class GameRules
                 [$section, $name] = explode('.', $path, 2);
                 $config[$section][$name] = $value;
             }
+            // Cold War: no fighting between players for the first part of the round.
+            $left = self::ceasefireLeft($round);
+            if ($left !== null) {
+                $config['coop']['no_pvp'] = true;
+                $config['coop']['ceasefire_left'] = $left;
+            }
         }
         $m = (float)($round['settings']['production_multiplier'] ?? 1.0);
         if ($m != 1.0) {
@@ -144,11 +154,24 @@ class GameRules
         return $config;
     }
 
+    /** Cold War: seconds of ceasefire left in a running round, or null when there is none (now or at all). */
+    public static function ceasefireLeft(array $round): ?int
+    {
+        $pct = (int)($round['settings']['ceasefire_percent'] ?? 0);
+        if ($pct <= 0 || ($round['state'] ?? null) === 'ended' || !isset($round['seconds_total'])) {
+            return null;
+        }
+        $left = intdiv((int)$round['seconds_total'] * $pct, 100) - (int)$round['seconds_in'];
+        return $left > 0 ? $left : null;
+    }
+
     /** The newest round, decoded, or null when no universe has been built with rounds yet. */
     private static function latest(Database $db): ?array
     {
         $row = $db->fetchOne('SELECT *, CAST(EXTRACT(EPOCH FROM ends_at - now()) AS BIGINT) AS seconds_left,
-            CAST(EXTRACT(EPOCH FROM countdown_ends_at - now()) AS BIGINT) AS countdown_left FROM rounds ORDER BY round_id DESC LIMIT 1');
+            CAST(EXTRACT(EPOCH FROM countdown_ends_at - now()) AS BIGINT) AS countdown_left,
+            CAST(EXTRACT(EPOCH FROM now() - started_at) AS BIGINT) AS seconds_in,
+            CAST(EXTRACT(EPOCH FROM ends_at - started_at) AS BIGINT) AS seconds_total FROM rounds ORDER BY round_id DESC LIMIT 1');
         if (!$row) {
             return null;
         }
@@ -191,6 +214,8 @@ class GameRules
             'countdown_minutes' => number_format((int)$value) . ' minutes',
             'control_hours' => self::hours((int)$value),
             'wave_minutes' => number_format((int)$value) . ' minutes',
+            'ceasefire_percent', 'upgrade_cost_percent', 'gate_cost_percent' => number_format((int)$value) . '%',
+            'gate_tier_hours' => self::hours((int)$value),
             default => number_format((int)$value),
         };
     }
@@ -271,6 +296,26 @@ class GameRules
             'winner' => $round['winner'] ?? null,   // {name, score, members, reason} once the round is over
             'citadel' => $round !== null && $preset['win_condition'] === 'citadel_timer' ? $this->citadel($round) : null,
             'swarm' => $round !== null && $preset['win_condition'] === 'exterminate_hives' ? $this->swarm($round) : null,
+            'wonder' => $round !== null && $preset['win_condition'] === 'wonder_tier' ? $this->wonder($round) : null,
+        ];
+    }
+
+    /** Cold War: the ceasefire and the most advanced Stellar Gates. */
+    private function wonder(array $round): array
+    {
+        $left = self::ceasefireLeft($round);
+        try {
+            $gates = (new StellarGate($this->db, $this->config))->leaders();
+        } catch (\Throwable) {
+            $gates = [];
+        }
+        return [
+            'ceasefire' => $left !== null,
+            'ceasefire_left' => $left !== null ? self::timeLeft($left) : null,
+            'tiers' => StellarGate::TIERS,
+            'gates' => array_map(fn($g) => ['planet' => $g['planet_name'], 'sector' => (int)$g['sector_id'], 'tier' => (int)$g['wonder_tier'],
+                'owner' => $g['owner_name'], 'team' => $g['team_name'], 'building' => $g['wonder_ready_at'] !== null,
+                'time_left' => $g['seconds_left'] !== null ? self::timeLeft(max(0, (int)$g['seconds_left'])) : null], $gates),
         ];
     }
 

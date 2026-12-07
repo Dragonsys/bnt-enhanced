@@ -1067,3 +1067,7 @@ ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_mind INTEGER;
 ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_hives INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_wave_at TIMESTAMP;
 ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_players_had_planets BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Cold War (identical to database/migrations/add_cold_war.sql): Stellar Gates.
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS wonder_tier INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS wonder_ready_at TIMESTAMP;

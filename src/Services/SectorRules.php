@@ -32,6 +32,16 @@ class SectorRules
         return !empty($this->config['coop']['no_pvp']);
     }
 
+    /** Why players cannot fight each other this round (Xenobe Swarm, or Cold War's ceasefire). */
+    public function noPvpMessage(): string
+    {
+        $left = $this->config['coop']['ceasefire_left'] ?? null;
+        if ($left !== null) {
+            return 'The Cold War ceasefire holds for another ' . GameRules::timeLeft((int)$left) . ': you cannot attack another captain or their planets yet';
+        }
+        return 'Captains fight the Xenobe this round, not each other: you cannot attack another captain or their planets';
+    }
+
     /** @return array{starbase: bool, federation: bool, contested: bool} */
     public function flags(int $sectorId): array
     {

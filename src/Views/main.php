@@ -22,6 +22,12 @@ ob_start();
 <div class="alert alert-info" style="margin-bottom: 20px;">
     <strong><?= htmlspecialchars($round['label']) ?></strong> round<?= $round['over'] ? ' &middot; over' : ($round['ends_at'] ? ' &middot; ' . htmlspecialchars($round['time_left']) . ' left' : '') ?>.
     <?= htmlspecialchars($round['win']) ?> <a href="/round">Round details</a>
+    <?php if (!empty($round['wonder']) && !$round['over']): $w = $round['wonder']; $top = $w['gates'][0] ?? null; ?>
+    <div class="wonder-bar" style="margin-top: 10px;">
+        <?= $w['ceasefire'] ? '🕊️ Ceasefire for another ' . htmlspecialchars($w['ceasefire_left']) . '.' : '⚔️ The ceasefire is over.' ?>
+        <?php if ($top): ?>Leading Stellar Gate: <?= htmlspecialchars($top['planet']) ?> in sector <?= (int)$top['sector'] ?>, tier <?= (int)$top['tier'] ?> of <?= (int)$w['tiers'] ?>.<?php else: ?>No Stellar Gate started yet.<?php endif; ?>
+    </div>
+    <?php endif; ?>
     <?php if (!empty($round['swarm']) && !$round['over']): $sw = $round['swarm']; ?>
     <div class="swarm-bar" style="margin-top: 10px;">
         🐝 <strong><?= (int)$sw['alive'] ?> of <?= (int)$sw['total'] ?></strong> Xenobe hives still stand;

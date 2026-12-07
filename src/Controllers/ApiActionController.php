@@ -36,6 +36,20 @@ class ApiActionController extends ApiBaseController
         $this->middleware = $middleware;
     }
 
+    private ?\BNT\Services\StellarGate $gate = null;
+
+    public function setStellarGate(\BNT\Services\StellarGate $gate): void
+    {
+        $this->gate = $gate;
+    }
+
+    /** POST /game/planet/:id/gate - start the next tier of the planet's Stellar Gate (Cold War) */
+    public function planetGate(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+        $this->respond($this->gate ? $this->gate->start($ship, $planetId) : ['success' => false, 'code' => 'GATE_NOT_THIS_ROUND', 'text' => 'Stellar Gates are only built in Cold War rounds']);
+    }
+
     /** POST /game/port/trade  {commodity, action, amount} */
     public function trade(): void
     {

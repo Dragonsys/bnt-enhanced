@@ -20,6 +20,10 @@
  *   hives                 Xenobe Swarm: hive planets placed when the round starts
  *   hive_fighters         Xenobe Swarm: fighters defending each hive (a planetary base too)
  *   wave_minutes          Xenobe Swarm: minutes between raider waves (one raider from each hive)
+ *   ceasefire_percent     Cold War: share of the round (from its start) with no fighting between players
+ *   upgrade_cost_percent  Cold War: ship upgrade prices, percent of normal
+ *   gate_cost_percent     Cold War: Stellar Gate tier costs, percent of normal
+ *   gate_tier_hours       Cold War: hours each Stellar Gate tier takes to build
  *
  * 'rules' sets config values for the whole round (dotted paths), e.g. Citadel Control's citadel.sector, which opens
  * sector 1 to combat, sector defences and genesis torpedoes and stops the towing of large ships out of it.
@@ -79,11 +83,12 @@ return [
     'cold_war' => [
         'label' => 'Cold War',
         'tagline' => 'The wonder project',
-        'description' => 'No fighting between players for the first half of the round. Race to build a Stellar Gate to tier 10 on one of your planets.',
-        'win' => 'The first team to finish a tier-10 Stellar Gate.',
+        'description' => 'No fighting between players for the first half of the round, and ship upgrades cost twice as much. Race to build a Stellar Gate to tier 10 on one of your planets: every tier costs planet stock and credits, takes time, and tells everyone where you are building. Recommended map: Dead-End Tycoon.',
+        'win' => 'The first team to finish a tier-10 Stellar Gate; if nobody does, the highest team score when time runs out.',
         'win_condition' => 'wonder_tier',
-        'available' => false,
-        'defaults' => ['round_hours' => 720],
+        'available' => true,
+        'defaults' => ['round_hours' => 720, 'ceasefire_percent' => 50, 'upgrade_cost_percent' => 200, 'gate_cost_percent' => 100, 'gate_tier_hours' => 12],
+        'rules' => ['wonder.enabled' => true],
     ],
     'pirate_havens' => [
         'label' => 'Pirate Havens',

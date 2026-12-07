@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Sudden Death / Ironman: rogue sector defences** (part 2) - a knocked-out player's deployed fighters and mines go
+  rogue (`sector_defence.rogue_since`): they attack everyone, former team-mates and the player's restarted ship
+  included, block genesis torpedoes and protected captures like any hostile defence, credit no owner for kills, and show
+  as Rogue on Scan, Combat and the NPC observation. The player can no longer recall or reinforce them. The fighter
+  degradation task clears them after `rogue_defence_hours` (24 by default, 0 = until destroyed), set per round on Admin
+  -> Universe or with `--rogue-hours=N`. NPC defences stay theirs. Migration `add_rogue_defences.sql`.
 - **Universe modifiers: Sudden Death / Ironman** (part 1) - a Modifiers section on Admin -> Universe (create and reset)
   and `--ironman[=cooldown_reset|permadeath_spectator]` / `--cooldown-hours=N` on `scripts/create_universe.php`, stored
   with the universe until the next reset. Under Ironman escape pods and emergency warp drives are not sold or kept

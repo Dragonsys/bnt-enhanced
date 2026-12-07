@@ -634,8 +634,11 @@ alignment kept) or **permadeath** (out until the next universe reset, when every
 planet the destroyed ship owned turns **derelict**: no owner and no production, its fighters and goods left in place.
 Nobody can land on or colonise a derelict planet while it still has fighters; attacking one costs no alignment and does
 not end newbie protection, and capturing it makes it an ordinary planet again. NPCs are never knocked out (they respawn
-as usual), but their planets turn derelict too. Defaults under `modifiers.ironman.*`; migration `add_ironman.sql`.
-Rogue sector defences and salvage are still to come.
+as usual), but their planets turn derelict too. The knocked-out player's deployed sector fighters and mines go
+**rogue**: they attack everyone, the old team and the player's own new ship included, show as Rogue on Scan and Combat,
+and can no longer be recalled or reinforced. They are cleared after the round's rogue-defence time (24 hours by default,
+`--rogue-hours=N`; 0 keeps them until destroyed). NPC defences never go rogue. Defaults under `modifiers.ironman.*`;
+migrations `add_ironman.sql` and `add_rogue_defences.sql`. Salvage is still to come.
 
 **Long-range scan**: From Scan or the main page, a long-range scan costs 1 turn and lists every sector within 2 jumps,
 nearest first, with its port, planets, ships and whether defences are deployed there. Every 10 levels of sensors add a

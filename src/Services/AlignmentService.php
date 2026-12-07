@@ -278,8 +278,8 @@ class AlignmentService
         if (!$this->enabled() || !$this->rules->isLawAbiding((int)$victimBefore['alignment'])) {
             return;
         }
-        if ($ownerId === (int)$victimBefore['ship_id']) {
-            return;
+        if ($ownerId <= 0 || $ownerId === (int)$victimBefore['ship_id']) {
+            return;   // no owner (rogue Ironman defences) or the ship's own defences
         }
         $owner = $this->db->fetchOne('SELECT team FROM ships WHERE ship_id = :id', ['id' => $ownerId]);
         if ($owner && (int)$owner['team'] !== 0 && (int)$owner['team'] === (int)$victimBefore['team']) {

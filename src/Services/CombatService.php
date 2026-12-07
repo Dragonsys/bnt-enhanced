@@ -491,7 +491,7 @@ class CombatService
         }
 
         $existing = $this->db->fetchOne(
-            'SELECT * FROM sector_defence WHERE sector_id = :sector AND ship_id = :ship AND defence_type = :type',
+            'SELECT * FROM sector_defence WHERE sector_id = :sector AND ship_id = :ship AND defence_type = :type AND rogue_since IS NULL',
             ['sector' => $sectorId, 'ship' => $ship['ship_id'], 'type' => $type]
         );
         if ($existing) {

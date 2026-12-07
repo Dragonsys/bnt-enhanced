@@ -7,14 +7,21 @@ namespace BNT\Tests;
 use BNT\Models\ShipType;
 use BNT\Services\UniverseGenerator;
 
-/** Sudden Death / Ironman: the modifier switch, no escape pods, elimination, restarting and derelict planets. */
+/** Sudden Death / Ironman: the modifier switch, no escape pods, elimination, restarting, derelict planets and rogue defences. */
 final class IronmanTest extends DbTestCase
 {
-    private function ironmanOn(string $penalty = 'cooldown_reset', int $hours = 24): void
+    private function ironmanOn(string $penalty = 'cooldown_reset', int $hours = 24, int $rogueHours = 24): void
     {
         $this->db()->execute("INSERT INTO npc_settings (key, value, updated_at) VALUES ('universe.modifiers', :v, now())
             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-            ['v' => json_encode(['ironman' => ['death_penalty' => $penalty, 'cooldown_hours' => $hours]])]);
+            ['v' => json_encode(['ironman' => ['death_penalty' => $penalty, 'cooldown_hours' => $hours, 'rogue_defence_hours' => $rogueHours]])]);
+    }
+
+    private function defence(int $owner, int $sector, string $type, int $qty): int
+    {
+        $this->db()->execute('INSERT INTO sector_defence (ship_id, sector_id, defence_type, quantity) VALUES (:o, :s, :t, :q)',
+            ['o' => $owner, 's' => $sector, 't' => $type, 'q' => $qty]);
+        return (int)$this->db()->fetchOne('SELECT MAX(defence_id) AS id FROM sector_defence')['id'];
     }
 
     private function planet(string $name, int $owner, int $fighters = 50): int
@@ -30,20 +37,21 @@ final class IronmanTest extends DbTestCase
         $this->db()->execute('TRUNCATE universe, links, planets RESTART IDENTITY CASCADE');
         $this->assertSame('INVALID_MODIFIER', $gen->create(30, 5, 'random_web', ['ironman' => 1, 'ironman_death_penalty' => 'exile'])['code']);
         $this->assertSame('INVALID_MODIFIER', $gen->create(30, 5, 'random_web', ['ironman' => 1, 'ironman_cooldown_hours' => -1])['code']);
+        $this->assertSame('INVALID_MODIFIER', $gen->create(30, 5, 'random_web', ['ironman' => 1, 'ironman_rogue_defence_hours' => 721])['code']);
 
         $r = $gen->create(30, 5, 'random_web', ['ironman' => '1']);
         $this->assertTrue($r['success'], $r['error'] ?? '');
-        $this->assertContains('modifiers: Sudden Death / Ironman (start over after 24 hours)', $r['message']);
-        $this->assertSame(['ironman' => ['death_penalty' => 'cooldown_reset', 'cooldown_hours' => 24]], $gen->status()['modifiers']);
+        $this->assertContains('modifiers: Sudden Death / Ironman (start over after 24 hours; rogue defences 24 hours)', $r['message']);
+        $this->assertSame(['ironman' => ['death_penalty' => 'cooldown_reset', 'cooldown_hours' => 24, 'rogue_defence_hours' => 24]], $gen->status()['modifiers']);
         $this->assertTrue($this->svc('ironmanService')->enabled());
 
         // A new round with Ironman strips escape pods and emergency warps; players knocked out last round may start over.
         $kept = $this->makePlayer('Kept', ['dev_escapepod' => true, 'dev_emerwarp' => 2]);
         $out = $this->makePlayer('Out', ['ship_destroyed' => true]);
         $this->db()->execute('UPDATE ships SET eliminated_at = now(), respawn_at = NULL WHERE ship_id = :id', ['id' => $out]);
-        $r = $gen->reset('keep_players', 30, 5, 'random_web', ['ironman' => 1, 'ironman_death_penalty' => 'permadeath_spectator']);
+        $r = $gen->reset('keep_players', 30, 5, 'random_web', ['ironman' => 1, 'ironman_death_penalty' => 'permadeath_spectator', 'ironman_rogue_defence_hours' => 0]);
         $this->assertTrue($r['success'], $r['error'] ?? '');
-        $this->assertContains('(Random Web (standard map); modifiers: Sudden Death / Ironman (permadeath)) was created', $r['message']);
+        $this->assertContains('(Random Web (standard map); modifiers: Sudden Death / Ironman (permadeath; rogue defences until destroyed)) was created', $r['message']);
         $this->assertFalse((bool)$this->ship($kept)['dev_escapepod']);
         $this->assertSame(0, (int)$this->ship($kept)['dev_emerwarp']);
         $this->assertTrue($this->svc('ironmanService')->state($out)['ready'], 'a new round lets them start over');
@@ -160,5 +168,62 @@ final class IronmanTest extends DbTestCase
         $planet = $this->db()->fetchOne('SELECT * FROM planets WHERE planet_id = :p', ['p' => $p]);
         $this->assertSame($rookie, (int)$planet['owner'], 'no fighters left: captured');
         $this->assertFalse((bool)$planet['derelict']);
+    }
+
+    public function testKnockedOutPlayersDefencesGoRogueAndAttackEveryone(): void
+    {
+        $this->makeUniverse(8);
+        $this->ironmanOn('cooldown_reset', 0);
+        $combat = $this->svc('combatModel');
+        $owner = $this->makePlayer('Owner', ['team' => 5]);
+        $mate = $this->makePlayer('Mate', ['team' => 5, 'sector' => 3, 'hull' => 10]);
+        $fighters = $this->defence($owner, 3, 'F', 500);
+        $mines = $this->defence($owner, 3, 'M', 10);
+        $npc = $this->makePlayer('Raider', ['is_npc' => true]);
+        $npcFighters = $this->defence($npc, 4, 'F', 100);
+
+        // While the owner plays, their team-mate passes safely; the sector is not hostile to the team.
+        $this->assertFalse($combat->checkSectorFighters($this->ship($mate), 3)['attacked']);
+        $this->assertFalse($this->svc('protectionService')->hostileDefencesIn(3, $this->ship($mate)));
+
+        $combat->destroyShip($owner);
+        $combat->destroyShip($npc);
+        $this->assertNotNull($this->db()->fetchOne('SELECT rogue_since FROM sector_defence WHERE defence_id = :d', ['d' => $fighters])['rogue_since']);
+        $this->assertNotNull($this->db()->fetchOne('SELECT rogue_since FROM sector_defence WHERE defence_id = :d', ['d' => $mines])['rogue_since']);
+        $this->assertNull($this->db()->fetchOne('SELECT rogue_since FROM sector_defence WHERE defence_id = :d', ['d' => $npcFighters])['rogue_since'], 'NPC defences stay theirs');
+
+        // Rogue: they attack the old team-mate, and credit no owner.
+        $hit = $combat->checkSectorFighters($this->ship($mate), 3);
+        $this->assertTrue($hit['attacked']);
+        $this->assertNull($hit['owner_id']);
+        $this->assertTrue($this->svc('protectionService')->hostileDefencesIn(3, $this->ship($mate)));
+        $mineHit = null;
+        for ($i = 0; $i < 50 && !($mineHit['hit'] ?? false); $i++) {
+            $mineHit = $combat->checkMines($mate, 3, 10);   // 10 mines: 80% hit chance per try
+        }
+        $this->assertTrue($mineHit['hit'], 'rogue mines hit the old team-mate');
+
+        // The owner's own new ship is a stranger to them too, and cannot recall or reinforce them.
+        $this->assertTrue($this->svc('ironmanService')->restart($owner)['success']);
+        $this->db()->execute("UPDATE ships SET sector = 3, protection_state = 'none', ship_fighters = 200, turns = 100 WHERE ship_id = :id", ['id' => $owner]);
+        $this->assertTrue($combat->checkSectorFighters($this->ship($owner), 3)['attacked']);
+        $r = $this->svc('combatService')->deployDefence($this->ship($owner), 'F', 200, true);
+        $this->assertTrue($r['success'], $r['error'] ?? '');
+        $rows = $this->db()->fetchAll("SELECT defence_id, rogue_since FROM sector_defence WHERE ship_id = :o AND defence_type = 'F'", ['o' => $owner]);
+        $live = array_values(array_filter($rows, fn($row) => $row['rogue_since'] === null));
+        $this->assertTrue(count($live) <= 1 && !in_array($fighters, array_column($live, 'defence_id')), 'new fighters are a row of their own');
+        $left = (int)($this->db()->fetchOne('SELECT quantity FROM sector_defence WHERE defence_id = :d', ['d' => $fighters])['quantity'] ?? 0);
+        $this->assertTrue($left < 500, 'the new fighters fought the rogue ones');
+
+        // Cleared after rogue_defence_hours by the scheduler; 0 hours keeps them.
+        $this->db()->execute("UPDATE sector_defence SET rogue_since = now() - interval '25 hours' WHERE rogue_since IS NOT NULL");
+        $this->ironmanOn('cooldown_reset', 0, 0);
+        $this->assertSame(0, $this->svc('ironmanService')->clearRogueDefences());
+        $this->ironmanOn('cooldown_reset', 0, 24);
+        $tasks = new \BNT\Core\SchedulerTasks($this->db(), self::$config);
+        $tasks->setIronman($this->svc('ironmanService'));
+        $this->assertContains('rogue defences', $tasks->degradeFighters());
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM sector_defence WHERE rogue_since IS NOT NULL')['n']);
+        $this->assertNotNull($this->db()->fetchOne('SELECT 1 AS x FROM sector_defence WHERE defence_id = :d', ['d' => $npcFighters]));
     }
 }

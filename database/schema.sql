@@ -968,3 +968,6 @@ ALTER TABLE universe ADD CONSTRAINT chk_port_type CHECK (port_type IN ('none', '
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS eliminated_at TIMESTAMP;
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS respawn_at TIMESTAMP;
 ALTER TABLE planets ADD COLUMN IF NOT EXISTS derelict BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Rogue sector defences (identical to database/migrations/add_rogue_defences.sql): Ironman knock-outs leave hostile defences.
+ALTER TABLE sector_defence ADD COLUMN IF NOT EXISTS rogue_since TIMESTAMP;

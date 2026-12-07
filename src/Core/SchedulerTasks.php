@@ -14,6 +14,13 @@ class SchedulerTasks
     ) {}
 
     private ?\BNT\Services\EventService $events = null;
+    private ?\BNT\Services\IronmanService $ironman = null;
+
+    /** Sudden Death / Ironman: clears expired rogue sector defences with the fighter degradation task. */
+    public function setIronman(\BNT\Services\IronmanService $ironman): void
+    {
+        $this->ironman = $ironman;
+    }
 
     /** Server-wide events (turn surge, harvest season). */
     public function setEvents(\BNT\Services\EventService $events): void
@@ -308,7 +315,9 @@ class SchedulerTasks
             "SELECT COUNT(*) as count FROM sector_defence WHERE defence_type = 'F'"
         )['count'];
 
-        return "Degraded $count fighter deployments";
+        $rogue = $this->ironman?->clearRogueDefences() ?? 0;
+
+        return "Degraded $count fighter deployments" . ($rogue > 0 ? ", cleared $rogue rogue defences" : '');
     }
 
     /**

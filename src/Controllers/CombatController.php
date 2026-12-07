@@ -62,12 +62,12 @@ class CombatController
         );
         $planets = $this->planetModel->getPlanetsInSector((int)$ship['sector']);
 
-        // Get sector defenses (other players)
+        // Get sector defenses (other players, and rogue ones)
         $sql = "SELECT sd.*, s.character_name, s.team
                 FROM sector_defence sd
                 JOIN ships s ON sd.ship_id = s.ship_id
                 WHERE sd.sector_id = :sector
-                AND sd.ship_id != :ship_id";
+                AND (sd.ship_id != :ship_id OR sd.rogue_since IS NOT NULL)";
 
         $defenses = $this->shipModel->getDb()->fetchAll($sql, [
             'sector' => $ship['sector'],
@@ -78,7 +78,7 @@ class CombatController
         $myDefenses = $this->shipModel->getDb()->fetchAll(
             "SELECT * FROM sector_defence 
              WHERE sector_id = :sector 
-             AND ship_id = :ship_id",
+             AND ship_id = :ship_id AND rogue_since IS NULL",
             ['sector' => $ship['sector'], 'ship_id' => $ship['ship_id']]
         );
         
@@ -212,7 +212,7 @@ class CombatController
                 CASE WHEN sd.defence_type = 'F' THEN 'Fighters' ELSE 'Mines' END as type_name
                 FROM sector_defence sd
                 JOIN universe u ON sd.sector_id = u.sector_id
-                WHERE sd.ship_id = :ship_id
+                WHERE sd.ship_id = :ship_id AND sd.rogue_since IS NULL
                 ORDER BY sd.sector_id, sd.defence_type";
 
         $defenses = $this->shipModel->getDb()->fetchAll($sql, ['ship_id' => $ship['ship_id']]);
@@ -254,7 +254,7 @@ class CombatController
 
         // Get defense
         $defense = $this->shipModel->getDb()->fetchOne(
-            'SELECT * FROM sector_defence WHERE defence_id = :id AND ship_id = :ship_id',
+            'SELECT * FROM sector_defence WHERE defence_id = :id AND ship_id = :ship_id AND rogue_since IS NULL',
             ['id' => $defenseId, 'ship_id' => $ship['ship_id']]
         );
 

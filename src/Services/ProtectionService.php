@@ -181,12 +181,13 @@ class ProtectionService
         return in_array((int)$planet['planet_id'], $this->coveredPlanetIds((int)$planet['owner']), true);
     }
 
-    /** Does another player's defence (not a team-mate's) sit in this sector? */
+    /** Does another player's defence (not a team-mate's), or a rogue one, sit in this sector? */
     public function hostileDefencesIn(int $sectorId, array $ship): bool
     {
         return (bool)$this->db->fetchOne(
             'SELECT 1 AS x FROM sector_defence sd JOIN ships s ON s.ship_id = sd.ship_id
-             WHERE sd.sector_id = :sector AND sd.quantity > 0 AND sd.ship_id <> :me AND (:team = 0 OR s.team <> :team2) LIMIT 1',
+             WHERE sd.sector_id = :sector AND sd.quantity > 0
+               AND (sd.rogue_since IS NOT NULL OR (sd.ship_id <> :me AND (:team = 0 OR s.team <> :team2))) LIMIT 1',
             ['sector' => $sectorId, 'me' => (int)$ship['ship_id'], 'team' => (int)$ship['team'], 'team2' => (int)$ship['team']]
         );
     }

@@ -214,7 +214,7 @@ class GameController
         $shipsInSector = $this->shipModel->getShipsInSector((int)$ship['sector'], (int)$ship['ship_id']);
 
         // Get detailed sector defense info
-        $sql = "SELECT sd.*, s.character_name
+        $sql = "SELECT sd.*, s.character_name, s.team, CASE WHEN sd.rogue_since IS NULL THEN 0 ELSE 1 END AS rogue
                 FROM sector_defence sd
                 JOIN ships s ON sd.ship_id = s.ship_id
                 WHERE sd.sector_id = :sector_id";

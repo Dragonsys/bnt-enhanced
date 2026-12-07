@@ -163,7 +163,11 @@ ob_start();
             <td><?= number_format($defense['quantity']) ?></td>
             <td><?= htmlspecialchars($defense['character_name']) ?></td>
             <td>
-                <?php if ($ship['team'] != 0 && $defense['team'] == $ship['team']): ?>
+                <?php if (!empty($defense['rogue'])): ?>
+                    <span style="color: #e67e22;" title="Left behind by a knocked-out commander: attacks everyone">Rogue</span>
+                <?php elseif ((int)$defense['ship_id'] === (int)$ship['ship_id']): ?>
+                    <span style="color: #2ecc71;">Yours</span>
+                <?php elseif ($ship['team'] != 0 && $defense['team'] == $ship['team']): ?>
                     <span style="color: #2ecc71;">Friendly</span>
                 <?php else: ?>
                     <span style="color: #e74c3c;">Hostile</span>

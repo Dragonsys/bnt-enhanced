@@ -110,6 +110,13 @@ class PortController
             $upgradeInfo = $upgradeModel->getUpgradeInfo($ship, $this->config);
         }
 
+        // Customs drop-off: seized contraband (from kills and wrecks) handed in at a starbase.
+        $dropOff = null;
+        if ($isStarbase && $this->contraband && $this->contraband->enabled() && \BNT\Services\ContrabandService::seized($ship) > 0) {
+            $held = \BNT\Services\ContrabandService::seized($ship);
+            $dropOff = $this->contraband->dropOffQuote($held) + ['name' => $this->contraband->name(),
+                'refusal' => $this->contraband->dropOffRefusal($ship)];
+        }
         $blackMarket = null;
         if ($this->contraband && $this->contraband->enabled() && !empty($sector['is_blackmarket'])) {
             $blackMarket = $this->contraband->prices($sector) + [
@@ -129,7 +136,7 @@ class PortController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'portType', 'prices', 'maxHolds', 'usedHolds', 'isStarbase', 'upgradeInfo', 'refusal', 'fineQuote', 'blackMarket', 'rumourOffers', 'devices', 'session', 'title', 'showHeader', 'config'));
+        extract(compact('ship', 'sector', 'portType', 'prices', 'maxHolds', 'usedHolds', 'isStarbase', 'upgradeInfo', 'refusal', 'fineQuote', 'dropOff', 'blackMarket', 'rumourOffers', 'devices', 'session', 'title', 'showHeader', 'config'));
 
         ob_start();
         include __DIR__ . '/../Views/port.php';

@@ -49,12 +49,23 @@ class ApiGameController
     /**
      * POST /api/v1/customs/:choice
      * Smuggling: answer a customs stop with submit, bribe or flee. Until then the ship cannot move or deal in contraband.
+     * POST /api/v1/customs/dropoff {amount?}: hand in seized contraband at a starbase (all of it without an amount).
      */
     public function customs(string $choice): void
     {
         $ship = $this->requireAuth();
         if (!$this->contraband) {
             ApiResponse::error('Customs has not stopped your ship', 'NO_CUSTOMS_STOP', 404);
+        }
+        if ($choice === 'dropoff') {
+            $raw = file_get_contents('php://input');
+            $b = $raw ? (json_decode($raw, true) ?: []) : $_POST;
+            $r = $this->contraband->dropOff((int)$ship['ship_id'], isset($b['amount']) ? (int)$b['amount'] : null);
+            if (!$r['success']) {
+                ApiResponse::error($r['error'], $r['code'], in_array($r['code'], ['NOT_LAWFUL', 'NOT_STARBASE', 'CUSTOMS_STOP'], true) ? 403 : 400);
+            }
+            ApiResponse::success(['units' => $r['units'], 'credits' => $r['credits'], 'alignment' => $r['alignment'],
+                'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id']))], $r['message']);
         }
         $r = $this->contraband->resolve((int)$ship['ship_id'], $choice);
         if (!$r['success']) {

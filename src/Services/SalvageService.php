@@ -188,10 +188,11 @@ class SalvageService
             $this->db->execute(
                 'UPDATE ships SET turns = turns - 1, turns_used = turns_used + 1, credits = credits + :cr,
                     ship_ore = ship_ore + :ore, ship_organics = ship_organics + :org, ship_goods = ship_goods + :goods,
-                    ship_energy = ship_energy + :en, ship_colonists = ship_colonists + :col, ship_contraband = ship_contraband + :cb
+                    ship_energy = ship_energy + :en, ship_colonists = ship_colonists + :col, ship_contraband = ship_contraband + :cb,
+                    seized_contraband = LEAST(seized_contraband, ship_contraband) + :cb2
                  WHERE ship_id = :id',
                 ['cr' => $take['credits'], 'ore' => $take['ore'], 'org' => $take['organics'], 'goods' => $take['goods'],
-                 'en' => $take['energy'], 'col' => $take['colonists'], 'cb' => $take['contraband'], 'id' => $shipId]
+                 'en' => $take['energy'], 'col' => $take['colonists'], 'cb' => $take['contraband'], 'cb2' => $take['contraband'], 'id' => $shipId]
             );
             $left = false;
             foreach ($take as $key => $n) {

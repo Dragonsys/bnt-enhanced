@@ -41,7 +41,7 @@ ob_start();
 <div class="alert alert-error" style="margin-bottom: 20px; background: rgba(155, 89, 182, 0.2); border-color: #9b59b6;">
     <strong>🕳️ Black Market: <?= htmlspecialchars($blackMarket['name']) ?></strong><br>
     Illegal cargo. Every purchase or sale costs <strong><?= abs((int)$blackMarket['delta']) ?></strong> alignment and earns no trading bonus.
-    Carrying it into Federation space makes you Wanted; starbase inspectors confiscate it and fine you.
+    Starbase inspectors, Federation scanners and police ships may find it, and then customs stops you: submit, bribe or flee.
     If you are destroyed, your killer takes it.<br>
     Dealer stock: <?= number_format($blackMarket['stock']) ?> &middot; buy at <?= number_format($blackMarket['buy']) ?> &middot;
     sell at <?= number_format($blackMarket['sell']) ?> &middot; you carry <?= number_format($blackMarket['carried']) ?> / <?= (int)$blackMarket['cap'] ?>
@@ -57,6 +57,23 @@ ob_start();
 
 <?php if (!empty($refusal)): ?>
 <div class="alert alert-error" style="margin-bottom: 20px;"><strong>Service refused.</strong> <?= htmlspecialchars($refusal) ?></div>
+<?php endif; ?>
+
+<?php if (!empty($dropOff)): ?>
+<div class="alert alert-info" style="margin-bottom: 20px;">
+    <strong>🛃 Customs drop-off</strong><br>
+    You hold <?= number_format($dropOff['units']) ?> seized <?= htmlspecialchars($dropOff['name']) ?> taken from wrecks and kills.
+    <?php if ($dropOff['refusal']): ?>
+        <?= htmlspecialchars($dropOff['refusal']) ?>.
+    <?php else: ?>
+        Customs pays <strong><?= number_format($dropOff['credits']) ?></strong> credits for all of it<?= $dropOff['alignment'] ? ' and raises your alignment by ' . (int)$dropOff['alignment'] : '' ?>.
+        <form method="POST" action="/customs/dropoff" style="display:inline-flex; gap:8px; margin-left: 10px;">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <input type="number" name="amount" min="1" max="<?= (int)$dropOff['units'] ?>" placeholder="All" style="width: 90px;">
+            <button type="submit" class="btn">Hand in</button>
+        </form>
+    <?php endif; ?>
+</div>
 <?php endif; ?>
 
 <?php if ($isStarbase && !empty($fineQuote)): ?>

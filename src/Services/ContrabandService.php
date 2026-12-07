@@ -143,7 +143,9 @@ class ContrabandService
                 }
                 $earn = $amount * $prices['sell'];
                 $this->db->execute('UPDATE universe SET port_contraband = port_contraband + :a WHERE sector_id = :s', ['a' => $amount, 's' => (int)$sector['sector_id']]);
-                $this->db->execute('UPDATE ships SET credits = credits + :c, ship_contraband = ship_contraband - :a WHERE ship_id = :id', ['c' => $earn, 'a' => $amount, 'id' => $shipId]);
+                $this->db->execute('UPDATE ships SET credits = credits + :c, ship_contraband = ship_contraband - :a,
+                    seized_contraband = GREATEST(0, LEAST(seized_contraband, ship_contraband) - :a2) WHERE ship_id = :id',
+                    ['c' => $earn, 'a' => $amount, 'a2' => $amount, 'id' => $shipId]);
                 $delta = $earn;
                 $unit = $prices['sell'];
                 $message = "Sold $amount {$this->name()} for $earn credits";
@@ -237,7 +239,8 @@ class ContrabandService
         } else {
             return null;
         }
-        $exposed = max(0, $carried - $this->shieldedCapacity($row));
+        // Seized evidence (from kills and wrecks) is declared, so customs ignores it; shielded holds hide the rest.
+        $exposed = max(0, $carried - self::seized($row) - $this->shieldedCapacity($row));
         $who = $this->scannerName($kind, $police['character_name'] ?? null);
         if ($exposed === 0 || !$this->roll($this->detectionChance($kind, $row))) {
             return ['type' => 'evaded', 'scan' => $kind, 'units' => 0,
@@ -408,6 +411,93 @@ class ContrabandService
         }
     }
 
+    /** Units of the ship's contraband held as seized evidence (taken from kills and wrecks), never more than it carries. */
+    public static function seized(array $ship): int
+    {
+        return max(0, min((int)($ship['seized_contraband'] ?? 0), (int)($ship['ship_contraband'] ?? 0)));
+    }
+
+    /**
+     * Who may use the customs drop-off: with Alignment & Bounties only Lawful and Paragon captains, otherwise anyone.
+     * Returns null when allowed, or the reason.
+     */
+    public function dropOffRefusal(array $ship): ?string
+    {
+        if (!$this->alignment->enabled()) {
+            return null;
+        }
+        $tier = $this->alignment->rules()->tier((int)($ship['alignment'] ?? 0));
+        return in_array($tier, [AlignmentRules::LAWFUL, AlignmentRules::PARAGON], true)
+            ? null : 'Customs only takes seized ' . $this->name() . ' from Lawful captains';
+    }
+
+    /** What the drop-off pays for $units: credits and (with Alignment & Bounties) alignment. */
+    public function dropOffQuote(int $units): array
+    {
+        return ['units' => $units, 'credits' => $units * max(0, (int)$this->customs('dropoff_price', 500)),
+            'alignment' => $this->alignment->enabled() ? $units * $this->alignment->rules()->delta('contraband_dropoff') : 0];
+    }
+
+    /**
+     * Customs drop-off at a starbase: hand in seized contraband (from kills and wrecks) for dropoff_price credits a unit
+     * and, with Alignment & Bounties, contraband_dropoff alignment a unit. Lawful captains only when alignment is on.
+     */
+    public function dropOff(int $shipId, ?int $amount = null): array
+    {
+        if (!$this->enabled()) {
+            return $this->fail('Customs is not taking contraband this round', 'CONTRABAND_DISABLED');
+        }
+        if ($this->pendingStop($shipId)) {
+            return $this->fail('Customs has stopped your ship: submit, bribe or flee first', 'CUSTOMS_STOP');
+        }
+        $pdo = $this->db->getConnection();
+        $own = !$pdo->inTransaction();
+        if ($own) {
+            $pdo->beginTransaction();
+        }
+        try {
+            $ship = $this->db->fetchOne('SELECT * FROM ships WHERE ship_id = :id FOR UPDATE', ['id' => $shipId]);
+            if (!$ship) {
+                throw new TradeRefused('Ship not found', 'NOT_FOUND');
+            }
+            if (!$this->sectors->isStarbase((int)$ship['sector'])) {
+                throw new TradeRefused('The customs drop-off is at starbases', 'NOT_STARBASE');
+            }
+            if ($why = $this->dropOffRefusal($ship)) {
+                throw new TradeRefused($why, 'NOT_LAWFUL');
+            }
+            $held = self::seized($ship);
+            $units = $amount === null ? $held : $amount;
+            if ($units <= 0 || $held <= 0) {
+                throw new TradeRefused('You have no seized ' . $this->name() . ' to hand in', 'NOTHING_SEIZED');
+            }
+            if ($units > $held) {
+                throw new TradeRefused("You only hold $held seized " . $this->name(), 'NOTHING_SEIZED');
+            }
+            $q = $this->dropOffQuote($units);
+            $this->db->execute(
+                'UPDATE ships SET ship_contraband = ship_contraband - :u, seized_contraband = :left, credits = credits + :c WHERE ship_id = :id',
+                ['u' => $units, 'left' => $held - $units, 'c' => $q['credits'], 'id' => $shipId]
+            );
+            $this->alignment->apply($shipId, $q['alignment'], 'contraband_dropoff');
+            if ($own) {
+                $pdo->commit();
+            }
+            return ['success' => true] + $q + ['message' => "Customs took $units seized {$this->name()} and paid you "
+                . number_format($q['credits']) . ' credits' . ($q['alignment'] ? ' (alignment +' . $q['alignment'] . ')' : '') . '.'];
+        } catch (TradeRefused $e) {
+            if ($own && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            return $this->fail($e->getMessage(), $e->errorCode);
+        } catch (\Throwable $e) {
+            if ($own && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     /** A ship carrying contraband was destroyed: the killer takes what fits. @return int units taken */
     public function lootOnKill(int $killerId, int $victimId): int
     {
@@ -425,9 +515,11 @@ class ContrabandService
             TradeService::holds((int)$killer['hull'], (string)$killer['ship_type']) - TradeService::usedHolds($killer)
         );
         $take = max(0, min($loot, $room));
-        $this->db->execute('UPDATE ships SET ship_contraband = 0 WHERE ship_id = :id', ['id' => $victimId]);
+        $this->db->execute('UPDATE ships SET ship_contraband = 0, seized_contraband = 0 WHERE ship_id = :id', ['id' => $victimId]);
         if ($take > 0) {
-            $this->db->execute('UPDATE ships SET ship_contraband = ship_contraband + :t WHERE ship_id = :id', ['t' => $take, 'id' => $killerId]);
+            // Held as seized evidence: customs ignores it and Lawful captains can hand it in at a starbase.
+            $this->db->execute('UPDATE ships SET seized_contraband = LEAST(seized_contraband, ship_contraband) + :t2, ship_contraband = ship_contraband + :t WHERE ship_id = :id',
+                ['t' => $take, 't2' => $take, 'id' => $killerId]);
         }
         return $take;
     }

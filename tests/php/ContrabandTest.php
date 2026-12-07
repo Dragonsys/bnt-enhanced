@@ -351,7 +351,100 @@ class ContrabandTest extends DbTestCase
         $this->assertSame('destroyed', $r['data']['outcome']);
         $this->assertSame(10, $r['data']['contraband_looted'], 'limited by the 50-unit carry cap');
         $this->assertSame(50, (int)$this->ship($killer)['ship_contraband']);
+        $this->assertSame(10, (int)$this->ship($killer)['seized_contraband'], 'loot is seized evidence');
         $this->assertSame(0, (int)$this->ship($victim)['ship_contraband'], 'the rest is lost with the ship');
+    }
+
+    public function testLootIsSeizedEvidenceThatCustomsIgnoresAndBlackMarketsSpend(): void
+    {
+        $victim = $this->makePlayer('Carrier', ['sector' => 6]);
+        $this->db()->execute('UPDATE ships SET ship_contraband = 8 WHERE ship_id = :id', ['id' => $victim]);
+        $killer = $this->makePlayer('Hunter', $this->strong(['sector' => 6, 'hull' => 4, 'turns' => 100]));
+        $this->db()->execute('UPDATE ships SET ship_contraband = 3 WHERE ship_id = :id', ['id' => $killer]);
+        $this->svc('combatService')->attackShip($this->ship($killer), $victim);
+        $k = $this->ship($killer);
+        $this->assertSame(11, (int)$k['ship_contraband']);
+        $this->assertSame(8, \BNT\Services\ContrabandService::seized($k));
+
+        // Arriving at FedSpace: only the 3 bought units are exposed.
+        $this->db()->execute('UPDATE ships SET sector = 3 WHERE ship_id = :id', ['id' => $killer]);
+        $r = $this->svc('movementService')->move($this->ship($killer), 2);
+        $this->assertSame(3, $r['contraband']['units']);
+        $this->resolve($killer, 'submit');
+        $this->assertSame(8, (int)$this->ship($killer)['ship_contraband']);
+        $this->assertSame(8, \BNT\Services\ContrabandService::seized($this->ship($killer)));
+
+        // All evidence: no scan at all.
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $killer]);
+        $r = $this->svc('movementService')->move($this->ship($killer), 1);
+        $this->assertSame('evaded', $r['contraband']['type']);
+
+        // Selling at a black market spends the evidence first.
+        $this->db()->execute('UPDATE ships SET sector = 12 WHERE ship_id = :id', ['id' => $killer]);
+        $this->assertTrue($this->svc('contrabandService')->trade($killer, 'sell', 5)['success']);
+        $this->assertSame(3, \BNT\Services\ContrabandService::seized($this->ship($killer)));
+    }
+
+    public function testLawfulCaptainsHandInSeizedCargoAtAStarbase(): void
+    {
+        $a = $this->makePlayer('Marshal', ['sector' => 1, 'alignment' => 200, 'credits' => 1000]);
+        $this->db()->execute('UPDATE ships SET ship_contraband = 12, seized_contraband = 10 WHERE ship_id = :id', ['id' => $a]);
+        $c = $this->svc('contrabandService');
+        $this->assertSame(['units' => 4, 'credits' => 2000, 'alignment' => 20], $c->dropOffQuote(4));
+        $this->assertSame('NOTHING_SEIZED', $c->dropOff($a, 11)['code']);
+        $r = $c->dropOff($a, 4);
+        $this->assertTrue($r['success'], $r['error'] ?? '');
+        $ship = $this->ship($a);
+        $this->assertSame(8, (int)$ship['ship_contraband']);
+        $this->assertSame(6, \BNT\Services\ContrabandService::seized($ship));
+        $this->assertSame(3000, (int)$ship['credits']);
+        $this->assertSame(220, $this->alignmentOf($a));
+        $this->assertSame(1, $this->logCount($a, 'contraband_dropoff'));
+        $this->assertSame(6, $c->dropOff($a)['units'], 'all of it without an amount');
+        $this->assertSame(2, (int)$this->ship($a)['ship_contraband'], 'bought units stay');
+        $this->assertSame('NOTHING_SEIZED', $c->dropOff($a)['code']);
+
+        // Only at a starbase, only for Lawful captains while Alignment & Bounties is on.
+        $b = $this->makePlayer('Drifter', ['sector' => 1, 'alignment' => 0]);
+        $this->db()->execute('UPDATE ships SET ship_contraband = 5, seized_contraband = 5 WHERE ship_id = :id', ['id' => $b]);
+        $this->assertSame('NOT_LAWFUL', $c->dropOff($b)['code']);
+        $this->db()->execute('UPDATE ships SET sector = 3, alignment = 500 WHERE ship_id = :id', ['id' => $b]);
+        $this->assertSame('NOT_STARBASE', $c->dropOff($b)['code']);
+    }
+
+    public function testBountyBoardShowsWhereWantedCaptainsWereLastSeen(): void
+    {
+        $a = $this->makePlayer('Fugitive', ['sector' => 3, 'turns' => 100, 'credits' => 100000]);
+        $this->carry($a, 5);
+        $this->svc('movementService')->move($this->ship($a), 2);
+        $this->rollAs(true);
+        $this->assertTrue($this->resolve($a, 'flee')['escaped']);
+        $row = $this->boardRow($a);
+        $this->assertSame(2, $row['last_seen_sector']);
+        $this->assertTrue($row['last_seen_at'] !== null);
+
+        // Federation scanners log a Wanted ship entering a starbase sector.
+        $this->svc('contrabandService')->setRoller(fn(int $c): bool => false);
+        $this->svc('movementService')->move($this->ship($a), 1);
+        $this->assertSame(1, $this->boardRow($a)['last_seen_sector']);
+        // ...but not in ordinary space with nobody watching.
+        $this->db()->execute('UPDATE ships SET sector = 5 WHERE ship_id = :id', ['id' => $a]);
+        $this->svc('movementService')->move($this->ship($a), 6);
+        $this->assertSame(1, $this->boardRow($a)['last_seen_sector']);
+
+        // Old sightings drop off the board.
+        $this->db()->execute("UPDATE ships SET last_known_at = now() - interval '3 days' WHERE ship_id = :id", ['id' => $a]);
+        $this->assertSame(null, $this->boardRow($a)['last_seen_sector']);
+    }
+
+    private function boardRow(int $id): array
+    {
+        foreach ($this->svc('bountyService')->board() as $row) {
+            if ($row['target_id'] === $id) {
+                return $row;
+            }
+        }
+        $this->fail("ship $id is not on the board");
     }
 
     public function testRegenerationMarkingAndScore(): void

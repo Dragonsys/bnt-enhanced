@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Smuggling: last seen and the customs drop-off** (part 4 of 4) - the bounty board (web and API) shows where and when
+  a Wanted or Pirate captain was last seen, within `alignment.last_seen_hours` (48); Federation scanners now log Wanted
+  ships entering FedSpace or a starbase sector. Contraband taken from kills and wrecks is held as seized evidence
+  (`ships.seized_contraband`, migration `add_customs_dropoff.sql`): customs scans ignore it, black-market sales spend
+  it first, and the new **Customs drop-off** on starbase ports (`POST /api/v1/customs/dropoff`) pays 500 credits and +5
+  alignment a unit, for Lawful captains only while Alignment & Bounties is on.
 - **Smuggling: customs choice** (part 3 of 4) - a player whose contraband is found is stopped at customs and cannot
   move or deal in contraband until they choose on the main page or `POST /api/v1/customs/{submit|bribe|flee}`:
   submit (confiscation and the fine; FedSpace now has `contraband.federation_fine` instead of an automatic Wanted),

@@ -16,6 +16,10 @@
  *   target_score          Blitz: the team score that starts the countdown. Scores are the square root of net worth
  *                         (Ship::calculateScore), so 100,000 points is a net worth of 10 billion credits.
  *   countdown_minutes     Blitz: how long a team must stay at the target to win
+ *   control_hours         Citadel Control: how long a team must hold sector 1, in total, to win
+ *
+ * 'rules' sets config values for the whole round (dotted paths), e.g. Citadel Control's citadel.sector, which opens
+ * sector 1 to combat, sector defences and genesis torpedoes and stops the towing of large ships out of it.
  *
  * 'available' => false lists a mode as coming later: it is shown but cannot be chosen yet.
  */
@@ -52,11 +56,12 @@ return [
     'citadel_control' => [
         'label' => 'Citadel Control',
         'tagline' => 'King of the hill',
-        'description' => 'Sector 1 is open to combat. Hold it, through the strongest planet there or the most sector fighters, for long enough in total to win.',
-        'win' => 'Hold sector 1 for the target time in total.',
+        'description' => 'Sector 1 loses its protection: ships and planets there can be attacked, sector defences can be laid, genesis torpedoes can make planets in it and large ships are no longer towed away. Its starbase still trades and sells devices. Whoever owns the strongest planet in sector 1 holds it (with no planet, whoever has the most sector fighters there); every minute held counts for their team.',
+        'win' => 'Hold sector 1 for the target time in total; otherwise the highest team score when the round ends.',
         'win_condition' => 'citadel_timer',
-        'available' => false,
-        'defaults' => ['round_hours' => 336],
+        'available' => true,
+        'defaults' => ['round_hours' => 336, 'control_hours' => 24],
+        'rules' => ['citadel.sector' => 1],
     ],
     'xenobe_swarm' => [
         'label' => 'Xenobe Swarm',

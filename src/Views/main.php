@@ -5,13 +5,13 @@ ob_start();
 
 <section class="sector-scene <?= \BNT\Core\GameArtwork::sectorTheme((int)$ship['sector']) ?>" aria-label="Sector overview">
     <div class="sector-scene-copy">
-        <p class="space-eyebrow">NAVIGATION / <?= $isStarbaseSector ? 'PROTECTED SPACE' : 'DEEP SPACE' ?></p>
+        <p class="space-eyebrow">NAVIGATION / <?= $isStarbaseSector ? 'PROTECTED SPACE' : (!empty($contestedSector) ? 'CONTESTED SPACE' : 'DEEP SPACE') ?></p>
         <h2><?= htmlspecialchars($sector['sector_name'] ?? 'Unknown sector') ?></h2>
         <p>Sector <?= (int)$ship['sector'] ?> · <?= count($links) ?> warp links · <?= count($planets) ?> <?= count($planets) === 1 ? 'planet' : 'planets' ?></p>
         <a class="btn" href="/galaxy">Open galaxy map &rarr;</a>
     </div>
     <img class="scene-ship" src="<?= \BNT\Core\GameArtwork::ship($ship['ship_type'] ?? 'balanced') ?>" alt="Your <?= htmlspecialchars($ship['ship_type'] ?? 'balanced') ?> spacecraft" width="1280" height="1280" fetchpriority="high">
-    <?php if ($isStarbaseSector): ?>
+    <?php if ($isStarbaseSector || !empty($contestedSector)): ?>
     <img class="scene-station" src="/assets/art/station-orbital.webp" alt="Orbital starbase" width="1280" height="1280">
     <?php elseif ($planets): ?>
     <img class="scene-planet" src="/assets/art/planet-terran.webp" alt="A planet in this sector" width="1280" height="1280">
@@ -22,6 +22,18 @@ ob_start();
 <div class="alert alert-info" style="margin-bottom: 20px;">
     <strong><?= htmlspecialchars($round['label']) ?></strong> round<?= $round['over'] ? ' &middot; over' : ($round['ends_at'] ? ' &middot; ' . htmlspecialchars($round['time_left']) . ' left' : '') ?>.
     <?= htmlspecialchars($round['win']) ?> <a href="/round">Round details</a>
+    <?php if (!empty($round['citadel']) && !$round['over']): $cit = $round['citadel']; $mine = null;
+        foreach ($cit['teams'] as $t) { if ($t['key'] === ((int)$ship['team'] > 0 ? 'team:' . (int)$ship['team'] : 'ship:' . (int)$ship['ship_id'])) { $mine = $t; } }
+        $lead = $cit['teams'][0] ?? null; ?>
+    <div class="citadel-bar" style="margin-top: 10px;">
+        Sector <?= (int)$cit['sector'] ?> is held by <strong><?= htmlspecialchars($cit['holder'] ?? 'nobody') ?></strong>.
+        Your team: <?= htmlspecialchars($mine['time'] ?? 'no time yet') ?> of <?= htmlspecialchars($cit['target']) ?>.
+        <?php if ($lead): ?>Leader: <?= htmlspecialchars($lead['name']) ?> (<?= (int)$lead['percent'] ?>%).<?php endif; ?>
+        <div style="background: rgba(255,255,255,0.15); height: 8px; border-radius: 4px; margin-top: 6px;" title="Your team's time holding the sector">
+            <div style="background: #e67e22; height: 8px; border-radius: 4px; width: <?= (int)($mine['percent'] ?? 0) ?>%;"></div>
+        </div>
+    </div>
+    <?php endif; ?>
 </div>
 <?php endif; ?>
 
@@ -42,6 +54,14 @@ ob_start();
         </form>
         <?php endforeach; ?>
     </div>
+</div>
+<?php endif; ?>
+
+<?php if (!empty($contestedSector)): ?>
+<div class="alert alert-error" style="margin-bottom: 20px;">
+    <strong>⚔️ Contested Starbase</strong><br>
+    Citadel Control: this starbase is no safe zone. Ships and planets here can be attacked and sector defences laid;
+    the starbase still trades and sells equipment.
 </div>
 <?php endif; ?>
 
@@ -178,7 +198,7 @@ ob_start();
 </table>
 <?php endif; ?>
 
-<?php if ($sector['port_type'] !== 'none' || $isStarbaseSector): ?>
+<?php if ($sector['port_type'] !== 'none' || $isStarbaseSector || !empty($contestedSector)): ?>
 <div style="margin-top: 30px;">
     <h3>Port<?php if ($sector['port_type'] !== 'none'): ?> - <?= htmlspecialchars(ucfirst($sector['port_type'])) ?> Trade<?php else: ?> - Starbase<?php endif; ?></h3>
     <a href="/port" class="btn">Enter Port</a>

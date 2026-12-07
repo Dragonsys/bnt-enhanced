@@ -159,7 +159,7 @@ class ApiGameController
                      $ship['ship_goods'] + $ship['ship_energy'] +
                      $ship['ship_colonists'];
         
-        $isStarbaseSector = $this->universeModel->isStarbase((int)$ship['sector']);
+        $isStarbaseSector = $this->universeModel->isStarbase((int)$ship['sector']) && !((int)($this->config['citadel']['sector'] ?? 0) === (int)$ship['sector']);
         
         ApiResponse::success([
             'ship' => $this->cleanShip($ship),

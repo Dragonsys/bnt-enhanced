@@ -3,7 +3,7 @@
 $results ??= null;
 $standings ??= [];
 $reasons = ['target' => 'held the target score until the countdown ran out', 'time' => 'had the highest score when time ran out',
-    'admin' => 'led when the administrators closed the round'];
+    'admin' => 'led when the administrators closed the round', 'citadel' => 'held sector 1 long enough to win'];
 ?>
 <h2>This Round: <?= htmlspecialchars($round['label']) ?></h2>
 <p style="color:#95a5a6; margin-bottom: 15px;"><?= htmlspecialchars($round['tagline']) ?></p>
@@ -54,6 +54,22 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
         <?php endif; ?>
     </tbody>
 </table>
+
+<?php if (!empty($round['citadel']) && !$round['over']): $cit = $round['citadel']; ?>
+<h3>Sector <?= (int)$cit['sector'] ?></h3>
+<p style="margin-bottom: 10px;">Held by <strong><?= htmlspecialchars($cit['holder'] ?? 'nobody') ?></strong>.
+    A team needs <?= htmlspecialchars($cit['target']) ?> in total to win.</p>
+<?php if ($cit['teams']): ?>
+<table style="margin-bottom: 25px;">
+    <thead><tr><th>Team</th><th>Time held</th><th>Of the target</th></tr></thead>
+    <tbody>
+        <?php foreach ($cit['teams'] as $t): ?>
+        <tr><td><?= htmlspecialchars($t['name']) ?></td><td><?= htmlspecialchars($t['time']) ?></td><td><?= (int)$t['percent'] ?>%</td></tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+<?php endif; ?>
+<?php endif; ?>
 
 <?php $table = $results['standings'] ?? $standings; ?>
 <?php if ($table): ?>

@@ -29,6 +29,7 @@ class GameRules
         // A score is the square root of net worth: 100,000 points is 10 billion credits.
         'target_score' => ['label' => 'Target team score (100,000 = a net worth of 10 billion)', 'type' => 'int', 'min' => 1, 'max' => 1000000000, 'path' => null, 'default' => 100000],
         'countdown_minutes' => ['label' => 'Countdown (minutes)', 'type' => 'int', 'min' => 1, 'max' => 10080, 'path' => null, 'default' => 60],
+        'control_hours' => ['label' => 'Hours holding sector 1 to win (in total)', 'type' => 'int', 'min' => 1, 'max' => 8760, 'path' => null, 'default' => 24],
     ];
 
     /** Settings every mode has; a mode adds its own (e.g. Blitz's target) by listing them in its defaults. */
@@ -119,6 +120,13 @@ class GameRules
                 $config[$section][$name] = $value;
             }
         }
+        // The mode's own rules for the round (e.g. Citadel Control opens sector 1), unless the round is over.
+        if ($round['state'] !== 'ended') {
+            foreach (self::modes()[$round['game_mode']]['rules'] ?? [] as $path => $value) {
+                [$section, $name] = explode('.', $path, 2);
+                $config[$section][$name] = $value;
+            }
+        }
         $m = (float)($round['settings']['production_multiplier'] ?? 1.0);
         if ($m != 1.0) {
             if (isset($config['planet_economy']['production_rate'])) {
@@ -178,6 +186,7 @@ class GameRules
             'round_hours' => self::hours((int)$value),
             'production_multiplier' => rtrim(rtrim(number_format((float)$value, 2), '0'), '.') . 'x',
             'countdown_minutes' => number_format((int)$value) . ' minutes',
+            'control_hours' => self::hours((int)$value),
             default => number_format((int)$value),
         };
     }
@@ -256,6 +265,28 @@ class GameRules
             'over' => ($round['state'] ?? null) === 'ended',
             'ended_at' => $round['ended_at'] ?? null,
             'winner' => $round['winner'] ?? null,   // {name, score, members, reason} once the round is over
+            'citadel' => $round !== null && $preset['win_condition'] === 'citadel_timer' ? $this->citadel($round) : null,
+        ];
+    }
+
+    /** Citadel Control: who holds the sector and each team's time holding it (the main page's control bar, the Round page). */
+    private function citadel(array $round): array
+    {
+        $target = 3600 * (int)($round['settings']['control_hours'] ?? self::defaultFor((string)$round['game_mode'], 'control_hours', $this->config));
+        try {
+            $rows = $this->db->fetchAll('SELECT team_key, name, seconds FROM citadel_control WHERE round_id = :r AND seconds > 0
+                ORDER BY seconds DESC, name LIMIT 10', ['r' => (int)$round['round_id']]);
+        } catch (\Throwable) {
+            $rows = [];
+        }
+        return [
+            'sector' => (int)(self::modes()[$round['game_mode']]['rules']['citadel.sector'] ?? 1),
+            'holder' => $round['citadel_holder_name'] ?? null,
+            'holder_key' => $round['citadel_holder'] ?? null,
+            'target_seconds' => $target,
+            'target' => self::format('control_hours', intdiv($target, 3600)),
+            'teams' => array_map(fn($r) => ['key' => $r['team_key'], 'name' => $r['name'], 'seconds' => (int)$r['seconds'],
+                'time' => self::timeLeft((int)$r['seconds']), 'percent' => $target > 0 ? min(100, intdiv((int)$r['seconds'] * 100, $target)) : 0], $rows),
         ];
     }
 }

@@ -1,7 +1,7 @@
 <?php
 /** @var array $entries WinConditions::hallOfFame() @var ?array $ship */
 $reasons = ['target' => 'held the target score until the countdown ran out', 'time' => 'had the highest score when time ran out',
-    'admin' => 'led when the administrators closed the round'];
+    'admin' => 'led when the administrators closed the round', 'citadel' => 'held sector 1 long enough to win'];
 ?>
 <h2>Hall of Fame</h2>
 <p style="color:#95a5a6; margin-bottom: 20px;">The winner and final top 10 of every finished round. Kept through every reset.</p>
@@ -28,10 +28,12 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     </p>
     <?php if ($e['standings']): ?>
     <table>
-        <thead><tr><th>#</th><th>Team</th><th>Score</th><th>Members</th></tr></thead>
+        <?php $control = isset($e['standings'][0]['control_seconds']); ?>
+        <thead><tr><th>#</th><th>Team</th><th>Score</th><?= $control ? '<th>Held sector 1</th>' : '' ?><th>Members</th></tr></thead>
         <tbody>
             <?php foreach ($e['standings'] as $i => $t): ?>
             <tr><td><?= $i + 1 ?></td><td><?= htmlspecialchars((string)$t['name']) ?></td><td><?= number_format((int)$t['score']) ?></td>
+                <?= $control ? '<td>' . ((int)$t['control_seconds'] > 0 ? htmlspecialchars(\BNT\Services\GameRules::timeLeft((int)$t['control_seconds'])) : '-') . '</td>' : '' ?>
                 <td><?= htmlspecialchars(implode(', ', (array)$t['members'])) ?></td></tr>
             <?php endforeach; ?>
         </tbody>

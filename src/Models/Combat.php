@@ -25,6 +25,16 @@ class Combat
         private ?ProtectionRules $protection = null
     ) {}
 
+    /** Starbase sectors are a safe zone, except a contested one (Citadel Control). */
+    private function safeStarbase(int $sectorId): bool
+    {
+        if ($this->sectors !== null) {
+            return $this->sectors->isSafeStarbase($sectorId);
+        }
+        $sector = $this->db->fetchOne('SELECT is_starbase FROM universe WHERE sector_id = :id', ['id' => $sectorId]);
+        return (bool)($sector['is_starbase'] ?? false);
+    }
+
     /**
      * Whether a defence owned by $ownerAlignment may act on a ship in this sector.
      * Outside FedSpace (or with alignment disabled) defences always act.
@@ -292,8 +302,7 @@ class Combat
         ];
 
         // Starbase sectors are protected - no mines can attack
-        $sector = $this->db->fetchOne('SELECT is_starbase FROM universe WHERE sector_id = :id', ['id' => $sectorId]);
-        if ($sector && ($sector['is_starbase'] ?? false)) {
+        if ($this->safeStarbase($sectorId)) {
             return $result;
         }
 
@@ -387,8 +396,7 @@ class Combat
         ];
 
         // Starbase sectors are protected - no fighters can attack
-        $sector = $this->db->fetchOne('SELECT is_starbase FROM universe WHERE sector_id = :id', ['id' => $sectorId]);
-        if ($sector && ($sector['is_starbase'] ?? false)) {
+        if ($this->safeStarbase($sectorId)) {
             return $result;
         }
 
@@ -539,8 +547,7 @@ class Combat
         ];
 
         // Starbase sectors are protected - no defense combat
-        $sector = $this->db->fetchOne('SELECT is_starbase FROM universe WHERE sector_id = :id', ['id' => $sectorId]);
-        if ($sector && ($sector['is_starbase'] ?? false)) {
+        if ($this->safeStarbase($sectorId)) {
             return $result;
         }
 

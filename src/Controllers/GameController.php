@@ -176,7 +176,9 @@ class GameController
                      $ship['ship_colonists'];
 
         // Check if in starbase sector
-        $isStarbaseSector = $this->universeModel->isStarbase((int)$ship['sector']);
+        // Citadel Control: sector 1's starbase still trades but is no safe zone.
+        $contestedSector = $this->universeModel->isStarbase((int)$ship['sector']) && (int)($this->config['citadel']['sector'] ?? 0) === (int)$ship['sector'];
+        $isStarbaseSector = $this->universeModel->isStarbase((int)$ship['sector']) && !$contestedSector;
         $this->trade?->recordKnownPort((int)$ship['ship_id'], (int)$ship['sector']);
         $alignmentService = $this->alignment;
         $salvage = $this->salvage?->inSector((int)$ship['sector'], (int)$ship['ship_id']) ?? [];
@@ -189,7 +191,7 @@ class GameController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'session', 'title', 'showHeader'));
         
         ob_start();
         include __DIR__ . '/../Views/main.php';

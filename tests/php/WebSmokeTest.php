@@ -739,7 +739,7 @@ class WebSmokeTest extends DbTestCase
             '<option value="concentric_rings">Concentric Rings</option>', '<option value="the_gauntlet">The Gauntlet</option>',
             '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman',
             'Game mode', '<option value="standard" selected>Standard - The classic game</option>', 'name="round[blitz][target_score]"',
-            '<option value="citadel_control" disabled>Citadel Control - King of the hill (coming later)</option>']);
+            '<option value="citadel_control">Citadel Control - King of the hill</option>', '<option value="xenobe_swarm" disabled>Xenobe Swarm - Co-op extermination (coming later)</option>']);
         $r = $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '3', 'planets' => '5']);
         $this->assertSame('/admin/universe', $r['location']);
         $this->assertContains('needs 10 to', $this->web('GET', '/admin/universe')['body']);
@@ -760,8 +760,8 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(30, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c'], 'nothing changed yet');
 
         // An unavailable mode or a setting out of range changes nothing.
-        $this->web('POST', '/admin/universe/regenerate', $form(['game_mode' => 'citadel_control']));
-        $this->assertContains('Citadel Control is not available yet', $this->web('GET', '/admin/universe')['body']);
+        $this->web('POST', '/admin/universe/regenerate', $form(['game_mode' => 'xenobe_swarm']));
+        $this->assertContains('Xenobe Swarm is not available yet', $this->web('GET', '/admin/universe')['body']);
         $this->web('POST', '/admin/universe/regenerate', $form(['game_mode' => 'blitz', 'round' => ['blitz' => ['round_hours' => '0']]]));
         $this->assertContains('Round length (hours) must be a whole number from 1 to 8,760', $this->web('GET', '/admin/universe')['body']);
         $this->assertSame(30, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c']);

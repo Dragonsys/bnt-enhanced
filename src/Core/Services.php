@@ -74,7 +74,7 @@ class Services
         $s['alignmentRules'] = $rules = new AlignmentRules($config);
         $s['bountyService'] = $bounty = new BountyService($db, $rules);
         $s['alignmentService'] = $alignment = new AlignmentService($db, $rules, $bounty, $config);
-        $s['sectorRules'] = $sectors = new SectorRules($db);
+        $s['sectorRules'] = $sectors = new SectorRules($db, $config);
         $s['protectionRules'] = $protRules = new ProtectionRules($config);
         $s['combatModel'] = $combat = new Combat($db, $rules, $sectors, $bounty, $protRules);
         $s['universeModifiers'] = $modifiers = new \BNT\Services\UniverseModifiers($db);

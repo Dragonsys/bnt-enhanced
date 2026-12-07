@@ -9,6 +9,7 @@ declare(strict_types=1);
  *       [--ironman[=cooldown_reset|permadeath_spectator]] [--cooldown-hours=24] [--rogue-hours=24]
  *       [--salvage-percent=35] [--salvage-claim-minutes=30] [--salvage-hours=48]
  *       [--no-living-galaxy] [--npc-population=100] [--npc-llm]   (Living Galaxy is on unless npc.enabled is false)
+ *       [--smuggling | --no-smuggling]   (Smuggling follows contraband.enabled unless given)
  *   php scripts/create_universe.php 1000 200 --reset=keep_players   (new map; accounts kept, ships moved to sector 1)
  *   php scripts/create_universe.php 1000 200 --reset=wipe_all       (new game: every account deleted)
  * The admin Universe page does the same from the browser.
@@ -30,7 +31,7 @@ $generator->setLogger(fn(string $line) => print("  $line\n"));
 $args = array_values(array_filter(array_slice($argv, 1), fn($a) => !str_starts_with($a, '--')));
 $reset = null;
 $layout = 'random_web';
-$modifiers = ['living_galaxy' => !empty($config['npc']['enabled']) ? 1 : 0];
+$modifiers = ['living_galaxy' => !empty($config['npc']['enabled']) ? 1 : 0, 'smuggling' => !empty($config['contraband']['enabled']) ? 1 : 0];
 foreach ($argv as $a) {
     if (str_starts_with($a, '--reset=')) {
         $reset = substr($a, 8);
@@ -51,6 +52,10 @@ foreach ($argv as $a) {
         $modifiers['living_galaxy'] = 1;
     } elseif (str_starts_with($a, '--npc-population=')) {
         $modifiers['living_galaxy_population_percent'] = substr($a, 17);
+    } elseif ($a === '--smuggling') {
+        $modifiers['smuggling'] = 1;
+    } elseif ($a === '--no-smuggling') {
+        $modifiers['smuggling'] = 0;
     } elseif ($a === '--npc-llm') {
         $modifiers['living_galaxy_llm'] = 1;
     } elseif (preg_match('/^--salvage-(percent|claim-minutes|hours)=(.*)$/', $a, $m)) {

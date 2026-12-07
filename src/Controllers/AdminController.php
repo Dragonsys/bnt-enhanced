@@ -359,6 +359,7 @@ class AdminController
 
         $session = $this->session;
         $config = $this->config;
+        $smugglingEnabled = (bool)$this->universeGenerator()->status()['smuggling_enabled'];
         $title = 'Edit Sector - Admin - BlackNova Traders';
         $showHeader = false;
 

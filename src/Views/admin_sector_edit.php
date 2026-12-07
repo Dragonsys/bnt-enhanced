@@ -106,7 +106,7 @@ ob_start();
                            value="<?= (int)($sector['port_contraband'] ?? 0) ?>" style="width: 100%;">
                     <small style="color: #7f8c8d; display: block; margin-top: 5px;">
                         Illegal trade good: each deal costs alignment. Not allowed on starbases or in Federation zones.
-                        <?= empty($config['contraband']['enabled']) ? '<strong>Contraband trading is currently disabled in config.</strong>' : '' ?>
+                        <?= empty($smugglingEnabled ?? $config['contraband']['enabled']) ? '<strong>Contraband trading is off this round (the Smuggling modifier on Admin -> Universe).</strong>' : '' ?>
                     </small>
                 </div>
                 <?php endif; ?>

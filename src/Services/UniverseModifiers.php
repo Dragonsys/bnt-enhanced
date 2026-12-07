@@ -9,13 +9,13 @@ use BNT\Core\Database;
 /**
  * Universe modifiers: switches chosen when a universe is created or reset (Admin -> Universe or
  * scripts/create_universe.php) and fixed until the next reset. Stored as JSON in npc_settings under KEY, beside the
- * map layout: Living Galaxy (the NPC factions run this round, NpcService / NpcSettings) and Sudden Death / Ironman
- * (IronmanService).
+ * map layout: Living Galaxy (the NPC factions run this round, NpcService / NpcSettings), Smuggling (contraband trading,
+ * ContrabandService) and Sudden Death / Ironman (IronmanService).
  */
 class UniverseModifiers
 {
     public const KEY = 'universe.modifiers';
-    public const LABELS = ['living_galaxy' => 'Living Galaxy', 'ironman' => 'Sudden Death / Ironman'];
+    public const LABELS = ['living_galaxy' => 'Living Galaxy', 'smuggling' => 'Smuggling', 'ironman' => 'Sudden Death / Ironman'];
     public const DEATH_PENALTIES = [
         'cooldown_reset' => 'Start over after a cooldown',
         'permadeath_spectator' => 'Out for the rest of the round (spectator)',
@@ -63,6 +63,9 @@ class UniverseModifiers
                 : (bool)($d['llm'] ?? false);
             $mods['living_galaxy'] = ['population_percent' => (int)$pct, 'llm' => $llm];
         }
+        if (!empty($input['smuggling'])) {
+            $mods['smuggling'] = [];
+        }
         if (!empty($input['ironman'])) {
             $defaults = $config['modifiers']['ironman'] ?? [];
             $penalty = (string)($input['ironman_death_penalty'] ?? ($defaults['death_penalty'] ?? 'cooldown_reset'));
@@ -100,6 +103,9 @@ class UniverseModifiers
             $g = $mods['living_galaxy'];
             $parts[] = self::LABELS['living_galaxy'] . ' (NPC population ' . (int)$g['population_percent'] . '%'
                 . (!empty($g['llm']) ? ', LLM on' : '') . ')';
+        }
+        if (isset($mods['smuggling'])) {
+            $parts[] = self::LABELS['smuggling'];
         }
         if (isset($mods['ironman'])) {
             $i = $mods['ironman'];

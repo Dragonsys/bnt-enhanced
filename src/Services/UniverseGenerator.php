@@ -90,6 +90,7 @@ class UniverseGenerator
             'layout' => $this->layout(),
             'modifiers' => (new UniverseModifiers($this->db))->active(),
             'npc_enabled' => $this->npcSettings()->npcEnabled(),
+            'smuggling_enabled' => $this->contraband?->enabled() ?? false,
             'sectors' => $n('SELECT COUNT(*) AS c FROM universe'),
             'links' => $n('SELECT COUNT(*) AS c FROM links'),
             'planets' => $n('SELECT COUNT(*) AS c FROM planets'),
@@ -399,6 +400,9 @@ class UniverseGenerator
             );
             $this->db->execute("UPDATE npc_profiles SET respawn_at = NULL WHERE faction <> 'press'");
         }
+        // Smuggling switches contraband trading for the round. Black markets are marked either way (closed when off);
+        // contraband held from an earlier round stays in the holds and can be sold again in a round with Smuggling.
+        $this->contraband?->setRoundSwitch(isset($modifiers['smuggling']));
         if (isset($modifiers['ironman'])) {
             // Ironman: escape pods and emergency warp drives are not allowed, so ships kept from the last round lose them.
             $this->db->execute('UPDATE ships SET dev_escapepod = FALSE, dev_emerwarp = 0');

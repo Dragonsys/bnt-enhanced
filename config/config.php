@@ -385,6 +385,14 @@ return [
             'spur_share_pct' => 50,       // of those, the share made into dead-end spurs (the rest get a bypass)
             'warp_editors' => false,      // warp editors would cut new paths through the corridor: not sold or usable
         ],
+        // Dead-End Tycoon: isolated clusters of sectors joined only by one-way exits and a few two-way wormholes.
+        'dead_end' => [
+            'cluster_size' => [10, 15],   // sectors in a cluster (consecutive sector ids; sector 1's cluster is Federation space;
+                                          // the last cluster also takes any left-over sectors too few for a cluster of their own)
+            'inner_links' => [1, 2],      // random two-way links each sector adds inside its cluster, besides the cluster's loop
+            'exits' => [1, 2],            // one-way exits out of each cluster (the first is part of a loop through every cluster)
+            'wormholes' => [1, 2],        // two-way wormholes across the whole map
+        ],
     ],
 
     // Universe generation (UniverseGenerator: scripts/create_universe.php and Admin -> Universe).

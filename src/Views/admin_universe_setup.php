@@ -10,6 +10,7 @@ $layoutNotes = [
     'random_web' => 'Every sector linked in a loop plus 2-5 random links each: routes everywhere, no centre.',
     'concentric_rings' => 'A rich, dense core around a Super-Port at sector 1 (sells every commodity, always full), an inner ring, a mid ring and a sparse outer rim. Ports are common and restock fast near the core, rare and slow on the rim; a few spokes lead inward.',
     'the_gauntlet' => 'One long corridor from sector 1 to the last sector, with rare short bypasses and dead-end spurs: whoever holds a stretch of it controls who gets past. Warp editors are not sold or usable.',
+    'dead_end_tycoon' => 'Isolated clusters of 10-15 sectors (sector 1\'s cluster is Federation space), joined only by one-way exits and one or two two-way wormholes: the way back home can be long. Every sector can still reach sector 1.',
 ];
 $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets, $layoutNotes, $st): string {
     $options = '';

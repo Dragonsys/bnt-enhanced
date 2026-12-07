@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 /**
  * Create the universe, or rebuild it:
- *   php scripts/create_universe.php [sectors=1000] [planets=200] [--layout=random_web|concentric_rings|the_gauntlet]
+ *   php scripts/create_universe.php [sectors=1000] [planets=200] [--layout=random_web|concentric_rings|the_gauntlet|dead_end_tycoon]
  *   php scripts/create_universe.php 1000 200 --reset=keep_players   (new map; accounts kept, ships moved to sector 1)
  *   php scripts/create_universe.php 1000 200 --reset=wipe_all       (new game: every account deleted)
  * The admin Universe page does the same from the browser.

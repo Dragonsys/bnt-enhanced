@@ -164,8 +164,8 @@ Generate sectors and planets:
 php scripts/create_universe.php 1000 200
 ```
 
-This creates 1000 sectors and 200 planets. Adjust as needed. Add `--layout=concentric_rings` or `--layout=the_gauntlet`
-for another map (see [Map layouts](#map-layouts)); the default is the standard Random Web.
+This creates 1000 sectors and 200 planets. Adjust as needed. Add `--layout=concentric_rings`, `--layout=the_gauntlet` or
+`--layout=dead_end_tycoon` for another map (see [Map layouts](#map-layouts)); the default is the standard Random Web.
 
 **No terminal on the server?** Skip this step: once the web server is set up (step 7), sign in at `/admin/login`
 and open **Admin -> Universe**. With no universe yet it offers a **Create universe** form (sectors and planets), which
@@ -615,8 +615,12 @@ their product 1.5 times as fast as usual, rim ports half as fast. Each sector's 
 sector 1 to the last sector, not closed into a loop (about 2.1 links a sector): 10-15% of the sectors get a short
 bypass to a sector 2-3 ids away or become a dead-end spur that the corridor runs past. Warp editors would cut new paths
 through it, so they are not sold and the ones players already carry cannot be used (`topology.gauntlet.warp_editors`
-turns them back on); the other settings are under `topology.gauntlet.*`. Every layout keeps every sector reachable from
-sector 1 and back. Dead-End Tycoon is still to come (see `docs/GAME_MODES.md`).
+turns them back on); the other settings are under `topology.gauntlet.*`. **Dead-End Tycoon** splits the universe into
+isolated clusters of 10-15 sectors (consecutive sector ids), each a two-way web inside; sector 1's whole cluster is
+Federation space. Clusters are joined only by one or two **one-way exits** each and one or two two-way wormholes across
+the whole map, so the trip back home can be long. The first exit out of each cluster is part of a loop through every
+cluster in random order, so no cluster is a trap. Settings `topology.dead_end.*`. Every layout keeps every sector
+reachable from sector 1 and back.
 
 **Long-range scan**: From Scan or the main page, a long-range scan costs 1 turn and lists every sector within 2 jumps,
 nearest first, with its port, planets, ships and whether defences are deployed there. Every 10 levels of sensors add a

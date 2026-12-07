@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Map layouts: Dead-End Tycoon** - a fourth layout (Admin -> Universe or `--layout=dead_end_tycoon`): isolated
+  clusters of 10-15 sectors, each a two-way web inside, joined only by one or two one-way exits per cluster and one or two
+  two-way wormholes across the map. The first exit of each cluster forms a loop through every cluster, so every sector
+  can still reach sector 1. Sector 1's whole cluster is Federation space; the faction zones span clusters. Settings
+  `topology.dead_end.*`.
 - **Map layouts: The Gauntlet** - a third layout (Admin -> Universe or `--layout=the_gauntlet`): one long corridor
   from sector 1 to the last sector, not closed into a loop, where 10-15% of the sectors get a short bypass (2-3 sectors
   ahead or back) or become a dead-end spur. About 2.1 links a sector. Warp editors are not sold on this map and cannot be

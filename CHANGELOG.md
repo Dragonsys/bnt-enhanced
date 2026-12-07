@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Universe modifiers: Smuggling** (part 1 of 4) - contraband trading becomes a per-round switch on Admin -> Universe
+  (and `--smuggling` / `--no-smuggling` on `scripts/create_universe.php`, which follows `contraband.enabled` otherwise).
+  Creating or resetting the universe stores the round's switch (`smuggling.round_enabled` in npc_settings), which
+  `ContrabandService::enabled()` reads; universes built earlier follow `contraband.enabled`. Without Smuggling the black
+  markets are closed and contraband already held stays in the hold. The sector editor says when contraband is off this
+  round. Detection, the customs choice, last-seen and the customs drop-off follow in parts 2-4.
 - **Universe modifiers: Living Galaxy** - the NPC factions become a per-round switch on Admin -> Universe (and
   `--no-living-galaxy` / `--npc-population=N` / `--npc-llm` on `scripts/create_universe.php`), with an NPC population of
   25-400% (scales every faction's `count_per_1000`) and LLM control on or off. Creating or resetting the universe sets

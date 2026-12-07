@@ -109,6 +109,7 @@ abstract class DbTestCase extends TestCase
             (1, 'Neutral Zone', FALSE, FALSE), (2, 'Federation Space', TRUE, TRUE), (3, 'Free Trade Zone', FALSE, FALSE), (4, 'War Zone', FALSE, FALSE)");
         self::$svc['sectorRules']->forget();
         self::$svc['sectorGraph']->refresh();
+        self::$svc['contrabandService']->forget();   // the round's Smuggling switch lives in npc_settings
         self::$config['npc']['llm_enabled'] = false;
     }
 

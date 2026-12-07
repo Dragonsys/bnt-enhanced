@@ -310,7 +310,8 @@ return [
         'model' => '',
     ],
 
-    // Contraband ("Void Relics"): rare, very valuable, illegal. Off until enabled.
+    // Contraband ("Void Relics"): rare, very valuable, illegal. The Smuggling universe modifier switches it per round;
+    // 'enabled' is the default for scripts/create_universe.php and for universes built before the modifier existed.
     'contraband' => [
         'enabled' => filter_var(getenv('CONTRABAND_ENABLED') ?: 'false', FILTER_VALIDATE_BOOLEAN),
         'name' => 'Void Relics',

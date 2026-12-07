@@ -22,9 +22,42 @@ class ContrabandService
         private array $config
     ) {}
 
+    /** npc_settings key holding the round's Smuggling switch (written when the universe is created or reset). */
+    public const ROUND_KEY = 'smuggling.round_enabled';
+
+    private ?bool $round = null;
+
+    /**
+     * Is contraband trading on? The Smuggling universe modifier decides per round; a universe built before the modifier
+     * existed has no round switch and follows config contraband.enabled.
+     */
     public function enabled(): bool
     {
-        return (bool)($this->config['contraband']['enabled'] ?? false);
+        if ($this->round === null) {
+            try {
+                $row = $this->db->fetchOne('SELECT value FROM npc_settings WHERE key = :k', ['k' => self::ROUND_KEY]);
+            } catch (\Throwable) {
+                $row = null;
+            }
+            $this->round = $row === null ? (bool)($this->config['contraband']['enabled'] ?? false) : $row['value'] === 'true';
+        }
+        return $this->round;
+    }
+
+    /** Store the round's Smuggling switch (UniverseGenerator, at create and reset). */
+    public function setRoundSwitch(bool $on): void
+    {
+        $this->db->getConnection()->prepare(
+            'INSERT INTO npc_settings (key, value, updated_at) VALUES (:k, :v, now())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()'
+        )->execute(['k' => self::ROUND_KEY, 'v' => $on ? 'true' : 'false']);
+        $this->round = $on;
+    }
+
+    /** Forget the cached switch (the npc_settings row may have changed under this instance). */
+    public function forget(): void
+    {
+        $this->round = null;
     }
 
     public function name(): string

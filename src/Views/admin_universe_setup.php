@@ -28,6 +28,11 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . '<label><input type="hidden" name="modifiers[living_galaxy_llm]" value="0"><input type="checkbox" name="modifiers[living_galaxy_llm]" value="1"'
         . (($galaxy['llm'] ?? ($galaxyDefaults['llm'] ?? false)) ? ' checked' : '') . '> LLM-controlled NPCs may use a model</label>'
         . '</div>';
+    $smugglingOn = isset($st['modifiers']['smuggling']) || (bool)($st['smuggling_enabled'] ?? ($config['contraband']['enabled'] ?? false));
+    $smugglingFields = '<label><input type="checkbox" name="modifiers[smuggling]" value="1"' . ($smugglingOn ? ' checked' : '') . '> <strong>Smuggling</strong></label>'
+        . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 12px 22px;">' . htmlspecialchars((string)($config['contraband']['name'] ?? 'Void Relics'))
+        . ' are bought and sold at black markets. Starbase inspectors confiscate them and fine the ship; with alignment on,'
+        . ' every deal costs alignment and carrying them in Federation space makes a ship Wanted. Unticked, black markets are closed this round.</p>';
     $current = $st['modifiers']['ironman'] ?? null;
     $penalty = $current['death_penalty'] ?? ($ironmanDefaults['death_penalty'] ?? 'cooldown_reset');
     $penalties = '';
@@ -37,6 +42,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     $modifierFields = '<fieldset style="margin: 12px 0; padding: 10px 14px; border: 1px solid rgba(149,165,166,0.4); border-radius: 6px;">'
         . '<legend>Modifiers</legend>'
         . $galaxyFields
+        . $smugglingFields
         . '<label><input type="checkbox" name="modifiers[ironman]" value="1"' . ($current ? ' checked' : '') . '> <strong>Sudden Death / Ironman</strong></label>'
         . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">No escape pods or emergency warp drives (ships kept from the last round lose them).'
         . ' A destroyed player is knocked out and every planet they owned turns derelict: no owner and no production, its defences'

@@ -632,6 +632,9 @@ the script ticks it unless `npc.enabled` is false, `--no-living-galaxy` unticks 
 `npc.llm_enabled` for the round; the buttons on Admin -> NPCs stay as emergency switches. In a round without it the
 faction NPCs kept from the last round stand down (their ships are put away, not deleted) until a round with Living
 Galaxy brings them back; the Galactic Courier stays. Defaults under `modifiers.living_galaxy.*`.
+**Smuggling**: contraband trading at black markets is open this round (`--smuggling` / `--no-smuggling`; the script
+follows `contraband.enabled` unless told). Unticked, black markets are closed and contraband already in a hold stays
+there for a later round. Universes built before the modifier existed follow `contraband.enabled`.
 **Sudden Death / Ironman**: escape pods and emergency warp drives are not sold or carried (ships kept from the last round
 lose them). A player whose ship is destroyed is knocked out: they only see the **Fallen Commander** page, the news and
 the rankings. The admin picks what happens next for the round: **start over after a cooldown** (24 hours by default: a

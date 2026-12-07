@@ -15,6 +15,12 @@ class UniverseGenerator
 {
     public const MODES = ['keep_players', 'wipe_all'];
 
+    /** Map layouts, key => admin label. */
+    public const LAYOUTS = ['random_web' => 'Random Web (standard map)', 'concentric_rings' => 'Concentric Rings'];
+
+    /** npc_settings key holding the layout of the current universe. */
+    public const LAYOUT_KEY = 'universe.layout';
+
     /** Map tables cleared by every reset (each is referenced only by others in the list). */
     private const MAP_TABLES = ['universe', 'links', 'planets', 'sector_defence', 'traderoutes', 'ship_known_ports',
         'movement_log', 'game_events', 'rumour_seeds', 'rumour_purchases'];
@@ -62,11 +68,12 @@ class UniverseGenerator
         return (int)($this->config['universe']['max_planets'] ?? 10000);
     }
 
-    /** @return array{sectors: int, links: int, planets: int, owned_planets: int, players: int, npcs: int, teams: int} */
+    /** @return array{sectors: int, links: int, planets: int, owned_planets: int, players: int, npcs: int, teams: int, layout: string} */
     public function status(): array
     {
         $n = fn(string $sql) => (int)($this->db->fetchOne($sql)['c'] ?? 0);
         return [
+            'layout' => $this->layout(),
             'sectors' => $n('SELECT COUNT(*) AS c FROM universe'),
             'links' => $n('SELECT COUNT(*) AS c FROM links'),
             'planets' => $n('SELECT COUNT(*) AS c FROM planets'),
@@ -77,20 +84,31 @@ class UniverseGenerator
         ];
     }
 
+    /** Layout of the current universe (universes built before layouts existed are Random Web). */
+    public function layout(): string
+    {
+        try {
+            $row = $this->db->fetchOne('SELECT value FROM npc_settings WHERE key = :k', ['k' => self::LAYOUT_KEY]);
+        } catch (\Throwable) {
+            $row = null;
+        }
+        return isset(self::LAYOUTS[$row['value'] ?? '']) ? $row['value'] : 'random_web';
+    }
+
     /**
      * Build a universe in an empty database.
      *
      * @return array{success: bool, error?: string, code?: string, sectors?: int, links?: int, planets?: int, starbases?: int, black_markets?: int, message?: string}
      */
-    public function create(int $sectors, int $planets): array
+    public function create(int $sectors, int $planets, string $layout = 'random_web'): array
     {
-        if ($error = $this->validate($sectors, $planets)) {
+        if ($error = $this->validate($sectors, $planets, $layout)) {
             return $error;
         }
         if ($this->status()['sectors'] > 0) {
             return ['success' => false, 'error' => 'A universe already exists; reset it instead', 'code' => 'UNIVERSE_EXISTS'];
         }
-        return $this->inTransaction(fn() => $this->build($sectors, $planets));
+        return $this->inTransaction(fn() => $this->build($sectors, $planets, $layout));
     }
 
     /**
@@ -99,15 +117,15 @@ class UniverseGenerator
      *
      * @return array{success: bool, error?: string, code?: string, sectors?: int, links?: int, planets?: int, message?: string}
      */
-    public function reset(string $mode, int $sectors, int $planets): array
+    public function reset(string $mode, int $sectors, int $planets, string $layout = 'random_web'): array
     {
         if (!in_array($mode, self::MODES, true)) {
             return ['success' => false, 'error' => 'Choose whether to keep or wipe the players', 'code' => 'INVALID_MODE'];
         }
-        if ($error = $this->validate($sectors, $planets)) {
+        if ($error = $this->validate($sectors, $planets, $layout)) {
             return $error;
         }
-        return $this->inTransaction(function () use ($mode, $sectors, $planets) {
+        return $this->inTransaction(function () use ($mode, $sectors, $planets, $layout) {
             $this->say('Clearing the old universe...');
             $this->truncate(self::MAP_TABLES);
             if ($mode === 'wipe_all') {
@@ -120,7 +138,7 @@ class UniverseGenerator
             } else {
                 $this->db->execute('UPDATE ships SET sector = 1, on_planet = FALSE, planet_id = 0');
             }
-            $result = $this->build($sectors, $planets);
+            $result = $this->build($sectors, $planets, $layout);
             $this->db->execute(
                 "INSERT INTO news (headline, newstext, user_id, news_type) VALUES (:h, :t, NULL, 'event')",
                 $mode === 'wipe_all'
@@ -128,14 +146,17 @@ class UniverseGenerator
                     : ['h' => 'The galaxy has been remade', 't' => "A new universe of {$result['sectors']} sectors has formed. Every ship has been recalled to sector 1; planets, sector defences and trade routes from the old universe are gone."]
             );
             $result['message'] = ($mode === 'wipe_all' ? 'Everything was wiped and a new universe' : 'A new universe')
-                . " of {$result['sectors']} sectors and {$result['planets']} planets was created"
+                . " of {$result['sectors']} sectors and {$result['planets']} planets (" . self::LAYOUTS[$layout] . ') was created'
                 . ($mode === 'wipe_all' ? '' : '; all ships are in sector 1');
             return $result;
         });
     }
 
-    private function validate(int $sectors, int $planets): ?array
+    private function validate(int $sectors, int $planets, string $layout = 'random_web'): ?array
     {
+        if (!isset(self::LAYOUTS[$layout])) {
+            return ['success' => false, 'code' => 'INVALID_LAYOUT', 'error' => 'Choose a map layout'];
+        }
         if ($sectors < $this->minSectors() || $sectors > $this->maxSectors()) {
             return ['success' => false, 'code' => 'INVALID_SECTORS',
                 'error' => "The universe needs {$this->minSectors()} to {$this->maxSectors()} sectors"];
@@ -179,21 +200,38 @@ class UniverseGenerator
     }
 
     /** @return array{success: bool, sectors: int, links: int, planets: int, starbases: int, black_markets: int, message: string} */
-    private function build(int $numSectors, int $numPlanets): array
+    private function build(int $numSectors, int $numPlanets, string $layout = 'random_web'): array
     {
-        $this->say("Creating $numSectors sectors...");
+        $this->say("Creating $numSectors sectors (" . self::LAYOUTS[$layout] . ')...');
         $starbasePct = (float)($this->config['game']['starbase_percentage'] ?? 5.0);
         $economy = $this->config['port_economy'];
+        $rings = $layout === 'concentric_rings';
+        $tierOf = [];
+        if ($rings) {
+            foreach ($this->ringTiers($numSectors) as $t => $ids) {
+                foreach ($ids as $s) {
+                    $tierOf[$s] = $t;
+                }
+            }
+        }
+        $portPct = $this->rings()['port_pct'] ?? [1 => 70, 2 => 57, 3 => 35];
         $rows = [];
         $ports = 0;
         $starbases = 0;
         for ($i = 1; $i <= $numSectors; $i++) {
-            $portType = self::PORT_TYPES[array_rand(self::PORT_TYPES)];
-            // The port's own product starts full; the other commodities (its imports) start partly stocked.
+            if ($rings && $i === 1) {
+                $portType = TradeService::SUPER_PORT;   // sells everything, always full
+            } elseif ($rings) {
+                $portType = random_int(1, 100) <= (int)($portPct[$tierOf[$i]] ?? 57)
+                    ? TradeService::COMMODITIES[array_rand(TradeService::COMMODITIES)] : 'none';
+            } else {
+                $portType = self::PORT_TYPES[array_rand(self::PORT_TYPES)];
+            }
+            // The port's own products start full; the other commodities (its imports) start partly stocked.
             $stock = [];
             foreach (['ore', 'organics', 'goods', 'energy'] as $c) {
                 $limit = (int)$this->config['trading'][$c]['limit'];
-                $stock[$c] = $portType === $c ? $limit
+                $stock[$c] = in_array($c, TradeService::portSells($portType), true) ? $limit
                     : random_int((int)($limit * $economy['import_start_min_pct'] / 100), (int)($limit * $economy['import_start_max_pct'] / 100));
             }
             // Sector 1 is always a starbase; about starbase_percentage of the other ports become one.
@@ -208,13 +246,12 @@ class UniverseGenerator
             }
             $starbases += ($isStarbase && $i > 1) ? 1 : 0;
             $rows[] = [$i, "Sector $i", $portType, $stock['ore'], $stock['organics'], $stock['goods'], $stock['energy'],
-                $portType !== 'none' ? random_int(5000, 50000) : 0, $isStarbase ? 'true' : 'false'];
+                $portType !== 'none' ? random_int(5000, 50000) : 0, $isStarbase ? 'true' : 'false', $tierOf[$i] ?? null];
         }
         $this->insert('universe', ['sector_id', 'sector_name', 'port_type', 'port_ore', 'port_organics', 'port_goods', 'port_energy',
-            'port_colonists', 'is_starbase'], $rows, ['is_starbase' => 'BOOLEAN']);
+            'port_colonists', 'is_starbase', 'ring_tier'], $rows, ['is_starbase' => 'BOOLEAN', 'ring_tier' => 'SMALLINT']);
         $this->db->execute("SELECT setval(pg_get_serial_sequence('universe', 'sector_id'), :n)", ['n' => $numSectors]);
 
-        // Links: a chain through every sector (so all are reachable), closed into a loop, plus 2-5 random links each.
         $this->say('Creating links between sectors...');
         $adjacency = [];
         $link = function (int $a, int $b) use (&$adjacency): void {
@@ -223,20 +260,10 @@ class UniverseGenerator
                 $adjacency[$b][$a] = true;
             }
         };
-        for ($i = 1; $i < $numSectors; $i++) {
-            $link($i, $i + 1);
-        }
-        $link($numSectors, 1);
-        for ($s = 1; $s <= $numSectors; $s++) {
-            $want = min(random_int(2, 5), $numSectors - 1);
-            $added = [];
-            for ($guard = 0; count($added) < $want && $guard < 50; $guard++) {
-                $t = random_int(1, $numSectors);
-                if ($t !== $s && !isset($added[$t])) {
-                    $added[$t] = true;
-                    $link($s, $t);
-                }
-            }
+        if ($rings) {
+            $this->ringLinks($this->ringTiers($numSectors), $link, $adjacency);
+        } else {
+            $this->randomWebLinks($numSectors, $link);
         }
         $linkRows = [];
         foreach ($adjacency as $a => $targets) {
@@ -304,9 +331,115 @@ class UniverseGenerator
         }
         $this->insert('planets', ['planet_name', 'sector_id', 'organics', 'ore', 'goods', 'energy', 'colonists'], $planetRows);
 
+        $this->db->getConnection()->prepare(
+            'INSERT INTO npc_settings (key, value, updated_at) VALUES (:k, :v, now())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()'
+        )->execute(['k' => self::LAYOUT_KEY, 'v' => $layout]);
+
         return ['success' => true, 'sectors' => $numSectors, 'links' => count($linkRows), 'planets' => $numPlanets,
-            'starbases' => $starbases + 1, 'black_markets' => $markets,
-            'message' => "Universe created: $numSectors sectors, $numPlanets planets"];
+            'starbases' => $starbases + 1, 'black_markets' => $markets, 'layout' => $layout,
+            'message' => "Universe created: $numSectors sectors, $numPlanets planets (" . self::LAYOUTS[$layout] . ')'];
+    }
+
+    /**
+     * Concentric Rings: which sectors are in which ring. Sector 1 is the core (tier 0); the rest are split by sector id
+     * into the inner ring (1), mid ring (2) and outer rim (3) by topology.rings.tier_share_pct.
+     *
+     * @return array<int, int[]> tier => sector ids, in order
+     */
+    public function ringTiers(int $numSectors): array
+    {
+        $share = $this->rings()['tier_share_pct'] ?? [1 => 10, 2 => 30, 3 => 60];
+        $rest = $numSectors - 1;
+        $inner = max(1, (int)round($rest * $share[1] / 100));
+        $mid = max(1, min($rest - $inner - 1, (int)round($rest * $share[2] / 100)));
+        return [
+            0 => [1],
+            1 => range(2, 1 + $inner),
+            2 => range(2 + $inner, 1 + $inner + $mid),
+            3 => range(2 + $inner + $mid, $numSectors),
+        ];
+    }
+
+    private function rings(): array
+    {
+        return $this->config['topology']['rings'] ?? [];
+    }
+
+    /** Standard map: a chain through every sector (so all are reachable), closed into a loop, plus 2-5 random links each. */
+    private function randomWebLinks(int $numSectors, callable $link): void
+    {
+        for ($i = 1; $i < $numSectors; $i++) {
+            $link($i, $i + 1);
+        }
+        $link($numSectors, 1);
+        for ($s = 1; $s <= $numSectors; $s++) {
+            $want = min(random_int(2, 5), $numSectors - 1);
+            $added = [];
+            for ($guard = 0; count($added) < $want && $guard < 50; $guard++) {
+                $t = random_int(1, $numSectors);
+                if ($t !== $s && !isset($added[$t])) {
+                    $added[$t] = true;
+                    $link($s, $t);
+                }
+            }
+        }
+    }
+
+    /**
+     * Concentric Rings: each ring is a loop of its sectors, with extra links to nearby sectors of the same ring (many in
+     * the inner ring, none on the rim), a few "spokes" from each ring to the next one in, and sector 1 linked to 6-8
+     * inner-ring sectors. All links are two-way, so every sector reaches sector 1 and back.
+     *
+     * @param array<int, int[]> $tiers
+     */
+    private function ringLinks(array $tiers, callable $link, array &$adjacency): void
+    {
+        $cfg = $this->rings();
+        $evenly = function (array $ids, int $count): array {
+            $count = max(0, min($count, count($ids)));
+            $offset = random_int(0, max(0, count($ids) - 1));
+            $picked = [];
+            for ($k = 0; $k < $count; $k++) {
+                $picked[] = $ids[($offset + (int)floor($k * count($ids) / $count)) % count($ids)];
+            }
+            return $picked;
+        };
+        foreach ([1, 2, 3] as $t) {
+            $ids = $tiers[$t];
+            $n = count($ids);
+            for ($k = 0; $k < $n && $n > 1; $k++) {
+                if ($n > 2 || $k === 0) {
+                    $link($ids[$k], $ids[($k + 1) % $n]);   // the ring itself
+                }
+            }
+            [$lo, $hi] = $cfg['extra_links'][$t] ?? [0, 0];
+            foreach ($ids as $k => $s) {
+                $want = random_int((int)$lo, (int)$hi);
+                for ($guard = 0; $want > 0 && $guard < 20 && $n > 3; $guard++) {
+                    $step = random_int(2, 3) * (random_int(0, 1) ? 1 : -1);
+                    $other = $ids[(($k + $step) % $n + $n) % $n];
+                    if ($other !== $s && !isset($adjacency[$s][$other])) {
+                        $link($s, $other);
+                        $want--;
+                    }
+                }
+            }
+        }
+        [$lo, $hi] = $cfg['core_links'] ?? [6, 8];
+        foreach ($evenly($tiers[1], random_int((int)$lo, (int)$hi)) as $s) {
+            $link(1, $s);
+        }
+        foreach ([2, 3] as $t) {
+            $ids = $tiers[$t];
+            $inward = $tiers[$t - 1];
+            $count = max(2, (int)round(count($ids) / max(1, (int)($cfg['spoke_every'][$t] ?? 4))));
+            foreach ($evenly($ids, $count) as $s) {
+                // Spoke to the sector at the same place around the next ring in.
+                $position = array_search($s, $ids, true) / count($ids);
+                $link($s, $inward[min(count($inward) - 1, (int)floor($position * count($inward)))]);
+            }
+        }
     }
 
     /** Multi-row INSERT in chunks. $casts maps a column to a SQL type for its placeholder. */

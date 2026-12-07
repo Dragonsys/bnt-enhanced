@@ -690,13 +690,14 @@ class WebSmokeTest extends DbTestCase
         $this->db()->execute('TRUNCATE universe, links, planets, sector_defence, traderoutes RESTART IDENTITY');
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['No universe yet']);
-        $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe']);
+        $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe', 'Map layout',
+            '<option value="concentric_rings">Concentric Rings</option>']);
         $r = $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '3', 'planets' => '5']);
         $this->assertSame('/admin/universe', $r['location']);
         $this->assertContains('needs 10 to', $this->web('GET', '/admin/universe')['body']);
         $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '30', 'planets' => '5']);
         $page = $this->web('GET', '/admin/universe');
-        $this->assertPage($page, 'universe created', ['Universe created: 30 sectors, 5 planets', 'Danger zone: reset the universe']);
+        $this->assertPage($page, 'universe created', ['Universe created: 30 sectors, 5 planets (Random Web (standard map))', 'Danger zone: reset the universe']);
         $this->assertNotContains('No universe yet', $this->web('GET', '/admin')['body']);
 
         // Reset: the admin password and the word RESET are both required.
@@ -710,8 +711,10 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', '/admin/universe/regenerate', $form(['mode' => '']));
         $this->assertSame(30, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c'], 'nothing changed yet');
 
-        $this->web('POST', '/admin/universe/regenerate', $form([]));
-        $this->assertPage($this->web('GET', '/admin/universe'), 'universe reset', ['A new universe of 25 sectors and 3 planets was created']);
+        $this->web('POST', '/admin/universe/regenerate', $form(['layout' => 'concentric_rings']));
+        $this->assertPage($this->web('GET', '/admin/universe'), 'universe reset', ['A new universe of 25 sectors and 3 planets (Concentric Rings) was created',
+            'Concentric Rings, 25 sectors', '<option value="concentric_rings" selected>']);
+        $this->assertSame('super', $this->db()->fetchOne('SELECT port_type FROM universe WHERE sector_id = 1')['port_type']);
         $this->assertSame(25, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c']);
         $this->assertSame(1, (int)$this->ship($player)['sector']);
         $this->assertSame(4242, (int)$this->ship($player)['credits']);

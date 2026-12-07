@@ -6,8 +6,22 @@ $minSectors = (int)($defaults['min_sectors'] ?? 10);
 $maxSectors = (int)($config['game']['sector_max'] ?? 5000);
 $maxPlanets = (int)($defaults['max_planets'] ?? 10000);
 $csrfU = htmlspecialchars($session->getCsrfToken());
-$sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets): string {
-    return '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 10px 0;">'
+$layoutNotes = [
+    'random_web' => 'Every sector linked in a loop plus 2-5 random links each: routes everywhere, no centre.',
+    'concentric_rings' => 'A rich, dense core around a Super-Port at sector 1 (sells every commodity, always full), an inner ring, a mid ring and a sparse outer rim. Ports are common and restock fast near the core, rare and slow on the rim; a few spokes lead inward.',
+];
+$sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets, $layoutNotes, $st): string {
+    $options = '';
+    foreach (\BNT\Services\UniverseGenerator::LAYOUTS as $key => $label) {
+        $options .= '<option value="' . $key . '"' . ($key === ($st['layout'] ?? 'random_web') ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
+    }
+    $notes = '';
+    foreach (\BNT\Services\UniverseGenerator::LAYOUTS as $key => $label) {
+        $notes .= '<li><strong>' . htmlspecialchars($label) . '</strong>: ' . htmlspecialchars($layoutNotes[$key]) . '</li>';
+    }
+    return '<div style="margin: 10px 0;"><label>Map layout<br><select name="layout" style="width: 260px;">' . $options . '</select></label>'
+        . '<ul style="color:#95a5a6; font-size: 13px; margin: 6px 0 0 18px;">' . $notes . '</ul></div>'
+        . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 10px 0;">'
         . '<label>Sectors<br><input type="number" name="sectors" min="' . $minSectors . '" max="' . $maxSectors . '" value="' . (int)($defaults['default_sectors'] ?? 1000) . '" required style="width: 140px;"></label>'
         . '<label>Planets<br><input type="number" name="planets" min="0" max="' . $maxPlanets . '" value="' . (int)($defaults['default_planets'] ?? 200) . '" required style="width: 140px;"></label>'
         . '</div><p style="color:#95a5a6; font-size: 13px;">' . $minSectors . ' to ' . number_format($maxSectors) . ' sectors (config <code>game.sector_max</code>), up to '
@@ -27,7 +41,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets)
 </div>
 <?php else: ?>
 <div class="alert alert-info">
-    <strong>Universe Status:</strong> <?= number_format($st['sectors']) ?> sectors, <?= number_format($st['links']) ?> warp links,
+    <strong>Universe Status:</strong> <?= htmlspecialchars(\BNT\Services\UniverseGenerator::LAYOUTS[$st['layout'] ?? 'random_web'] ?? '') ?>, <?= number_format($st['sectors']) ?> sectors, <?= number_format($st['links']) ?> warp links,
     <?= number_format($st['planets']) ?> planets (<?= number_format($st['owned_planets']) ?> owned);
     <?= number_format($st['players']) ?> players, <?= number_format($st['npcs']) ?> NPCs, <?= number_format($st['teams']) ?> teams.
 </div>

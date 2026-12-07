@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 /**
  * Create the universe, or rebuild it:
- *   php scripts/create_universe.php [sectors=1000] [planets=200]
+ *   php scripts/create_universe.php [sectors=1000] [planets=200] [--layout=random_web|concentric_rings]
  *   php scripts/create_universe.php 1000 200 --reset=keep_players   (new map; accounts kept, ships moved to sector 1)
  *   php scripts/create_universe.php 1000 200 --reset=wipe_all       (new game: every account deleted)
  * The admin Universe page does the same from the browser.
@@ -26,19 +26,26 @@ $generator->setLogger(fn(string $line) => print("  $line\n"));
 
 $args = array_values(array_filter(array_slice($argv, 1), fn($a) => !str_starts_with($a, '--')));
 $reset = null;
+$layout = 'random_web';
 foreach ($argv as $a) {
     if (str_starts_with($a, '--reset=')) {
         $reset = substr($a, 8);
+    } elseif (str_starts_with($a, '--layout=')) {
+        $layout = substr($a, 9);
     }
 }
 $numSectors = (int)($args[0] ?? ($config['universe']['default_sectors'] ?? 1000));
 $numPlanets = (int)($args[1] ?? ($config['universe']['default_planets'] ?? 200));
 
-$result = $reset !== null ? $generator->reset($reset, $numSectors, $numPlanets) : $generator->create($numSectors, $numPlanets);
+$result = $reset !== null ? $generator->reset($reset, $numSectors, $numPlanets, $layout) : $generator->create($numSectors, $numPlanets, $layout);
 if (!$result['success']) {
     fwrite(STDERR, "\n{$result['error']}\n");
     if (($result['code'] ?? '') === 'UNIVERSE_EXISTS') {
         fwrite(STDERR, "Add --reset=keep_players or --reset=wipe_all to rebuild it, or use Admin -> Universe in the browser.\n");
+    }
+    if (($result['code'] ?? '') === 'INVALID_LAYOUT') {
+        fwrite(STDERR, 'Layouts: ' . implode(', ', array_keys(\BNT\Services\UniverseGenerator::LAYOUTS)) . "
+");
     }
     exit(1);
 }

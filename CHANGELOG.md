@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Map layouts: Concentric Rings** - the universe can now be built in a second layout, chosen on Admin -> Universe
+  (create or reset) or with `--layout=concentric_rings` on `scripts/create_universe.php`; the standard map is now called
+  Random Web. Concentric Rings puts a **Super-Port** at sector 1 (a new port type, `super`: sells all four commodities,
+  refilled to full every cycle, buys nothing) inside an inner ring, a mid ring and an outer rim. Each ring is a loop with
+  a few spokes inward; links and ports thin out towards the rim (about 5.8, 3.6 and 2.2 links and 70%, 57% and 35% ports),
+  and core ports restock 1.5x as fast, rim ports 0.5x. Settings `topology.rings.*`; new column `universe.ring_tier` and
+  the `super` port type (`database/migrations/add_ring_tier.sql`, also in `schema.sql`). The port page and port
+  production now use `TradeService`'s port rules instead of their own copies.
 - **Game settings editor** - `/admin/settings` (Admin -> Settings) now edits about 70 gameplay settings in 12 groups:
   feature switches, new-player start values, turns, starbase prices, bank rates, planet economy, law and bounties,
   newbie protection, travel, trade routes, events and combat, and communication. Values are checked against a range

@@ -250,13 +250,7 @@ class PortController
      */
     private function getPortSellCommodities(string $portType): array
     {
-        return match ($portType) {
-            'ore' => ['ore'],
-            'organics' => ['organics'],
-            'goods' => ['goods'],
-            'energy' => ['energy'],
-            default => [] // 'none' or unknown types
-        };
+        return TradeService::portSells($portType);
     }
 
     /**
@@ -264,13 +258,7 @@ class PortController
      */
     private function getPortBuyCommodities(string $portType): array
     {
-        return match ($portType) {
-            'ore' => ['organics', 'goods', 'energy'],
-            'organics' => ['ore', 'goods', 'energy'],
-            'goods' => ['ore', 'organics', 'energy'],
-            'energy' => ['ore', 'organics', 'goods'], // Energy ports can buy all others
-            default => [] // 'none' or unknown types
-        };
+        return TradeService::portBuys($portType);
     }
 
     /**

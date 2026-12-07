@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-07, against `main` at `e950c83` (after PR #54, Cold War). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `9459dcc` (after PR #55, Pirate Havens). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -477,7 +477,7 @@ starting turns and credits, most turns, turns per tick, production multiplier, t
 by `GameRules` and shown to players on the main page and the public Round page (`/round`, `GET /api/v1/game/round`). Standard and
 Blitz can be chosen and won (PR #51): teams win on the sum of their members' scores, a `round_check` scheduler task ends the round,
 the winner and final top 10 go to a Hall of Fame that every reset keeps, and a finished round locks the game (`ROUND_OVER`)
-until the next one starts. Citadel Control followed (PR #52), then Xenobe Swarm (PR #53) and Cold War (PR #54). The other modes are listed as coming later. The notes on the modes say what is already in place to build on.
+until the next one starts. Citadel Control followed (PR #52), then Xenobe Swarm (PR #53), Cold War (PR #54) and Pirate Havens (PR #55). The last mode is listed as coming later. The notes on the modes say what is already in place to build on.
 
 ### Special Game Modes
 | Mode | Variant / win condition | Status | Notes |
@@ -486,7 +486,7 @@ until the next one starts. Citadel Control followed (PR #52), then Xenobe Swarm 
 | Asymmetric Factions (Empire vs. Rebels) | | ❌ | **MISSING** |
 | Xenobe Swarm (PvE Horde / Co-op) | "Extermination" vs. "Last Stand" | ✅ 🆕 | PR #53 ("Extermination"): Xenobe hive planets owned by a hive mind, outside sector 1 and FedSpace; Living Galaxy forced on with 3x Xenobe Raiders; no PvP (ships, planets and sector defences). Each standing hive launches a swarm raider per wave (max three per hive) that hunts captains' planets and is not respawned. Every hive captured: all captains win; time out or every planet lost after the first day: the Xenobe win. Hive status on the main and Round pages |
 | King of the Core (Centralized Map) | "Citadel Control" (King of the Hill Timer) | ✅ 🆕 | PR #52: sector 1 loses its FedSpace and starbase protection for the round (combat, sector defences, genesis and devices allowed; port and shop open; no towing). The owner of its strongest planet, or with no planet the captain with the most sector fighters, holds it; the time goes to their team, with news at 25/50/75/90%. The first team to 24 hours in total (editable) wins. Control bar on the main page, team times on the Round page and in the Hall of Fame |
-| Pirate Havens (No-Port Economy) | "Infamy / Bounty Target" | ❌ | **MISSING**. Can build on alignment (the Pirate tier) and the bounty system |
+| Pirate Havens (No-Port Economy) | "Infamy / Bounty Target" | ✅ 🆕 | PR #55: ports in 10% of sectors, production x3. Infamy wins and trading earns none: kills (100 plus a tenth of the victim's score, 25 for an NPC), planet captures (75 from a captain, 25 otherwise), knocked-out bases (10) and bounties claimed (1 per 1,000 credits). Every captain carries an automatic bounty that grows with their score; Outlaws can claim it (but not Federation or player bounties). The first team to 2,500 Infamy wins, else the most infamous at the end. Infamy bar on the main page, team Infamy and a Most Wanted board on the Round page |
 | Cold War (Tech Race) | "Ascension / Wonder Project" | ✅ 🆕 | PR #54: a ceasefire between captains for the first half of the round, upgrades at twice the price. A Stellar Gate is built on a planet one tier at a time (planet stock and credits growing with the tier, 12 hours each, announced with the sector; it stays with the planet if captured). The first team owning a tier-10 gate wins, else the highest score. Gate panel on Manage Planet and an API endpoint; ceasefire and gates on the main and Round pages |
 
 ### Map Topologies (How the Universe Generates)
@@ -504,7 +504,7 @@ until the next one starts. Citadel Control followed (PR #52), then Xenobe Swarm 
 | Smuggling | ✅ 🆕 | PRs #46-#49. PR #46 (part 1): a checkbox on Admin -> Universe switches contraband trading for the round (universes built before it follow `contraband.enabled`); without it black markets are closed. PR #47 (part 2): scans find contraband by chance (starbase 90%, FedSpace 60%, Federation Police ships 50%, less cloak), police seize and fine, and Shielded Cargo Holds hide 10 units each. PR #48 (part 3): a player who is caught is stopped at customs and chooses submit (confiscation and fine), bribe (25% of credits, alignment down) or flee (chance on engines; Wanted and a Federation bounty if it works). PR #49 (part 4): the bounty board shows where and when a Wanted captain was last seen (48 hours), and contraband taken from kills and wrecks is seized evidence that customs ignores and Lawful captains hand in at a starbase's customs drop-off for credits and alignment |
 
 **Work Required:**
-1. One PR per remaining mode: Pirate Havens, Asymmetric Factions (rounds, mode selection, the win handler, the round lock and the Hall of Fame are done, PRs #50-#51; Standard, Blitz, Citadel Control, Xenobe Swarm and Cold War are complete, PRs #52-#54)
+1. The last mode: Asymmetric Factions (rounds, mode selection, the win handler, the round lock and the Hall of Fame are done, PRs #50-#51; Standard, Blitz, Citadel Control, Xenobe Swarm, Cold War and Pirate Havens are complete, PRs #52-#55)
 
 ---
 
@@ -557,7 +557,7 @@ None left.
 ### 🟢 LOW PRIORITY (Nice to Have)
 1. **Advanced Admin Panel** - Performance metrics and backup/restore (the settings editor, bans, announcements and maintenance mode are done)
 2. **Tournament Modes** - Ladders, brackets and prizes
-3. **Special Game Modes, Map Topologies & Modifiers** - Two more game modes (see that section; rounds, the Hall of Fame, Standard, Blitz, Citadel Control, Xenobe Swarm and Cold War are in, all three map layouts and the Living Galaxy, Ironman and Smuggling modifiers are done)
+3. **Special Game Modes, Map Topologies & Modifiers** - One more game mode, Asymmetric Factions (see that section; rounds, the Hall of Fame, Standard, Blitz, Citadel Control, Xenobe Swarm, Cold War and Pirate Havens are in, all three map layouts and the Living Galaxy, Ironman and Smuggling modifiers are done)
 
 ---
 

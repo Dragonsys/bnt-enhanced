@@ -688,10 +688,11 @@ class AdminController
         $this->universeResult(\BNT\Core\Services::create($this->config, $this->universeModel->getDb())['winConditions']->endNow());
     }
 
-    /** The game mode and its settings from the Create / Reset form (only the chosen mode's fields count). */
+    /** The game mode (or its chosen variant) and its settings from the Create / Reset form (only that one's fields count). */
     private function roundChoice(): array
     {
         $mode = (string)($_POST['game_mode'] ?? \BNT\Services\GameRules::DEFAULT_MODE);
+        $mode = \BNT\Services\GameRules::resolve($mode, isset($_POST['game_variant'][$mode]) ? (string)$_POST['game_variant'][$mode] : null);
         return ['mode' => $mode, 'settings' => (array)($_POST['round'][$mode] ?? [])];
     }
 

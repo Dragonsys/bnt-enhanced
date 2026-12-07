@@ -67,12 +67,29 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     $modeDefaults = $st['mode_defaults'] ?? [];
     $currentRound = $st['round'] ?? null;
     $chosenMode = $currentRound['game_mode'] ?? \BNT\Services\GameRules::DEFAULT_MODE;
+    $chosenParent = \BNT\Services\GameRules::parentOf($chosenMode);
     $modeOptions = '';
+    $variantRows = '';
     $modePanels = '';
+    foreach (\BNT\Services\GameRules::topModes() as $key => $preset) {
+        $available = !empty($preset['available']);
+        $modeOptions .= '<option value="' . $key . '"' . ($key === $chosenParent && $available ? ' selected' : '') . ($available ? '' : ' disabled') . '>'
+            . htmlspecialchars($preset['label'] . ' - ' . ($preset['mode_tagline'] ?? $preset['tagline']) . ($available ? '' : ' (coming later)')) . '</option>';
+        // A mode with variants: the variant is picked next (game_variant[mode]).
+        $variants = \BNT\Services\GameRules::variants($key);
+        if ($variants) {
+            $vo = '';
+            foreach ($variants as $vkey => $v) {
+                $ok = !empty($v['available']);
+                $vo .= '<option value="' . $vkey . '"' . ($vkey === $chosenMode && $ok ? ' selected' : '') . ($ok ? '' : ' disabled') . '>'
+                    . htmlspecialchars($v['variant'] . ' - ' . $v['tagline'] . ($ok ? '' : ' (coming later)')) . '</option>';
+            }
+            $variantRows .= '<label class="game-variant-row" data-parent="' . $key . '" style="display:' . ($key === $chosenParent ? 'block' : 'none') . '; margin-top: 8px;">Variant<br>'
+                . '<select name="game_variant[' . $key . ']" class="game-variant-select" style="width: 360px;">' . $vo . '</select></label>';
+        }
+    }
     foreach (\BNT\Services\GameRules::modes() as $key => $preset) {
         $available = !empty($preset['available']);
-        $modeOptions .= '<option value="' . $key . '"' . ($key === $chosenMode && $available ? ' selected' : '') . ($available ? '' : ' disabled') . '>'
-            . htmlspecialchars($preset['label'] . ' - ' . $preset['tagline'] . ($available ? '' : ' (coming later)')) . '</option>';
         if (!$available) {
             continue;
         }
@@ -93,12 +110,17 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     $modeFields = '<fieldset style="margin: 12px 0; padding: 10px 14px; border: 1px solid rgba(149,165,166,0.4); border-radius: 6px;">'
         . '<legend>Game mode</legend>'
         . '<select name="game_mode" class="game-mode-select" style="width: 360px;">' . $modeOptions . '</select>'
+        . $variantRows
         . $modePanels
         . '<p style="color:#95a5a6; font-size: 13px; margin: 8px 0 0;">The mode and its settings are fixed for the round and replace'
         . ' the matching values on <a href="/admin/settings">Settings</a> until the next reset. Production multiplies planet'
         . ' production and port restocking.</p></fieldset>'
-        . '<script>document.querySelectorAll(".game-mode-select").forEach(function (s) { s.addEventListener("change", function () {'
-        . ' s.closest("fieldset").querySelectorAll(".game-mode-panel").forEach(function (p) { p.style.display = p.dataset.mode === s.value ? "" : "none"; }); }); });</script>';
+        // Show the chosen mode's variant picker and the settings of the mode, or of its chosen variant.
+        . '<script>document.querySelectorAll(".game-mode-select").forEach(function (s) { var f = s.closest("fieldset");'
+        . ' function show() { var key = s.value; f.querySelectorAll(".game-variant-row").forEach(function (r) { var on = r.dataset.parent === s.value;'
+        . ' r.style.display = on ? "block" : "none"; if (on) { key = r.querySelector("select").value; } });'
+        . ' f.querySelectorAll(".game-mode-panel").forEach(function (p) { p.style.display = p.dataset.mode === key ? "" : "none"; }); }'
+        . ' s.addEventListener("change", show); f.querySelectorAll(".game-variant-select").forEach(function (v) { v.addEventListener("change", show); }); });</script>';
     $options = '';
     foreach (\BNT\Services\UniverseGenerator::LAYOUTS as $key => $label) {
         $options .= '<option value="' . $key . '"' . ($key === ($st['layout'] ?? 'random_web') ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
@@ -134,8 +156,8 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     <?= number_format($st['planets']) ?> planets (<?= number_format($st['owned_planets']) ?> owned);
     <?= number_format($st['players']) ?> players, <?= number_format($st['npcs']) ?> NPCs, <?= number_format($st['teams']) ?> teams.
     Modifiers: <?= htmlspecialchars(\BNT\Services\UniverseModifiers::describe($st['modifiers'] ?? [])) ?>.
-    <?php if (!empty($st['round'])): $rp = \BNT\Services\GameRules::modes()[$st['round']['game_mode']] ?? null; ?>
-    <br><strong>Round <?= (int)$st['round']['round_id'] ?>:</strong> <?= htmlspecialchars($rp['label'] ?? $st['round']['game_mode']) ?>,
+    <?php if (!empty($st['round'])): ?>
+    <br><strong>Round <?= (int)$st['round']['round_id'] ?>:</strong> <?= htmlspecialchars(\BNT\Services\GameRules::title($st['round']['game_mode'])) ?>,
     started <?= htmlspecialchars(substr((string)$st['round']['started_at'], 0, 16)) ?>,
     <?php if ($st['round']['state'] === 'ended'): ?>
     ended <?= htmlspecialchars(substr((string)$st['round']['ended_at'], 0, 16)) ?>:

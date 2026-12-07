@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Game-mode variants** - Xenobe Swarm, Cold War and Pirate Havens each have a Variant list on Admin -> Universe,
+  shown when the mode is picked (`--variant=KEY` on `scripts/create_universe.php`). A variant is an entry of its own in
+  `config/game_modes.php` (`variant_of`), so it has its own settings, rules and win condition; rounds, the Round page and
+  the Hall of Fame show the mode with its variant. Ascension (Cold War) and Bounty Target (Pirate Havens) are listed as
+  coming later.
+- **Xenobe Swarm: Last Stand** - the co-op defence variant (7-day round, Living Galaxy always on, no PvP). No hives:
+  ever larger, better-armed raider waves come in from the rim every `wave_minutes`, starting at `wave_size` raiders;
+  half march on the core (the five sectors nearest sector 1 outside FedSpace) and half hunt the captains' planets. The
+  Xenobe win when `core_raiders` raiders hold the core at once or the captains lose every planet; the captains win if
+  they still hold a planet when time runs out. Wave, raiders and core status on the main and Round pages (migration
+  `add_last_stand.sql`).
 - **Game mode: Asymmetric Factions** - Empire against Rebels, now selectable (30-day round), so every game mode
   can be picked. When the round starts two teams are made, The Empire and The Rebellion, each led by a command NPC that
   owns its side's planets and never plays: a **Capital** (`capital_fighters`, 50,000) and `relays` (3) relay planets

@@ -42,6 +42,8 @@ class GameRules
         'relays' => ['label' => 'Relay planets shielding each Capital', 'type' => 'int', 'min' => 1, 'max' => 20, 'path' => null, 'default' => 3],
         'capital_fighters' => ['label' => 'Fighters defending each Capital', 'type' => 'int', 'min' => 0, 'max' => 10000000, 'path' => null, 'default' => 50000],
         'relay_fighters' => ['label' => 'Fighters defending each relay', 'type' => 'int', 'min' => 0, 'max' => 10000000, 'path' => null, 'default' => 10000],
+        'wave_size' => ['label' => 'Raiders in the first wave (one more each wave)', 'type' => 'int', 'min' => 1, 'max' => 50, 'path' => null, 'default' => 3],
+        'core_raiders' => ['label' => 'Raiders in the core at once that overrun it', 'type' => 'int', 'min' => 1, 'max' => 500, 'path' => null, 'default' => 10],
         'gate_tier_hours' => ['label' => 'Hours to build each Stellar Gate tier', 'type' => 'int', 'min' => 0, 'max' => 720, 'path' => 'wonder.tier_hours', 'default' => 12],
     ];
 
@@ -58,6 +60,41 @@ class GameRules
     public static function modes(): array
     {
         return self::$modes ??= require __DIR__ . '/../../config/game_modes.php';
+    }
+
+    /** A mode's name with its variant, e.g. "Xenobe Swarm: Last Stand" (a mode without variants: just its label). */
+    public static function title(string $mode): string
+    {
+        $preset = self::modes()[$mode] ?? null;
+        if ($preset === null) {
+            return $mode;
+        }
+        return $preset['label'] . (isset($preset['variant']) ? ': ' . $preset['variant'] : '');
+    }
+
+    /** The modes to pick from (a variant is picked after its mode). @return array<string, array> */
+    public static function topModes(): array
+    {
+        return array_filter(self::modes(), fn($p) => !isset($p['variant_of']));
+    }
+
+    /** A mode's variants, its own first; empty for a mode without variants. @return array<string, array> key => preset */
+    public static function variants(string $mode): array
+    {
+        $out = array_filter(self::modes(), fn($p) => ($p['variant_of'] ?? null) === $mode);
+        return $out ? [$mode => self::modes()[$mode]] + $out : [];
+    }
+
+    /** The mode a variant belongs to (a mode is its own). */
+    public static function parentOf(string $mode): string
+    {
+        return self::modes()[$mode]['variant_of'] ?? $mode;
+    }
+
+    /** The key a mode and variant choice stands for: the variant's own key, or the mode's (no or an unknown variant). */
+    public static function resolve(string $mode, ?string $variant): string
+    {
+        return $variant !== null && $variant !== '' && (self::modes()[$variant]['variant_of'] ?? null) === $mode ? $variant : $mode;
     }
 
     /** The settings a mode has, in form order. @return string[] */
@@ -94,7 +131,7 @@ class GameRules
             return ['success' => false, 'code' => 'INVALID_GAME_MODE', 'error' => 'Choose a game mode'];
         }
         if (empty($preset['available'])) {
-            return ['success' => false, 'code' => 'GAME_MODE_NOT_AVAILABLE', 'error' => $preset['label'] . ' is not available yet'];
+            return ['success' => false, 'code' => 'GAME_MODE_NOT_AVAILABLE', 'error' => self::title($mode) . ' is not available yet'];
         }
         $settings = [];
         foreach (self::settingsFor($mode) as $key) {
@@ -278,7 +315,8 @@ class GameRules
         return [
             'round_id' => isset($round['round_id']) ? (int)$round['round_id'] : null,
             'mode' => $mode,
-            'label' => $preset['label'],
+            'label' => self::title($mode),
+            'variant' => $preset['variant'] ?? null,
             'tagline' => $preset['tagline'],
             'description' => $preset['description'],
             'win' => $preset['win'],
@@ -302,6 +340,7 @@ class GameRules
             'winner' => $round['winner'] ?? null,   // {name, score, members, reason} once the round is over
             'citadel' => $round !== null && $preset['win_condition'] === 'citadel_timer' ? $this->citadel($round) : null,
             'swarm' => $round !== null && $preset['win_condition'] === 'exterminate_hives' ? $this->swarm($round) : null,
+            'last_stand' => $round !== null && $preset['win_condition'] === 'survive_waves' ? $this->lastStand($round) : null,
             'wonder' => $round !== null && $preset['win_condition'] === 'wonder_tier' ? $this->wonder($round) : null,
             'infamy' => $round !== null && $preset['win_condition'] === 'infamy_target' ? $this->infamy($round) : null,
             'factions' => $round !== null && $preset['win_condition'] === 'destroy_enemy_capital' && !empty($round['empire_team']) ? $this->factions($round) : null,
@@ -382,6 +421,28 @@ class GameRules
             'raiders' => $raiders,
             'next_wave_at' => $wave['swarm_wave_at'] ?? null,
             'next_wave' => isset($wave['s']) ? self::timeLeft(max(0, (int)$wave['s'])) : null,
+        ];
+    }
+
+    /** Xenobe Swarm: Last Stand: the waves, the raiders out and destroyed, and the core. */
+    private function lastStand(array $round): array
+    {
+        $swarm = new XenobeSwarm($this->db, $this->config, null);
+        try {
+            $wave = $this->db->fetchOne('SELECT swarm_waves, swarm_killed, swarm_core, CAST(EXTRACT(EPOCH FROM swarm_wave_at - now()) AS BIGINT) AS s FROM rounds WHERE round_id = :r',
+                ['r' => (int)$round['round_id']]) ?: [];
+            $stats = ['raiders' => $swarm->swarmRaiders(), 'in_core' => $swarm->coreRaiders($wave), 'planets' => $swarm->playerPlanets()];
+        } catch (\Throwable) {
+            [$wave, $stats] = [[], ['raiders' => 0, 'in_core' => 0, 'planets' => 0]];
+        }
+        $n = (int)($wave['swarm_waves'] ?? 0);
+        return $stats + [
+            'wave' => $n,
+            'next_wave' => isset($wave['s']) ? self::timeLeft(max(0, (int)$wave['s'])) : null,
+            'next_size' => (int)($round['settings']['wave_size'] ?? 3) + $n,
+            'killed' => (int)($wave['swarm_killed'] ?? 0),
+            'core' => $swarm->coreSectors($wave),
+            'limit' => (int)($round['settings']['core_raiders'] ?? 10),
         ];
     }
 

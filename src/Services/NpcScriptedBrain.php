@@ -357,6 +357,16 @@ class NpcScriptedBrain
      * Xenobe Swarm raiders: attack a captain's planet here, else head for the one picked earlier (or a new one, outside
      * FedSpace and starbases). Planets they fail to attack are skipped. Null when there is nothing to hunt.
      */
+    /** Last Stand: head for a core sector (never through FedSpace) and hold it. */
+    private function march(array $ship, int $target): ?array
+    {
+        if ((int)$ship['sector'] === $target) {
+            return ['march:hold', true];
+        }
+        $r = $this->stepToward($ship, $target, array_keys($this->police->federationSectors()));
+        return $r === null ? null : ['march:move', (bool)($r['success'] ?? false)];
+    }
+
     private function huntPlanets(array $ship, array $state): ?array
     {
         $shipId = (int)$ship['ship_id'];
@@ -439,9 +449,11 @@ class NpcScriptedBrain
             }
         }
 
-        // Xenobe Swarm: wave raiders hunt the captains' planets.
+        // Xenobe Swarm: wave raiders hunt the captains' planets. Last Stand: half of each wave marches straight on the
+        // core, and the rest march there when there is no planet left to hunt.
         if (!empty($state['swarm'])) {
-            $hunt = $this->huntPlanets($ship, $state);
+            $hunt = empty($state['charge']) ? $this->huntPlanets($ship, $state) : null;
+            $hunt ??= !empty($state['march']) ? $this->march($ship, (int)$state['march']) : null;
             if ($hunt !== null) {
                 return $hunt;
             }

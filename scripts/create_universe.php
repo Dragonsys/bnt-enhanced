@@ -10,7 +10,7 @@ declare(strict_types=1);
  *       [--salvage-percent=35] [--salvage-claim-minutes=30] [--salvage-hours=48]
  *       [--no-living-galaxy] [--npc-population=100] [--npc-llm]   (Living Galaxy is on unless npc.enabled is false)
  *       [--smuggling | --no-smuggling]   (Smuggling follows contraband.enabled unless given)
- *       [--mode=standard|blitz] [--round-hours=N] [--set=SETTING=VALUE ...]   (game mode; settings as in config/game_modes.php)
+ *       [--mode=standard|blitz|...] [--variant=KEY] [--round-hours=N] [--set=SETTING=VALUE ...]   (game mode; settings as in config/game_modes.php)
  *   php scripts/create_universe.php 1000 200 --reset=keep_players   (new map; accounts kept, ships moved to sector 1)
  *   php scripts/create_universe.php 1000 200 --reset=wipe_all       (new game: every account deleted)
  * The admin Universe page does the same from the browser.
@@ -60,6 +60,8 @@ foreach ($argv as $a) {
         $modifiers['smuggling'] = 0;
     } elseif (str_starts_with($a, '--mode=')) {
         $round['mode'] = substr($a, 7);
+    } elseif (str_starts_with($a, '--variant=')) {
+        $variant = substr($a, 10);
     } elseif (str_starts_with($a, '--round-hours=')) {
         $round['settings']['round_hours'] = substr($a, 14);
     } elseif (preg_match('/^--set=([a-z_]+)=(.*)$/', $a, $m)) {
@@ -69,6 +71,10 @@ foreach ($argv as $a) {
     } elseif (preg_match('/^--salvage-(percent|claim-minutes|hours)=(.*)$/', $a, $m)) {
         $modifiers['ironman_salvage_' . str_replace('-', '_', $m[1])] = $m[2];
     }
+}
+// A variant of the mode (e.g. --mode=xenobe_swarm --variant=xenobe_last_stand); --mode= also takes a variant's key.
+if (isset($variant)) {
+    $round['mode'] = \BNT\Services\GameRules::resolve($round['mode'], $variant);
 }
 $numSectors = (int)($args[0] ?? ($config['universe']['default_sectors'] ?? 1000));
 $numPlanets = (int)($args[1] ?? ($config['universe']['default_planets'] ?? 200));

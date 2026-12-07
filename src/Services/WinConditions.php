@@ -224,6 +224,9 @@ class WinConditions
         if ($condition === 'exterminate_hives' && $this->swarm) {
             return $this->swarm($round, $settings, $standings);
         }
+        if ($condition === 'survive_waves' && $this->swarm) {
+            return $this->lastStand($round, $settings, $standings);
+        }
         if ($condition === 'destroy_enemy_capital' && $this->factions && !empty($round['empire_team'])) {
             return $this->capitals($round, $standings);
         }
@@ -268,11 +271,58 @@ class WinConditions
             . ($launched ? ", $launched launched" : '');
     }
 
+    /**
+     * Xenobe Swarm: Last Stand: launch the wave when due; the Xenobe win if `core_raiders` raiders are in the core at
+     * once, or the captains held planets and (after the first day) hold none; the captains win if time runs out while
+     * they hold a planet.
+     */
+    private function lastStand(array $round, array $settings, array $standings): string
+    {
+        $roundId = (int)$round['round_id'];
+        $w = $this->swarm->lastStandWave($round, $settings);
+        if ($w['launched']) {
+            $this->news("Xenobe wave {$w['wave']} comes in from the rim", "{$w['launched']} Xenobe raider" . ($w['launched'] === 1 ? '' : 's')
+                . ' came in from the edge of the galaxy, heading for the captains\' planets and the core around sector 1.');
+        }
+        $planets = $this->swarm->playerPlanets();
+        if ($planets > 0 && !$round['swarm_players_had_planets']) {
+            $this->db->execute('UPDATE rounds SET swarm_players_had_planets = TRUE WHERE round_id = :r', ['r' => $roundId]);
+            $round['swarm_players_had_planets'] = true;
+        }
+        $inCore = $this->swarm->coreRaiders($round);
+        $limit = (int)($settings['core_raiders'] ?? 10);
+        if ($inCore >= $limit) {
+            $this->end($roundId, $this->xenobe(), 'overrun');
+            return "Round over: $inCore raiders overran the core, the Xenobe win";
+        }
+        if ($round['swarm_players_had_planets'] && $planets === 0 && (int)$round['seconds_in'] >= self::SWARM_GRACE) {
+            $this->end($roundId, $this->xenobe(), 'planets');
+            return 'Round over: the captains lost every planet, the Xenobe win';
+        }
+        if ($round['seconds_left'] !== null && (int)$round['seconds_left'] <= 0) {
+            if ($planets > 0) {
+                $this->end($roundId, $this->captains($standings), 'held_out');
+                return 'Round over: the captains held out, the captains win';
+            }
+            $this->end($roundId, $this->xenobe(), 'planets');
+            return 'Round over: time ran out and the captains hold no planet, the Xenobe win';
+        }
+        $wave = $w['wave'] ?: (int)$round['swarm_waves'];
+        return "Round running, wave $wave, " . $this->swarm->swarmRaiders() . " swarm raiders, $inCore of $limit in the core"
+            . ($w['launched'] ? ", {$w['launched']} launched" : '');
+    }
+
     /** Xenobe Swarm: every captain wins together. */
     private function captains(array $standings): array
     {
         $members = array_merge(...array_map(fn($t) => $t['members'], $standings ?: [['members' => []]]));
         return ['name' => 'The captains', 'score' => array_sum(array_column($standings, 'score')), 'members' => $members];
+    }
+
+    /** Last Stand: the waves launched this round. */
+    private function wavesSurvived(int $roundId): int
+    {
+        return (int)($this->db->fetchOne('SELECT swarm_waves FROM rounds WHERE round_id = :r', ['r' => $roundId])['swarm_waves'] ?? 0);
     }
 
     /** Xenobe Swarm: the Xenobe's win. */
@@ -466,7 +516,7 @@ class WinConditions
                 ['w' => json_encode($w), 'id' => $roundId]
             );
             $mode = (string)$round['game_mode'];
-            $label = GameRules::modes()[$mode]['label'] ?? $mode;
+            $label = GameRules::title($mode);
             $modifiers = json_decode((string)$round['modifiers'], true) ?: [];
             $this->db->execute(
                 'INSERT INTO hall_of_fame (round_id, game_mode, mode_label, layout, modifiers, started_at, reason, winner_name, winner_score, winner_members, standings)
@@ -485,11 +535,13 @@ class WinConditions
                     'infamy_time' => 'was the most infamous when time ran out (' . number_format((int)($winner['infamy'] ?? 0)) . ' Infamy)',
                     'swarm' => 'outlasted the captains: hives still stood when time ran out',
                     'planets' => 'took every planet the captains held',
+                    'overrun' => 'overran the core around sector 1',
+                    'held_out' => 'held out against every Xenobe wave (' . number_format($this->wavesSurvived($roundId)) . ')',
                     'capital' => 'took the enemy Capital',
                     'admin' => 'led when the administrators closed the round',
                     default => 'had the highest score when time ran out',
                 };
-                $this->news("{$winner['name']} win" . (in_array($reason, ['hives', 'swarm', 'planets'], true) ? '' : 's') . ' the round', "{$winner['name']} $how"
+                $this->news("{$winner['name']} win" . (in_array($reason, ['hives', 'swarm', 'planets', 'overrun', 'held_out'], true) ? '' : 's') . ' the round', "{$winner['name']} $how"
                     . ($winner['members'] || $winner['score'] ? ', with a score of ' . number_format($winner['score']) : '')
                     . ". The round of $label is over; the results are in the Hall of Fame.");
             } else {

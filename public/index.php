@@ -136,7 +136,7 @@ $teamModel->setTreasury($teamTreasuryService);
 // Run the game's timed tasks that are due (the same list bin/scheduler.php runs from cron). Paused during maintenance;
 // skipped when cron runs them (see GameSchedule::runOnPageLoad).
 if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $config)) {
-    \BNT\Core\GameSchedule::build($db, $config, compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService'))->run();
+    \BNT\Core\GameSchedule::build($db, $config, compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService'))->run();
 }
 \BNT\Services\EventService::$banner = $eventService->active();
 \BNT\Services\AnnouncementService::$banner = $announcementService->active();
@@ -152,6 +152,7 @@ $authController->setBans($banService);
 $adminToolsController = new \BNT\Controllers\AdminToolsController($db, $session, $adminAuth, $banService, $announcementService, $maintenanceMode, $config);
 $gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService, $deviceService);
 $gameController->setIronman($ironmanService);
+$gameController->setSalvage($salvageService);
 $gameController->setRealspace($realspaceService);
 $portController = new PortController($shipModel, $universeModel, $skillModel, $session, $config, $tradeService, $alignmentService, $contrabandService, $rumourService, $deviceService);
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);
@@ -179,6 +180,7 @@ $apiAuthController = new ApiAuthController($shipModel, $apiAuth, $session, $conf
 $apiAuthController->setBans($banService);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
     $movementService, $alignmentService, $tradeService, $deviceService);
+$apiGameController->setSalvage($salvageService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
     $messagingService, $alignmentService, $bountyService, $apiMiddleware, $config);
 $apiAgentController = new ApiAgentController($shipModel, $observationBuilder, $movementService, $agentService, $apiMiddleware, $config,
@@ -226,6 +228,7 @@ $router->post('/navigation/realspace', fn() => $navigationController->realspace(
 $router->get('/status', fn() => $gameController->status());
 $router->get('/planet/:id', fn($id) => $gameController->planet((int)$id));
 $router->post('/land/:id', fn($id) => $gameController->landOnPlanet((int)$id));
+$router->post('/salvage/:id/claim', fn($id) => $gameController->claimSalvage((int)$id));
 $router->post('/leave', fn() => $gameController->leavePlanet());
 
 $router->get('/port', fn() => $portController->show());
@@ -399,6 +402,7 @@ $router->get('/api/v1/game/status', fn() => $apiGameController->status());
 $router->get('/api/v1/game/planet/:id', fn($id) => $apiGameController->planet((int)$id));
 $router->post('/api/v1/game/land/:id', fn($id) => $apiGameController->landOnPlanet((int)$id));
 $router->post('/api/v1/game/leave', fn() => $apiGameController->leavePlanet());
+$router->post('/api/v1/salvage/:id/claim', fn($id) => $apiGameController->claimSalvage((int)$id));
 if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/port/trade', fn() => $apiActionController->trade());
     $router->get('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->index());

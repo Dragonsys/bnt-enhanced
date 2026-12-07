@@ -57,6 +57,27 @@ class GameController
         $this->ironman = $ironman;
     }
 
+    private ?\BNT\Services\SalvageService $salvage = null;
+
+    public function setSalvage(\BNT\Services\SalvageService $salvage): void
+    {
+        $this->salvage = $salvage;
+    }
+
+    /** POST /salvage/:id/claim: Ironman, scoop a wreck in this sector (1 turn). */
+    public function claimSalvage(int $salvageId): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->salvage) {
+            $this->session->set('error', 'Invalid request');
+        } else {
+            $r = $this->salvage->claim($ship, $salvageId);
+            $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
+        }
+        header('Location: /main');
+        exit;
+    }
+
     /** GET /fallen: Ironman, the page an eliminated player sees instead of the game. */
     public function fallen(): void
     {
@@ -123,13 +144,15 @@ class GameController
         $isStarbaseSector = $this->universeModel->isStarbase((int)$ship['sector']);
         $this->trade?->recordKnownPort((int)$ship['ship_id'], (int)$ship['sector']);
         $alignmentService = $this->alignment;
+        $salvage = $this->salvage?->inSector((int)$ship['sector'], (int)$ship['ship_id']) ?? [];
+        $contrabandName = (string)($this->config['contraband']['name'] ?? 'Void Relics');
         
         $session = $this->session;
         $title = 'Main - BlackNova Traders';
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'alignmentService', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'alignmentService', 'salvage', 'contrabandName', 'session', 'title', 'showHeader'));
         
         ob_start();
         include __DIR__ . '/../Views/main.php';

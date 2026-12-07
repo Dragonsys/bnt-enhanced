@@ -73,6 +73,8 @@ class Services
         $s['combatModel'] = $combat = new Combat($db, $rules, $sectors, $bounty, $protRules);
         $s['universeModifiers'] = $modifiers = new \BNT\Services\UniverseModifiers($db);
         $s['ironmanService'] = $ironman = new \BNT\Services\IronmanService($db, $modifiers, $config);
+        $s['salvageService'] = $salvage = new \BNT\Services\SalvageService($db, $modifiers, $config);
+        $ironman->setSalvage($salvage);
         $combat->setOnDestroyed([$ironman, 'shipDestroyed']);
         $s['attackLogModel'] = $attackLog = new AttackLog($db, $rules);
         $s['npcSettings'] = $settings = new NpcSettings($db, $config);

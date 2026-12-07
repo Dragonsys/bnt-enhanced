@@ -24,18 +24,29 @@ class IronmanService
         private array $config
     ) {}
 
+    private ?SalvageService $salvage = null;
+
+    public function setSalvage(SalvageService $salvage): void
+    {
+        $this->salvage = $salvage;
+    }
+
     public function enabled(): bool
     {
         return $this->modifiers->ironman() !== null;
     }
 
-    /** Called whenever a ship is destroyed (Combat::destroyShip). Does nothing unless Ironman is on. */
-    public function shipDestroyed(int $shipId): void
+    /**
+     * Called whenever a ship is destroyed (Combat::destroyShip), with the ship (or owner of the defences or planet) that
+     * destroyed it when known. Does nothing unless Ironman is on. A share of the wreck drops as salvage (SalvageService).
+     */
+    public function shipDestroyed(int $shipId, ?int $killerId = null): void
     {
         $ironman = $this->modifiers->ironman();
         if ($ironman === null) {
             return;
         }
+        $this->salvage?->drop($shipId, $killerId);
         $hours = $ironman['death_penalty'] === 'cooldown_reset' ? (int)$ironman['cooldown_hours'] : null;
         $this->db->execute(
             'UPDATE ships SET eliminated_at = now(), dev_escapepod = FALSE, dev_emerwarp = 0,

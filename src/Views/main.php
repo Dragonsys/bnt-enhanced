@@ -88,6 +88,37 @@ ob_start();
     <?php endforeach; ?>
 </div>
 
+<?php if (!empty($salvage)): ?>
+<h3>Salvage</h3>
+<table>
+    <thead>
+        <tr>
+            <th>Wreck of</th>
+            <th>Contents</th>
+            <th>Claim</th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php foreach ($salvage as $wreck): ?>
+        <tr>
+            <td><?= htmlspecialchars((string)$wreck['from_name']) ?></td>
+            <td><?= htmlspecialchars(\BNT\Services\SalvageService::describe($wreck, $contrabandName)) ?></td>
+            <td>
+                <?php if ($wreck['can_claim']): ?>
+                <form action="/salvage/<?= (int)$wreck['salvage_id'] ?>/claim" method="post" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                    <button type="submit" class="btn">Scoop (1 turn)</button>
+                </form>
+                <?php else: ?>
+                <span style="color: #95a5a6;"><?= htmlspecialchars((string)($wreck['claim_name'] ?? 'Another ship')) ?> has the first claim until <?= htmlspecialchars(substr((string)$wreck['claim_until'], 11, 5)) ?></span>
+                <?php endif; ?>
+            </td>
+        </tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+<?php endif; ?>
+
 <?php if (!empty($planets)): ?>
 <h3>Planets in This Sector</h3>
 <table>

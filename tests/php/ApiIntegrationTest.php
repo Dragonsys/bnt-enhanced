@@ -80,6 +80,28 @@ class ApiIntegrationTest extends DbTestCase
         return ['status' => $status, 'headers' => $headerLines, 'json' => json_decode(substr($raw, $size), true)];
     }
 
+    public function testIronmanSalvageCanBeClaimedOverTheApi(): void
+    {
+        $this->db()->execute("INSERT INTO npc_settings (key, value, updated_at) VALUES ('universe.modifiers', :v, now())",
+            ['v' => json_encode(['ironman' => ['death_penalty' => 'cooldown_reset', 'cooldown_hours' => 24]])]);
+        [$a, $ta] = $this->player('Scav', ['sector' => 5, 'turns' => 10]);
+        [$k, $tk] = $this->player('Killer', ['sector' => 5, 'turns' => 10]);
+        $gone = $this->makePlayer('Gone', ['sector' => 5, 'credits' => 100000, 'ship_ore' => 0, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->svc('combatModel')->destroyShip($gone, $k);
+
+        $scan = $this->http('GET', '/api/v1/game/scan', $ta)['json']['data'];
+        $this->assertCount(1, $scan['salvage']);
+        $id = (int)$scan['salvage'][0]['salvage_id'];
+        $this->assertFalse($scan['salvage'][0]['can_claim']);
+        $r = $this->http('POST', "/api/v1/salvage/$id/claim", $ta);
+        $this->assertSame(403, $r['status']);
+        $this->assertSame('SALVAGE_CLAIMED', $r['json']['error']['code']);
+        $r = $this->http('POST', "/api/v1/salvage/$id/claim", $tk);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertTrue($r['json']['data']['scooped']['credits'] >= 35000);
+        $this->assertSame(404, $this->http('POST', "/api/v1/salvage/$id/claim", $tk)['status'], 'scooped clean');
+    }
+
     /** Create a player directly and give them an API token. */
     private function player(string $name, array $over = []): array
     {

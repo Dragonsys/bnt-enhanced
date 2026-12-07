@@ -696,7 +696,12 @@ class WebSmokeTest extends DbTestCase
 
         // Derelict planets are fought for: no landing or colonising while their fighters stand.
         $this->svc('combatModel')->destroyShip($gone);
-        $this->assertPage($this->web('GET', '/main'), 'main', ['Derelict']);
+        $this->assertPage($this->web('GET', '/main'), 'main', ['Derelict', 'Salvage', 'Wreck of', 'Scoop (1 turn)']);
+        $credits = (int)$this->ship($player)['credits'];
+        $wreck = (int)$this->db()->fetchOne('SELECT salvage_id FROM salvage')['salvage_id'];
+        $this->assertSame('/main', $this->web('POST', "/salvage/$wreck/claim", ['csrf_token' => $this->csrf('/main')])['location']);
+        $this->assertContains('You scooped', $this->web('GET', '/main')['body']);
+        $this->assertTrue((int)$this->ship($player)['credits'] > $credits, 'salvage credits');
         $r = $this->web('POST', "/planet/colonize/$ruin", ['csrf_token' => $this->csrf("/planet/$ruin")]);
         $this->assertContains('still has 40 fighters', $this->web('GET', "/planet/$ruin")['body']);
         $this->web('POST', "/land/$ruin", ['csrf_token' => $this->csrf('/main')]);
@@ -727,7 +732,7 @@ class WebSmokeTest extends DbTestCase
     public function testUniverseCanBeCreatedAndResetFromTheAdminPages(): void
     {
         // A fresh install: no universe yet.
-        $this->db()->execute('TRUNCATE universe, links, planets, sector_defence, traderoutes RESTART IDENTITY');
+        $this->db()->execute('TRUNCATE universe, links, planets, sector_defence, traderoutes, salvage RESTART IDENTITY');
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['No universe yet']);
         $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe', 'Map layout',

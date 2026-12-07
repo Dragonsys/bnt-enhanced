@@ -971,3 +971,23 @@ ALTER TABLE planets ADD COLUMN IF NOT EXISTS derelict BOOLEAN NOT NULL DEFAULT F
 
 -- Rogue sector defences (identical to database/migrations/add_rogue_defences.sql): Ironman knock-outs leave hostile defences.
 ALTER TABLE sector_defence ADD COLUMN IF NOT EXISTS rogue_since TIMESTAMP;
+
+-- Salvage (identical to database/migrations/add_salvage.sql): wrecks of ships destroyed under Ironman.
+CREATE TABLE IF NOT EXISTS salvage (
+    salvage_id SERIAL PRIMARY KEY,
+    sector_id INTEGER NOT NULL REFERENCES universe(sector_id) ON DELETE CASCADE,
+    from_ship_id INTEGER REFERENCES ships(ship_id) ON DELETE SET NULL,
+    from_name VARCHAR(100) NOT NULL DEFAULT '',
+    claim_ship_id INTEGER REFERENCES ships(ship_id) ON DELETE SET NULL,
+    claim_until TIMESTAMP NOT NULL DEFAULT now(),
+    expires_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT now(),
+    credits BIGINT NOT NULL DEFAULT 0,
+    ore BIGINT NOT NULL DEFAULT 0,
+    organics BIGINT NOT NULL DEFAULT 0,
+    goods BIGINT NOT NULL DEFAULT 0,
+    energy BIGINT NOT NULL DEFAULT 0,
+    colonists BIGINT NOT NULL DEFAULT 0,
+    contraband INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_salvage_sector ON salvage(sector_id);

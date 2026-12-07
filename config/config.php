@@ -405,6 +405,9 @@ return [
             'death_penalty' => 'cooldown_reset',
             'cooldown_hours' => 24,
             'rogue_defence_hours' => 24,   // a knocked-out player's fighters and mines attack everyone, then are cleared after this; 0 = until destroyed
+            'salvage_percent' => 35,       // share of a destroyed ship's cargo, credits and upgrade/device value left as salvage (0 = none)
+            'salvage_claim_minutes' => 30, // the ship that destroyed it has the first claim for this long
+            'salvage_hours' => 48,         // unclaimed salvage disappears after this
         ],
     ],
 

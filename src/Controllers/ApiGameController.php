@@ -32,6 +32,39 @@ class ApiGameController
         private ?\BNT\Services\DeviceService $devices = null
     ) {}
 
+    private ?\BNT\Services\SalvageService $salvage = null;
+
+    public function setSalvage(\BNT\Services\SalvageService $salvage): void
+    {
+        $this->salvage = $salvage;
+    }
+
+    /**
+     * POST /api/v1/salvage/:id/claim
+     * Ironman: scoop a wreck in the ship's sector (1 turn). Credits in full, cargo as far as free holds allow.
+     */
+    public function claimSalvage(int $salvageId): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->salvage) {
+            ApiResponse::error('There is no salvage in this game', 'SALVAGE_NOT_FOUND', 404);
+        }
+        $r = $this->salvage->claim($ship, $salvageId);
+        if (!$r['success']) {
+            $status = match ($r['code']) {
+                'SALVAGE_NOT_FOUND' => 404,
+                'SALVAGE_CLAIMED' => 403,
+                default => 400,
+            };
+            ApiResponse::error($r['error'], $r['code'], $status);
+        }
+        ApiResponse::success([
+            'scooped' => $r['scooped'],
+            'left' => $r['left'],
+            'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id'])),
+        ], $r['message']);
+    }
+
     /** Other ships as other players may see them: tier not number, Wanted badge, NPC faction. */
     private function publicShips(array $ships): array
     {
@@ -163,6 +196,7 @@ class ApiGameController
             'planets' => $planets,
             'ships_in_sector' => $this->publicShips($shipsInSector),
             'defenses' => $defenses,
+            'salvage' => $this->salvage?->inSector((int)$ship['sector'], (int)$ship['ship_id']) ?? [],
         ] + (!empty($ship['dev_lssd']) && $this->devices ? ['last_ship_seen' => (object)$this->devices->lastShipsSeen($ship,
             array_merge([(int)$ship['sector']], array_map(fn($l) => (int)$l['sector_id'], $links)))] : []));
     }

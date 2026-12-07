@@ -637,8 +637,14 @@ not end newbie protection, and capturing it makes it an ordinary planet again. N
 as usual), but their planets turn derelict too. The knocked-out player's deployed sector fighters and mines go
 **rogue**: they attack everyone, the old team and the player's own new ship included, show as Rogue on Scan and Combat,
 and can no longer be recalled or reinforced. They are cleared after the round's rogue-defence time (24 hours by default,
-`--rogue-hours=N`; 0 keeps them until destroyed). NPC defences never go rogue. Defaults under `modifiers.ironman.*`;
-migrations `add_ironman.sql` and `add_rogue_defences.sql`. Salvage is still to come.
+`--rogue-hours=N`; 0 keeps them until destroyed). NPC defences never go rogue. Every ship destroyed under Ironman, NPCs
+included, leaves **salvage** where it died: a share (35% by default) of its cargo and credits, plus that share of what its
+upgrades and devices cost, as credits. The ship that destroyed it (or the owner of the defences or planet that did) has
+the first claim for 30 minutes, then anyone in the sector may scoop it from the Salvage list on the main page or with
+`POST /api/v1/salvage/{id}/claim`. Scooping costs 1 turn and takes what fits in the free holds; credits always fit and the
+rest stays. Unclaimed salvage disappears after 48 hours. All three are set per round (`--salvage-percent`,
+`--salvage-claim-minutes`, `--salvage-hours`). Kill credits and bounties are paid as before. Defaults under
+`modifiers.ironman.*`; migrations `add_ironman.sql`, `add_rogue_defences.sql` and `add_salvage.sql`.
 
 **Long-range scan**: From Scan or the main page, a long-range scan costs 1 turn and lists every sector within 2 jumps,
 nearest first, with its port, planets, ships and whether defences are deployed there. Every 10 levels of sensors add a

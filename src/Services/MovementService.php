@@ -121,7 +121,7 @@ class MovementService
             $out['mine'] = ['deflector_used' => true, 'message' => $mine['message']];
             $out['hazard'] = true;
         } elseif ($mine['hit']) {
-            $this->combat->applyDamageToShip($shipId, $mine['damage']);
+            $this->combat->applyDamageToShip($shipId, $mine['damage'], $mine['owner_id'] ?? null);
             if ($mine['mines_destroyed'] > 0) {
                 $this->removeMines($destination, $mine['mines_destroyed']);
             }
@@ -138,7 +138,7 @@ class MovementService
         $fighters = $this->combat->checkSectorFighters($fresh, $destination);
         if ($fighters['attacked']) {
             if ($fighters['damage'] > 0) {
-                $this->combat->applyDamageToShip($shipId, $fighters['damage']);
+                $this->combat->applyDamageToShip($shipId, $fighters['damage'], $fighters['owner_id'] ?? null);
             }
             $out['fighter'] = ['attacked' => true, 'damage' => $fighters['damage'], 'message' => $fighters['message']];
             $out['hazard'] = true;

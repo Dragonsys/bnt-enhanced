@@ -38,7 +38,8 @@ class UniverseModifiers
 
     /**
      * Check what an admin chose. $input: 'ironman' (truthy to switch it on), 'ironman_death_penalty',
-     * 'ironman_cooldown_hours' and 'ironman_rogue_defence_hours' (defaults from config modifiers.ironman.*).
+     * 'ironman_cooldown_hours', 'ironman_rogue_defence_hours', 'ironman_salvage_percent', 'ironman_salvage_claim_minutes'
+     * and 'ironman_salvage_hours' (defaults from config modifiers.ironman.*).
      *
      * @return array{modifiers: array}|array{success: false, error: string, code: string}
      */
@@ -59,12 +60,22 @@ class UniverseModifiers
             if (!is_numeric($rogue) || (int)$rogue < 0 || (int)$rogue > 24 * 30) {
                 return ['success' => false, 'error' => 'Rogue defences must last 0 to 720 hours', 'code' => 'INVALID_MODIFIER'];
             }
-            $mods['ironman'] = ['death_penalty' => $penalty, 'cooldown_hours' => (int)$hours, 'rogue_defence_hours' => (int)$rogue];
+            $salvage = [];
+            foreach (['salvage_percent' => [0, 100, 35, 'Salvage must be 0 to 100 percent'],
+                      'salvage_claim_minutes' => [0, 1440, 30, 'The first claim on salvage must last 0 to 1440 minutes'],
+                      'salvage_hours' => [1, 720, 48, 'Salvage must last 1 to 720 hours']] as $key => [$min, $max, $def, $error]) {
+                $v = $input['ironman_' . $key] ?? ($defaults[$key] ?? $def);
+                if (!is_numeric($v) || (int)$v < $min || (int)$v > $max) {
+                    return ['success' => false, 'error' => $error, 'code' => 'INVALID_MODIFIER'];
+                }
+                $salvage[$key] = (int)$v;
+            }
+            $mods['ironman'] = ['death_penalty' => $penalty, 'cooldown_hours' => (int)$hours, 'rogue_defence_hours' => (int)$rogue] + $salvage;
         }
         return ['modifiers' => $mods];
     }
 
-    /** One line for the admin status, e.g. "Sudden Death / Ironman (start over after 24 hours; rogue defences 24 hours)". */
+    /** One line for the admin status, e.g. "Sudden Death / Ironman (start over after 24 hours; rogue defences 24 hours; salvage 35%)". */
     public static function describe(array $mods): string
     {
         $parts = [];
@@ -73,7 +84,8 @@ class UniverseModifiers
             $rogue = (int)($i['rogue_defence_hours'] ?? 24);
             $parts[] = self::LABELS['ironman'] . ' (' . ($i['death_penalty'] === 'permadeath_spectator'
                 ? 'permadeath' : 'start over after ' . self::hours((int)$i['cooldown_hours']))
-                . '; rogue defences ' . ($rogue === 0 ? 'until destroyed' : self::hours($rogue)) . ')';
+                . '; rogue defences ' . ($rogue === 0 ? 'until destroyed' : self::hours($rogue))
+                . '; salvage ' . ((int)($i['salvage_percent'] ?? 35) === 0 ? 'off' : (int)($i['salvage_percent'] ?? 35) . '%') . ')';
         }
         return $parts ? implode(', ', $parts) : 'none';
     }

@@ -452,7 +452,7 @@ class Combat
     /**
      * Apply damage to ship
      */
-    public function applyDamageToShip(int $shipId, int $damage): bool
+    public function applyDamageToShip(int $shipId, int $damage, ?int $killerId = null): bool
     {
         $ship = $this->db->fetchOne('SELECT * FROM ships WHERE ship_id = :id', ['id' => $shipId]);
 
@@ -465,7 +465,7 @@ class Combat
 
         // If armor is depleted, ship is destroyed
         if ($newArmorPts <= 0) {
-            return $this->destroyShip($shipId);
+            return $this->destroyShip($shipId, $killerId);
         }
 
         return $this->db->execute(
@@ -477,19 +477,20 @@ class Combat
     /**
      * Destroy a ship
      */
-    public function destroyShip(int $shipId): bool
+    /** $killerId: the ship (or owner of the defences or planet) that destroyed it, when known (Ironman salvage claim). */
+    public function destroyShip(int $shipId, ?int $killerId = null): bool
     {
         $done = $this->db->execute(
             'UPDATE ships SET ship_destroyed = TRUE WHERE ship_id = :id',
             ['id' => $shipId]
         );
         if ($done && $this->onDestroyed) {
-            ($this->onDestroyed)($shipId);
+            ($this->onDestroyed)($shipId, $killerId);
         }
         return $done;
     }
 
-    /** @var ?callable(int): void called after a ship is destroyed (Ironman: elimination and derelict planets) */
+    /** @var ?callable(int, ?int): void called after a ship is destroyed (Ironman: elimination, derelict planets, salvage) */
     private $onDestroyed = null;
 
     public function setOnDestroyed(callable $callback): void

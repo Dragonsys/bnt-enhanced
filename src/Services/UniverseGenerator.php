@@ -16,7 +16,8 @@ class UniverseGenerator
     public const MODES = ['keep_players', 'wipe_all'];
 
     /** Map layouts, key => admin label. */
-    public const LAYOUTS = ['random_web' => 'Random Web (standard map)', 'concentric_rings' => 'Concentric Rings'];
+    public const LAYOUTS = ['random_web' => 'Random Web (standard map)', 'concentric_rings' => 'Concentric Rings',
+        'the_gauntlet' => 'The Gauntlet'];
 
     /** npc_settings key holding the layout of the current universe. */
     public const LAYOUT_KEY = 'universe.layout';
@@ -262,6 +263,8 @@ class UniverseGenerator
         };
         if ($rings) {
             $this->ringLinks($this->ringTiers($numSectors), $link, $adjacency);
+        } elseif ($layout === 'the_gauntlet') {
+            $this->gauntletLinks($numSectors, $link);
         } else {
             $this->randomWebLinks($numSectors, $link);
         }
@@ -438,6 +441,51 @@ class UniverseGenerator
                 // Spoke to the sector at the same place around the next ring in.
                 $position = array_search($s, $ids, true) / count($ids);
                 $link($s, $inward[min(count($inward) - 1, (int)floor($position * count($inward)))]);
+            }
+        }
+    }
+
+    /**
+     * The Gauntlet: one long corridor 1 - 2 - ... - N, not closed into a loop. topology.gauntlet.bypass_pct of the sectors
+     * get either a short bypass (a link to a sector 2-3 ids away) or are turned into a dead-end spur (taken off the
+     * corridor, which then runs straight past them, and left hanging off the sector before). Spurs never sit side by side,
+     * so the corridor stays unbroken; all links are two-way, so every sector reaches sector 1 and back.
+     */
+    private function gauntletLinks(int $numSectors, callable $link): void
+    {
+        $cfg = $this->config['topology']['gauntlet'] ?? [];
+        [$lo, $hi] = $cfg['bypass_pct'] ?? [10, 15];
+        $spurShare = (int)($cfg['spur_share_pct'] ?? 50);
+        $candidates = $numSectors > 3 ? range(2, $numSectors - 1) : [];
+        shuffle($candidates);
+        $picked = array_slice($candidates, 0, (int)round($numSectors * random_int((int)$lo, (int)$hi) / 100));
+        $spur = [];
+        $bypass = [];
+        foreach ($picked as $s) {
+            if (random_int(1, 100) <= $spurShare) {
+                if (!isset($spur[$s - 1]) && !isset($spur[$s + 1])) {
+                    $spur[$s] = true;
+                }
+            } else {
+                $bypass[] = $s;
+            }
+        }
+        for ($i = 1; $i < $numSectors; $i++) {
+            if (!isset($spur[$i])) {
+                $link($i, $i + 1);
+            }
+        }
+        foreach (array_keys($spur) as $s) {
+            $link($s - 1, $s + 1);   // the corridor runs past the spur
+        }
+        foreach ($bypass as $s) {
+            $step = random_int(2, 3);
+            $other = random_int(0, 1) ? $s + $step : $s - $step;
+            if ($other < 1 || $other > $numSectors) {
+                $other = $other < 1 ? $s + $step : $s - $step;
+            }
+            if ($other >= 1 && $other <= $numSectors) {
+                $link($s, $other);
             }
         }
     }

@@ -62,13 +62,27 @@ class DeviceService
             $max = $this->maxOf($key);
             $price = $this->priceFor($key, $ship);
             $full = $d['kind'] === 'flag' ? $owned === true : ($max !== null && $owned >= $max);
+            $unavailable = $this->unavailable($key);
             $out[$key] = [
                 'device' => $key, 'name' => $d['name'], 'description' => $d['description'],
                 'kind' => $d['kind'], 'owned' => $owned, 'max' => $d['kind'] === 'flag' ? 1 : $max,
-                'price' => $price, 'can_buy' => !$full,
+                'price' => $price, 'can_buy' => !$full && $unavailable === null, 'unavailable' => $unavailable,
             ];
         }
         return $out;
+    }
+
+    /**
+     * Why a device cannot be bought or used in this universe, or null. On The Gauntlet map warp editors would cut new
+     * paths through the corridor, so they are off unless topology.gauntlet.warp_editors is true.
+     */
+    public function unavailable(string $device): ?string
+    {
+        if ($device !== 'warp_editor' || !empty($this->config['topology']['gauntlet']['warp_editors'])) {
+            return null;
+        }
+        $row = $this->db->fetchOne('SELECT value FROM npc_settings WHERE key = :k', ['k' => UniverseGenerator::LAYOUT_KEY]);
+        return ($row['value'] ?? '') === 'the_gauntlet' ? 'Warp editors are not available on The Gauntlet map' : null;
     }
 
     public function priceFor(string $device, array $ship): int
@@ -98,6 +112,9 @@ class DeviceService
         $d = self::DEVICES[$device] ?? null;
         if (!$d) {
             return $this->fail('Unknown device', 'INVALID_DEVICE');
+        }
+        if ($why = $this->unavailable($device)) {
+            return $this->fail($why, 'DEVICE_UNAVAILABLE');
         }
         $sector = (int)$ship['sector'];
         if (!$this->sectors->isStarbase($sector)) {
@@ -181,6 +198,9 @@ class DeviceService
     public function warpEdit(array $ship, int $target, string $action, bool $bothWays): array
     {
         $from = (int)$ship['sector'];
+        if ($why = $this->unavailable('warp_editor')) {
+            return $this->fail($why, 'DEVICE_UNAVAILABLE');
+        }
         if ((int)($ship['dev_warpedit'] ?? 0) < 1) {
             return $this->fail('You have no warp editors', 'NO_DEVICE');
         }

@@ -54,7 +54,9 @@ $editors = (int)($ship['dev_warpedit'] ?? 0);
 <?php endif; ?>
 
 <h3>Warp Editor</h3>
-<?php if ($editors < 1): ?>
+<?php if (!empty($catalogue['warp_editor']['unavailable'])): ?>
+    <p style="color:#95a5a6; margin-bottom: 25px;"><?= htmlspecialchars($catalogue['warp_editor']['unavailable']) ?>: they would cut new paths through the corridor.</p>
+<?php elseif ($editors < 1): ?>
     <p style="color:#95a5a6; margin-bottom: 25px;">You have no warp editors. Buy them at a starbase.</p>
 <?php elseif ($restriction): ?>
     <p style="color:#95a5a6; margin-bottom: 25px;">Fly out of Federation space and away from starbases to edit warp links.</p>

@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Map layouts: The Gauntlet** - a third layout (Admin -> Universe or `--layout=the_gauntlet`): one long corridor
+  from sector 1 to the last sector, not closed into a loop, where 10-15% of the sectors get a short bypass (2-3 sectors
+  ahead or back) or become a dead-end spur. About 2.1 links a sector. Warp editors are not sold on this map and cannot be
+  used (error `DEVICE_UNAVAILABLE`), unless `topology.gauntlet.warp_editors` is turned on; the port and Devices pages
+  say why. Settings `topology.gauntlet.*`.
 - **Map layouts: Concentric Rings** - the universe can now be built in a second layout, chosen on Admin -> Universe
   (create or reset) or with `--layout=concentric_rings` on `scripts/create_universe.php`; the standard map is now called
   Random Web. Concentric Rings puts a **Super-Port** at sector 1 (a new port type, `super`: sells all four commodities,

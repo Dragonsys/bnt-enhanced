@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-07, against `main` at `23f7dd8` (after PR #48, Smuggling part 3). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `3cb747c` (after PR #49, Smuggling part 4). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -117,7 +117,7 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 | Trading skill bonus | ✅ | Reduces buy prices, increases sell |
 | Four commodities | ✅ | Ore, organics, goods, energy |
 | Port colonists | ✅ 🆕 | Load/unload colonists at ports for colonizing; they regenerate over time |
-| Contraband (Void Relics) | ✅ 🆕 | Illegal good at black-market sectors; alignment cost, chance-based scans (starbase, FedSpace, police), shielded cargo holds, a customs choice when caught (submit, bribe, flee), salvage. Switched per round by the Smuggling modifier |
+| Contraband (Void Relics) | ✅ 🆕 | Illegal good at black-market sectors; alignment cost, chance-based scans (starbase, FedSpace, police), shielded cargo holds, a customs choice when caught (submit, bribe, flee), salvage held as seized evidence and a customs drop-off for it. Switched per round by the Smuggling modifier |
 | Cargo management | ✅ | Based on ship type |
 
 ### Trade Routes (Done)
@@ -496,12 +496,11 @@ modifiers say what is already in place to build on.
 |----------|-------------------------|--------|-------|
 | Living Galaxy (NPC Factions) | "Galactic Hegemony / Faction Dominance" (Ecosystem & Reputation Race) | ✅ 🆕 | PR #45. A checkbox on Admin -> Universe with an NPC population of 25-400% and LLM control on or off; it sets `npc.enabled` and `npc.llm_enabled` for the round. In a round without it the faction NPCs stand down until a later round brings them back. The NPC factions keep their faction leaderboard; faction dominance stays ordinary play, not a win condition (a design decision) |
 | Sudden Death / Ironman | | ✅ 🆕 | PRs #42, #43 and #44: switch on Admin -> Universe; no escape pods or emergency warp; a destroyed player is knocked out to a Fallen Commander page and starts over after a cooldown or sits out the round (permadeath); their planets turn derelict (no owner or production, defences kept, fought for); their sector fighters and mines go rogue and attack everyone until destroyed or cleared after a set time (24 hours by default); every destroyed ship, NPCs too, leaves salvage (35% of cargo, credits and upgrade/device value), first claim to the killer for 30 minutes, then anyone, gone after 48 hours (web and `POST /api/v1/salvage/{id}/claim`). All settings per round. NPCs do not scoop salvage on their own yet |
-| Smuggling | | 🚧 🆕 | PR #46 (part 1 of 4): a checkbox on Admin -> Universe switches contraband trading for the round (universes built before it follow `contraband.enabled`); without it black markets are closed. PR #47 (part 2): scans find contraband by chance (starbase 90%, FedSpace 60%, Federation Police ships 50%, less cloak), police seize and fine, and Shielded Cargo Holds hide 10 units each. PR #48 (part 3): a player who is caught is stopped at customs and chooses submit (confiscation and fine), bribe (25% of credits, alignment down) or flee (chance on engines; Wanted and a Federation bounty if it works). Still to come: last seen on the bounty board and the customs drop-off |
+| Smuggling | | ✅ 🆕 | PRs #46-#49. PR #46 (part 1): a checkbox on Admin -> Universe switches contraband trading for the round (universes built before it follow `contraband.enabled`); without it black markets are closed. PR #47 (part 2): scans find contraband by chance (starbase 90%, FedSpace 60%, Federation Police ships 50%, less cloak), police seize and fine, and Shielded Cargo Holds hide 10 units each. PR #48 (part 3): a player who is caught is stopped at customs and chooses submit (confiscation and fine), bribe (25% of credits, alignment down) or flee (chance on engines; Wanted and a Federation bounty if it works). PR #49 (part 4): the bounty board shows where and when a Wanted captain was last seen (48 hours), and contraband taken from kills and wrecks is seized evidence that customs ignores and Lawful captains hand in at a starbase's customs drop-off for credits and alignment |
 
 **Work Required:**
 1. Let an admin set up a universe with a mode, and show the mode and modifiers to players (the map layout and the Modifiers section are done)
 2. Implement each mode's rules and win condition
-3. Finish Smuggling: last seen on the bounty board and the customs drop-off
 
 ---
 
@@ -554,7 +553,7 @@ None left.
 ### 🟢 LOW PRIORITY (Nice to Have)
 1. **Advanced Admin Panel** - Performance metrics and backup/restore (the settings editor, bans, announcements and maintenance mode are done)
 2. **Tournament Modes** - Ladders, brackets and prizes
-3. **Special Game Modes, Map Topologies & Modifiers** - Six game modes and the rest of Smuggling (see that section; all three map layouts, Living Galaxy, Ironman and the Smuggling switch are done)
+3. **Special Game Modes, Map Topologies & Modifiers** - Six game modes (see that section; all three map layouts and the Living Galaxy, Ironman and Smuggling modifiers are done)
 
 ---
 

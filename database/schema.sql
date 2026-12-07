@@ -1071,3 +1071,7 @@ ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_players_had_planets BOOLEAN NO
 -- Cold War (identical to database/migrations/add_cold_war.sql): Stellar Gates.
 ALTER TABLE planets ADD COLUMN IF NOT EXISTS wonder_tier INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE planets ADD COLUMN IF NOT EXISTS wonder_ready_at TIMESTAMP;
+
+-- Pirate Havens (identical to database/migrations/add_pirate_havens.sql): Infamy and score bounties.
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS infamy BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE bounties ADD COLUMN IF NOT EXISTS infamy BOOLEAN NOT NULL DEFAULT FALSE;

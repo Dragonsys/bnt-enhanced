@@ -41,7 +41,7 @@ final class GameRulesTest extends DbTestCase
     {
         $c = self::$config;
         $this->assertSame('INVALID_GAME_MODE', GameRules::normalise('chess', [], $c)['code']);
-        $this->assertSame('GAME_MODE_NOT_AVAILABLE', GameRules::normalise('pirate_havens', [], $c)['code']);
+        $this->assertSame('GAME_MODE_NOT_AVAILABLE', GameRules::normalise('asymmetric_factions', [], $c)['code']);
         $this->assertSame('INVALID_ROUND_SETTING', GameRules::normalise('standard', ['round_hours' => '0'], $c)['code']);
         $this->assertSame('INVALID_ROUND_SETTING', GameRules::normalise('standard', ['max_turns' => '2.5'], $c)['code']);
         $this->assertSame('INVALID_ROUND_SETTING', GameRules::normalise('standard', ['start_credits' => 'lots'], $c)['code']);
@@ -65,7 +65,7 @@ final class GameRulesTest extends DbTestCase
     {
         $gen = $this->svc('universeGenerator');
         $this->db()->execute('TRUNCATE universe, links, planets RESTART IDENTITY CASCADE');
-        $this->assertSame('GAME_MODE_NOT_AVAILABLE', $gen->create(30, 5, 'random_web', [], ['mode' => 'pirate_havens'])['code']);
+        $this->assertSame('GAME_MODE_NOT_AVAILABLE', $gen->create(30, 5, 'random_web', [], ['mode' => 'asymmetric_factions'])['code']);
         $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c']);
 
         $r = $gen->create(30, 5, 'random_web', [], ['mode' => 'blitz', 'settings' => ['round_hours' => '48']]);

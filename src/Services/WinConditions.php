@@ -27,6 +27,9 @@ use BNT\Models\Ship;
  *   time runs out, or when the captains held planets and, after the first day, hold none.
  * - Cold War (wonder_tier): every check finishes the Stellar Gate tiers whose time is up (StellarGate). The team owning
  *   the first planet with a tier-10 gate wins; if none is finished in time, the highest team score wins.
+ * - Pirate Havens (infamy_target): every check refreshes the automatic score bounties (InfamyService). The first team
+ *   whose Infamy reaches the target wins; at the end of the round the most infamous team wins (the highest score if
+ *   nobody earned any).
  */
 class WinConditions
 {
@@ -48,6 +51,13 @@ class WinConditions
     private ?XenobeSwarm $swarm = null;
 
     private ?StellarGate $gate = null;
+
+    private ?InfamyService $infamy = null;
+
+    public function setInfamy(InfamyService $infamy): void
+    {
+        $this->infamy = $infamy;
+    }
 
     public function setGate(StellarGate $gate): void
     {
@@ -145,6 +155,22 @@ class WinConditions
             if ($ended) {
                 return $note;
             }
+        }
+        if ($condition === 'infamy_target' && $this->infamy) {
+            $this->infamy->refreshBounties();
+            $teams = $this->infamy->teams($standings);
+            $target = (int)($settings['infamy_target'] ?? 2500);
+            $top = $teams[0] ?? null;
+            if ($top && $top['infamy'] >= $target) {
+                $this->end((int)$round['round_id'], $top, 'infamy');
+                return "Round over: {$top['name']} reached " . number_format($top['infamy']) . ' Infamy';
+            }
+            if ($round['seconds_left'] !== null && (int)$round['seconds_left'] <= 0) {
+                $winner = $top && $top['infamy'] > 0 ? $top : ($standings[0] ?? null);
+                $this->end((int)$round['round_id'], $winner, $top && $top['infamy'] > 0 ? 'infamy_time' : 'time');
+                return 'Round over: time ran out' . ($winner ? ", {$winner['name']} wins" : '');
+            }
+            return 'Round running' . ($top ? ", most infamous {$top['name']} (" . number_format($top['infamy']) . " of " . number_format($target) . ')' : '');
         }
         if ($condition === 'wonder_tier' && $this->gate) {
             foreach ($this->gate->advance() as $p) {
@@ -413,6 +439,8 @@ class WinConditions
                     'citadel' => 'held sector ' . (int)($this->config['citadel']['sector'] ?? 1) . ' long enough to win',
                     'hives' => 'destroyed every Xenobe hive together',
                     'gate' => 'finished a tier-10 Stellar Gate first',
+                    'infamy' => 'reached the target Infamy first (' . number_format((int)($winner['infamy'] ?? 0)) . ')',
+                    'infamy_time' => 'was the most infamous when time ran out (' . number_format((int)($winner['infamy'] ?? 0)) . ' Infamy)',
                     'swarm' => 'outlasted the captains: hives still stood when time ran out',
                     'planets' => 'took every planet the captains held',
                     'admin' => 'led when the administrators closed the round',

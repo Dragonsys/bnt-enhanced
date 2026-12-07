@@ -55,7 +55,7 @@ class BountyService
     public function clearFederationBounty(int $targetId): void
     {
         $this->db->execute(
-            'DELETE FROM bounties WHERE target_id = :t AND placed_by IS NULL AND claimed_by IS NULL',
+            'DELETE FROM bounties WHERE target_id = :t AND placed_by IS NULL AND claimed_by IS NULL AND NOT infamy',
             ['t' => $targetId]
         );
     }
@@ -139,7 +139,8 @@ class BountyService
 
     /**
      * Pay out all open bounties on a destroyed ship to its killer.
-     * Only Neutral-or-better killers can claim, never on a team-mate.
+     * Neutral-or-better killers claim every open bounty; Outlaws claim only the Pirate Havens score bounty (bounties.infamy),
+     * so Federation and player bounties stay open for a lawful hunter. Never on a team-mate.
      * Returns the credits paid (0 if ineligible; bounties stay open).
      */
     public function claim(int $killerId, int $targetId): int
@@ -152,16 +153,17 @@ class BountyService
         if ((int)$killer['team'] !== 0 && (int)$killer['team'] === (int)$target['team']) {
             return 0;
         }
-        if (!$this->rules->isLawAbiding((int)$killer['alignment'])) {
-            return 0;
-        }
-        $total = $this->openTotal($targetId);
+        $which = $this->rules->isLawAbiding((int)$killer['alignment']) ? '' : ' AND b.infamy';
+        $total = (int)$this->db->fetchOne(
+            'SELECT COALESCE(SUM(b.amount), 0) AS total FROM bounties b WHERE b.target_id = :t AND ' . self::OPEN . $which,
+            ['t' => $targetId]
+        )['total'];
         if ($total <= 0) {
             return 0;
         }
         $paid = (int)floor($total * $this->rules->bountyPayoutFactor((int)$killer['alignment']));
         $this->db->execute(
-            'UPDATE bounties b SET claimed_by = :k, claimed_at = now() WHERE b.target_id = :t AND ' . self::OPEN,
+            'UPDATE bounties b SET claimed_by = :k, claimed_at = now() WHERE b.target_id = :t AND ' . self::OPEN . $which,
             ['k' => $killerId, 't' => $targetId]
         );
         $this->db->execute('UPDATE ships SET credits = credits + :a WHERE ship_id = :id', ['a' => $paid, 'id' => $killerId]);
@@ -175,7 +177,7 @@ class BountyService
     public function openOn(int $targetId): array
     {
         $rows = $this->db->fetchAll(
-            'SELECT b.id, b.amount, b.placed_by, b.anonymous, b.created_at, b.expires_at, s.character_name AS placed_by_name
+            'SELECT b.id, b.amount, b.placed_by, b.anonymous, b.infamy, b.created_at, b.expires_at, s.character_name AS placed_by_name
              FROM bounties b LEFT JOIN ships s ON s.ship_id = b.placed_by
              WHERE b.target_id = :t AND ' . self::OPEN . ' ORDER BY b.amount DESC, b.id',
             ['t' => $targetId]
@@ -309,7 +311,7 @@ class BountyService
     {
         $r['anonymous'] = (bool)$r['anonymous'];
         $r['amount'] = (int)$r['amount'];
-        $r['source'] = $r['placed_by'] === null ? 'federation' : 'player';
+        $r['source'] = !empty($r['infamy']) ? 'havens' : ($r['placed_by'] === null ? 'federation' : 'player');   // havens: Pirate Havens' score bounty
         if ($r['anonymous']) {
             $r['placed_by'] = null;
             $r['placed_by_name'] = null;

@@ -46,6 +46,13 @@ class CombatService
 
     // ------------------------------------------------------------------ ships
 
+    private ?InfamyService $infamy = null;
+
+    public function setInfamy(InfamyService $infamy): void
+    {
+        $this->infamy = $infamy;
+    }
+
     public function attackShip(array $ship, int $targetId, bool $confirmEndProtection = false): array
     {
         $sectorId = (int)$ship['sector'];
@@ -194,6 +201,10 @@ class CombatService
             if ($looted > 0) {
                 $text .= " You salvaged $looted " . $this->contraband->name() . '.';
             }
+            $infamy = $this->infamy?->kill($ship, $target, $bounty) ?? 0;
+            if ($infamy > 0) {
+                $text .= " +$infamy Infamy.";
+            }
             $this->attackLog->logAttack((int)$ship['ship_id'], $ship['character_name'], $targetId,
                 $target['character_name'], 'ship', 'destroyed', $result['defender_damage'], $sectorId);
             $this->skills->awardSkillPoints((int)$ship['ship_id'], min(5, max(3, (int)floor(($target['rating'] ?? 0) / 20))));
@@ -201,7 +212,7 @@ class CombatService
             $this->events->queue($targetId, 'attacked', ['by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'],
                 'hull_lost_pct' => 100, 'sector' => $sectorId, 'destroyed' => true]);
             return $this->ok($text, 'message', $base + ['outcome' => 'destroyed', 'credits' => $credits, 'bounty' => $bounty,
-                'contraband_looted' => $looted, 'damage' => $result['defender_damage']]);
+                'contraband_looted' => $looted, 'infamy' => $infamy, 'damage' => $result['defender_damage']]);
         }
 
         if ($result['defender_damage'] > 0) {
@@ -283,6 +294,13 @@ class CombatService
         $this->attackLog->logAttack((int)$ship['ship_id'], $ship['character_name'], $ownerId > 0 ? $ownerId : null,
             $planet['planet_name'] ?? "Planet {$planetId}", 'planet', $resultType, $damage, $sectorId);
 
+        $infamy = 0;
+        if ($captured || ($result['success'] && $planet['base'])) {
+            $infamy = $this->infamy?->raid($ship, $ownerId, $captured) ?? 0;
+            if ($infamy > 0) {
+                $text .= " +$infamy Infamy.";
+            }
+        }
         if ($captured) {
             $this->alignment->recordPlanetCapture($attackerProfile, $ownerId > 0 ? $ownerId : null, $inFed, $offence);
             if ($ownerId > 0) {
@@ -296,7 +314,8 @@ class CombatService
             $this->events->queue($ownerId, 'planet_attacked', ['planet_id' => $planetId, 'planet_name' => $planet['planet_name'],
                 'by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'], 'sector' => $sectorId]);
         }
-        return $this->ok($text, $flash, ['outcome' => $resultType, 'captured' => $captured, 'damage' => $damage, 'planet_id' => $planetId]);
+        return $this->ok($text, $flash, ['outcome' => $resultType, 'captured' => $captured, 'damage' => $damage, 'planet_id' => $planetId,
+            'infamy' => $infamy]);
     }
 
     /** SOFA settings (combat.sofa_*), with the defaults the planet attack uses for planet beams. */

@@ -23,6 +23,9 @@ final class GameSchedule
         if (isset($services['ironmanService'])) {
             $tasks->setIronman($services['ironmanService']);
         }
+        if (isset($services['salvageService'])) {
+            $tasks->setSalvage($services['salvageService']);
+        }
         $npc = $services['npcTasks'];
         $content = $services['contentTasks'];
         $milestones = $services['milestoneService'];

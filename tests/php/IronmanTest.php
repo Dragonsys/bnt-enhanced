@@ -7,7 +7,7 @@ namespace BNT\Tests;
 use BNT\Models\ShipType;
 use BNT\Services\UniverseGenerator;
 
-/** Sudden Death / Ironman: the modifier switch, no escape pods, elimination, restarting, derelict planets and rogue defences. */
+/** Sudden Death / Ironman: the modifier switch, no escape pods, elimination, restarting, derelict planets, rogue defences and salvage. */
 final class IronmanTest extends DbTestCase
 {
     private function ironmanOn(string $penalty = 'cooldown_reset', int $hours = 24, int $rogueHours = 24): void
@@ -38,20 +38,24 @@ final class IronmanTest extends DbTestCase
         $this->assertSame('INVALID_MODIFIER', $gen->create(30, 5, 'random_web', ['ironman' => 1, 'ironman_death_penalty' => 'exile'])['code']);
         $this->assertSame('INVALID_MODIFIER', $gen->create(30, 5, 'random_web', ['ironman' => 1, 'ironman_cooldown_hours' => -1])['code']);
         $this->assertSame('INVALID_MODIFIER', $gen->create(30, 5, 'random_web', ['ironman' => 1, 'ironman_rogue_defence_hours' => 721])['code']);
+        $this->assertSame('INVALID_MODIFIER', $gen->create(30, 5, 'random_web', ['ironman' => 1, 'ironman_salvage_percent' => 101])['code']);
+        $this->assertSame('INVALID_MODIFIER', $gen->create(30, 5, 'random_web', ['ironman' => 1, 'ironman_salvage_hours' => 0])['code']);
 
         $r = $gen->create(30, 5, 'random_web', ['ironman' => '1']);
         $this->assertTrue($r['success'], $r['error'] ?? '');
-        $this->assertContains('modifiers: Sudden Death / Ironman (start over after 24 hours; rogue defences 24 hours)', $r['message']);
-        $this->assertSame(['ironman' => ['death_penalty' => 'cooldown_reset', 'cooldown_hours' => 24, 'rogue_defence_hours' => 24]], $gen->status()['modifiers']);
+        $this->assertContains('modifiers: Sudden Death / Ironman (start over after 24 hours; rogue defences 24 hours; salvage 35%)', $r['message']);
+        $this->assertSame(['ironman' => ['death_penalty' => 'cooldown_reset', 'cooldown_hours' => 24, 'rogue_defence_hours' => 24,
+            'salvage_percent' => 35, 'salvage_claim_minutes' => 30, 'salvage_hours' => 48]], $gen->status()['modifiers']);
         $this->assertTrue($this->svc('ironmanService')->enabled());
 
         // A new round with Ironman strips escape pods and emergency warps; players knocked out last round may start over.
         $kept = $this->makePlayer('Kept', ['dev_escapepod' => true, 'dev_emerwarp' => 2]);
         $out = $this->makePlayer('Out', ['ship_destroyed' => true]);
         $this->db()->execute('UPDATE ships SET eliminated_at = now(), respawn_at = NULL WHERE ship_id = :id', ['id' => $out]);
-        $r = $gen->reset('keep_players', 30, 5, 'random_web', ['ironman' => 1, 'ironman_death_penalty' => 'permadeath_spectator', 'ironman_rogue_defence_hours' => 0]);
+        $r = $gen->reset('keep_players', 30, 5, 'random_web', ['ironman' => 1, 'ironman_death_penalty' => 'permadeath_spectator',
+            'ironman_rogue_defence_hours' => 0, 'ironman_salvage_percent' => 0]);
         $this->assertTrue($r['success'], $r['error'] ?? '');
-        $this->assertContains('(Random Web (standard map); modifiers: Sudden Death / Ironman (permadeath; rogue defences until destroyed)) was created', $r['message']);
+        $this->assertContains('(Random Web (standard map); modifiers: Sudden Death / Ironman (permadeath; rogue defences until destroyed; salvage off)) was created', $r['message']);
         $this->assertFalse((bool)$this->ship($kept)['dev_escapepod']);
         $this->assertSame(0, (int)$this->ship($kept)['dev_emerwarp']);
         $this->assertTrue($this->svc('ironmanService')->state($out)['ready'], 'a new round lets them start over');
@@ -225,5 +229,90 @@ final class IronmanTest extends DbTestCase
         $this->assertContains('rogue defences', $tasks->degradeFighters());
         $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM sector_defence WHERE rogue_since IS NOT NULL')['n']);
         $this->assertNotNull($this->db()->fetchOne('SELECT 1 AS x FROM sector_defence WHERE defence_id = :d', ['d' => $npcFighters]));
+    }
+
+    public function testDestroyedShipsLeaveSalvageForTheKillerFirstThenAnyone(): void
+    {
+        $this->makeUniverse(8);
+        $salvage = $this->svc('salvageService');
+        $combat = $this->svc('combatModel');
+
+        // Ironman off: no salvage.
+        $plain = $this->makePlayer('Plain', ['credits' => 1000000]);
+        $combat->destroyShip($plain, null);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM salvage')['n']);
+
+        $this->ironmanOn();
+        $victim = $this->makePlayer('Wreck', ['credits' => 1000000, 'ship_ore' => 1000, 'ship_goods' => 20, 'ship_contraband' => 10,
+            'hull' => 2, 'engines' => 1, 'dev_lssd' => true]);
+        $killer = $this->makePlayer('Killer', ['turns' => 10]);
+        $bystander = $this->makePlayer('Bystander', ['turns' => 10, 'hull' => 5]);
+        $elsewhere = $this->makePlayer('Elsewhere', ['sector' => 6, 'turns' => 10]);
+        $tech = $salvage->techValue($this->ship($victim));
+        $this->assertSame(1000 + 1500 + 1000 + 10000000, $tech, 'upgrade levels at base cost plus the detector');
+
+        $combat->destroyShip($victim, $killer);
+        $wreck = $salvage->inSector(5, $bystander);
+        $this->assertCount(1, $wreck);
+        $w = $wreck[0];
+        $this->assertSame(350000 + (int)floor($tech * 0.35), (int)$w['credits']);
+        $this->assertSame(350, (int)$w['ore']);
+        $this->assertSame(7, (int)$w['goods']);
+        $this->assertSame(3, (int)$w['contraband']);
+        $this->assertSame($killer, (int)$w['claim_ship_id']);
+        $this->assertFalse($w['can_claim'], 'the killer has the first claim');
+        $this->assertSame('Killer', $w['claim_name']);
+        $this->assertSame(650000, (int)$this->ship($victim)['credits'], 'the dropped share leaves the wreck');
+        $this->assertSame(650, (int)$this->ship($victim)['ship_ore']);
+        $id = (int)$w['salvage_id'];
+
+        $this->assertSame('SALVAGE_CLAIMED', $salvage->claim($this->ship($bystander), $id)['code']);
+        $this->assertSame('WRONG_SECTOR', $salvage->claim($this->ship($elsewhere), $id)['code']);
+        $this->assertSame('SALVAGE_NOT_FOUND', $salvage->claim($this->ship($killer), 999)['code']);
+
+        // The killer scoops what fits: all the credits, cargo up to the free holds; the rest stays.
+        $this->db()->execute('UPDATE ships SET ship_ore = 0, ship_organics = 0, ship_goods = 0, ship_energy = 0, ship_colonists = 0 WHERE ship_id = :id', ['id' => $killer]);
+        $holds = \BNT\Services\TradeService::holds(0, 'balanced');
+        $this->db()->execute('UPDATE ships SET ship_ore = :o WHERE ship_id = :id', ['o' => $holds - 100, 'id' => $killer]);
+        $before = $this->ship($killer);
+        $r = $salvage->claim($before, $id);
+        $this->assertTrue($r['success'], $r['error'] ?? '');
+        $this->assertTrue($r['left']);
+        $this->assertContains('from the wreck of Wreck', $r['message']);
+        $after = $this->ship($killer);
+        $this->assertSame((int)$before['credits'] + (int)$w['credits'], (int)$after['credits']);
+        $this->assertSame((int)$before['ship_ore'] + 100, (int)$after['ship_ore'], 'only 100 free holds');
+        $this->assertSame((int)$before['turns'] - 1, (int)$after['turns']);
+        $left = $this->db()->fetchOne('SELECT * FROM salvage WHERE salvage_id = :id', ['id' => $id]);
+        $this->assertSame(0, (int)$left['credits']);
+        $this->assertSame(250, (int)$left['ore']);
+
+        // After the first claim runs out, anyone in the sector may scoop the rest; an empty wreck is gone.
+        $this->db()->execute("UPDATE salvage SET claim_until = now() - interval '1 minute'");
+        $this->assertTrue($salvage->inSector(5, $bystander)[0]['can_claim']);
+        $this->assertTrue($salvage->claim($this->ship($bystander), $id)['success']);
+        $this->assertNull($this->db()->fetchOne('SELECT 1 AS x FROM salvage WHERE salvage_id = :id', ['id' => $id]));
+
+        // A wreck nobody made (defences, NPCs) is open to anyone at once, and it expires.
+        $npc = $this->makePlayer('Raider', ['is_npc' => true, 'credits' => 5000]);
+        $combat->destroyShip($npc);
+        $open = $salvage->inSector(5, $bystander);
+        $this->assertCount(1, $open);
+        $this->assertTrue($open[0]['can_claim']);
+        $this->assertNull($open[0]['claim_ship_id']);
+        $this->db()->execute("UPDATE salvage SET expires_at = now() - interval '1 minute'");
+        $this->assertSame([], $salvage->inSector(5, $bystander));
+        $tasks = new \BNT\Core\SchedulerTasks($this->db(), self::$config);
+        $tasks->setSalvage($salvage);
+        $this->assertContains('cleared 1 expired salvage', $tasks->degradeFighters());
+
+        // Ship combat names the winner as killer.
+        $a = $this->makePlayer('Hunter', ['sector' => 6, 'turns' => 10, 'beams' => 30, 'torp_launchers' => 30, 'torps' => 5000, 'ship_fighters' => 5000]);
+        $b = $this->makePlayer('Prey', ['sector' => 6, 'armor_pts' => 1, 'ship_fighters' => 0, 'credits' => 10000]);
+        for ($i = 0; $i < 10 && !$this->ship($b)['ship_destroyed']; $i++) {
+            $this->svc('combatService')->attackShip($this->ship($a), $b);
+        }
+        $this->assertTrue((bool)$this->ship($b)['ship_destroyed']);
+        $this->assertSame($a, (int)$salvage->inSector(6, $a)[0]['claim_ship_id']);
     }
 }

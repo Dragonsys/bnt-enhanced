@@ -173,13 +173,13 @@ class CombatService
         $this->shipModel->update((int)$ship['ship_id'], ['ship_fighters' => $ship['ship_fighters'] - $result['fighters_lost_attacker']]);
         $this->shipModel->update($targetId, ['ship_fighters' => max(0, $target['ship_fighters'] - $result['fighters_lost_defender'])]);
         if ($result['attacker_damage'] > 0) {
-            $this->combat->applyDamageToShip((int)$ship['ship_id'], $result['attacker_damage']);
+            $this->combat->applyDamageToShip((int)$ship['ship_id'], $result['attacker_damage'], $targetId);
         }
 
         $hullPct = (int)min(100, round(100 * $result['defender_damage'] / max(1, (int)$target['armor_pts'])));
 
         if ($result['defender_destroyed']) {
-            $this->combat->destroyShip($targetId);
+            $this->combat->destroyShip($targetId, (int)$ship['ship_id']);
             $credits = $this->combat->awardKillCredits((int)$ship['ship_id'], $target);
             $bounty = $this->combat->collectBounty((int)$ship['ship_id'], $targetId);
             $looted = $this->contraband?->lootOnKill((int)$ship['ship_id'], $targetId) ?? 0;
@@ -202,7 +202,7 @@ class CombatService
         }
 
         if ($result['defender_damage'] > 0) {
-            $this->combat->applyDamageToShip($targetId, $result['defender_damage']);
+            $this->combat->applyDamageToShip($targetId, $result['defender_damage'], (int)$ship['ship_id']);
         }
         $this->attackLog->logAttack((int)$ship['ship_id'], $ship['character_name'], $targetId,
             $target['character_name'], 'ship', 'success', $result['defender_damage'], $sectorId);
@@ -250,7 +250,7 @@ class CombatService
             $this->planetModel->update($planetId, ['fighters' => max(0, $planet['fighters'] - $result['fighters_lost_planet'])]);
         }
         if ($result['ship_damage'] > 0) {
-            $this->combat->applyDamageToShip((int)$ship['ship_id'], $result['ship_damage']);
+            $this->combat->applyDamageToShip((int)$ship['ship_id'], $result['ship_damage'], (int)($planet['owner'] ?? 0) ?: null);
         }
 
         $captured = false;

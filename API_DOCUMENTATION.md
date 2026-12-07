@@ -389,6 +389,35 @@ Land on a planet.
 
 ---
 
+#### POST `/api/v1/salvage/:id/claim`
+
+Sudden Death / Ironman: scoop a wreck in your sector (costs 1 turn). `GET /api/v1/game/scan` lists the sector's
+salvage under `salvage`, each with `salvage_id`, its contents, `claim_ship_id`, `claim_until` and `can_claim`.
+Credits are taken in full; cargo as far as your free holds allow (contraband up to its carry cap); the rest stays.
+
+**Headers:**
+- `Authorization: Bearer <token>`
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "You scooped 120,000 credits, 40 ore from the wreck of Captain Vega.",
+  "data": {
+    "scooped": { "credits": 120000, "ore": 40, "organics": 0, "goods": 0, "energy": 0, "colonists": 0, "contraband": 0 },
+    "left": false,
+    "ship": { ... }
+  }
+}
+```
+
+**Error Responses:**
+- `400` - Wrong sector (`WRONG_SECTOR`), not enough turns (`INSUFFICIENT_TURNS`) or ship destroyed (`SHIP_DESTROYED`)
+- `403` - The ship that made the wreck still has the first claim (`SALVAGE_CLAIMED`)
+- `404` - No such salvage, or it has expired (`SALVAGE_NOT_FOUND`)
+
+---
+
 #### POST `/api/v1/game/leave`
 
 Leave current planet.

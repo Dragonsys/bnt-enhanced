@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Sudden Death / Ironman: salvage** (part 3) - every ship destroyed under Ironman, NPCs included, drops a share
+  (`salvage_percent`, 35% by default) of its cargo and credits, plus that share of its upgrade and device value as
+  credits, in the sector where it died. The ship that destroyed it, or the owner of the defences or planet that did, has
+  the first claim for `salvage_claim_minutes` (30); then anyone there may scoop it for 1 turn from the new Salvage list on
+  the main page or with `POST /api/v1/salvage/{id}/claim` (cargo up to free holds, credits always; the rest stays). The
+  API scan lists salvage. The fighter degradation task clears salvage after `salvage_hours` (48). Set per round on Admin
+  -> Universe or with `--salvage-percent`, `--salvage-claim-minutes`, `--salvage-hours`. New `SalvageService`; migration
+  `add_salvage.sql`. Kill credits, bounties and contraband looting are unchanged.
 - **Sudden Death / Ironman: rogue sector defences** (part 2) - a knocked-out player's deployed fighters and mines go
   rogue (`sector_defence.rogue_since`): they attack everyone, former team-mates and the player's restarted ship
   included, block genesis torpedoes and protected captures like any hostile defence, credit no owner for kills, and show

@@ -16,10 +16,18 @@ class SchedulerTasks
     private ?\BNT\Services\EventService $events = null;
     private ?\BNT\Services\IronmanService $ironman = null;
 
+    private ?\BNT\Services\SalvageService $salvage = null;
+
     /** Sudden Death / Ironman: clears expired rogue sector defences with the fighter degradation task. */
     public function setIronman(\BNT\Services\IronmanService $ironman): void
     {
         $this->ironman = $ironman;
+    }
+
+    /** Sudden Death / Ironman: clears expired salvage with the fighter degradation task. */
+    public function setSalvage(\BNT\Services\SalvageService $salvage): void
+    {
+        $this->salvage = $salvage;
     }
 
     /** Server-wide events (turn surge, harvest season). */
@@ -317,7 +325,10 @@ class SchedulerTasks
 
         $rogue = $this->ironman?->clearRogueDefences() ?? 0;
 
-        return "Degraded $count fighter deployments" . ($rogue > 0 ? ", cleared $rogue rogue defences" : '');
+        $wrecks = $this->salvage?->clearExpired() ?? 0;
+
+        return "Degraded $count fighter deployments" . ($rogue > 0 ? ", cleared $rogue rogue defences" : '')
+            . ($wrecks > 0 ? ", cleared $wrecks expired salvage" : '');
     }
 
     /**

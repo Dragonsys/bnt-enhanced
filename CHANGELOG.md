@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Game modes: rounds** (part A) - creating or resetting the universe now starts a round (`rounds` table,
+  migration `add_rounds.sql`) with a game mode from `config/game_modes.php`. Admin -> Universe has a **Game mode**
+  choice whose settings can be changed per round (round length, starting turns and credits, most turns, turns per tick,
+  production multiplier, target score, countdown); `scripts/create_universe.php` takes `--mode=`, `--round-hours=` and
+  `--set=KEY=VALUE`. `GameRules` overlays the round's settings on the config. Standard and Blitz / Weekend War can be
+  chosen; the other modes are listed as coming later. Starting turns and credits are set for a Balanced ship and scale
+  for the other ship types (also on Ironman restarts). Players see the round on the main page and the new public
+  **Round** page (`/round`, `GET /api/v1/game/round`). Winning, the round lock and the Hall of Fame follow in part B.
 - **Smuggling: last seen and the customs drop-off** (part 4 of 4) - the bounty board (web and API) shows where and when
   a Wanted or Pirate captain was last seen, within `alignment.last_seen_hours` (48); Federation scanners now log Wanted
   ships entering FedSpace or a starbase sector. Contraband taken from kills and wrecks is held as seized evidence

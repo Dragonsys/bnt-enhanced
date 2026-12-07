@@ -175,6 +175,24 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertFalse($d['wanted']);
     }
 
+    public function testTheRoundIsPublicOverTheApi(): void
+    {
+        // Before any round is stored the server reports a Standard game with no round number.
+        $r = $this->http('GET', '/api/v1/game/round');
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('standard', $r['json']['data']['mode']);
+        $this->assertNull($r['json']['data']['round_id']);
+
+        // No token needed: anyone can see what kind of round is running.
+        \BNT\Services\GameRules::startRound(self::$db, 'blitz', ['round_hours' => 48, 'target_score' => 10000000000], 'rings', []);
+        $d = $this->http('GET', '/api/v1/game/round')['json']['data'];
+        $this->assertSame('blitz', $d['mode']);
+        $this->assertSame('running', $d['state']);
+        $this->assertTrue($d['seconds_left'] > 47 * 3600 && $d['seconds_left'] <= 48 * 3600);
+        $keys = array_column($d['settings'], 'key');
+        $this->assertTrue(in_array('target_score', $keys, true));
+    }
+
     public function testRateLimitReturns429WithRetryAfterAndRecovers(): void
     {
         [, $tok] = $this->player('Spammer');

@@ -39,12 +39,32 @@ class Ship extends Model
         return $ship;
     }
 
+    /**
+     * A ship type's starting bonuses. A game-mode round sets the Balanced ship's starting turns and credits
+     * (game.round_start_turns / round_start_credits); the other types keep their proportion to it, and turns
+     * never pass max_turns.
+     */
+    public static function startingBonuses(string $shipType, array $game): array
+    {
+        $bonuses = ShipType::getStartingBonuses($shipType);
+        $balanced = ShipType::getStartingBonuses(ShipType::BALANCED);
+        foreach (['credits' => 'round_start_credits', 'turns' => 'round_start_turns'] as $field => $key) {
+            if (isset($game[$key], $bonuses[$field])) {
+                $bonuses[$field] = (int)round($bonuses[$field] * (int)$game[$key] / max(1, (int)$balanced[$field]));
+            }
+        }
+        if (isset($game['round_start_turns'], $bonuses['turns'], $game['max_turns'])) {
+            $bonuses['turns'] = min($bonuses['turns'], (int)$game['max_turns']);
+        }
+        return $bonuses;
+    }
+
     public function register(string $email, string $password, string $characterName, array $config, string $shipType = 'balanced'): int
     {
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
-        // Get ship type specific starting bonuses
-        $startingBonuses = ShipType::getStartingBonuses($shipType);
+        // Get ship type specific starting bonuses (scaled to the round's starting turns and credits)
+        $startingBonuses = self::startingBonuses($shipType, $config);
 
         $data = [
             'email' => $email,

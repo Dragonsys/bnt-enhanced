@@ -154,6 +154,8 @@ $gameController = new GameController($shipModel, $universeModel, $planetModel, $
 $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
 $gameController->setContraband($contrabandService);
+$gameController->setGameRules($gameRules);
+$roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, $session, $config);
 $gameController->setRealspace($realspaceService);
 $portController = new PortController($shipModel, $universeModel, $skillModel, $session, $config, $tradeService, $alignmentService, $contrabandService, $rumourService, $deviceService);
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);
@@ -248,6 +250,7 @@ $router->post('/traderoutes/:id/delete', fn($id) => $tradeRouteController->delet
 
 $router->get('/devices', fn() => $deviceController->index());
 $router->get('/events', fn() => $eventController->index());
+$router->get('/round', fn() => $roundController->index());
 $router->post('/devices/beacon', fn() => $deviceController->beacon());
 $router->post('/devices/warp-edit', fn() => $deviceController->warpEdit());
 $router->post('/devices/genesis', fn() => $deviceController->genesis());
@@ -402,6 +405,7 @@ $router->get('/api/v1/game/main', fn() => $apiGameController->main());
 $router->post('/api/v1/game/move/:sector', fn($sector) => $apiGameController->move((int)$sector));
 $router->get('/api/v1/game/scan', fn() => $apiGameController->scan());
 $router->get('/api/v1/game/status', fn() => $apiGameController->status());
+$router->get('/api/v1/game/round', fn() => $roundController->api());
 $router->get('/api/v1/game/planet/:id', fn($id) => $apiGameController->planet((int)$id));
 $router->post('/api/v1/game/land/:id', fn($id) => $apiGameController->landOnPlanet((int)$id));
 $router->post('/api/v1/game/leave', fn() => $apiGameController->leavePlanet());

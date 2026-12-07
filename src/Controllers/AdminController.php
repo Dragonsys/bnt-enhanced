@@ -659,7 +659,7 @@ class AdminController
         @set_time_limit(300);
         $this->universeResult($this->universeGenerator()->reset(
             (string)($_POST['mode'] ?? ''), (int)($_POST['sectors'] ?? 0), (int)($_POST['planets'] ?? 0), (string)($_POST['layout'] ?? 'random_web'),
-            (array)($_POST['modifiers'] ?? [])
+            (array)($_POST['modifiers'] ?? []), $this->roundChoice()
         ));
     }
 
@@ -672,7 +672,14 @@ class AdminController
         }
         @set_time_limit(300);
         $this->universeResult($this->universeGenerator()->create((int)($_POST['sectors'] ?? 0), (int)($_POST['planets'] ?? 0),
-            (string)($_POST['layout'] ?? 'random_web'), (array)($_POST['modifiers'] ?? [])));
+            (string)($_POST['layout'] ?? 'random_web'), (array)($_POST['modifiers'] ?? []), $this->roundChoice()));
+    }
+
+    /** The game mode and its settings from the Create / Reset form (only the chosen mode's fields count). */
+    private function roundChoice(): array
+    {
+        $mode = (string)($_POST['game_mode'] ?? \BNT\Services\GameRules::DEFAULT_MODE);
+        return ['mode' => $mode, 'settings' => (array)($_POST['round'][$mode] ?? [])];
     }
 
     private ?\BNT\Services\UniverseGenerator $generator = null;

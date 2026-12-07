@@ -31,8 +31,9 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     $smugglingOn = isset($st['modifiers']['smuggling']) || (bool)($st['smuggling_enabled'] ?? ($config['contraband']['enabled'] ?? false));
     $smugglingFields = '<label><input type="checkbox" name="modifiers[smuggling]" value="1"' . ($smugglingOn ? ' checked' : '') . '> <strong>Smuggling</strong></label>'
         . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 12px 22px;">' . htmlspecialchars((string)($config['contraband']['name'] ?? 'Void Relics'))
-        . ' are bought and sold at black markets. Starbase inspectors confiscate them and fine the ship; with alignment on,'
-        . ' every deal costs alignment and carrying them in Federation space makes a ship Wanted. Unticked, black markets are closed this round.</p>';
+        . ' are bought and sold at black markets. Starbase inspectors, Federation scanners and police ships find them by chance and'
+        . ' stop the ship at customs (submit, bribe or flee); shielded cargo holds hide some, and seized cargo can be handed in at'
+        . ' starbases. With alignment on, every deal costs alignment. Unticked, black markets are closed this round.</p>';
     $current = $st['modifiers']['ironman'] ?? null;
     $penalty = $current['death_penalty'] ?? ($ironmanDefaults['death_penalty'] ?? 'cooldown_reset');
     $penalties = '';
@@ -62,6 +63,42 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . '<label>Salvage lasts (hours)<br><input type="number" name="modifiers[ironman_salvage_hours]" min="1" max="720" value="'
         . (int)($current['salvage_hours'] ?? ($ironmanDefaults['salvage_hours'] ?? 48)) . '" style="width: 100px;"></label>'
         . '</div></fieldset>';
+    // Game mode: a preset of round settings, each editable before starting. Only the chosen mode's fields are sent on.
+    $modeDefaults = $st['mode_defaults'] ?? [];
+    $currentRound = $st['round'] ?? null;
+    $chosenMode = $currentRound['game_mode'] ?? \BNT\Services\GameRules::DEFAULT_MODE;
+    $modeOptions = '';
+    $modePanels = '';
+    foreach (\BNT\Services\GameRules::modes() as $key => $preset) {
+        $available = !empty($preset['available']);
+        $modeOptions .= '<option value="' . $key . '"' . ($key === $chosenMode && $available ? ' selected' : '') . ($available ? '' : ' disabled') . '>'
+            . htmlspecialchars($preset['label'] . ' - ' . $preset['tagline'] . ($available ? '' : ' (coming later)')) . '</option>';
+        if (!$available) {
+            continue;
+        }
+        $inputs = '';
+        foreach (\BNT\Services\GameRules::settingsFor($key) as $setting) {
+            $spec = \BNT\Services\GameRules::SETTINGS[$setting];
+            $value = ($key === ($currentRound['game_mode'] ?? null) ? ($currentRound['settings'][$setting] ?? null) : null)
+                ?? ($modeDefaults[$key][$setting] ?? \BNT\Services\GameRules::defaultFor($key, $setting, $config));
+            $inputs .= '<label>' . htmlspecialchars($spec['label']) . '<br><input type="number" name="round[' . $key . '][' . $setting . ']"'
+                . ' min="' . $spec['min'] . '" max="' . $spec['max'] . '" step="' . ($spec['type'] === 'float' ? '0.1' : '1') . '"'
+                . ' value="' . htmlspecialchars((string)$value) . '" style="width: 150px;"></label>';
+        }
+        $modePanels .= '<div class="game-mode-panel" data-mode="' . $key . '"' . ($key === $chosenMode ? '' : ' style="display:none"') . '>'
+            . '<p style="color:#95a5a6; font-size: 13px; margin: 6px 0;">' . htmlspecialchars($preset['description'])
+            . ' <strong>Win:</strong> ' . htmlspecialchars($preset['win']) . '</p>'
+            . '<div style="display:flex; gap:16px; flex-wrap:wrap;">' . $inputs . '</div></div>';
+    }
+    $modeFields = '<fieldset style="margin: 12px 0; padding: 10px 14px; border: 1px solid rgba(149,165,166,0.4); border-radius: 6px;">'
+        . '<legend>Game mode</legend>'
+        . '<select name="game_mode" class="game-mode-select" style="width: 360px;">' . $modeOptions . '</select>'
+        . $modePanels
+        . '<p style="color:#95a5a6; font-size: 13px; margin: 8px 0 0;">The mode and its settings are fixed for the round and replace'
+        . ' the matching values on <a href="/admin/settings">Settings</a> until the next reset. Production multiplies planet'
+        . ' production and port restocking.</p></fieldset>'
+        . '<script>document.querySelectorAll(".game-mode-select").forEach(function (s) { s.addEventListener("change", function () {'
+        . ' s.closest("fieldset").querySelectorAll(".game-mode-panel").forEach(function (p) { p.style.display = p.dataset.mode === s.value ? "" : "none"; }); }); });</script>';
     $options = '';
     foreach (\BNT\Services\UniverseGenerator::LAYOUTS as $key => $label) {
         $options .= '<option value="' . $key . '"' . ($key === ($st['layout'] ?? 'random_web') ? ' selected' : '') . '>' . htmlspecialchars($label) . '</option>';
@@ -70,7 +107,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     foreach (\BNT\Services\UniverseGenerator::LAYOUTS as $key => $label) {
         $notes .= '<li><strong>' . htmlspecialchars($label) . '</strong>: ' . htmlspecialchars($layoutNotes[$key]) . '</li>';
     }
-    return '<div style="margin: 10px 0;"><label>Map layout<br><select name="layout" style="width: 260px;">' . $options . '</select></label>'
+    return $modeFields . '<div style="margin: 10px 0;"><label>Map layout<br><select name="layout" style="width: 260px;">' . $options . '</select></label>'
         . '<ul style="color:#95a5a6; font-size: 13px; margin: 6px 0 0 18px;">' . $notes . '</ul></div>'
         . $modifierFields
         . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 10px 0;">'
@@ -97,6 +134,11 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     <?= number_format($st['planets']) ?> planets (<?= number_format($st['owned_planets']) ?> owned);
     <?= number_format($st['players']) ?> players, <?= number_format($st['npcs']) ?> NPCs, <?= number_format($st['teams']) ?> teams.
     Modifiers: <?= htmlspecialchars(\BNT\Services\UniverseModifiers::describe($st['modifiers'] ?? [])) ?>.
+    <?php if (!empty($st['round'])): $rp = \BNT\Services\GameRules::modes()[$st['round']['game_mode']] ?? null; ?>
+    <br><strong>Round <?= (int)$st['round']['round_id'] ?>:</strong> <?= htmlspecialchars($rp['label'] ?? $st['round']['game_mode']) ?>,
+    started <?= htmlspecialchars(substr((string)$st['round']['started_at'], 0, 16)) ?>,
+    <?= $st['round']['ends_at'] ? 'ends ' . htmlspecialchars(substr((string)$st['round']['ends_at'], 0, 16)) . ' (' . htmlspecialchars(\BNT\Services\GameRules::timeLeft(isset($st['round']['seconds_left']) ? (int)$st['round']['seconds_left'] : null)) . ' left)' : 'no end set' ?>.
+    <?php endif; ?>
 </div>
 
 <div id="universe-setup" style="background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; margin-bottom: 30px; border: 1px solid rgba(231, 76, 60, 0.5);">

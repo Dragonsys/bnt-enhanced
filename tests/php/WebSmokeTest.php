@@ -739,7 +739,7 @@ class WebSmokeTest extends DbTestCase
             '<option value="concentric_rings">Concentric Rings</option>', '<option value="the_gauntlet">The Gauntlet</option>',
             '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman',
             'Game mode', '<option value="standard" selected>Standard - The classic game</option>', 'name="round[blitz][target_score]"',
-            '<option value="citadel_control">Citadel Control - King of the hill</option>', '<option value="xenobe_swarm">Xenobe Swarm - Co-op extermination</option>', '<option value="cold_war">Cold War - The wonder project</option>', '<option value="pirate_havens">Pirate Havens - Infamy</option>', '<option value="asymmetric_factions" disabled>Asymmetric Factions - Empire against Rebels (coming later)</option>']);
+            '<option value="citadel_control">Citadel Control - King of the hill</option>', '<option value="xenobe_swarm">Xenobe Swarm - Co-op extermination</option>', '<option value="cold_war">Cold War - The wonder project</option>', '<option value="pirate_havens">Pirate Havens - Infamy</option>', '<option value="asymmetric_factions">Asymmetric Factions - Empire against Rebels</option>']);
         $r = $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '3', 'planets' => '5']);
         $this->assertSame('/admin/universe', $r['location']);
         $this->assertContains('needs 10 to', $this->web('GET', '/admin/universe')['body']);
@@ -759,9 +759,9 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', '/admin/universe/regenerate', $form(['mode' => '']));
         $this->assertSame(30, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c'], 'nothing changed yet');
 
-        // An unavailable mode or a setting out of range changes nothing.
-        $this->web('POST', '/admin/universe/regenerate', $form(['game_mode' => 'asymmetric_factions']));
-        $this->assertContains('Asymmetric Factions is not available yet', $this->web('GET', '/admin/universe')['body']);
+        // An unknown mode or a setting out of range changes nothing.
+        $this->web('POST', '/admin/universe/regenerate', $form(['game_mode' => 'chess']));
+        $this->assertContains('Choose a game mode', $this->web('GET', '/admin/universe')['body']);
         $this->web('POST', '/admin/universe/regenerate', $form(['game_mode' => 'blitz', 'round' => ['blitz' => ['round_hours' => '0']]]));
         $this->assertContains('Round length (hours) must be a whole number from 1 to 8,760', $this->web('GET', '/admin/universe')['body']);
         $this->assertSame(30, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c']);

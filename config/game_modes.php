@@ -106,10 +106,10 @@ return [
     'asymmetric_factions' => [
         'label' => 'Asymmetric Factions',
         'tagline' => 'Empire against Rebels',
-        'description' => 'Two locked sides with different ships and bases. Destroy the other side\'s Capital once its relays have fallen.',
-        'win' => 'Destroy the enemy Capital planet.',
+        'description' => 'Two locked sides: every captain flies for the Empire or the Rebellion, whichever has fewer players, and teams cannot be changed. The Empire\'s ships are tougher and start in the core near its Capital; the Rebellion\'s are faster and harder to see and start at its Capital far out on the rim. Each Capital cannot be attacked while its side holds any of its relay planets. Recommended map: Concentric Rings.',
+        'win' => 'Take the enemy Capital once its relays have fallen; if neither side does, the side with the higher score when time runs out.',
         'win_condition' => 'destroy_enemy_capital',
-        'available' => false,
-        'defaults' => ['round_hours' => 720],
+        'available' => true,
+        'defaults' => ['round_hours' => 720, 'relays' => 3, 'capital_fighters' => 50000, 'relay_fighters' => 10000],
     ],
 ];

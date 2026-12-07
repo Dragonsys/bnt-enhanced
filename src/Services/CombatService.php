@@ -48,9 +48,16 @@ class CombatService
 
     private ?InfamyService $infamy = null;
 
+    private ?AsymmetricFactions $factions = null;
+
     public function setInfamy(InfamyService $infamy): void
     {
         $this->infamy = $infamy;
+    }
+
+    public function setFactions(AsymmetricFactions $factions): void
+    {
+        $this->factions = $factions;
     }
 
     public function attackShip(array $ship, int $targetId, bool $confirmEndProtection = false): array
@@ -463,6 +470,10 @@ class CombatService
         }
         if ($ownerProfile && (int)$ship['team'] !== 0 && (int)$ownerProfile['team'] === (int)$ship['team']) {
             return ['refusal' => $this->refuse('You cannot attack your team members', 'TEAM_MEMBER')];
+        }
+        // Asymmetric Factions: a Capital cannot be attacked while its side holds any of its relays.
+        if ($this->factions && ($shield = $this->factions->shielded($planet))) {
+            return ['refusal' => $this->refuse($shield, 'CAPITAL_SHIELDED')];
         }
         $attackerProfile = $this->alignment->profile((int)$ship['ship_id']) + ['sector' => $sectorId];
         $inFed = $this->alignment->enabled() && $flags['federation'];

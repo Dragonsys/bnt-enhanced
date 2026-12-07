@@ -54,9 +54,16 @@ class WinConditions
 
     private ?InfamyService $infamy = null;
 
+    private ?AsymmetricFactions $factions = null;
+
     public function setInfamy(InfamyService $infamy): void
     {
         $this->infamy = $infamy;
+    }
+
+    public function setFactions(AsymmetricFactions $factions): void
+    {
+        $this->factions = $factions;
     }
 
     public function setGate(StellarGate $gate): void
@@ -117,6 +124,38 @@ class WinConditions
         $teams = array_values($teams);
         usort($teams, fn($a, $b) => [$b['score'], $a['name']] <=> [$a['score'], $b['name']]);
         return $limit !== null ? array_slice($teams, 0, $limit) : $teams;
+    }
+
+    /**
+     * Asymmetric Factions: a side whose Capital the other side has taken loses. When time runs out, the side with the
+     * higher score wins.
+     */
+    private function capitals(array $round, array $standings): string
+    {
+        $status = $this->factions->status($round);
+        // A side as a standings entry (a side with no players yet still has a name).
+        $entry = function (array $side) use ($standings): array {
+            foreach ($standings as $team) {
+                if ($team['team_id'] === $side['team']) {
+                    return $team;
+                }
+            }
+            return ['key' => 'team:' . $side['team'], 'team_id' => $side['team'], 'name' => $side['name'], 'score' => 0, 'members' => []];
+        };
+        foreach (['empire' => 'rebels', 'rebels' => 'empire'] as $side => $other) {
+            if ($status[$side]['fallen']) {
+                $winner = $entry($status[$other]);
+                $this->end((int)$round['round_id'], $winner, 'capital');
+                return "Round over: {$winner['name']} took the " . ($status[$side]['capital']['planet_name'] ?? AsymmetricFactions::CAPITALS[$side]);
+            }
+        }
+        if ($round['seconds_left'] !== null && (int)$round['seconds_left'] <= 0) {
+            $sides = [$entry($status['empire']), $entry($status['rebels'])];
+            usort($sides, fn($a, $b) => $b['score'] <=> $a['score']);
+            $this->end((int)$round['round_id'], $sides[0], 'time');
+            return "Round over: time ran out, {$sides[0]['name']} wins";
+        }
+        return 'Round running: ' . implode(', ', array_map(fn($s) => "{$s['name']} holds " . count($s['relays']) . " of {$s['relays_total']} relays", $status));
     }
 
     /** The scheduler task: refresh the players' scores, then see whether the round is won. */
@@ -184,6 +223,9 @@ class WinConditions
         }
         if ($condition === 'exterminate_hives' && $this->swarm) {
             return $this->swarm($round, $settings, $standings);
+        }
+        if ($condition === 'destroy_enemy_capital' && $this->factions && !empty($round['empire_team'])) {
+            return $this->capitals($round, $standings);
         }
         if ($round['seconds_left'] !== null && (int)$round['seconds_left'] <= 0) {
             $this->end((int)$round['round_id'], $standings[0] ?? null, 'time');
@@ -443,6 +485,7 @@ class WinConditions
                     'infamy_time' => 'was the most infamous when time ran out (' . number_format((int)($winner['infamy'] ?? 0)) . ' Infamy)',
                     'swarm' => 'outlasted the captains: hives still stood when time ran out',
                     'planets' => 'took every planet the captains held',
+                    'capital' => 'took the enemy Capital',
                     'admin' => 'led when the administrators closed the round',
                     default => 'had the highest score when time ran out',
                 };

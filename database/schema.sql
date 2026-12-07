@@ -1075,3 +1075,9 @@ ALTER TABLE planets ADD COLUMN IF NOT EXISTS wonder_ready_at TIMESTAMP;
 -- Pirate Havens (identical to database/migrations/add_pirate_havens.sql): Infamy and score bounties.
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS infamy BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE bounties ADD COLUMN IF NOT EXISTS infamy BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Asymmetric Factions (identical to database/migrations/add_asymmetric_factions.sql): the sides, Capitals and relays.
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS empire_team INTEGER;
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS rebel_team INTEGER;
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS faction_side VARCHAR(10);
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS faction_role VARCHAR(10);

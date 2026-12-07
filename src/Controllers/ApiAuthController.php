@@ -21,6 +21,14 @@ class ApiAuthController
 
     private ?\BNT\Services\BanService $bans = null;
 
+    /** Asymmetric Factions: a new captain is put on a side. */
+    private ?\BNT\Services\AsymmetricFactions $factions = null;
+
+    public function setFactions(\BNT\Services\AsymmetricFactions $factions): void
+    {
+        $this->factions = $factions;
+    }
+
     public function setBans(\BNT\Services\BanService $bans): void
     {
         $this->bans = $bans;
@@ -167,6 +175,7 @@ class ApiAuthController
                 $shipType
             );
             $this->shipModel->recordSignup($shipId, $_SERVER['REMOTE_ADDR'] ?? null, $_SERVER['HTTP_X_DEVICE_ID'] ?? ($_POST['device_id'] ?? null));
+            $this->factions?->assign($shipId);
             
             $ship = $this->shipModel->find($shipId);
             $tokenData = $this->apiAuth->generateToken($shipId, 'iPhone App');

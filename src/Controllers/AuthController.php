@@ -18,6 +18,14 @@ class AuthController
 
     private ?\BNT\Services\BanService $bans = null;
 
+    /** Asymmetric Factions: a new captain is put on a side. */
+    private ?\BNT\Services\AsymmetricFactions $factions = null;
+
+    public function setFactions(\BNT\Services\AsymmetricFactions $factions): void
+    {
+        $this->factions = $factions;
+    }
+
     public function setBans(\BNT\Services\BanService $bans): void
     {
         $this->bans = $bans;
@@ -183,10 +191,12 @@ class AuthController
                 $shipType
             );
             $this->shipModel->recordSignup($shipId, $_SERVER['REMOTE_ADDR'] ?? null, $_SERVER['HTTP_X_DEVICE_ID'] ?? ($_POST['device_id'] ?? null));
+            $side = $this->factions?->assign($shipId);
 
             $shipTypeName = ShipType::getInfo($shipType)['name'];
             $this->session->setUserId($shipId);
-            $this->session->set('message', "Welcome to BlackNova Traders! Your {$shipTypeName} is ready for launch.");
+            $this->session->set('message', "Welcome to BlackNova Traders! Your {$shipTypeName} is ready for launch."
+                . ($side ? ' You fly for ' . \BNT\Services\AsymmetricFactions::SIDES[$side] . '.' : ''));
             header('Location: /main');
             exit;
         } catch (\Exception $e) {

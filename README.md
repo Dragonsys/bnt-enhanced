@@ -633,8 +633,9 @@ ship types keep their proportion), most turns a ship can bank, turns per tick, a
 port restocking) and, where the mode has one, its target. A round's settings override the config for that round only.
 **Standard** (30 days, highest score wins) and **Blitz** (48 hours, 250 turns, 50,000 credits, four turns
 a tick, five times the production; the first team to a score of 100,000, a net worth of 10 billion, starts a 60-minute countdown) and
-**Citadel Control** (14 days; hold sector 1 for 24 hours in total), **Xenobe Swarm** (14 days, co-op), **Cold War** (30 days, Stellar Gate) and **Pirate Havens** (14 days, Infamy) can be picked now; the other modes in
-`config/game_modes.php` are listed as coming later. Players see the round on the main page and on the
+**Citadel Control** (14 days; hold sector 1 for 24 hours in total), **Xenobe Swarm** (14 days, co-op), **Cold War** (30 days, Stellar Gate), **Pirate Havens** (14 days, Infamy) and **Asymmetric Factions** (30 days,
+Empire against Rebels) can be picked; a mode marked `'available' => false` in `config/game_modes.php` is listed as coming
+later. Players see the round on the main page and on the
 public **Round** page (`/round`, `GET /api/v1/game/round` without a token), with live team standings for signed-in players.
 **Teams win**: a team's score is the sum of its members' scores (a captain without a team competes alone; NPCs never
 count). A score is the square root of net worth, so Blitz's target of 100,000 is a net worth of 10 billion. The scheduler's
@@ -673,12 +674,22 @@ Outlaws included, so Infamy from bounties never dries up; Federation and player 
 captains and stay open for a lawful hunter when an Outlaw makes the kill. The first team to
 `infamy_target` (2,500) wins; at the end of the round the most infamous team wins (the highest score if nobody earned
 any). The main page shows your Infamy and your team's progress, the Round page the teams' Infamy and the **Most Wanted**
-board (migration `add_pirate_havens.sql`). An admin can also **End the round now** on Admin -> Universe (admin password). When a round
+board (migration `add_pirate_havens.sql`). In **Asymmetric Factions** the round starts with two teams, **The Empire** and
+**The Rebellion**, each led by a command NPC that owns its side's planets and never plays: a **Capital** with
+`capital_fighters` (50,000) and `relays` (3) relay planets with `relay_fighters` (10,000) each, the Empire's nearest
+sector 1 and the Rebellion's far out on the rim (never sector 1, a starbase or FedSpace). Every captain is dealt to the
+side with fewer players, at the reset (strongest first) and when signing up: an Empire ship gets +2 hull, beams, armour
+and shields and starts in sector 1, a Rebel ship +2 engines, cloak and sensors and starts at the Rebel Capital. Teams
+are locked for the round: nobody can create, join, leave or disband a team, invite or kick. A Capital cannot be attacked
+while its side holds any of its relays (`CAPITAL_SHIELDED`); the side that captures the enemy Capital wins (a third party
+holding it does not count), else the side with the higher score when time runs out. The main page shows your side and
+the enemy Capital, the Round page both sides' Capitals and the relays they still hold (migration
+`add_asymmetric_factions.sql`). An admin can also **End the round now** on Admin -> Universe (admin password). When a round
 ends, its winner and final top 10 go to the **Hall of Fame** (`/hall-of-fame`, `GET /api/v1/game/hall-of-fame`), which
 every reset keeps, even "Start a new game" (migration `add_hall_of_fame.sql`). The game is then **locked**: every action
 is refused (web: "The round is over", API: `409 ROUND_OVER`) except signing in and out, password resets and messages,
-and the scheduler stands still, until the admin starts the next round from Admin -> Universe. The other modes are
-described in `docs/GAME_MODES.md` on the `docs/game-modes` branch and follow in later releases.
+and the scheduler stands still, until the admin starts the next round from Admin -> Universe. The modes' design notes are
+in `docs/GAME_MODES.md` on the `docs/game-modes` branch.
 
 <a id="universe-modifiers"></a>**Universe modifiers**: Switches ticked when the universe is created or reset (Admin ->
 Universe, or options on `scripts/create_universe.php`), fixed until the next reset and shown in the universe status.

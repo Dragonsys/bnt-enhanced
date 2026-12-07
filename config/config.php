@@ -154,6 +154,8 @@ return [
             'destroy_trader_npc' => -300,  // replaces destroy_lawful for Guild/Police/Free NPCs
             'contraband_trade' => -200,    // each contraband buy or sell action (never earns the trading bonus)
             'contraband_fedspace' => -500, // entering FedSpace carrying contraband (also sets Wanted)
+            'contraband_bribe' => -250,    // bribing customs to keep found contraband
+            'contraband_flee' => -500,     // fleeing customs (also sets Wanted)
         ],
         'trade_credits_per_point' => 10000,
         'trade_daily_cap' => 20,
@@ -335,6 +337,21 @@ return [
         ],
         'shielded_hold_units' => 10,     // units each level of shielded cargo holds hides
         'police_fine' => 25000,          // levied when a police ship finds and seizes contraband
+        'federation_fine' => 25000,      // levied when FedSpace scanners find contraband and you submit
+        // Customs choice. A player whose cargo is found is stopped until they submit (confiscation and the fine),
+        // bribe (bribe_percent of their credits, at least bribe_min; alignment contraband_bribe) or flee
+        // (flee_base + flee_per_engine per engine level percent; Wanted and alignment contraband_flee if it works,
+        // confiscation and flee_fail_multiplier times the fine if not). Undecided after decide_minutes = submit.
+        'customs' => [
+            'decide_minutes' => 15,
+            'bribe_percent' => 25,
+            'bribe_min' => 5000,
+            'flee_base' => 40,
+            'flee_per_engine' => 3,
+            'flee_min' => 10,
+            'flee_max' => 90,
+            'flee_fail_multiplier' => 2,
+        ],
     ],
 
     // Trading Configuration

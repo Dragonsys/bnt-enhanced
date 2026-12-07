@@ -127,6 +127,8 @@ class NavigationService
             'arrived' => "Arrived in sector $target ($trip)",
             'destroyed' => "Your ship was destroyed on the way, in sector {$r['sector']}",
             'defences' => "Sector defences stopped you in sector {$r['sector']} ($trip)",
+            'customs' => "Customs stopped you in sector {$r['sector']} ($trip)",
+            'customs_stop' => 'Customs has stopped your ship: submit, bribe or flee first',
             'hostile_ship' => "A hostile ship in sector {$r['sector']} made you drop out of warp ($trip)",
             'insufficient_turns' => "Out of turns in sector {$r['sector']} ($trip)",
             'defences_block_protected' => "Hostile defences ahead turned your protected ship back in sector {$r['sector']} ($trip)",

@@ -185,9 +185,17 @@ A rare, very valuable, illegal trade good. Off by default (`contraband.enabled` 
   `contraband_buy` / `contraband_sell`). It never earns the +1 per 10,000 credits trading bonus.
 * **Risk:** arriving somewhere watched gets your hold scanned. Each scan finds the cargo by chance
   (`contraband.detection`: starbase 90%, FedSpace 60%, a Federation Police ship in the sector you arrive in 50%), less
-  3% per cloak level (`cloak_per_level`), never below 10% (`min_chance`). Found in FedSpace: alignment -500 and Wanted
-  (once per arrival). Found at a starbase: confiscated plus a fine (`contraband.starbase_fine`); found by police:
-  confiscated plus `contraband.police_fine`. Fines are never more than the credits you have. **Shielded Cargo Holds**
+  3% per cloak level (`cloak_per_level`), never below 10% (`min_chance`). FedSpace scans run with or without
+  Alignment & Bounties.
+* **Customs:** a player whose cargo is found is stopped: no moving (warp, multi-jump or realspace) and no contraband
+  dealing until they answer on the main page or `POST /api/v1/customs/{submit|bribe|flee}` (the scan shows
+  `customs_stop`). **Submit:** the found units are confiscated and the fine taken (`contraband.starbase_fine`,
+  `federation_fine` or `police_fine`). **Bribe:** pay `customs.bribe_percent` (25%) of your credits, at least
+  `bribe_min` (5,000), keep everything; alignment -250 (`contraband_bribe`). **Flee:** `flee_base` 40% + 3% per
+  engine level (10-90%); getting away keeps the cargo but costs alignment -500 (`contraband_flee`) and sets Wanted
+  with a Federation bounty; getting caught means confiscation and twice the fine (`flee_fail_multiplier`). A stop not
+  answered within `customs.decide_minutes` (15) counts as a submission. Computer players always submit.
+  Fines are never more than the credits you have. **Shielded Cargo Holds**
   (a starbase device, up to `devices.max_shielded_holds` = 5 at `starbase.shielded_holds_price` = 250,000 each, sold only
   when Smuggling is on) each hide `contraband.shielded_hold_units` = 10 units: hidden units are never found or taken,
   and a hold that hides everything is never rolled against. If you are destroyed,

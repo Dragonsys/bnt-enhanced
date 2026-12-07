@@ -636,7 +636,9 @@ Galaxy brings them back; the Galactic Courier stays. Defaults under `modifiers.l
 follows `contraband.enabled` unless told). Unticked, black markets are closed and contraband already in a hold stays
 there for a later round. Universes built before the modifier existed follow `contraband.enabled`. Starbase inspectors,
 FedSpace scanners and Federation Police ships find contraband by chance (cloak lowers it), and Shielded Cargo Holds,
-sold at starbases in Smuggling rounds, hide 10 units each.
+sold at starbases in Smuggling rounds, hide 10 units each. A player who is caught is stopped at customs and chooses:
+submit (confiscation and a fine), bribe (a quarter of their credits, alignment down) or flee (a chance on engines; Wanted
+if it works, double fine if not).
 **Sudden Death / Ironman**: escape pods and emergency warp drives are not sold or carried (ships kept from the last round
 lose them). A player whose ship is destroyed is knocked out: they only see the **Fallen Commander** page, the news and
 the rankings. The admin picks what happens next for the round: **start over after a cooldown** (24 hours by default: a

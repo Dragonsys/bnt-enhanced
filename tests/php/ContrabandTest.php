@@ -80,15 +80,19 @@ class ContrabandTest extends DbTestCase
         $this->assertSame('CONTRABAND_DISABLED', $off['tradeService']->trade($a, 'contraband', 'buy', 1)['code']);
     }
 
-    public function testFedSpaceArrivalMakesTheCarrierWantedOnce(): void
+    public function testFedSpaceScannersStopTheCarrierAndSubmittingCostsTheFine(): void
     {
-        $a = $this->makePlayer('Smuggler', ['sector' => 3, 'turns' => 100]);
+        $a = $this->makePlayer('Smuggler', ['sector' => 3, 'turns' => 100, 'credits' => 100000]);
         $this->db()->execute('UPDATE ships SET ship_contraband = 5 WHERE ship_id = :id', ['id' => $a]);
         $r = $this->svc('movementService')->move($this->ship($a), 2);   // sector 2 is FedSpace
-        $this->assertSame('wanted', $r['contraband']['type']);
-        $this->assertSame(-500, $this->alignmentOf($a));
-        $this->assertTrue($this->svc('alignmentService')->isWanted($this->ship($a)));
-        $this->assertSame(1, $this->logCount($a, 'contraband_in_fedspace'));
+        $this->assertSame('stopped', $r['contraband']['type']);
+        $this->assertContains('submit, bribe or flee', $r['contraband']['message']);
+        $s = $this->resolve($a, 'submit');
+        $this->assertSame(5, $s['units']);
+        $this->assertSame(0, (int)$this->ship($a)['ship_contraband']);
+        $this->assertSame(75000, (int)$this->ship($a)['credits']);
+        $this->assertSame(0, $this->alignmentOf($a), 'submitting costs no alignment');
+        $this->assertFalse($this->svc('alignmentService')->isWanted($this->ship($a)));
         // Ordinary space is fine.
         $b = $this->makePlayer('Quiet', ['sector' => 5, 'turns' => 100]);
         $this->db()->execute('UPDATE ships SET ship_contraband = 5 WHERE ship_id = :id', ['id' => $b]);
@@ -101,7 +105,8 @@ class ContrabandTest extends DbTestCase
         $a = $this->makePlayer('Smuggler', ['sector' => 2, 'turns' => 100, 'credits' => 200000]);
         $this->db()->execute('UPDATE ships SET ship_contraband = 7 WHERE ship_id = :id', ['id' => $a]);
         $r = $this->svc('movementService')->move($this->ship($a), 1);   // sector 1 is the starbase
-        $this->assertSame('confiscated', $r['contraband']['type']);
+        $this->assertSame('stopped', $r['contraband']['type']);
+        $this->resolve($a, 'submit');
         $ship = $this->ship($a);
         $this->assertSame(0, (int)$ship['ship_contraband']);
         $this->assertSame(150000, (int)$ship['credits']);
@@ -109,6 +114,7 @@ class ContrabandTest extends DbTestCase
         $b = $this->makePlayer('Broke', ['sector' => 2, 'turns' => 100, 'credits' => 1000]);
         $this->db()->execute('UPDATE ships SET ship_contraband = 3 WHERE ship_id = :id', ['id' => $b]);
         $this->svc('movementService')->move($this->ship($b), 1);
+        $this->resolve($b, 'submit');
         $this->assertSame(0, (int)$this->ship($b)['credits']);
     }
 
@@ -178,16 +184,17 @@ class ContrabandTest extends DbTestCase
         $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $a]);
         $this->carry($a, 15, 1);
         $r = $this->svc('movementService')->move($this->ship($a), 1);
-        $this->assertSame('confiscated', $r['contraband']['type']);
+        $this->assertSame('stopped', $r['contraband']['type']);
         $this->assertSame(5, $r['contraband']['units']);
         $this->assertContains('kept 10 hidden', $r['contraband']['message']);
+        $this->assertSame(5, $this->resolve($a, 'submit')['units']);
         $this->assertSame(10, (int)$this->ship($a)['ship_contraband']);
 
         // FedSpace counts only the exposed units too.
         $b = $this->makePlayer('Hider2', ['sector' => 3, 'turns' => 100]);
         $this->carry($b, 12, 1);
         $r = $this->svc('movementService')->move($this->ship($b), 2);
-        $this->assertSame('wanted', $r['contraband']['type']);
+        $this->assertSame('stopped', $r['contraband']['type']);
         $this->assertSame(2, $r['contraband']['units']);
 
         // The limit and the Smuggling switch apply.
@@ -208,9 +215,10 @@ class ContrabandTest extends DbTestCase
         $a = $this->makePlayer('Runner', ['sector' => 5, 'turns' => 100, 'credits' => 100000]);
         $this->carry($a, 8);
         $r = $this->svc('movementService')->move($this->ship($a), 6);
-        $this->assertSame('seized', $r['contraband']['type']);
+        $this->assertSame('stopped', $r['contraband']['type']);
         $this->assertSame([50], $seen->getArrayCopy());
         $this->assertContains('Officer Vale', $r['contraband']['message']);
+        $this->assertContains('Officer Vale', $this->resolve($a, 'submit')['message']);
         $this->assertSame(0, (int)$this->ship($a)['ship_contraband']);
         $this->assertSame(75000, (int)$this->ship($a)['credits']);
         $this->assertFalse($this->svc('alignmentService')->isWanted($this->ship($a)));
@@ -222,6 +230,115 @@ class ContrabandTest extends DbTestCase
         $this->assertSame(null, $this->svc('movementService')->move($this->ship($b), 6)['contraband']);
         $this->assertSame(null, $this->svc('movementService')->move($this->ship($b), 7)['contraband']);
         $this->assertSame(8, (int)$this->ship($b)['ship_contraband']);
+    }
+
+    private function resolve(int $id, string $choice): array
+    {
+        return $this->svc('contrabandService')->resolve($id, $choice);
+    }
+
+    public function testBribingKeepsTheCargoForAShareOfCredits(): void
+    {
+        $a = $this->makePlayer('Briber', ['sector' => 2, 'turns' => 100, 'credits' => 100000]);
+        $this->carry($a, 6);
+        $r = $this->svc('movementService')->move($this->ship($a), 1);
+        $this->assertSame('stopped', $r['contraband']['type']);
+        $this->assertSame(25000, $r['contraband']['bribe']);
+
+        // Stopped: no moving on, no dealing, and only the three answers work.
+        $this->assertSame('CUSTOMS_STOP', $this->svc('movementService')->move($this->ship($a), 2)['code']);
+        $this->assertSame('CUSTOMS_STOP', $this->svc('contrabandService')->trade($a, 'sell', 1)['code']);
+        $this->assertSame('INVALID_CHOICE', $this->resolve($a, 'argue')['code']);
+        $stop = $this->svc('contrabandService')->pendingStop($a);
+        $this->assertSame(6, $stop['units']);
+        $this->assertSame(50000, $stop['fine']);
+
+        $b = $this->resolve($a, 'bribe');
+        $this->assertTrue($b['success']);
+        $this->assertSame(25000, $b['paid']);
+        $ship = $this->ship($a);
+        $this->assertSame(6, (int)$ship['ship_contraband']);
+        $this->assertSame(75000, (int)$ship['credits']);
+        $this->assertSame(-250, $this->alignmentOf($a));
+        $this->assertSame(1, $this->logCount($a, 'contraband_bribe'));
+        $this->assertSame(null, $this->svc('contrabandService')->pendingStop($a));
+        $this->assertSame('NO_CUSTOMS_STOP', $this->resolve($a, 'bribe')['code']);
+        $this->assertTrue($this->svc('movementService')->move($this->ship($a), 2)['success'], 'free to go');
+
+        // A bribe is never under bribe_min, and a ship that cannot pay it stays stopped.
+        $poor = $this->makePlayer('Poor', ['sector' => 2, 'turns' => 100, 'credits' => 3000]);
+        $this->carry($poor, 2);
+        $this->svc('movementService')->move($this->ship($poor), 1);
+        $this->assertSame(5000, $this->svc('contrabandService')->pendingStop($poor)['bribe']);
+        $this->assertSame('INSUFFICIENT_CREDITS', $this->resolve($poor, 'bribe')['code']);
+        $this->assertSame(3000, (int)$this->ship($poor)['credits']);
+        $this->assertTrue($this->resolve($poor, 'submit')['success']);
+        $this->assertSame(0, (int)$this->ship($poor)['credits']);
+        $this->assertSame(0, (int)$this->ship($poor)['ship_contraband']);
+    }
+
+    public function testFleeingWorksByChanceAndMakesYouWanted(): void
+    {
+        $c = $this->svc('contrabandService');
+        $this->assertSame(40, $c->fleeChance(['engines' => 0]));
+        $this->assertSame(70, $c->fleeChance(['engines' => 10]));
+        $this->assertSame(90, $c->fleeChance(['engines' => 40]));
+
+        // Got away: cargo kept, Wanted with a Federation bounty, alignment down.
+        $a = $this->makePlayer('Runner', ['sector' => 3, 'turns' => 100, 'credits' => 100000, 'engines' => 5]);
+        $this->carry($a, 5);
+        $this->assertSame('stopped', $this->svc('movementService')->move($this->ship($a), 2)['contraband']['type']);
+        [$seen] = $this->rollAs(true);
+        $f = $this->resolve($a, 'flee');
+        $this->assertTrue($f['escaped']);
+        $this->assertSame([55], $seen->getArrayCopy());
+        $this->assertSame(5, (int)$this->ship($a)['ship_contraband']);
+        $this->assertSame(100000, (int)$this->ship($a)['credits']);
+        $this->assertTrue($this->svc('alignmentService')->isWanted($this->ship($a)));
+        $this->assertSame(-500, $this->alignmentOf($a));
+        $this->assertSame(1, $this->logCount($a, 'contraband_flee'));
+
+        // Caught running: confiscated and fined twice over.
+        $b = $this->makePlayer('Slow', ['sector' => 3, 'turns' => 100, 'credits' => 100000]);
+        $this->carry($b, 5);
+        $this->rollAs(true);
+        $this->svc('movementService')->move($this->ship($b), 2);
+        $this->rollAs(false);
+        $f = $this->resolve($b, 'flee');
+        $this->assertFalse($f['escaped']);
+        $this->assertSame(0, (int)$this->ship($b)['ship_contraband']);
+        $this->assertSame(50000, (int)$this->ship($b)['credits']);
+        $this->assertFalse($this->svc('alignmentService')->isWanted($this->ship($b)));
+    }
+
+    public function testAnUnansweredStopIsASubmissionAndComputerPlayersSubmit(): void
+    {
+        $a = $this->makePlayer('Sleeper', ['sector' => 2, 'turns' => 100, 'credits' => 100000]);
+        $this->carry($a, 4);
+        $this->svc('movementService')->move($this->ship($a), 1);
+        $this->db()->execute("UPDATE customs_stops SET expires_at = now() - interval '1 minute' WHERE ship_id = :id", ['id' => $a]);
+        $this->assertSame(null, $this->svc('contrabandService')->pendingStop($a));
+        $this->assertSame(0, (int)$this->ship($a)['ship_contraband']);
+        $this->assertSame(50000, (int)$this->ship($a)['credits']);
+        $this->assertTrue($this->svc('movementService')->move($this->ship($a), 2)['success']);
+
+        $npc = $this->svc('npcService')->spawn('xenobe', ['sector' => 2]);
+        $this->db()->execute('UPDATE ships SET ship_contraband = 3, credits = 100000, turns = 100 WHERE ship_id = :id', ['id' => $npc['ship_id']]);
+        $r = $this->svc('movementService')->move($this->ship($npc['ship_id']), 1);
+        $this->assertSame('confiscated', $r['contraband']['type']);
+        $this->assertSame(0, (int)$this->ship($npc['ship_id'])['ship_contraband']);
+        $this->assertSame(null, $this->svc('contrabandService')->pendingStop($npc['ship_id']));
+    }
+
+    public function testMultiJumpTravelStopsAtCustoms(): void
+    {
+        $a = $this->makePlayer('Courier', ['sector' => 4, 'turns' => 100]);
+        $this->carry($a, 3);
+        $r = $this->svc('navigationService')->travel($this->ship($a), 1);
+        $this->assertSame('customs', $r['stopped_because']);
+        $this->assertSame(2, $r['sector']);
+        $this->assertSame('stopped', $r['contraband']['type']);
+        $this->assertContains('Customs stopped you in sector 2', $r['message']);
     }
 
     public function testKillerSalvagesWhatFits(): void

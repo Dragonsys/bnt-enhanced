@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Smuggling: customs choice** (part 3 of 4) - a player whose contraband is found is stopped at customs and cannot
+  move or deal in contraband until they choose on the main page or `POST /api/v1/customs/{submit|bribe|flee}`:
+  submit (confiscation and the fine; FedSpace now has `contraband.federation_fine` instead of an automatic Wanted),
+  bribe (25% of credits, at least 5,000, alignment -250) or flee (40% + 3% per engine level; Wanted with a Federation
+  bounty and alignment -500 if it works, confiscation and double fine if not). Unanswered after 15 minutes counts as
+  submitting; computer players submit at once. FedSpace scans no longer need Alignment & Bounties. Multi-jump travel
+  stops at customs. The API scan shows `customs_stop`. Settings under `contraband.customs`; migration
+  `add_customs_stops.sql`.
 - **Smuggling: detection** (part 2 of 4) - scans find contraband by chance instead of always: starbase inspectors
   90%, FedSpace scanners 60% and a Federation Police ship in the sector you arrive in 50% (`contraband.detection`),
   less 3% per cloak level, never below 10%. A missed scan says so and takes nothing. Police that find it confiscate

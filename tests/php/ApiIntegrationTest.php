@@ -102,6 +102,29 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(404, $this->http('POST', "/api/v1/salvage/$id/claim", $tk)['status'], 'scooped clean');
     }
 
+    public function testCustomsStopBlocksMovingUntilAnswered(): void
+    {
+        [$id, $tok] = $this->player('Stopped', ['sector' => 5, 'turns' => 100, 'credits' => 40000]);
+        $this->db()->execute('UPDATE ships SET ship_contraband = 3 WHERE ship_id = :id', ['id' => $id]);
+        $this->db()->execute("INSERT INTO customs_stops (ship_id, sector_id, scan, units, fine, expires_at)
+            VALUES (:id, 5, 'starbase', 3, 50000, now() + interval '10 minutes')", ['id' => $id]);
+
+        $stop = $this->http('GET', '/api/v1/game/scan', $tok)['json']['data']['customs_stop'];
+        $this->assertSame(3, $stop['units']);
+        $this->assertSame(10000, $stop['bribe']);
+        $r = $this->http('POST', '/api/v1/game/move/6', $tok);
+        $this->assertSame('CUSTOMS_STOP', $r['json']['error']['code']);
+        $this->assertSame('INVALID_CHOICE', $this->http('POST', '/api/v1/customs/hide', $tok)['json']['error']['code']);
+
+        $r = $this->http('POST', '/api/v1/customs/bribe', $tok);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(10000, $r['json']['data']['credits_paid']);
+        $this->assertSame(30000, (int)$r['json']['data']['ship']['credits']);
+        $this->assertSame(404, $this->http('POST', '/api/v1/customs/submit', $tok)['status']);
+        $this->assertSame(null, $this->http('GET', '/api/v1/game/scan', $tok)['json']['data']['customs_stop']);
+        $this->assertSame(200, $this->http('POST', '/api/v1/game/move/6', $tok)['status']);
+    }
+
     /** Create a player directly and give them an API token. */
     private function player(string $name, array $over = []): array
     {

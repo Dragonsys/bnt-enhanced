@@ -994,3 +994,16 @@ CREATE INDEX IF NOT EXISTS idx_salvage_sector ON salvage(sector_id);
 
 -- Smuggling detection (identical to database/migrations/add_smuggling_detection.sql): shielded cargo holds.
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS dev_shieldedholds INTEGER DEFAULT 0;
+
+-- Customs stops (identical to database/migrations/add_customs_stops.sql): Smuggling customs choice.
+CREATE TABLE IF NOT EXISTS customs_stops (
+    ship_id INTEGER PRIMARY KEY REFERENCES ships(ship_id) ON DELETE CASCADE,
+    sector_id INTEGER NOT NULL,
+    scan VARCHAR(20) NOT NULL,
+    units INTEGER NOT NULL DEFAULT 0,
+    fine BIGINT NOT NULL DEFAULT 0,
+    police_ship_id INTEGER REFERENCES ships(ship_id) ON DELETE SET NULL,
+    police_name VARCHAR(100),
+    created_at TIMESTAMP NOT NULL DEFAULT now(),
+    expires_at TIMESTAMP NOT NULL
+);

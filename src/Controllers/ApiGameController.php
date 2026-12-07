@@ -39,6 +39,40 @@ class ApiGameController
         $this->salvage = $salvage;
     }
 
+    private ?\BNT\Services\ContrabandService $contraband = null;
+
+    public function setContraband(\BNT\Services\ContrabandService $contraband): void
+    {
+        $this->contraband = $contraband;
+    }
+
+    /**
+     * POST /api/v1/customs/:choice
+     * Smuggling: answer a customs stop with submit, bribe or flee. Until then the ship cannot move or deal in contraband.
+     */
+    public function customs(string $choice): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->contraband) {
+            ApiResponse::error('Customs has not stopped your ship', 'NO_CUSTOMS_STOP', 404);
+        }
+        $r = $this->contraband->resolve((int)$ship['ship_id'], $choice);
+        if (!$r['success']) {
+            $status = match ($r['code']) {
+                'NO_CUSTOMS_STOP' => 404,
+                default => 400,
+            };
+            ApiResponse::error($r['error'], $r['code'], $status);
+        }
+        ApiResponse::success([
+            'choice' => $r['choice'],
+            'units_confiscated' => $r['units'],
+            'credits_paid' => $r['paid'],
+            'escaped' => $r['escaped'],
+            'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id'])),
+        ], $r['message']);
+    }
+
     /**
      * POST /api/v1/salvage/:id/claim
      * Ironman: scoop a wreck in the ship's sector (1 turn). Credits in full, cargo as far as free holds allow.
@@ -197,6 +231,7 @@ class ApiGameController
             'ships_in_sector' => $this->publicShips($shipsInSector),
             'defenses' => $defenses,
             'salvage' => $this->salvage?->inSector((int)$ship['sector'], (int)$ship['ship_id']) ?? [],
+            'customs_stop' => $this->contraband?->pendingStop((int)$ship['ship_id']),
         ] + (!empty($ship['dev_lssd']) && $this->devices ? ['last_ship_seen' => (object)$this->devices->lastShipsSeen($ship,
             array_merge([(int)$ship['sector']], array_map(fn($l) => (int)$l['sector_id'], $links)))] : []));
     }

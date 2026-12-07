@@ -467,6 +467,21 @@ return [
         'banner_limit' => 3,         // running announcements shown on game pages (newest first)
     ],
 
+    // Admin -> Performance: every page and API request adds its time to an hourly total per route (request_metrics).
+    'metrics' => [
+        'enabled' => filter_var(getenv('METRICS_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'keep_days' => 14,           // hourly totals (and the scheduler's run log) older than this are deleted by the cleanup task
+        'slow_ms' => 1000,           // a request slower than this counts as slow
+    ],
+
+    // Admin -> Backups (and scripts/backup.php): the whole game database as one gzipped file. Keep the folder outside
+    // the web root (public/); the web server needs to be able to write to it.
+    'backup' => [
+        'dir' => getenv('BACKUP_DIR') ?: dirname(__DIR__) . '/storage/backups',
+        'auto_hours' => (int)(is_numeric(getenv('BACKUP_AUTO_HOURS')) ? getenv('BACKUP_AUTO_HOURS') : 24),   // hours between the scheduler's automatic backups (0 = off)
+        'keep' => 7,                 // automatic backups kept (the oldest beyond this are deleted); manual ones are never deleted
+    ],
+
     // Teams. The treasury is a shared balance members pay into from their ship's credits; the founder withdraws
     // freely and sets a daily limit for the other members (TeamTreasuryService).
     'teams' => [

@@ -5,6 +5,8 @@ declare(strict_types=1);
 // Autoloader
 require_once __DIR__ . '/../src/autoload.php';
 
+$requestStarted = microtime(true);   // Admin -> Performance: the request's time is recorded when it ends
+
 use BNT\Core\Database;
 use BNT\Core\Router;
 use BNT\Core\Session;
@@ -131,13 +133,20 @@ $teamModel->setProtection($protectionService);
 $teamModel->setTreasury($teamTreasuryService);
 $teamModel->setFactions($asymmetricFactions);
 
+// Admin -> Performance: add this request to its route's hourly total once it has finished (also after an exit or error).
+register_shutdown_function(static function () use ($performanceMetrics, $requestStarted): void {
+    $error = error_get_last();
+    $status = in_array($error['type'] ?? 0, [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true) ? 500 : (int)(http_response_code() ?: 200);
+    $performanceMetrics->record($_SERVER['REQUEST_METHOD'] ?? 'GET', Router::$matched, $status, (microtime(true) - $requestStarted) * 1000, memory_get_peak_usage(true));
+});
+
 // Maintenance mode and bans: blocked requests stop here (admin pages always pass).
 (new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth, $ironmanService, $winConditions))->check($_SERVER['REQUEST_URI'] ?? '/');
 
 // Run the game's timed tasks that are due (the same list bin/scheduler.php runs from cron). Paused during maintenance;
 // skipped when cron runs them (see GameSchedule::runOnPageLoad).
 if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $config)) {
-    \BNT\Core\GameSchedule::build($db, $config, compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService', 'winConditions'))->run();
+    \BNT\Core\GameSchedule::build($db, $config, compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService', 'winConditions', 'performanceMetrics', 'backupService'))->run();
 }
 \BNT\Services\EventService::$banner = $eventService->active();
 \BNT\Services\AnnouncementService::$banner = $announcementService->active();
@@ -152,6 +161,7 @@ if ($session->isLoggedIn() && $session->getUserId()) {
 $authController = new AuthController($shipModel, $session, $config);
 $authController->setBans($banService);
 $authController->setFactions($asymmetricFactions);
+$serverAdminController = new \BNT\Controllers\ServerAdminController($session, $adminAuth, $performanceMetrics, $backupService, $config);
 $adminToolsController = new \BNT\Controllers\AdminToolsController($db, $session, $adminAuth, $banService, $announcementService, $maintenanceMode, $config);
 $gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService, $deviceService);
 $gameController->setIronman($ironmanService);
@@ -392,6 +402,13 @@ $router->get('/admin/logs', fn() => $adminController->logs());
 $router->get('/admin/statistics', fn() => $adminController->statistics());
 $router->get('/admin/database', fn() => $databaseAdminController->index());
 $router->post('/admin/database/migrate', fn() => $databaseAdminController->migrate());
+$router->get('/admin/performance', fn() => $serverAdminController->performance());
+$router->get('/admin/backups', fn() => $serverAdminController->backups());
+$router->post('/admin/backups', fn() => $serverAdminController->create());
+$router->post('/admin/backups/upload', fn() => $serverAdminController->upload());
+$router->get('/admin/backups/:name/download', fn($name) => $serverAdminController->download(rawurldecode($name)));
+$router->post('/admin/backups/:name/restore', fn($name) => $serverAdminController->restore(rawurldecode($name)));
+$router->post('/admin/backups/:name/delete', fn($name) => $serverAdminController->delete(rawurldecode($name)));
 
 // Add CORS middleware for API routes
 $router->addMiddleware(function() use ($apiMiddleware) {

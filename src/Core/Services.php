@@ -102,6 +102,8 @@ class Services
         $s['banService'] = new \BNT\Services\BanService($db);
         $s['announcementService'] = new \BNT\Services\AnnouncementService($db, $config);
         $s['maintenanceMode'] = new \BNT\Services\MaintenanceMode($db, $config);
+        $s['performanceMetrics'] = new \BNT\Services\PerformanceMetrics($db, $config);
+        $s['backupService'] = new \BNT\Services\BackupService($db, $config);
         $alignment->setEvents($gameEvents);
         $s['textFilter'] = $filter = new TextFilter($config);
         $s['contrabandService'] = $contraband = new ContrabandService($db, $alignment, $sectors, $config);

@@ -39,6 +39,14 @@ final class GameSchedule
         $scheduler->registerTask('fighter_degradation', [$tasks, 'degradeFighters'], 6);
         $scheduler->registerTask('tow_large_ships', [$tasks, 'towLargeShips'], 2);
         $scheduler->registerTask('cleanup', [$tasks, 'cleanup'], 60);
+        if (isset($services['performanceMetrics'])) {
+            $scheduler->registerTask('metrics_prune', [$services['performanceMetrics'], 'prune'], 1440);
+        }
+        // Automatic backups (Admin -> Backups), every backup.auto_hours (0 = off); they go on after the round is over.
+        $autoHours = (int)($config['backup']['auto_hours'] ?? 24);
+        if (isset($services['backupService']) && $autoHours > 0) {
+            $scheduler->registerTask('backup', [$services['backupService'], 'autoBackup'], $autoHours * 60);
+        }
         $scheduler->registerTask('npc_population', [$npc, 'population'], 10);
         $scheduler->registerTask('npc_scripted_tick', [$npc, 'scriptedTick'], 2);
         $scheduler->registerTask('police_dispatch', [$npc, 'policeDispatch'], 2);
@@ -58,7 +66,7 @@ final class GameSchedule
             $win = $services['winConditions'];
             $scheduler->registerTask('round_check', [$win, 'check'], 1);
             if ($win->isOver()) {
-                $scheduler->hold(['round_check', 'cleanup']);
+                $scheduler->hold(['round_check', 'cleanup', 'metrics_prune', 'backup']);
             }
         }
 

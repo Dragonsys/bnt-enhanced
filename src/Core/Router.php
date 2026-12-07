@@ -7,6 +7,9 @@ namespace BNT\Core;
 class Router
 {
     private array $routes = [];
+
+    /** The pattern of the route this request matched (e.g. /admin/players/:id/edit), for Admin -> Performance; null for none. */
+    public static ?string $matched = null;
     private array $middlewares = [];
 
     public function get(string $path, callable $handler): void
@@ -43,6 +46,7 @@ class Router
                 $pattern = $this->convertPathToRegex($route['path']);
                 if (preg_match($pattern, $uri, $matches)) {
                     array_shift($matches); // Remove full match
+                    self::$matched = $route['path'];
 
                     // Execute middlewares
                     foreach ($this->middlewares as $middleware) {

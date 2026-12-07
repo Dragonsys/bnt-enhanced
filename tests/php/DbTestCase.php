@@ -59,6 +59,7 @@ abstract class DbTestCase extends TestCase
         self::$config['database']['password'] = getenv('PGPASSWORD') ?: 'x';
         self::$config['npc']['graph_cache_path'] = sys_get_temp_dir() . '/bnt_test_graph_' . $name . '.json';
         self::$config['npc']['prompt_dir'] = $root . '/config/npc_prompts';
+        self::$config['backup']['dir'] = sys_get_temp_dir() . '/bnt_test_backups_' . $name;   // never the real backup folder
         // Database holds a static PDO; reflect to reset between classes.
         $ref = new \ReflectionProperty(Database::class, 'connection');
         $ref->setValue(null, null);
@@ -77,6 +78,10 @@ abstract class DbTestCase extends TestCase
         $dropdb = ($pgBin ? rtrim($pgBin, '/') . '/' : '') . 'dropdb';
         exec('LC_ALL=en_US.UTF-8 ' . escapeshellarg($dropdb) . ' --if-exists ' . escapeshellarg(self::$dbName) . ' 2>&1');
         @unlink(self::$config['npc']['graph_cache_path'] ?? '');
+        foreach (glob((self::$config['backup']['dir'] ?? '') . '/{,.}*', GLOB_BRACE) ?: [] as $f) {
+            is_file($f) && unlink($f);
+        }
+        @rmdir(self::$config['backup']['dir'] ?? '');
         self::$dbName = null;
     }
 

@@ -626,6 +626,12 @@ reachable from sector 1 and back.
 
 <a id="universe-modifiers"></a>**Universe modifiers**: Switches ticked when the universe is created or reset (Admin ->
 Universe, or options on `scripts/create_universe.php`), fixed until the next reset and shown in the universe status.
+**Living Galaxy**: the NPC factions (Merchant Guild, Federation Police, Xenobe Raiders, Free Captains) run this round,
+with an NPC population of 25-400% of the usual numbers and LLM control on or off (`--npc-population=N`, `--npc-llm`;
+the script ticks it unless `npc.enabled` is false, `--no-living-galaxy` unticks it). It sets `npc.enabled` and
+`npc.llm_enabled` for the round; the buttons on Admin -> NPCs stay as emergency switches. In a round without it the
+faction NPCs kept from the last round stand down (their ships are put away, not deleted) until a round with Living
+Galaxy brings them back; the Galactic Courier stays. Defaults under `modifiers.living_galaxy.*`.
 **Sudden Death / Ironman**: escape pods and emergency warp drives are not sold or carried (ships kept from the last round
 lose them). A player whose ship is destroyed is knocked out: they only see the **Fallen Commander** page, the news and
 the rankings. The admin picks what happens next for the round: **start over after a cooldown** (24 hours by default: a

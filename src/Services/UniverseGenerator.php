@@ -69,6 +69,19 @@ class UniverseGenerator
         return (int)($this->config['universe']['max_planets'] ?? 10000);
     }
 
+    private ?NpcSettings $npcSettings = null;
+
+    /** The shared NPC settings (so a cached copy sees the switch Living Galaxy sets). */
+    public function setNpcSettings(NpcSettings $settings): void
+    {
+        $this->npcSettings = $settings;
+    }
+
+    private function npcSettings(): NpcSettings
+    {
+        return $this->npcSettings ??= new NpcSettings($this->db, $this->config);
+    }
+
     /** @return array{sectors: int, links: int, planets: int, owned_planets: int, players: int, npcs: int, teams: int, layout: string} */
     public function status(): array
     {
@@ -76,6 +89,7 @@ class UniverseGenerator
         return [
             'layout' => $this->layout(),
             'modifiers' => (new UniverseModifiers($this->db))->active(),
+            'npc_enabled' => $this->npcSettings()->npcEnabled(),
             'sectors' => $n('SELECT COUNT(*) AS c FROM universe'),
             'links' => $n('SELECT COUNT(*) AS c FROM links'),
             'planets' => $n('SELECT COUNT(*) AS c FROM planets'),
@@ -365,6 +379,26 @@ class UniverseGenerator
             'INSERT INTO npc_settings (key, value, updated_at) VALUES (:k, :v, now())
              ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()'
         )->execute(['k' => UniverseModifiers::KEY, 'v' => json_encode($modifiers, JSON_FORCE_OBJECT)]);
+        // Living Galaxy switches the NPC factions (npc.enabled, npc.llm_enabled) for the round. Without it the faction
+        // NPCs kept from the last round stand down (their ships are put away, not deleted); with it, stood-down NPCs
+        // return at the next population run. The Galactic Courier is never touched.
+        $npc = $this->npcSettings();
+        if (isset($modifiers['living_galaxy'])) {
+            $npc->set('enabled', true);
+            $npc->set('llm_enabled', (bool)$modifiers['living_galaxy']['llm']);
+            $this->db->execute(
+                "UPDATE npc_profiles SET respawn_at = now()
+                 WHERE (state ->> 'retired') IS NULL AND ship_id IN (SELECT ship_id FROM ships WHERE ship_destroyed = TRUE AND is_npc = TRUE)"
+            );
+        } else {
+            $npc->set('enabled', false);
+            $npc->set('llm_enabled', false);
+            $this->db->execute(
+                "UPDATE ships SET ship_destroyed = TRUE
+                 WHERE is_npc = TRUE AND ship_id IN (SELECT ship_id FROM npc_profiles WHERE faction <> 'press')"
+            );
+            $this->db->execute("UPDATE npc_profiles SET respawn_at = NULL WHERE faction <> 'press'");
+        }
         if (isset($modifiers['ironman'])) {
             // Ironman: escape pods and emergency warp drives are not allowed, so ships kept from the last round lose them.
             $this->db->execute('UPDATE ships SET dev_escapepod = FALSE, dev_emerwarp = 0');

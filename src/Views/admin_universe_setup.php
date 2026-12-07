@@ -13,7 +13,21 @@ $layoutNotes = [
     'dead_end_tycoon' => 'Isolated clusters of 10-15 sectors (sector 1\'s cluster is Federation space), joined only by one-way exits and one or two two-way wormholes: the way back home can be long. Every sector can still reach sector 1.',
 ];
 $ironmanDefaults = $config['modifiers']['ironman'] ?? [];
-$sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets, $layoutNotes, $st, $ironmanDefaults): string {
+$galaxyDefaults = $config['modifiers']['living_galaxy'] ?? [];
+$sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets, $layoutNotes, $st, $ironmanDefaults, $galaxyDefaults, $config): string {
+    $galaxy = $st['modifiers']['living_galaxy'] ?? null;
+    // Ticked when NPCs run now (or, before the first universe, when config npc.enabled is on).
+    $galaxyOn = $galaxy !== null || (bool)($st['npc_enabled'] ?? ($config['npc']['enabled'] ?? true));
+    $galaxyFields = '<label><input type="checkbox" name="modifiers[living_galaxy]" value="1"' . ($galaxyOn ? ' checked' : '') . '> <strong>Living Galaxy</strong></label>'
+        . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">The NPC factions (Merchant Guild, Federation Police, Xenobe Raiders,'
+        . ' Free Captains) trade, patrol and raid this round. Unticked, NPCs kept from the last round stand down until a round with'
+        . ' Living Galaxy brings them back. The emergency switches on Admin -> NPCs still work during the round.</p>'
+        . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 0 0 12px 22px;">'
+        . '<label>NPC population (%)<br><input type="number" name="modifiers[living_galaxy_population_percent]" min="25" max="400" value="'
+        . (int)($galaxy['population_percent'] ?? ($galaxyDefaults['population_percent'] ?? 100)) . '" style="width: 100px;"></label>'
+        . '<label><input type="hidden" name="modifiers[living_galaxy_llm]" value="0"><input type="checkbox" name="modifiers[living_galaxy_llm]" value="1"'
+        . (($galaxy['llm'] ?? ($galaxyDefaults['llm'] ?? false)) ? ' checked' : '') . '> LLM-controlled NPCs may use a model</label>'
+        . '</div>';
     $current = $st['modifiers']['ironman'] ?? null;
     $penalty = $current['death_penalty'] ?? ($ironmanDefaults['death_penalty'] ?? 'cooldown_reset');
     $penalties = '';
@@ -22,6 +36,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     }
     $modifierFields = '<fieldset style="margin: 12px 0; padding: 10px 14px; border: 1px solid rgba(149,165,166,0.4); border-radius: 6px;">'
         . '<legend>Modifiers</legend>'
+        . $galaxyFields
         . '<label><input type="checkbox" name="modifiers[ironman]" value="1"' . ($current ? ' checked' : '') . '> <strong>Sudden Death / Ironman</strong></label>'
         . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">No escape pods or emergency warp drives (ships kept from the last round lose them).'
         . ' A destroyed player is knocked out and every planet they owned turns derelict: no owner and no production, its defences'

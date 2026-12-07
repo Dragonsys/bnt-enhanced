@@ -409,6 +409,11 @@ return [
             'salvage_claim_minutes' => 30, // the ship that destroyed it has the first claim for this long
             'salvage_hours' => 48,         // unclaimed salvage disappears after this
         ],
+        // Living Galaxy: the NPC factions run this round (sets npc.enabled and npc.llm_enabled at create/reset).
+        'living_galaxy' => [
+            'population_percent' => 100,   // NPCs per faction: count_per_1000 x this / 100 (25-400)
+            'llm' => false,                // let LLM-controlled NPCs think with a model (needs the worker and a budget)
+        ],
     ],
 
     // Universe generation (UniverseGenerator: scripts/create_universe.php and Admin -> Universe).

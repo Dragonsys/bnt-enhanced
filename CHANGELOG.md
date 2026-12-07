@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Universe modifiers: Living Galaxy** - the NPC factions become a per-round switch on Admin -> Universe (and
+  `--no-living-galaxy` / `--npc-population=N` / `--npc-llm` on `scripts/create_universe.php`), with an NPC population of
+  25-400% (scales every faction's `count_per_1000`) and LLM control on or off. Creating or resetting the universe sets
+  `npc.enabled` and `npc.llm_enabled` for the round; without Living Galaxy the faction NPCs kept from the last round stand
+  down until a later round brings them back (the Galactic Courier stays). Admin -> NPCs keeps its emergency switches.
+  Defaults `modifiers.living_galaxy.*`.
 - **Sudden Death / Ironman: salvage** (part 3) - every ship destroyed under Ironman, NPCs included, drops a share
   (`salvage_percent`, 35% by default) of its cargo and credits, plus that share of its upgrade and device value as
   credits, in the sector where it died. The ship that destroyed it, or the owner of the defences or planet that did, has

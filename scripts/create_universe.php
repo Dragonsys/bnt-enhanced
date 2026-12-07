@@ -6,7 +6,7 @@ declare(strict_types=1);
 /**
  * Create the universe, or rebuild it:
  *   php scripts/create_universe.php [sectors=1000] [planets=200] [--layout=random_web|concentric_rings|the_gauntlet|dead_end_tycoon]
- *       [--ironman[=cooldown_reset|permadeath_spectator]] [--cooldown-hours=24]
+ *       [--ironman[=cooldown_reset|permadeath_spectator]] [--cooldown-hours=24] [--rogue-hours=24]
  *   php scripts/create_universe.php 1000 200 --reset=keep_players   (new map; accounts kept, ships moved to sector 1)
  *   php scripts/create_universe.php 1000 200 --reset=wipe_all       (new game: every account deleted)
  * The admin Universe page does the same from the browser.
@@ -41,6 +41,8 @@ foreach ($argv as $a) {
         }
     } elseif (str_starts_with($a, '--cooldown-hours=')) {
         $modifiers['ironman_cooldown_hours'] = substr($a, 17);
+    } elseif (str_starts_with($a, '--rogue-hours=')) {
+        $modifiers['ironman_rogue_defence_hours'] = substr($a, 14);
     }
 }
 $numSectors = (int)($args[0] ?? ($config['universe']['default_sectors'] ?? 1000));

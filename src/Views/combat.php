@@ -278,7 +278,9 @@ ob_start();
                 <td><?= $defense['defence_type'] === 'F' ? 'Fighters' : 'Mines' ?></td>
                 <td><?= number_format($defense['quantity']) ?></td>
                 <td>
-                    <?php if ($defense['team'] == 0): ?>
+                    <?php if ($defense['rogue_since'] !== null): ?>
+                        <span style="color: #e67e22;" title="Left behind by a knocked-out commander: attacks everyone">Rogue</span>
+                    <?php elseif ($defense['team'] == 0): ?>
                         None
                     <?php elseif ($ship['team'] != 0 && $defense['team'] == $ship['team']): ?>
                         <span style="color: #2ecc71;">Team #<?= $defense['team'] ?> (Ally)</span>

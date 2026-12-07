@@ -20,6 +20,9 @@ final class GameSchedule
         $scheduler = new Scheduler($db, $config);
         $tasks = new SchedulerTasks($db, $config);
         $tasks->setEvents($services['eventService']);
+        if (isset($services['ironmanService'])) {
+            $tasks->setIronman($services['ironmanService']);
+        }
         $npc = $services['npcTasks'];
         $content = $services['contentTasks'];
         $milestones = $services['milestoneService'];

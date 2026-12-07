@@ -312,10 +312,11 @@ class DeviceService
         if ($this->planetCount($sector) >= $max) {
             return ["Sector $sector already has the most planets allowed ($max)", 'TOO_MANY_PLANETS'];
         }
-        // Another player's (not a team-mate's) mines or fighters claim the sector.
+        // Another player's (not a team-mate's) mines or fighters, or rogue ones, claim the sector.
         if ($this->db->fetchOne(
             'SELECT 1 AS x FROM sector_defence sd JOIN ships s ON s.ship_id = sd.ship_id
-             WHERE sd.sector_id = :sector AND sd.quantity > 0 AND sd.ship_id <> :me AND (:team = 0 OR s.team <> :team2) LIMIT 1',
+             WHERE sd.sector_id = :sector AND sd.quantity > 0
+               AND (sd.rogue_since IS NOT NULL OR (sd.ship_id <> :me AND (:team = 0 OR s.team <> :team2))) LIMIT 1',
             ['sector' => $sector, 'me' => (int)$ship['ship_id'], 'team' => (int)($ship['team'] ?? 0), 'team2' => (int)($ship['team'] ?? 0)]
         )) {
             return ['Another player\'s sector defences block the genesis torpedo', 'SECTOR_DEFENDED'];

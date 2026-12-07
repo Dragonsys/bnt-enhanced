@@ -302,7 +302,8 @@ class Combat
             return $result;
         }
 
-        // Mines that can act on this ship: not its own or its team's, and subject to FedSpace rules
+        // Mines that can act on this ship: not its own or its team's (rogue mines of a knocked-out Ironman player act on
+        // everyone), and subject to FedSpace rules
         $victim = $this->db->fetchOne('SELECT alignment, team, protection_state, respawn_shield_until, is_npc FROM ships WHERE ship_id = :id', ['id' => $shipId]);
         if ($victim && $this->protection?->isProtected($victim)) {
             return $result;   // protected ships are never damaged by defences
@@ -310,16 +311,18 @@ class Combat
         $victimAlign = (int)($victim['alignment'] ?? 0);
         $victimTeam = (int)($victim['team'] ?? 0);
         $rows = $this->db->fetchAll(
-            "SELECT sd.ship_id, sd.quantity, s.alignment, s.team
+            "SELECT sd.ship_id, sd.quantity, s.alignment, s.team, CASE WHEN sd.rogue_since IS NULL THEN 0 ELSE 1 END AS rogue
              FROM sector_defence sd JOIN ships s ON s.ship_id = sd.ship_id
-             WHERE sd.sector_id = :sector AND sd.defence_type = 'M' AND sd.quantity > 0 AND sd.ship_id != :me",
+             WHERE sd.sector_id = :sector AND sd.defence_type = 'M' AND sd.quantity > 0
+               AND (sd.ship_id != :me OR sd.rogue_since IS NOT NULL)",
             ['sector' => $sectorId, 'me' => $shipId]
         );
         $totalMines = 0;
         $topOwner = null;
         $topQty = 0;
         foreach ($rows as $row) {
-            if ($victimTeam !== 0 && (int)$row['team'] === $victimTeam) {
+            $rogue = (int)$row['rogue'] === 1;
+            if (!$rogue && $victimTeam !== 0 && (int)$row['team'] === $victimTeam) {
                 continue;
             }
             if (!$this->defenceMayAct($sectorId, (int)$row['alignment'], $victimAlign)) {
@@ -328,7 +331,7 @@ class Combat
             $totalMines += (int)$row['quantity'];
             if ((int)$row['quantity'] > $topQty) {
                 $topQty = (int)$row['quantity'];
-                $topOwner = (int)$row['ship_id'];
+                $topOwner = $rogue ? null : (int)$row['ship_id'];   // rogue defences answer to no one
             }
         }
 
@@ -390,12 +393,12 @@ class Combat
         }
 
         // Get enemy fighters in sector
-        $sql = "SELECT sd.quantity, sd.ship_id, s.team, s.alignment
+        $sql = "SELECT sd.quantity, sd.ship_id, s.team, s.alignment, CASE WHEN sd.rogue_since IS NULL THEN 0 ELSE 1 END AS rogue
                 FROM sector_defence sd
                 JOIN ships s ON sd.ship_id = s.ship_id
                 WHERE sd.sector_id = :sector
                 AND sd.defence_type = 'F'
-                AND sd.ship_id != :ship_id";
+                AND (sd.ship_id != :ship_id OR sd.rogue_since IS NOT NULL)";
 
         $defenses = $this->db->fetchAll($sql, [
             'sector' => $sectorId,
@@ -415,8 +418,9 @@ class Combat
         $topOwner = null;
         $topQty = 0;
         foreach ($defenses as $defense) {
-            // Don't attack team members
-            if ($ship['team'] != 0 && $defense['team'] == $ship['team']) {
+            // Don't attack team members (rogue fighters of a knocked-out Ironman player attack everyone)
+            $rogue = (int)$defense['rogue'] === 1;
+            if (!$rogue && $ship['team'] != 0 && $defense['team'] == $ship['team']) {
                 continue;
             }
             if (!$this->defenceMayAct($sectorId, (int)$defense['alignment'], $victimAlign)) {
@@ -425,7 +429,7 @@ class Combat
             $totalEnemyFighters += $defense['quantity'];
             if ((int)$defense['quantity'] > $topQty) {
                 $topQty = (int)$defense['quantity'];
-                $topOwner = (int)$defense['ship_id'];
+                $topOwner = $rogue ? null : (int)$defense['ship_id'];
             }
         }
 
@@ -547,7 +551,7 @@ class Combat
 
         // Get deploying ship's defenses in this sector
         $sql = "SELECT * FROM sector_defence
-                WHERE sector_id = :sector AND ship_id = :ship
+                WHERE sector_id = :sector AND ship_id = :ship AND rogue_since IS NULL
                 ORDER BY quantity DESC";
         $friendlyDefenses = $this->db->fetchAll($sql, ['sector' => $sectorId, 'ship' => $deployingShipId]);
 
@@ -555,12 +559,12 @@ class Combat
             return $result;
         }
 
-        // Get enemy defenses (different owner, not same team if team is set)
+        // Get enemy defenses (different owner, not same team if team is set; rogue defences are everyone's enemy)
         $sql = "SELECT sd.*, s.team
                 FROM sector_defence sd
                 JOIN ships s ON sd.ship_id = s.ship_id
                 WHERE sd.sector_id = :sector
-                AND sd.ship_id != :ship
+                AND (sd.ship_id != :ship OR sd.rogue_since IS NOT NULL)
                 ORDER BY sd.quantity DESC";
         $enemyDefenses = $this->db->fetchAll($sql, ['sector' => $sectorId, 'ship' => $deployingShipId]);
 
@@ -571,7 +575,7 @@ class Combat
         // Filter out team members if applicable
         $realEnemies = [];
         foreach ($enemyDefenses as $defense) {
-            if ($ship['team'] == 0 || $defense['team'] != $ship['team']) {
+            if ($defense['rogue_since'] !== null || $ship['team'] == 0 || $defense['team'] != $ship['team']) {
                 $realEnemies[] = $defense;
             }
         }

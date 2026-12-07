@@ -25,11 +25,13 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . '<label><input type="checkbox" name="modifiers[ironman]" value="1"' . ($current ? ' checked' : '') . '> <strong>Sudden Death / Ironman</strong></label>'
         . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">No escape pods or emergency warp drives (ships kept from the last round lose them).'
         . ' A destroyed player is knocked out and every planet they owned turns derelict: no owner and no production, its defences'
-        . ' and goods left for whoever fights through them.</p>'
+        . ' and goods left for whoever fights through them. Their sector fighters and mines go rogue and attack everyone.</p>'
         . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin-left: 22px;">'
         . '<label>When a player is destroyed<br><select name="modifiers[ironman_death_penalty]">' . $penalties . '</select></label>'
         . '<label>Cooldown (hours)<br><input type="number" name="modifiers[ironman_cooldown_hours]" min="0" max="720" value="'
         . (int)($current['cooldown_hours'] ?? ($ironmanDefaults['cooldown_hours'] ?? 24)) . '" style="width: 100px;"></label>'
+        . '<label>Rogue defences last (hours, 0 = until destroyed)<br><input type="number" name="modifiers[ironman_rogue_defence_hours]" min="0" max="720" value="'
+        . (int)($current['rogue_defence_hours'] ?? ($ironmanDefaults['rogue_defence_hours'] ?? 24)) . '" style="width: 100px;"></label>'
         . '</div></fieldset>';
     $options = '';
     foreach (\BNT\Services\UniverseGenerator::LAYOUTS as $key => $label) {

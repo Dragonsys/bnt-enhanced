@@ -404,6 +404,7 @@ return [
         'ironman' => [
             'death_penalty' => 'cooldown_reset',
             'cooldown_hours' => 24,
+            'rogue_defence_hours' => 24,   // a knocked-out player's fighters and mines attack everyone, then are cleared after this; 0 = until destroyed
         ],
     ],
 

@@ -124,13 +124,14 @@ class ObservationBuilder
         }
 
         $defs = $this->db->fetchAll(
-            'SELECT sd.defence_type, sd.quantity, sd.ship_id, s.character_name FROM sector_defence sd
+            'SELECT sd.defence_type, sd.quantity, sd.ship_id, s.character_name, sd.rogue_since FROM sector_defence sd
              JOIN ships s ON s.ship_id = sd.ship_id WHERE sd.sector_id = :s ORDER BY sd.quantity DESC LIMIT 5',
             ['s' => $sectorId]
         );
         $defLines = array_map(static fn($d) => sprintf('%d %s owner=%s', (int)$d['quantity'],
             $d['defence_type'] === 'F' ? 'fighters' : 'mines',
-            (int)$d['ship_id'] === (int)$ship['ship_id'] ? 'you' : UntrustedText::wrap($d['character_name'], 50)), $defs);
+            $d['rogue_since'] !== null ? 'rogue (attacks everyone)'
+                : ((int)$d['ship_id'] === (int)$ship['ship_id'] ? 'you' : UntrustedText::wrap($d['character_name'], 50))), $defs);
         $lines[] = 'DEFENCES HERE: ' . ($defLines ? implode(' ; ', $defLines) : 'none');
 
         $holds = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']);

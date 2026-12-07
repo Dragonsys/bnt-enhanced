@@ -149,7 +149,7 @@ class ApiGameController
         }
         $this->alignment?->noteSightings($shipsInSector, (int)$ship['sector']);
 
-        $sql = "SELECT sd.*, s.character_name
+        $sql = "SELECT sd.*, s.character_name, (sd.rogue_since IS NOT NULL) AS rogue
                 FROM sector_defence sd
                 JOIN ships s ON sd.ship_id = s.ship_id
                 WHERE sd.sector_id = :sector_id";

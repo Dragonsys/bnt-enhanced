@@ -37,8 +37,8 @@ class UniverseModifiers
     }
 
     /**
-     * Check what an admin chose. $input: 'ironman' (truthy to switch it on), 'ironman_death_penalty' and
-     * 'ironman_cooldown_hours' (defaults from config modifiers.ironman.*).
+     * Check what an admin chose. $input: 'ironman' (truthy to switch it on), 'ironman_death_penalty',
+     * 'ironman_cooldown_hours' and 'ironman_rogue_defence_hours' (defaults from config modifiers.ironman.*).
      *
      * @return array{modifiers: array}|array{success: false, error: string, code: string}
      */
@@ -55,20 +55,31 @@ class UniverseModifiers
             if (!is_numeric($hours) || (int)$hours < 0 || (int)$hours > 24 * 30) {
                 return ['success' => false, 'error' => 'The Ironman cooldown must be 0 to 720 hours', 'code' => 'INVALID_MODIFIER'];
             }
-            $mods['ironman'] = ['death_penalty' => $penalty, 'cooldown_hours' => (int)$hours];
+            $rogue = $input['ironman_rogue_defence_hours'] ?? ($defaults['rogue_defence_hours'] ?? 24);
+            if (!is_numeric($rogue) || (int)$rogue < 0 || (int)$rogue > 24 * 30) {
+                return ['success' => false, 'error' => 'Rogue defences must last 0 to 720 hours', 'code' => 'INVALID_MODIFIER'];
+            }
+            $mods['ironman'] = ['death_penalty' => $penalty, 'cooldown_hours' => (int)$hours, 'rogue_defence_hours' => (int)$rogue];
         }
         return ['modifiers' => $mods];
     }
 
-    /** One line for the admin status, e.g. "Sudden Death / Ironman (start over after 24 hours)". */
+    /** One line for the admin status, e.g. "Sudden Death / Ironman (start over after 24 hours; rogue defences 24 hours)". */
     public static function describe(array $mods): string
     {
         $parts = [];
         if (isset($mods['ironman'])) {
             $i = $mods['ironman'];
+            $rogue = (int)($i['rogue_defence_hours'] ?? 24);
             $parts[] = self::LABELS['ironman'] . ' (' . ($i['death_penalty'] === 'permadeath_spectator'
-                ? 'permadeath' : 'start over after ' . (int)$i['cooldown_hours'] . ((int)$i['cooldown_hours'] === 1 ? ' hour' : ' hours')) . ')';
+                ? 'permadeath' : 'start over after ' . self::hours((int)$i['cooldown_hours']))
+                . '; rogue defences ' . ($rogue === 0 ? 'until destroyed' : self::hours($rogue)) . ')';
         }
         return $parts ? implode(', ', $parts) : 'none';
+    }
+
+    private static function hours(int $h): string
+    {
+        return $h . ($h === 1 ? ' hour' : ' hours');
     }
 }

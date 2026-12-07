@@ -12,7 +12,9 @@ use BNT\Models\ShipType;
  * (DeviceService refuses them), and a destroyed player is eliminated: under 'cooldown_reset' they may start over with
  * a new ship after the cooldown, under 'permadeath_spectator' they are out until the next universe reset. Either way
  * every planet the ship owned turns derelict: no owner, no production, its defences and goods left in place for
- * anyone who fights through them. NPCs are never eliminated (they respawn as usual), but their planets turn derelict too.
+ * anyone who fights through them, and the player's deployed sector fighters and mines go rogue: they attack everyone,
+ * the old team and the player's own new ship included, until destroyed or cleared after rogue_defence_hours.
+ * NPCs are never eliminated (they respawn as usual), but their planets turn derelict too; their defences stay theirs.
  */
 class IronmanService
 {
@@ -45,6 +47,36 @@ class IronmanService
             'UPDATE planets SET owner = NULL, corp = 0, derelict = TRUE WHERE owner = :id',
             ['id' => $shipId]
         );
+        $this->db->execute(
+            'UPDATE sector_defence SET rogue_since = now()
+             WHERE ship_id = :id AND rogue_since IS NULL
+               AND EXISTS (SELECT 1 FROM ships WHERE ship_id = :id2 AND is_npc = FALSE)',
+            ['id' => $shipId, 'id2' => $shipId]
+        );
+    }
+
+    /**
+     * Clear rogue defences older than the round's rogue_defence_hours (scheduler, with fighter degradation).
+     * 0 hours keeps them until destroyed. Returns the number of rows removed.
+     */
+    public function clearRogueDefences(): int
+    {
+        $ironman = $this->modifiers->ironman();
+        $hours = (int)($ironman['rogue_defence_hours'] ?? ($this->config['modifiers']['ironman']['rogue_defence_hours'] ?? 24));
+        if ($ironman === null || $hours <= 0) {
+            return 0;
+        }
+        $n = (int)($this->db->fetchOne(
+            'SELECT COUNT(*) AS n FROM sector_defence WHERE rogue_since IS NOT NULL AND rogue_since <= now() - make_interval(hours => CAST(:h AS INT))',
+            ['h' => $hours]
+        )['n'] ?? 0);
+        if ($n > 0) {
+            $this->db->execute(
+                'DELETE FROM sector_defence WHERE rogue_since IS NOT NULL AND rogue_since <= now() - make_interval(hours => CAST(:h AS INT))',
+                ['h' => $hours]
+            );
+        }
+        return $n;
     }
 
     /**

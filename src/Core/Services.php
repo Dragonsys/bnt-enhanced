@@ -89,6 +89,8 @@ class Services
         $s['apiAuth'] = $apiAuth = new ApiAuth($db, $ship);
         $apiAuth->setNpcWorkerIps($config['npc']['worker_ips']);
         $s['npcService'] = $npcs = new NpcService($db, $alignment, $apiAuth, $sectors, $config);
+        $s['xenobeSwarm'] = new \BNT\Services\XenobeSwarm($db, $config, $npcs);
+        $s['winConditions']->setSwarm($s['xenobeSwarm']);
         $npcs->setModifiers($modifiers);
         $s['pressService'] = $press = new PressService($db, $npcs, $config);
         $s['protectionService'] = $protection = new ProtectionService($db, $protRules, $ship, $press, $config);
@@ -105,6 +107,7 @@ class Services
         $s['realspaceService'] = $realspace = new \BNT\Services\RealspaceService($db, $config);
         $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $serverConfig, $contraband, $graph, $sectors, $realspace);
         $s['universeGenerator']->setNpcSettings($settings);
+        $s['universeGenerator']->setSwarm(new \BNT\Services\XenobeSwarm($db, $serverConfig, $npcs));
         $trade->setEvents($gameEvents);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);

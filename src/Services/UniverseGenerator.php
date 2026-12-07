@@ -245,8 +245,19 @@ class UniverseGenerator
     }
 
     /** @return array{success: bool, sectors: int, links: int, planets: int, starbases: int, black_markets: int, message: string} */
+    private ?XenobeSwarm $swarm = null;
+
+    public function setSwarm(XenobeSwarm $swarm): void
+    {
+        $this->swarm = $swarm;
+    }
+
     private function build(int $numSectors, int $numPlanets, string $layout = 'random_web', array $modifiers = [], array $round = []): array
     {
+        // Xenobe Swarm needs the NPC factions: Living Galaxy is always on in its rounds.
+        if (($round['mode'] ?? null) === 'xenobe_swarm' && empty($modifiers['living_galaxy'])) {
+            $modifiers['living_galaxy'] = '1';
+        }
         $modifiers = UniverseModifiers::normalise($modifiers, $this->config)['modifiers'];
         $game = GameRules::normalise((string)($round['mode'] ?? GameRules::DEFAULT_MODE), (array)($round['settings'] ?? []), $this->config);
         $this->say("Creating $numSectors sectors (" . self::LAYOUTS[$layout] . ')...');
@@ -432,6 +443,10 @@ class UniverseGenerator
 
         // The round: its game mode and settings, fixed until the next reset (GameRules applies them on every request).
         $roundId = GameRules::startRound($this->db, $game['mode'], $game['settings'], $layout, $modifiers);
+        if ($game['mode'] === 'xenobe_swarm' && $this->swarm) {
+            $this->say('Placing the Xenobe hives...');
+            $this->swarm->seed($roundId, $game['settings']);
+        }
         $modeLabel = GameRules::modes()[$game['mode']]['label'];
 
         return ['success' => true, 'sectors' => $numSectors, 'links' => count($linkRows), 'planets' => $numPlanets,

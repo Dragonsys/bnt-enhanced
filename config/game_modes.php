@@ -17,6 +17,9 @@
  *                         (Ship::calculateScore), so 100,000 points is a net worth of 10 billion credits.
  *   countdown_minutes     Blitz: how long a team must stay at the target to win
  *   control_hours         Citadel Control: how long a team must hold sector 1, in total, to win
+ *   hives                 Xenobe Swarm: hive planets placed when the round starts
+ *   hive_fighters         Xenobe Swarm: fighters defending each hive (a planetary base too)
+ *   wave_minutes          Xenobe Swarm: minutes between raider waves (one raider from each hive)
  *
  * 'rules' sets config values for the whole round (dotted paths), e.g. Citadel Control's citadel.sector, which opens
  * sector 1 to combat, sector defences and genesis torpedoes and stops the towing of large ships out of it.
@@ -66,11 +69,12 @@ return [
     'xenobe_swarm' => [
         'label' => 'Xenobe Swarm',
         'tagline' => 'Co-op extermination',
-        'description' => 'Every player against the Xenobe: destroy all of their hive planets before the round ends.',
-        'win' => 'Players win together by destroying every hive; the Xenobe win if the round ends first.',
+        'description' => 'Every captain against the Xenobe. Heavily defended hive planets launch raider waves that hunt players\' planets; captains cannot attack each other this round. Capture every hive to win together. Living Galaxy is always on, with three times the usual Xenobe Raiders.',
+        'win' => 'The captains win together by capturing every hive; the Xenobe win if the round ends first, or if the captains lose every planet they held (after the first day).',
         'win_condition' => 'exterminate_hives',
-        'available' => false,
-        'defaults' => ['round_hours' => 336],
+        'available' => true,
+        'defaults' => ['round_hours' => 336, 'hives' => 5, 'hive_fighters' => 20000, 'wave_minutes' => 60],
+        'rules' => ['coop.no_pvp' => true, 'swarm.raider_multiplier' => 3],
     ],
     'cold_war' => [
         'label' => 'Cold War',

@@ -30,6 +30,9 @@ class GameRules
         'target_score' => ['label' => 'Target team score (100,000 = a net worth of 10 billion)', 'type' => 'int', 'min' => 1, 'max' => 1000000000, 'path' => null, 'default' => 100000],
         'countdown_minutes' => ['label' => 'Countdown (minutes)', 'type' => 'int', 'min' => 1, 'max' => 10080, 'path' => null, 'default' => 60],
         'control_hours' => ['label' => 'Hours holding sector 1 to win (in total)', 'type' => 'int', 'min' => 1, 'max' => 8760, 'path' => null, 'default' => 24],
+        'hives' => ['label' => 'Hive planets', 'type' => 'int', 'min' => 1, 'max' => 50, 'path' => null, 'default' => 5],
+        'hive_fighters' => ['label' => 'Fighters defending each hive', 'type' => 'int', 'min' => 0, 'max' => 10000000, 'path' => null, 'default' => 20000],
+        'wave_minutes' => ['label' => 'Minutes between raider waves', 'type' => 'int', 'min' => 5, 'max' => 10080, 'path' => null, 'default' => 60],
     ];
 
     /** Settings every mode has; a mode adds its own (e.g. Blitz's target) by listing them in its defaults. */
@@ -187,6 +190,7 @@ class GameRules
             'production_multiplier' => rtrim(rtrim(number_format((float)$value, 2), '0'), '.') . 'x',
             'countdown_minutes' => number_format((int)$value) . ' minutes',
             'control_hours' => self::hours((int)$value),
+            'wave_minutes' => number_format((int)$value) . ' minutes',
             default => number_format((int)$value),
         };
     }
@@ -266,6 +270,32 @@ class GameRules
             'ended_at' => $round['ended_at'] ?? null,
             'winner' => $round['winner'] ?? null,   // {name, score, members, reason} once the round is over
             'citadel' => $round !== null && $preset['win_condition'] === 'citadel_timer' ? $this->citadel($round) : null,
+            'swarm' => $round !== null && $preset['win_condition'] === 'exterminate_hives' ? $this->swarm($round) : null,
+        ];
+    }
+
+    /** Xenobe Swarm: the hives still standing, the swarm raiders out hunting and the next wave. */
+    private function swarm(array $round): array
+    {
+        try {
+            $hives = $this->db->fetchAll('SELECT planet_name, sector_id FROM planets WHERE is_hive AND owner = :m ORDER BY planet_id',
+                ['m' => (int)($round['swarm_mind'] ?? 0)]);
+            $raiders = (int)$this->db->fetchOne(
+                "SELECT COUNT(*) AS c FROM npc_profiles p JOIN ships s ON s.ship_id = p.ship_id
+                 WHERE (p.state ->> 'swarm') = 'true' AND s.ship_destroyed = FALSE AND (p.state ->> 'retired') IS NULL"
+            )['c'];
+            $wave = $this->db->fetchOne('SELECT swarm_wave_at, CAST(EXTRACT(EPOCH FROM swarm_wave_at - now()) AS BIGINT) AS s FROM rounds WHERE round_id = :r',
+                ['r' => (int)$round['round_id']]);
+        } catch (\Throwable) {
+            [$hives, $raiders, $wave] = [[], 0, null];
+        }
+        return [
+            'hives' => array_map(fn($h) => ['name' => $h['planet_name'], 'sector' => (int)$h['sector_id']], $hives),
+            'alive' => count($hives),
+            'total' => (int)($round['swarm_hives'] ?? 0),
+            'raiders' => $raiders,
+            'next_wave_at' => $wave['swarm_wave_at'] ?? null,
+            'next_wave' => isset($wave['s']) ? self::timeLeft(max(0, (int)$wave['s'])) : null,
         ];
     }
 

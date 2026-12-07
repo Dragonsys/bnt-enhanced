@@ -57,6 +57,9 @@ class NpcService
     {
         $per = (float)($this->config['npc']['factions'][$faction]['count_per_1000'] ?? 0)
             * (int)($this->modifiers?->livingGalaxy()['population_percent'] ?? 100) / 100;
+        if ($faction === 'xenobe') {
+            $per *= (float)($this->config['swarm']['raider_multiplier'] ?? 1);   // Xenobe Swarm rounds
+        }
         if ($per <= 0 || $sectorCount <= 0) {
             return 0;
         }

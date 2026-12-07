@@ -22,6 +22,12 @@ ob_start();
 <div class="alert alert-info" style="margin-bottom: 20px;">
     <strong><?= htmlspecialchars($round['label']) ?></strong> round<?= $round['over'] ? ' &middot; over' : ($round['ends_at'] ? ' &middot; ' . htmlspecialchars($round['time_left']) . ' left' : '') ?>.
     <?= htmlspecialchars($round['win']) ?> <a href="/round">Round details</a>
+    <?php if (!empty($round['swarm']) && !$round['over']): $sw = $round['swarm']; ?>
+    <div class="swarm-bar" style="margin-top: 10px;">
+        🐝 <strong><?= (int)$sw['alive'] ?> of <?= (int)$sw['total'] ?></strong> Xenobe hives still stand;
+        <?= (int)$sw['raiders'] ?> swarm raider<?= $sw['raiders'] === 1 ? '' : 's' ?> hunting<?= $sw['next_wave'] !== null && $sw['alive'] ? ', next wave in ' . htmlspecialchars($sw['next_wave']) : '' ?>.
+    </div>
+    <?php endif; ?>
     <?php if (!empty($round['citadel']) && !$round['over']): $cit = $round['citadel']; $mine = null;
         foreach ($cit['teams'] as $t) { if ($t['key'] === ((int)$ship['team'] > 0 ? 'team:' . (int)$ship['team'] : 'ship:' . (int)$ship['ship_id'])) { $mine = $t; } }
         $lead = $cit['teams'][0] ?? null; ?>

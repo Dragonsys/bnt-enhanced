@@ -353,6 +353,53 @@ class NpcScriptedBrain
         return (float)($this->config['npc']['raider_target_ratio'] ?? 0.5);
     }
 
+    /**
+     * Xenobe Swarm raiders: attack a captain's planet here, else head for the one picked earlier (or a new one, outside
+     * FedSpace and starbases). Planets they fail to attack are skipped. Null when there is nothing to hunt.
+     */
+    private function huntPlanets(array $ship, array $state): ?array
+    {
+        $shipId = (int)$ship['ship_id'];
+        $skip = array_map('intval', $state['hunt']['skip'] ?? []);
+        $fed = array_keys($this->police->federationSectors());
+        $off = array_merge($fed, $this->starbaseSectors());
+        $targets = $this->db->fetchAll(
+            'SELECT p.planet_id, p.sector_id FROM planets p JOIN ships s ON s.ship_id = p.owner WHERE s.is_npc = FALSE'
+        );
+        $targets = array_values(array_filter($targets, fn($p) => !in_array((int)$p['planet_id'], $skip, true)
+            && !in_array((int)$p['sector_id'], $off, true)));
+        if (!$targets) {
+            return null;
+        }
+        foreach ($targets as $p) {
+            if ((int)$p['sector_id'] === (int)$ship['sector']) {
+                $r = $this->combat->attackPlanet($ship, (int)$p['planet_id']);
+                if (!$r['success']) {
+                    $skip[] = (int)$p['planet_id'];
+                    $this->npcs->patchState($shipId, 'hunt', ['skip' => array_slice($skip, -20), 'planet' => null]);
+                }
+                return ['hunt:attack:' . ($r['data']['outcome'] ?? $r['code'] ?? 'done'), (bool)$r['success']];
+            }
+        }
+        $goal = (int)($state['hunt']['planet'] ?? 0);
+        $pick = null;
+        foreach ($targets as $p) {
+            if ((int)$p['planet_id'] === $goal) {
+                $pick = $p;
+            }
+        }
+        if ($pick === null) {
+            $pick = $targets[array_rand($targets)];
+            $this->npcs->patchState($shipId, 'hunt', ['planet' => (int)$pick['planet_id'], 'skip' => $skip]);
+        }
+        $r = $this->stepToward($ship, (int)$pick['sector_id'], $fed);
+        if (!($r['success'] ?? false)) {
+            $skip[] = (int)$pick['planet_id'];
+            $this->npcs->patchState($shipId, 'hunt', ['skip' => array_slice($skip, -20), 'planet' => null]);
+        }
+        return ['hunt:move', (bool)($r['success'] ?? false)];
+    }
+
     private function raider(array $ship, array $profile, array $state, array $ctx): array
     {
         $shipId = (int)$ship['ship_id'];
@@ -389,6 +436,14 @@ class NpcScriptedBrain
                     $this->npcs->patchState($shipId, 'raider', ['cooldown_until' => date('c', time() + $pause * 60)]);
                 }
                 return ['attack:' . ($r['data']['outcome'] ?? $r['code']), $r['success']];
+            }
+        }
+
+        // Xenobe Swarm: wave raiders hunt the captains' planets.
+        if (!empty($state['swarm'])) {
+            $hunt = $this->huntPlanets($ship, $state);
+            if ($hunt !== null) {
+                return $hunt;
             }
         }
 

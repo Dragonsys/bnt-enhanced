@@ -46,6 +46,9 @@ class CombatService
 
     // ------------------------------------------------------------------ ships
 
+    /** Xenobe Swarm rounds: the captains fight the swarm, not each other. */
+    public const PVP_OFF_MESSAGE = 'Captains fight the Xenobe this round, not each other: you cannot attack another captain or their planets';
+
     public function attackShip(array $ship, int $targetId, bool $confirmEndProtection = false): array
     {
         $sectorId = (int)$ship['sector'];
@@ -66,6 +69,9 @@ class CombatService
         }
         if ((int)$ship['team'] !== 0 && (int)$target['team'] === (int)$ship['team']) {
             return $this->refuse('You cannot attack your team members', 'TEAM_MEMBER');
+        }
+        if ($this->sectors->noPvp() && empty($ship['is_npc']) && empty($target['is_npc'])) {
+            return $this->refuse(self::PVP_OFF_MESSAGE, 'PVP_OFF');
         }
         if ((int)$ship['turns'] < 1) {
             return $this->refuse('Not enough turns', 'INSUFFICIENT_TURNS');
@@ -436,6 +442,9 @@ class CombatService
 
         $ownerId = $planet['owner'] !== null ? (int)$planet['owner'] : 0;
         $ownerProfile = $ownerId > 0 ? $this->alignment->profile($ownerId) : null;
+        if ($ownerProfile && $this->sectors->noPvp() && empty($ship['is_npc']) && empty($ownerProfile['is_npc'])) {
+            return ['refusal' => $this->refuse(self::PVP_OFF_MESSAGE, 'PVP_OFF')];
+        }
         if ($ownerProfile && (int)$ship['team'] !== 0 && (int)$ownerProfile['team'] === (int)$ship['team']) {
             return ['refusal' => $this->refuse('You cannot attack your team members', 'TEAM_MEMBER')];
         }

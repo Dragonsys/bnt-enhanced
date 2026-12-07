@@ -633,7 +633,7 @@ ship types keep their proportion), most turns a ship can bank, turns per tick, a
 port restocking) and, where the mode has one, its target. A round's settings override the config for that round only.
 **Standard** (30 days, highest score wins) and **Blitz / Weekend War** (48 hours, 250 turns, 50,000 credits, four turns
 a tick, five times the production; the first team to a score of 100,000, a net worth of 10 billion, starts a 60-minute countdown) and
-**Citadel Control** (14 days; hold sector 1 for 24 hours in total) can be picked now; the other modes in
+**Citadel Control** (14 days; hold sector 1 for 24 hours in total) and **Xenobe Swarm** (14 days, co-op) can be picked now; the other modes in
 `config/game_modes.php` are listed as coming later. Players see the round on the main page and on the
 public **Round** page (`/round`, `GET /api/v1/game/round` without a token), with live team standings for signed-in players.
 **Teams win**: a team's score is the sum of its members' scores (a captain without a team competes alone; NPCs never
@@ -648,7 +648,15 @@ check, the owner of the strongest planet in sector 1 (most fighters, then torped
 captain with the most sector fighters, holds it; the time since the last check (at most five minutes) goes to their
 team (`citadel_control`, migration `add_citadel.sql`). The first team to the target time (`control_hours`, 24) wins;
 25, 50, 75 and 90% are announced in the news. An NPC holder blocks everyone without gaining time. The main page shows
-a control bar and the Round page every team's time. An admin can also **End the round now** on Admin -> Universe (admin password). When a round
+a control bar and the Round page every team's time. **Xenobe Swarm** is co-op: when the round starts, `hives` (5) Xenobe
+hive planets with `hive_fighters` (20,000) fighters are placed outside sector 1 and FedSpace, owned by a hive mind
+that never moves. Living Galaxy is always on, with three times the Xenobe Raiders (`swarm.raider_multiplier`), and
+captains cannot attack each other, their planets, or be hit by each other's sector defences (`coop.no_pvp`, `403
+PVP_OFF` on the API). Every `wave_minutes` (60) each standing hive launches a swarm raider (up to three per hive) that
+hunts the captains' planets and is not respawned. Capturing a hive kills it (in the news); when every hive has fallen
+all captains win together. The Xenobe win if time runs out, or if the captains held planets and, after the first day,
+hold none. The main page and the Round page show the hives still standing, the raiders out and the next wave
+(migration `add_xenobe_swarm.sql`). An admin can also **End the round now** on Admin -> Universe (admin password). When a round
 ends, its winner and final top 10 go to the **Hall of Fame** (`/hall-of-fame`, `GET /api/v1/game/hall-of-fame`), which
 every reset keeps, even "Start a new game" (migration `add_hall_of_fame.sql`). The game is then **locked**: every action
 is refused (web: "The round is over", API: `409 ROUND_OVER`) except signing in and out, password resets and messages,

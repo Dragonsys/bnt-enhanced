@@ -451,7 +451,7 @@
             <?php if (!empty($showHeader) && $roundBanner && $roundBanner['over']): ?>
                 <div class="alert alert-info round-banner" style="margin-bottom: 15px;">
                     <strong>The round is over.</strong>
-                    <?= !empty($roundBanner['winner']['name']) ? htmlspecialchars($roundBanner['winner']['name']) . ' won with a score of ' . number_format((int)$roundBanner['winner']['score']) . '.' : 'Nobody won.' ?>
+                    <?= !empty($roundBanner['winner']['name']) ? htmlspecialchars($roundBanner['winner']['name']) . ' won' . ($roundBanner['winner']['members'] ? ' with a score of ' . number_format((int)$roundBanner['winner']['score']) : '') . '.' : 'Nobody won.' ?>
                     No more moves, trades or fights until the next round starts. <a href="/round">Results</a> &middot; <a href="/hall-of-fame">Hall of Fame</a>
                 </div>
             <?php elseif (!empty($showHeader) && $roundBanner && $roundBanner['countdown']): ?>

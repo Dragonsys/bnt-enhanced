@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-06, against `main` at `642dbb0` (after PR #39, Concentric Rings map layout). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-06, against `main` at `f55b4b2` (after PR #40, The Gauntlet map layout). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -470,8 +470,8 @@ Special rule sets now have their own section: [Special Game Modes, Map Topologie
 ## Special Game Modes, Map Topologies & Modifiers (Missing - LOW PRIORITY)
 
 Ways to run a whole universe differently: a game mode sets the rules and how a game is won, a topology decides how the
-universe generates, and modifiers are switches ticked when the universe is set up. One topology (Concentric Rings) is
-built; the notes on the rest say what is already in place to build on.
+universe generates, and modifiers are switches ticked when the universe is set up. Two topologies (Concentric Rings,
+The Gauntlet) are built; the notes on the rest say what is already in place to build on.
 
 ### Special Game Modes
 | Mode | Variant / win condition | Status | Notes |
@@ -486,8 +486,8 @@ built; the notes on the rest say what is already in place to build on.
 ### Map Topologies (How the Universe Generates)
 | Topology | Status | Notes |
 |----------|--------|-------|
-| The Gauntlet (Linear Corridor) | ❌ | **MISSING**. The universe generator now takes a layout (Admin -> Universe or `--layout=`), so a new one plugs in beside Random Web and Concentric Rings |
-| Dead-End Tycoon (Isolated Pockets) | ❌ | **MISSING** |
+| The Gauntlet (Linear Corridor) | ✅ 🆕 | PR #40. One corridor from sector 1 to the last sector, not a loop; 10-15% of sectors get a short bypass or become a dead-end spur (about 2.1 links a sector). Warp editors are not sold or usable on this map (`topology.gauntlet.warp_editors`). Settings `topology.gauntlet.*` |
+| Dead-End Tycoon (Isolated Pockets) | ❌ | **MISSING**. The universe generator takes a layout (Admin -> Universe or `--layout=`), so it plugs in beside the other three |
 | Concentric Rings (Tightly webbed core fading into sparse outer rings) | ✅ 🆕 | PR #39. Inner ring, mid ring and outer rim (10/30/60% of sectors), links and ports thinning out towards the rim; sector 1 is a Super-Port selling every commodity, always full; core ports restock faster, rim ports slower. Settings `topology.rings.*`. No higher planet limit at the Super-Port |
 
 ### Universe Modifiers (Toggleable Checkboxes)
@@ -499,7 +499,7 @@ built; the notes on the rest say what is already in place to build on.
 
 **Work Required:**
 1. Let an admin set up a universe with a mode, a topology and modifiers, and show them to players
-2. Add The Gauntlet and Dead-End Tycoon to the universe generator (Concentric Rings is done)
+2. Add Dead-End Tycoon to the universe generator (Concentric Rings and The Gauntlet are done)
 3. Implement each mode's rules and win condition
 4. Turn the existing NPC and contraband switches into universe checkboxes
 
@@ -554,7 +554,7 @@ None left.
 ### 🟢 LOW PRIORITY (Nice to Have)
 1. **Advanced Admin Panel** - Performance metrics and backup/restore (the settings editor, bans, announcements and maintenance mode are done)
 2. **Tournament Modes** - Ladders, brackets and prizes
-3. **Special Game Modes, Map Topologies & Modifiers** - Six game modes, two more universe layouts and three universe switches (see that section; Concentric Rings is done)
+3. **Special Game Modes, Map Topologies & Modifiers** - Six game modes, one more universe layout and three universe switches (see that section; Concentric Rings and The Gauntlet are done)
 
 ---
 

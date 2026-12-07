@@ -17,7 +17,7 @@ class UniverseGenerator
 
     /** Map layouts, key => admin label. */
     public const LAYOUTS = ['random_web' => 'Random Web (standard map)', 'concentric_rings' => 'Concentric Rings',
-        'the_gauntlet' => 'The Gauntlet'];
+        'the_gauntlet' => 'The Gauntlet', 'dead_end_tycoon' => 'Dead-End Tycoon'];
 
     /** npc_settings key holding the layout of the current universe. */
     public const LAYOUT_KEY = 'universe.layout';
@@ -255,6 +255,8 @@ class UniverseGenerator
 
         $this->say('Creating links between sectors...');
         $adjacency = [];
+        $oneWay = [];      // [from, to] links with no way back (Dead-End Tycoon)
+        $clusters = [];
         $link = function (int $a, int $b) use (&$adjacency): void {
             if ($a !== $b) {
                 $adjacency[$a][$b] = true;
@@ -265,12 +267,19 @@ class UniverseGenerator
             $this->ringLinks($this->ringTiers($numSectors), $link, $adjacency);
         } elseif ($layout === 'the_gauntlet') {
             $this->gauntletLinks($numSectors, $link);
+        } elseif ($layout === 'dead_end_tycoon') {
+            $clusters = $this->deadEndLinks($numSectors, $link, $oneWay);
         } else {
             $this->randomWebLinks($numSectors, $link);
         }
         $linkRows = [];
         foreach ($adjacency as $a => $targets) {
             foreach (array_keys($targets) as $b) {
+                $linkRows[] = [$a, $b];
+            }
+        }
+        foreach ($oneWay as [$a, $b]) {
+            if (!isset($adjacency[$a][$b])) {
                 $linkRows[] = [$a, $b];
             }
         }
@@ -283,12 +292,17 @@ class UniverseGenerator
             $this->realspace->ensureCoordinates();
         }
 
-        // Sector 1 and its neighbours are Federation space (zone 2); then a Free Trade Zone (3) and a War Zone (4),
-        // each a connected cluster of about 8% of the universe, as homes for the NPC factions.
+        // Sector 1 and its neighbours are Federation space (zone 2) - on Dead-End Tycoon, sector 1's whole cluster; then a
+        // Free Trade Zone (3) and a War Zone (4), each a connected group of about 8% of the universe, as homes for the NPC
+        // factions. One-way links count both ways here: a zone is a neighbourhood, not a route.
         $this->say('Marking Federation space and the faction zones...');
         $this->db->execute('UPDATE zones SET is_federation = TRUE WHERE zone_id = 2');
+        $zoneAdjacency = $adjacency;
+        foreach ($oneWay as [$a, $b]) {
+            $zoneAdjacency[$a][$b] = $zoneAdjacency[$b][$a] = true;
+        }
         $zone = [];
-        foreach (array_merge([1], array_keys($adjacency[1] ?? [])) as $s) {
+        foreach ($clusters ? $clusters[0] : array_merge([1], array_keys($adjacency[1] ?? [])) as $s) {
             $zone[$s] = 2;
         }
         foreach ([3, 4] as $zoneId) {
@@ -306,7 +320,7 @@ class UniverseGenerator
                 }
                 $zone[$node] = $zoneId;
                 $members++;
-                foreach (array_keys($adjacency[$node] ?? []) as $n) {
+                foreach (array_keys($zoneAdjacency[$node] ?? []) as $n) {
                     $queue[] = $n;
                 }
             }
@@ -488,6 +502,85 @@ class UniverseGenerator
                 $link($s, $other);
             }
         }
+    }
+
+    /**
+     * Dead-End Tycoon: isolated clusters of topology.dead_end.cluster_size consecutive sector ids (sector 1's cluster
+     * first), each a two-way web inside. Clusters are joined only by one-way exits: a loop of them through every cluster
+     * in random order (so no cluster is a trap and every sector reaches sector 1 and back), extra one-way exits to random
+     * clusters, and a few two-way wormholes across the map.
+     *
+     * @param array<int, array{0: int, 1: int}> $oneWay filled with the one-way [from, to] links
+     * @return array<int, int[]> the clusters, sector 1's first
+     */
+    private function deadEndLinks(int $numSectors, callable $link, array &$oneWay): array
+    {
+        $cfg = $this->config['topology']['dead_end'] ?? [];
+        [$sizeLo, $sizeHi] = $cfg['cluster_size'] ?? [10, 15];
+        [$innerLo, $innerHi] = $cfg['inner_links'] ?? [1, 2];
+        [$exitLo, $exitHi] = $cfg['exits'] ?? [1, 2];
+        [$holeLo, $holeHi] = $cfg['wormholes'] ?? [1, 2];
+
+        $clusters = [];
+        for ($start = 1; $start <= $numSectors; ) {
+            $size = random_int((int)$sizeLo, (int)$sizeHi);
+            if ($numSectors - ($start + $size - 1) < (int)$sizeLo) {
+                $size = $numSectors - $start + 1;   // too few left for another cluster: fold them into this one
+            }
+            $clusters[] = range($start, $start + $size - 1);
+            $start += $size;
+        }
+
+        // Inside a cluster: a loop through its sectors plus a few random links, all two-way.
+        foreach ($clusters as $ids) {
+            $n = count($ids);
+            for ($k = 0; $k < $n && $n > 1; $k++) {
+                if ($n > 2 || $k === 0) {
+                    $link($ids[$k], $ids[($k + 1) % $n]);
+                }
+            }
+            foreach ($ids as $s) {
+                for ($want = random_int((int)$innerLo, (int)$innerHi); $want > 0 && $n > 3; $want--) {
+                    $link($s, $ids[array_rand($ids)]);
+                }
+            }
+        }
+
+        $count = count($clusters);
+        if ($count < 2) {
+            return $clusters;
+        }
+        $seen = [];
+        $exit = function (int $from, int $to) use (&$oneWay, &$seen, $clusters): void {
+            $a = $clusters[$from][array_rand($clusters[$from])];
+            $b = $clusters[$to][array_rand($clusters[$to])];
+            if (!isset($seen["$a-$b"])) {
+                $seen["$a-$b"] = true;
+                $oneWay[] = [$a, $b];
+            }
+        };
+        // The loop of one-way exits through every cluster, in random order.
+        $order = range(0, $count - 1);
+        shuffle($order);
+        foreach ($order as $k => $c) {
+            $exit($c, $order[($k + 1) % $count]);
+        }
+        // Extra one-way exits to random other clusters.
+        foreach (array_keys($clusters) as $c) {
+            for ($extra = random_int((int)$exitLo, (int)$exitHi) - 1; $extra > 0; $extra--) {
+                $to = random_int(0, $count - 2);
+                $exit($c, $to >= $c ? $to + 1 : $to);
+            }
+        }
+        // Rare two-way wormholes between distant clusters.
+        for ($holes = random_int((int)$holeLo, (int)$holeHi); $holes > 0; $holes--) {
+            $from = random_int(0, $count - 1);
+            $to = ($from + intdiv($count, 2)) % $count;
+            if ($to !== $from) {
+                $link($clusters[$from][array_rand($clusters[$from])], $clusters[$to][array_rand($clusters[$to])]);
+            }
+        }
+        return $clusters;
     }
 
     /** Multi-row INSERT in chunks. $casts maps a column to a SQL type for its placeholder. */

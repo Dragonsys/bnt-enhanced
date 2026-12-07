@@ -8,7 +8,7 @@ use BNT\Core\SchedulerTasks;
 use BNT\Services\TradeService;
 use BNT\Services\UniverseGenerator;
 
-/** Map layouts: the Concentric Rings universe (its Super-Port and rich core / poor rim) and The Gauntlet corridor. */
+/** Map layouts: the Concentric Rings universe (its Super-Port and rich core / poor rim) , The Gauntlet corridor and the Dead-End Tycoon clusters. */
 final class TopologyTest extends DbTestCase
 {
     private function gen(): UniverseGenerator
@@ -127,6 +127,51 @@ final class TopologyTest extends DbTestCase
         $this->assertTrue($this->gen()->reset('wipe_all', 10, 0, 'the_gauntlet')['success']);
         $this->assertSame(10, $this->reachableFromOne());
         $this->assertSame(0, $this->count('SELECT COUNT(*) AS c FROM links WHERE ABS(link_start - link_dest) > 3'));
+    }
+
+    private function reachingOne(): int
+    {
+        return $this->count('WITH RECURSIVE r(s) AS (SELECT 1 UNION SELECT l.link_start FROM links l JOIN r ON l.link_dest = r.s)
+            SELECT COUNT(*) AS c FROM r');
+    }
+
+    public function testDeadEndTycoon(): void
+    {
+        $this->db()->execute('TRUNCATE universe, links, planets RESTART IDENTITY CASCADE');
+        $r = $this->gen()->create(400, 20, 'dead_end_tycoon');
+        $this->assertTrue($r['success'], $r['error'] ?? '');
+        $this->assertContains('(Dead-End Tycoon)', $r['message']);
+        $this->assertSame('dead_end_tycoon', $this->gen()->status()['layout']);
+
+        // No trap: every sector is reachable from sector 1, and every sector can get back to it.
+        $this->assertSame(400, $this->reachableFromOne());
+        $this->assertSame(400, $this->reachingOne());
+
+        // Clusters of 10-15 consecutive ids (the last can take up to 9 left-over sectors, so 24 at most) are joined by
+        // one-way exits (at least one out of each of the 26-40 clusters, at most two) and only one or two two-way wormholes.
+        $oneWay = $this->count('SELECT COUNT(*) AS c FROM links l WHERE NOT EXISTS
+            (SELECT 1 FROM links b WHERE b.link_start = l.link_dest AND b.link_dest = l.link_start)');
+        $this->assertTrue($oneWay >= 26 && $oneWay <= 80, "one-way exits: $oneWay");
+        $longTwoWay = $this->count('SELECT COUNT(*) AS c FROM links l WHERE l.link_start < l.link_dest AND l.link_dest - l.link_start > 23
+            AND EXISTS (SELECT 1 FROM links b WHERE b.link_start = l.link_dest AND b.link_dest = l.link_start)');
+        $this->assertTrue($longTwoWay <= 2, "two-way links between clusters are wormholes only: $longTwoWay");
+
+        // Sector 1's cluster (ids 1 to 10-15) is Federation space, and nothing else is.
+        $fed = array_map(fn($row) => (int)$row['sector_id'], $this->db()->fetchAll('SELECT sector_id FROM universe WHERE zone_id = 2 ORDER BY sector_id'));
+        $this->assertTrue(count($fed) >= 10 && count($fed) <= 15, 'FedSpace size ' . count($fed));
+        $this->assertSame(range(1, count($fed)), $fed);
+        $this->assertTrue((bool)$this->db()->fetchOne('SELECT is_starbase FROM universe WHERE sector_id = 1')['is_starbase']);
+        $this->assertSame(0, $this->count("SELECT COUNT(*) AS c FROM universe WHERE ring_tier IS NOT NULL OR port_type = 'super'"));
+
+        // The faction zones exist even though clusters are small.
+        $this->assertTrue($this->count('SELECT COUNT(*) AS c FROM universe WHERE zone_id = 3') >= 20);
+
+        // The smallest universe is a single cluster: no exits needed.
+        $this->assertTrue($this->gen()->reset('wipe_all', 10, 0, 'dead_end_tycoon')['success']);
+        $this->assertSame(10, $this->reachableFromOne());
+        $this->assertSame(10, $this->reachingOne());
+        $this->assertTrue($this->gen()->reset('wipe_all', 37, 0, 'dead_end_tycoon')['success']);
+        $this->assertSame(37, $this->reachingOne());
     }
 
     public function testNoWarpEditorsOnTheGauntlet(): void

@@ -35,6 +35,12 @@ class Combat
         return (bool)($sector['is_starbase'] ?? false);
     }
 
+    /** No-PvP rounds (Xenobe Swarm): a captain's defences never act on another captain, and the reverse. */
+    private function pvpBlocked(bool $ownerIsNpc, bool $victimIsNpc): bool
+    {
+        return !$ownerIsNpc && !$victimIsNpc && $this->sectors?->noPvp();
+    }
+
     /**
      * Whether a defence owned by $ownerAlignment may act on a ship in this sector.
      * Outside FedSpace (or with alignment disabled) defences always act.
@@ -320,7 +326,7 @@ class Combat
         $victimAlign = (int)($victim['alignment'] ?? 0);
         $victimTeam = (int)($victim['team'] ?? 0);
         $rows = $this->db->fetchAll(
-            "SELECT sd.ship_id, sd.quantity, s.alignment, s.team, CASE WHEN sd.rogue_since IS NULL THEN 0 ELSE 1 END AS rogue
+            "SELECT sd.ship_id, sd.quantity, s.alignment, s.team, s.is_npc, CASE WHEN sd.rogue_since IS NULL THEN 0 ELSE 1 END AS rogue
              FROM sector_defence sd JOIN ships s ON s.ship_id = sd.ship_id
              WHERE sd.sector_id = :sector AND sd.defence_type = 'M' AND sd.quantity > 0
                AND (sd.ship_id != :me OR sd.rogue_since IS NOT NULL)",
@@ -332,6 +338,9 @@ class Combat
         foreach ($rows as $row) {
             $rogue = (int)$row['rogue'] === 1;
             if (!$rogue && $victimTeam !== 0 && (int)$row['team'] === $victimTeam) {
+                continue;
+            }
+            if ($this->pvpBlocked((bool)$row['is_npc'], !empty($victim['is_npc']))) {
                 continue;
             }
             if (!$this->defenceMayAct($sectorId, (int)$row['alignment'], $victimAlign)) {
@@ -401,7 +410,7 @@ class Combat
         }
 
         // Get enemy fighters in sector
-        $sql = "SELECT sd.quantity, sd.ship_id, s.team, s.alignment, CASE WHEN sd.rogue_since IS NULL THEN 0 ELSE 1 END AS rogue
+        $sql = "SELECT sd.quantity, sd.ship_id, s.team, s.alignment, s.is_npc, CASE WHEN sd.rogue_since IS NULL THEN 0 ELSE 1 END AS rogue
                 FROM sector_defence sd
                 JOIN ships s ON sd.ship_id = s.ship_id
                 WHERE sd.sector_id = :sector
@@ -422,6 +431,8 @@ class Combat
         }
 
         $victimAlign = (int)($ship['alignment'] ?? 0);
+        $victimIsNpc = array_key_exists('is_npc', $ship) ? (bool)$ship['is_npc']
+            : (bool)($this->db->fetchOne('SELECT is_npc FROM ships WHERE ship_id = :id', ['id' => $ship['ship_id']])['is_npc'] ?? false);
         $totalEnemyFighters = 0;
         $topOwner = null;
         $topQty = 0;
@@ -429,6 +440,9 @@ class Combat
             // Don't attack team members (rogue fighters of a knocked-out Ironman player attack everyone)
             $rogue = (int)$defense['rogue'] === 1;
             if (!$rogue && $ship['team'] != 0 && $defense['team'] == $ship['team']) {
+                continue;
+            }
+            if ($this->pvpBlocked((bool)$defense['is_npc'], $victimIsNpc)) {
                 continue;
             }
             if (!$this->defenceMayAct($sectorId, (int)$defense['alignment'], $victimAlign)) {
@@ -552,7 +566,7 @@ class Combat
         }
 
         // Get deploying ship's team
-        $ship = $this->db->fetchOne('SELECT team FROM ships WHERE ship_id = :id', ['id' => $deployingShipId]);
+        $ship = $this->db->fetchOne('SELECT team, is_npc FROM ships WHERE ship_id = :id', ['id' => $deployingShipId]);
         if (!$ship) {
             return $result;
         }
@@ -568,7 +582,7 @@ class Combat
         }
 
         // Get enemy defenses (different owner, not same team if team is set; rogue defences are everyone's enemy)
-        $sql = "SELECT sd.*, s.team
+        $sql = "SELECT sd.*, s.team, s.is_npc
                 FROM sector_defence sd
                 JOIN ships s ON sd.ship_id = s.ship_id
                 WHERE sd.sector_id = :sector
@@ -583,6 +597,9 @@ class Combat
         // Filter out team members if applicable
         $realEnemies = [];
         foreach ($enemyDefenses as $defense) {
+            if ($this->pvpBlocked((bool)$defense['is_npc'], (bool)$ship['is_npc'])) {
+                continue;
+            }
             if ($defense['rogue_since'] !== null || $ship['team'] == 0 || $defense['team'] != $ship['team']) {
                 $realEnemies[] = $defense;
             }

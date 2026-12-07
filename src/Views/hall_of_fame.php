@@ -1,7 +1,9 @@
 <?php
 /** @var array $entries WinConditions::hallOfFame() @var ?array $ship */
 $reasons = ['target' => 'held the target score until the countdown ran out', 'time' => 'had the highest score when time ran out',
-    'admin' => 'led when the administrators closed the round', 'citadel' => 'held sector 1 long enough to win'];
+    'admin' => 'led when the administrators closed the round', 'citadel' => 'held sector 1 long enough to win',
+    'hives' => 'destroyed every Xenobe hive together', 'swarm' => 'outlasted the captains: hives still stood when time ran out',
+    'planets' => 'took every planet the captains held'];
 ?>
 <h2>Hall of Fame</h2>
 <p style="color:#95a5a6; margin-bottom: 20px;">The winner and final top 10 of every finished round. Kept through every reset.</p>
@@ -20,7 +22,7 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     <p style="margin-bottom: 10px;">
         <?php if ($e['winner']): ?>
             <strong>Winner: <?= htmlspecialchars($e['winner']['name']) ?></strong>
-            (<?= number_format($e['winner']['score']) ?>)<?= count($e['winner']['members']) > 1 ? ', ' . htmlspecialchars(implode(', ', $e['winner']['members'])) . ',' : '' ?>
+            <?= $e['winner']['members'] ? '(' . number_format($e['winner']['score']) . ')' : '' ?><?= count($e['winner']['members']) > 1 ? ', ' . htmlspecialchars(implode(', ', $e['winner']['members'])) . ',' : '' ?>
             <?= htmlspecialchars($reasons[$e['reason']] ?? '') ?>.
         <?php else: ?>
             No winner.

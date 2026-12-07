@@ -26,6 +26,12 @@ class SectorRules
         return $s !== null ? (int)$s : null;
     }
 
+    /** No player-versus-player combat this round (Xenobe Swarm: config coop.no_pvp, set for the round by GameRules). */
+    public function noPvp(): bool
+    {
+        return !empty($this->config['coop']['no_pvp']);
+    }
+
     /** @return array{starbase: bool, federation: bool, contested: bool} */
     public function flags(int $sectorId): array
     {

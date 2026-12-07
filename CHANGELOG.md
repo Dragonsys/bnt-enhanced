@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Game mode: Xenobe Swarm** - co-op extermination, now selectable (14-day round; `hives`, `hive_fighters` and
+  `wave_minutes` editable). The round starts with Xenobe hive planets owned by a hive mind, outside sector 1 and
+  FedSpace; Living Galaxy is always on with three times the Xenobe Raiders. No player-versus-player combat: captains
+  cannot attack each other or each other's planets, and their sector defences ignore each other (`PVP_OFF`). Each standing
+  hive launches a swarm raider every wave (at most three per hive), which hunts the captains' planets and is not
+  respawned. Every hive captured: all captains win together. Time running out, or losing every planet after the first
+  day: the Xenobe win. Hive status on the main and Round pages, reasons in the Hall of Fame (migration
+  `add_xenobe_swarm.sql`: `planets.is_hive` and the round's swarm state).
 - **Game mode: Citadel Control** - king of the hill on sector 1, now selectable (14-day round, 24 hours of control to
   win, both editable). For the round, sector 1 is no longer Federation space and its starbase is no safe zone: combat,
   sector defences, genesis torpedoes and other devices work there, while the port and device shop stay open, and large

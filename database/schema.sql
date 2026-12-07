@@ -1060,3 +1060,10 @@ CREATE TABLE IF NOT EXISTS citadel_control (
     announced INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (round_id, team_key)
 );
+
+-- Xenobe Swarm (identical to database/migrations/add_xenobe_swarm.sql): hives and raider waves.
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS is_hive BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_mind INTEGER;
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_hives INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_wave_at TIMESTAMP;
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_players_had_planets BOOLEAN NOT NULL DEFAULT FALSE;

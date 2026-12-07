@@ -22,6 +22,9 @@ use BNT\Models\Ship;
  *   no owned planet the captain with the most sector fighters there) adds the time since the last check to their
  *   team's total (citadel_control). The first team to the target time wins; 25, 50, 75 and 90% are announced.
  *   An NPC holder blocks everyone without gaining time. At the end of the round the highest team score wins.
+ * - Xenobe Swarm (exterminate_hives, co-op): every check launches the raider wave when it is due (XenobeSwarm) and
+ *   announces hives the captains took. The captains win together when no hive is left. The Xenobe win when the round's
+ *   time runs out, or when the captains held planets and, after the first day, hold none.
  */
 class WinConditions
 {
@@ -37,7 +40,17 @@ class WinConditions
     /** This request's round summary (GameRules::summary), for the countdown and round-over banner; set in public/index.php. */
     public static ?array $banner = null;
 
+    /** Xenobe Swarm: seconds after the round starts before losing every planet loses the round. */
+    public const SWARM_GRACE = 86400;
+
+    private ?XenobeSwarm $swarm = null;
+
     public function __construct(private Database $db, private array $config) {}
+
+    public function setSwarm(XenobeSwarm $swarm): void
+    {
+        $this->swarm = $swarm;
+    }
 
     /** The latest round when it has ended (the game is locked), else null. */
     public function endedRound(): ?array
@@ -92,7 +105,8 @@ class WinConditions
     {
         $round = $this->db->fetchOne(
             "SELECT *, CAST(EXTRACT(EPOCH FROM ends_at - now()) AS BIGINT) AS seconds_left,
-                    CAST(EXTRACT(EPOCH FROM countdown_ends_at - now()) AS BIGINT) AS countdown_left
+                    CAST(EXTRACT(EPOCH FROM countdown_ends_at - now()) AS BIGINT) AS countdown_left,
+                    CAST(EXTRACT(EPOCH FROM now() - started_at) AS BIGINT) AS seconds_in
              FROM rounds ORDER BY round_id DESC LIMIT 1"
         );
         if (!$round) {
@@ -123,11 +137,61 @@ class WinConditions
                 return $note;
             }
         }
+        if ($condition === 'exterminate_hives' && $this->swarm) {
+            return $this->swarm($round, $settings, $standings);
+        }
         if ($round['seconds_left'] !== null && (int)$round['seconds_left'] <= 0) {
             $this->end((int)$round['round_id'], $standings[0] ?? null, 'time');
             return 'Round over: time ran out' . ($standings ? ", {$standings[0]['name']} wins" : '');
         }
         return 'Round running' . ($standings ? ", leader {$standings[0]['name']} (" . number_format($standings[0]['score']) . ')' : '') . $note;
+    }
+
+    /** Xenobe Swarm: waves, fallen hives, and the co-op win or loss. */
+    private function swarm(array $round, array $settings, array $standings): string
+    {
+        $roundId = (int)$round['round_id'];
+        $launched = $this->swarm->wave($round, $settings);
+        if ($launched) {
+            $this->news('The Xenobe hives launch a wave', "$launched Xenobe raider" . ($launched === 1 ? '' : 's')
+                . ' left the hives to hunt the captains\' planets.');
+        }
+        foreach ($this->swarm->fallenHives($round) as $hive) {
+            $this->news("{$hive['planet_name']} has fallen", ($hive['taken_by'] ?: 'A captain') . " took {$hive['planet_name']} in sector {$hive['sector_id']}.");
+        }
+        $hives = count($this->swarm->livingHives($round));
+        $planets = $this->swarm->playerPlanets();
+        if ($planets > 0 && !$round['swarm_players_had_planets']) {
+            $this->db->execute('UPDATE rounds SET swarm_players_had_planets = TRUE WHERE round_id = :r', ['r' => $roundId]);
+            $round['swarm_players_had_planets'] = true;
+        }
+        if ((int)$round['swarm_hives'] > 0 && $hives === 0) {
+            $this->end($roundId, $this->captains($standings), 'hives');
+            return 'Round over: every hive has fallen, the captains win';
+        }
+        if ($round['swarm_players_had_planets'] && $planets === 0 && (int)$round['seconds_in'] >= self::SWARM_GRACE) {
+            $this->end($roundId, $this->xenobe(), 'planets');
+            return 'Round over: the captains lost every planet, the Xenobe win';
+        }
+        if ($round['seconds_left'] !== null && (int)$round['seconds_left'] <= 0) {
+            $this->end($roundId, $this->xenobe(), 'swarm');
+            return 'Round over: time ran out with hives standing, the Xenobe win';
+        }
+        return "Round running, $hives of {$round['swarm_hives']} hives standing, " . $this->swarm->swarmRaiders() . ' swarm raiders'
+            . ($launched ? ", $launched launched" : '');
+    }
+
+    /** Xenobe Swarm: every captain wins together. */
+    private function captains(array $standings): array
+    {
+        $members = array_merge(...array_map(fn($t) => $t['members'], $standings ?: [['members' => []]]));
+        return ['name' => 'The captains', 'score' => array_sum(array_column($standings, 'score')), 'members' => $members];
+    }
+
+    /** Xenobe Swarm: the Xenobe's win. */
+    private function xenobe(): array
+    {
+        return ['name' => 'The Xenobe Swarm', 'score' => 0, 'members' => []];
     }
 
     /**
@@ -328,10 +392,14 @@ class WinConditions
                 $how = match ($reason) {
                     'target' => 'held the target score until the countdown ran out',
                     'citadel' => 'held sector ' . (int)($this->config['citadel']['sector'] ?? 1) . ' long enough to win',
+                    'hives' => 'destroyed every Xenobe hive together',
+                    'swarm' => 'outlasted the captains: hives still stood when time ran out',
+                    'planets' => 'took every planet the captains held',
                     'admin' => 'led when the administrators closed the round',
                     default => 'had the highest score when time ran out',
                 };
-                $this->news("{$winner['name']} wins the round", "{$winner['name']} $how, with a score of " . number_format($winner['score'])
+                $this->news("{$winner['name']} win" . (in_array($reason, ['hives', 'swarm', 'planets'], true) ? '' : 's') . ' the round', "{$winner['name']} $how"
+                    . ($winner['members'] || $winner['score'] ? ', with a score of ' . number_format($winner['score']) : '')
                     . ". The round of $label is over; the results are in the Hall of Fame.");
             } else {
                 $this->news('The round is over', "The round of $label is over with no winner.");

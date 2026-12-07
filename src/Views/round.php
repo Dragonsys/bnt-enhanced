@@ -3,23 +3,26 @@
 $results ??= null;
 $standings ??= [];
 $reasons = ['target' => 'held the target score until the countdown ran out', 'time' => 'had the highest score when time ran out',
-    'admin' => 'led when the administrators closed the round', 'citadel' => 'held sector 1 long enough to win'];
+    'admin' => 'led when the administrators closed the round', 'citadel' => 'held sector 1 long enough to win',
+    'hives' => 'destroyed every Xenobe hive together', 'swarm' => 'outlasted the captains: hives still stood when time ran out',
+    'planets' => 'took every planet the captains held'];
 ?>
 <h2>This Round: <?= htmlspecialchars($round['label']) ?></h2>
 <p style="color:#95a5a6; margin-bottom: 15px;"><?= htmlspecialchars($round['tagline']) ?></p>
 
 <div class="alert alert-info" style="margin-bottom: 20px;">
     <?= htmlspecialchars($round['description']) ?><br>
-    <strong>How to win:</strong> <?= htmlspecialchars($round['win']) ?> Teams win together: a team's score is the sum of its
-    members' scores, and a captain without a team competes alone.
+    <strong>How to win:</strong> <?= htmlspecialchars($round['win']) ?>
+    <?php if ($round['win_condition'] === 'exterminate_hives'): ?>Every captain plays on the same side: no captain can attack another.
+    <?php else: ?>Teams win together: a team's score is the sum of its members' scores, and a captain without a team competes alone.<?php endif; ?>
 </div>
 
 <?php if ($round['over']): ?>
 <div class="alert alert-success" style="margin-bottom: 20px;">
     <strong>The round is over.</strong>
     <?php if (!empty($round['winner']['name'])): ?>
-        <?= htmlspecialchars($round['winner']['name']) ?> won: they <?= htmlspecialchars($reasons[$round['winner']['reason']] ?? 'won') ?>,
-        with a score of <?= number_format((int)$round['winner']['score']) ?><?= count($round['winner']['members']) > 1 ? ' (' . htmlspecialchars(implode(', ', $round['winner']['members'])) . ')' : '' ?>.
+        <?= htmlspecialchars($round['winner']['name']) ?> won: they <?= htmlspecialchars($reasons[$round['winner']['reason']] ?? 'won') ?><?php if ($round['winner']['members']): ?>,
+        with a score of <?= number_format((int)$round['winner']['score']) ?><?= count($round['winner']['members']) > 1 ? ' (' . htmlspecialchars(implode(', ', $round['winner']['members'])) . ')' : '' ?><?php endif; ?>.
     <?php else: ?>
         Nobody won.
     <?php endif; ?>
@@ -65,6 +68,22 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     <tbody>
         <?php foreach ($cit['teams'] as $t): ?>
         <tr><td><?= htmlspecialchars($t['name']) ?></td><td><?= htmlspecialchars($t['time']) ?></td><td><?= (int)$t['percent'] ?>%</td></tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+<?php endif; ?>
+<?php endif; ?>
+
+<?php if (!empty($round['swarm']) && !$round['over']): $sw = $round['swarm']; ?>
+<h3>The Xenobe hives</h3>
+<p style="margin-bottom: 10px;"><?= (int)$sw['alive'] ?> of <?= (int)$sw['total'] ?> hives still stand; capture them all to win.
+    <?= (int)$sw['raiders'] ?> swarm raider<?= $sw['raiders'] === 1 ? ' is' : 's are' ?> hunting the captains' planets<?= $sw['next_wave'] !== null && $sw['alive'] ? '; the next wave launches in ' . htmlspecialchars($sw['next_wave']) : '' ?>.</p>
+<?php if ($sw['hives']): ?>
+<table style="margin-bottom: 25px;">
+    <thead><tr><th>Hive</th><th>Sector</th></tr></thead>
+    <tbody>
+        <?php foreach ($sw['hives'] as $h): ?>
+        <tr><td><?= htmlspecialchars($h['name']) ?></td><td><?= (int)$h['sector'] ?></td></tr>
         <?php endforeach; ?>
     </tbody>
 </table>

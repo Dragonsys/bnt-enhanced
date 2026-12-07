@@ -33,6 +33,9 @@ class DeviceService
         'lssd' => ['column' => 'dev_lssd', 'kind' => 'flag',
             'price' => 'lssd_price', 'default_price' => 10000000, 'name' => 'Long-Range Ship Detector',
             'description' => 'Your scans show the last other ship to enter this sector and each linked sector. Permanent.'],
+        'shielded_holds' => ['column' => 'dev_shieldedholds', 'kind' => 'count', 'max' => 'max_shielded_holds',
+            'price' => 'shielded_holds_price', 'default_price' => 250000, 'name' => 'Shielded Cargo Hold',
+            'description' => 'Hides contraband from Federation scans. Each one hides a few units; units beyond that can still be found. Permanent. Smuggling rounds only.'],
         'warp_editor' => ['column' => 'dev_warpedit', 'kind' => 'count', 'max' => 'max_warp_editors',
             'price' => 'warp_editor_price', 'default_price' => 100000, 'name' => 'Warp Editor',
             'description' => 'Creates or destroys a warp link between your sector and another one. Not usable in Federation space or at a starbase. Single use.'],
@@ -49,6 +52,13 @@ class DeviceService
     public function setModifiers(UniverseModifiers $modifiers): void
     {
         $this->modifiers = $modifiers;
+    }
+
+    private ?ContrabandService $contraband = null;
+
+    public function setContraband(ContrabandService $contraband): void
+    {
+        $this->contraband = $contraband;
     }
 
     public function __construct(
@@ -88,6 +98,9 @@ class DeviceService
     {
         if (($device === 'escape_pod' || $device === 'emergency_warp') && $this->modifiers?->ironman() !== null) {
             return self::DEVICES[$device]['name'] . 's are not allowed in Sudden Death / Ironman';
+        }
+        if ($device === 'shielded_holds' && !$this->contraband?->enabled()) {
+            return 'Shielded cargo holds are only sold when Smuggling is on';
         }
         if ($device !== 'warp_editor' || !empty($this->config['topology']['gauntlet']['warp_editors'])) {
             return null;

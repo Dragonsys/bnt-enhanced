@@ -211,6 +211,7 @@ class Ship extends Model
         $score += ($ship['dev_escapepod'] ? 100000 : 0);
         $score += ($ship['dev_fuelscoop'] ? 100000 : 0);
         $score += ($ship['dev_lssd'] ? 10000000 : 0);
+        $score += (int)($ship['dev_shieldedholds'] ?? 0) * 250000;
 
         // Planet value
         $sql = "SELECT

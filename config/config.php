@@ -49,6 +49,7 @@ return [
         'mine_deflector_price' => 25000, // Price for Mine Deflector device
         'escape_pod_price' => 100000,       // Escape pod: respawn in sector 1 on the next login after your ship is destroyed
         'fuel_scoop_price' => 100000,       // Fuel scoop: gathers energy on every warp jump
+        'shielded_holds_price' => 250000,   // One level of shielded cargo holds (Smuggling)
         'lssd_price' => 10000000,           // Long-range ship detector: shows the last ship seen in nearby sectors
         'warp_editor_price' => 100000,      // Warp editor: one use creates or destroys a warp link
         'beacon_price' => 100,              // Space beacon: one use leaves a message in the current sector
@@ -323,6 +324,17 @@ return [
         'carry_cap' => 50,               // most units one ship may hold
         'markets_per_1000' => 7,         // black-market sectors per 1,000 sectors (min 2)
         'starbase_fine' => 50000,        // levied when inspectors confiscate cargo at a starbase
+        // Detection. A scan finds contraband with this percent chance, less cloak_per_level for each cloak level
+        // (never below min_chance). Units in shielded cargo holds are never found; only the exposed units are taken.
+        'detection' => [
+            'starbase' => 90,            // inspectors at a starbase
+            'federation' => 60,          // scanners in Federation space
+            'police' => 50,              // a Federation Police ship in the sector you arrive in
+            'cloak_per_level' => 3,
+            'min_chance' => 10,
+        ],
+        'shielded_hold_units' => 10,     // units each level of shielded cargo holds hides
+        'police_fine' => 25000,          // levied when a police ship finds and seizes contraband
     ],
 
     // Trading Configuration
@@ -476,6 +488,7 @@ return [
         'beacon_max_length' => 100,     // characters in a beacon message
         'fuel_scoop_energy' => 100,     // energy gathered per warp jump (limited by free holds)
         'max_genesis' => 10,            // genesis torpedoes a ship can carry
+        'max_shielded_holds' => 5,      // levels of shielded cargo holds a ship can fit (Smuggling)
         'max_planets_per_sector' => 5,  // a genesis torpedo cannot add a planet past this
         'planet_name_max_length' => 40, // characters in a genesis planet's name
     ],

@@ -10,7 +10,8 @@ use BNT\Core\Database;
  * Contraband ("Void Relics"): rare, very valuable, illegal.
  *  - Traded only at black-market sectors, never at ordinary ports.
  *  - Every buy or sell action costs alignment and never earns the trading bonus.
- *  - Carrying it into FedSpace sets Wanted; starbase inspectors confiscate it and fine the carrier.
+ *  - Federation scans (starbase, FedSpace, police ships) find it by chance; shielded cargo holds hide some units.
+ *    Found in FedSpace sets Wanted; starbase inspectors and police confiscate the exposed units and fine the carrier.
  *  - Lost with the ship: the killer takes what fits in their hold.
  */
 class ContrabandService
@@ -163,34 +164,96 @@ class ContrabandService
         }
     }
 
+    /** @var null|callable(int): bool rolls a scan at a percent chance; tests replace it */
+    private $roller = null;
+
+    /** Replace the scan roll (tests). The callable gets the percent chance and returns true when the scan finds cargo. */
+    public function setRoller(?callable $roller): void
+    {
+        $this->roller = $roller;
+    }
+
+    /** Units of contraband a ship's shielded cargo holds hide. */
+    public function shieldedCapacity(array $ship): int
+    {
+        return max(0, (int)($ship['dev_shieldedholds'] ?? 0)) * max(0, (int)$this->cfg('shielded_hold_units', 10));
+    }
+
+    /** Percent chance a scan of this kind (starbase, federation, police) finds exposed cargo on this ship. */
+    public function detectionChance(string $kind, array $ship): int
+    {
+        $d = (array)$this->cfg('detection', []);
+        $base = (int)($d[$kind] ?? ['starbase' => 90, 'federation' => 60, 'police' => 50][$kind] ?? 0);
+        $chance = $base - max(0, (int)($ship['cloak'] ?? 0)) * (int)($d['cloak_per_level'] ?? 3);
+        return max(min($base, (int)($d['min_chance'] ?? 10)), min(100, $chance));
+    }
+
+    private function roll(int $chance): bool
+    {
+        return $this->roller ? (bool)($this->roller)($chance) : random_int(1, 100) <= $chance;
+    }
+
+    /** A Federation Police ship (not destroyed) in the sector, other than the arriving ship, or null. */
+    private function policeIn(int $sector, int $shipId): ?array
+    {
+        return $this->db->fetchOne(
+            "SELECT s.ship_id, s.character_name FROM ships s JOIN npc_profiles p ON p.ship_id = s.ship_id
+             WHERE p.faction = 'police' AND s.sector = :s AND s.ship_id <> :id AND NOT s.ship_destroyed
+             ORDER BY s.ship_id LIMIT 1",
+            ['s' => $sector, 'id' => $shipId]
+        ) ?: null;
+    }
+
     /**
-     * Called when a ship arrives somewhere. Starbase: cargo confiscated and a fine taken.
-     * FedSpace: alignment penalty and Wanted. Returns a description of what happened, or null.
+     * Called when a ship arrives somewhere carrying contraband. A starbase inspection, a FedSpace scanner sweep or a
+     * Federation Police ship in the sector scans the hold; the scan finds the cargo by chance (detection config, less
+     * the ship's cloak). Units in shielded cargo holds are never found. Found at a starbase or by police: the exposed
+     * units are confiscated and a fine taken. Found in FedSpace: alignment penalty and Wanted.
+     * Returns what happened ('confiscated', 'seized', 'wanted' or 'evaded'), or null when nobody scanned.
      */
     public function inspectArrival(array $ship): ?array
     {
         if (!$this->enabled()) {
             return null;
         }
-        $carried = (int)$this->db->fetchOne('SELECT ship_contraband AS c FROM ships WHERE ship_id = :id', ['id' => (int)$ship['ship_id']])['c'];
+        $shipId = (int)$ship['ship_id'];
+        $row = $this->db->fetchOne('SELECT * FROM ships WHERE ship_id = :id', ['id' => $shipId]);
+        $carried = (int)($row['ship_contraband'] ?? 0);
         if ($carried <= 0) {
             return null;
         }
-        $flags = $this->sectors->flags((int)$ship['sector']);
+        $sector = (int)$row['sector'];
+        $flags = $this->sectors->flags($sector);
+        $police = null;
         if ($flags['starbase']) {
-            $credits = (int)$this->db->fetchOne('SELECT credits FROM ships WHERE ship_id = :id', ['id' => (int)$ship['ship_id']])['credits'];
-            $fine = min($credits, (int)$this->cfg('starbase_fine', 50000));
-            $this->db->execute('UPDATE ships SET ship_contraband = 0, credits = credits - :f WHERE ship_id = :id', ['f' => $fine, 'id' => (int)$ship['ship_id']]);
-            return ['type' => 'confiscated', 'units' => $carried, 'fine' => $fine,
-                'message' => "Federation inspectors confiscated $carried {$this->name()} and fined you " . number_format($fine) . ' credits.'];
+            $kind = 'starbase';
+        } elseif ($flags['federation'] && $this->alignment->enabled()) {
+            $kind = 'federation';
+        } elseif ($police = $this->policeIn($sector, $shipId)) {
+            $kind = 'police';
+        } else {
+            return null;
         }
-        if ($flags['federation'] && $this->alignment->enabled()) {
-            $this->alignment->apply((int)$ship['ship_id'], $this->alignment->rules()->delta('contraband_fedspace'), 'contraband_in_fedspace');
-            $this->alignment->setWanted((int)$ship['ship_id'], 'carrying contraband in FedSpace', (int)$ship['sector']);
-            return ['type' => 'wanted', 'units' => $carried,
-                'message' => "Federation scanners detected $carried {$this->name()} in your hold. You are Wanted."];
+        $exposed = max(0, $carried - $this->shieldedCapacity($row));
+        $who = ['starbase' => 'Federation inspectors', 'federation' => 'Federation scanners',
+            'police' => 'The police ship ' . ($police['character_name'] ?? '')][$kind];
+        if ($exposed === 0 || !$this->roll($this->detectionChance($kind, $row))) {
+            return ['type' => 'evaded', 'scan' => $kind, 'units' => 0,
+                'message' => "$who scanned your ship and found nothing."];
         }
-        return null;
+        if ($kind === 'federation') {
+            $this->alignment->apply($shipId, $this->alignment->rules()->delta('contraband_fedspace'), 'contraband_in_fedspace');
+            $this->alignment->setWanted($shipId, 'carrying contraband in FedSpace', $sector);
+            return ['type' => 'wanted', 'scan' => $kind, 'units' => $exposed,
+                'message' => "$who detected $exposed {$this->name()} in your hold. You are Wanted."];
+        }
+        $fine = min((int)$row['credits'], (int)$this->cfg($kind === 'starbase' ? 'starbase_fine' : 'police_fine', $kind === 'starbase' ? 50000 : 25000));
+        $this->db->execute('UPDATE ships SET ship_contraband = ship_contraband - :u, credits = credits - :f WHERE ship_id = :id',
+            ['u' => $exposed, 'f' => $fine, 'id' => $shipId]);
+        $kept = $carried - $exposed;
+        return ['type' => $kind === 'starbase' ? 'confiscated' : 'seized', 'scan' => $kind, 'units' => $exposed, 'fine' => $fine,
+            'message' => "$who confiscated $exposed {$this->name()} and fined you " . number_format($fine) . ' credits.'
+                . ($kept > 0 ? " Your shielded holds kept $kept hidden." : '')];
     }
 
     /** A ship carrying contraband was destroyed: the killer takes what fits. @return int units taken */

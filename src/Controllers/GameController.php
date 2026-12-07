@@ -188,7 +188,7 @@ class GameController
 
         $messages = array_filter([$result['mine']['message'] ?? null, $result['fighter']['message'] ?? null, $result['contraband']['message'] ?? null]);
         if ($messages) {
-            $hit = !empty($result['mine']['hit']) || !empty($result['fighter']['attacked']) || !empty($result['contraband']);
+            $hit = !empty($result['mine']['hit']) || !empty($result['fighter']['attacked']) || in_array($result['contraband']['type'] ?? null, ['confiscated', 'seized', 'wanted'], true);
             $this->session->set($hit ? 'error' : 'message', implode(' | ', $messages));
         } elseif (!empty($result['fuel_scooped'])) {
             $this->session->set('message', 'Your fuel scoop gathered ' . number_format((int)$result['fuel_scooped']) . ' energy');

@@ -183,8 +183,14 @@ A rare, very valuable, illegal trade good. Off by default (`contraband.enabled` 
   is plentiful and selling where it is scarce is the profitable loop. A ship may carry at most 50, and it uses hold space.
 * **Alignment:** every buy or sell action costs 200 (`alignment.deltas.contraband_trade`, logged as
   `contraband_buy` / `contraband_sell`). It never earns the +1 per 10,000 credits trading bonus.
-* **Risk:** arriving in FedSpace carrying it costs 500 and sets Wanted (once per arrival); arriving at a starbase gets
-  it confiscated plus a fine (`contraband.starbase_fine`, never more than the credits you have). If you are destroyed,
+* **Risk:** arriving somewhere watched gets your hold scanned. Each scan finds the cargo by chance
+  (`contraband.detection`: starbase 90%, FedSpace 60%, a Federation Police ship in the sector you arrive in 50%), less
+  3% per cloak level (`cloak_per_level`), never below 10% (`min_chance`). Found in FedSpace: alignment -500 and Wanted
+  (once per arrival). Found at a starbase: confiscated plus a fine (`contraband.starbase_fine`); found by police:
+  confiscated plus `contraband.police_fine`. Fines are never more than the credits you have. **Shielded Cargo Holds**
+  (a starbase device, up to `devices.max_shielded_holds` = 5 at `starbase.shielded_holds_price` = 250,000 each, sold only
+  when Smuggling is on) each hide `contraband.shielded_hold_units` = 10 units: hidden units are never found or taken,
+  and a hold that hides everything is never rolled against. If you are destroyed,
   the killer salvages what fits in their hold (up to the carry cap) and the rest is lost.
 * **Players and NPCs:** same endpoint as other trade (`commodity: "contraband"`), the web port page shows a black-market
   panel with a warning. Xenobe Raiders smuggle between markets (never through FedSpace or starbases, one run about every

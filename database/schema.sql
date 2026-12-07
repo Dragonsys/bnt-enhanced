@@ -991,3 +991,6 @@ CREATE TABLE IF NOT EXISTS salvage (
     contraband INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_salvage_sector ON salvage(sector_id);
+
+-- Smuggling detection (identical to database/migrations/add_smuggling_detection.sql): shielded cargo holds.
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS dev_shieldedholds INTEGER DEFAULT 0;

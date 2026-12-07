@@ -106,6 +106,7 @@ class Services
             $skill, $alignment, $sectors, $events, $config, $monitor, $contraband, $protection);
         $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);
         $devices->setModifiers($modifiers);
+        $devices->setContraband($contraband);
         $s['movementService'] = $movement = new MovementService($db, $ship, $universe, $combat, $alignment,
             $sectors, $trade, $events, $graph, $config, $contraband, $protection, $devices);
         $movement->setRealspace($realspace);

@@ -139,6 +139,7 @@ return [
         'mismatch_ratio' => 0.25,
         // Lower bound of each tier (Pirate is everything at or below outlaw_min - 1).
         'tiers' => ['paragon' => 1000, 'lawful' => 100, 'neutral' => -99, 'outlaw' => -999],
+        'last_seen_hours' => 48,        // the bounty board shows where a Wanted captain was last seen, if this recent
         'starbase_paragon_discount_pct' => 5,
         'starbase_outlaw_surcharge_pct' => 15,
         'paragon_bounty_multiplier' => 1.25,
@@ -156,6 +157,7 @@ return [
             'contraband_fedspace' => -500, // entering FedSpace carrying contraband (also sets Wanted)
             'contraband_bribe' => -250,    // bribing customs to keep found contraband
             'contraband_flee' => -500,     // fleeing customs (also sets Wanted)
+            'contraband_dropoff' => 5,     // per unit of seized contraband handed in at a starbase
         ],
         'trade_credits_per_point' => 10000,
         'trade_daily_cap' => 20,
@@ -351,6 +353,9 @@ return [
             'flee_min' => 10,
             'flee_max' => 90,
             'flee_fail_multiplier' => 2,
+            // Drop-off: seized contraband (taken from kills and wrecks) handed in at a starbase pays this many credits a
+            // unit, and alignment contraband_dropoff a unit. With Alignment & Bounties only Lawful captains may use it.
+            'dropoff_price' => 500,
         ],
     ],
 

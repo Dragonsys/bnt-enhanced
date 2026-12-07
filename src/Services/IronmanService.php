@@ -146,7 +146,7 @@ class IronmanService
             $this->db->execute(
                 'UPDATE ships SET ' . implode(', ', $sets) . ',
                     hull = 0, engines = 0, power = 0, computer = 0, sensors = 0, beams = 0, torp_launchers = 0, shields = 0,
-                    armor = 0, cloak = 0, ship_colonists = 0, ship_contraband = 0, ship_damage = 0, score = 0,
+                    armor = 0, cloak = 0, ship_colonists = 0, ship_contraband = 0, seized_contraband = 0, ship_damage = 0, score = 0,
                     dev_warpedit = 0, dev_genesis = 0, dev_beacon = 0, dev_emerwarp = 0, dev_minedeflector = 0,
                     dev_escapepod = FALSE, dev_fuelscoop = FALSE, dev_lssd = FALSE, dev_shieldedholds = 0,
                     skill_trading = 0, skill_combat = 0, skill_engineering = 0, skill_leadership = 0, skill_points = 0,

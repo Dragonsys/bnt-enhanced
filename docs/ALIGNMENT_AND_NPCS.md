@@ -200,6 +200,14 @@ A rare, very valuable, illegal trade good. Off by default (`contraband.enabled` 
   when Smuggling is on) each hide `contraband.shielded_hold_units` = 10 units: hidden units are never found or taken,
   and a hold that hides everything is never rolled against. If you are destroyed,
   the killer salvages what fits in their hold (up to the carry cap) and the rest is lost.
+* **Seized evidence and the customs drop-off:** contraband taken from a kill or scooped from a wreck is held as seized
+  evidence (`ships.seized_contraband`). Customs scans ignore it, and at a starbase port the **Customs drop-off** (or
+  `POST /api/v1/customs/dropoff {amount?}`) pays `customs.dropoff_price` (500) credits and alignment
+  `contraband_dropoff` (+5) a unit for it. With Alignment & Bounties only Lawful and Paragon captains may hand it in;
+  without it anyone may. Selling at a black market spends the evidence first.
+* **Last seen:** the bounty board shows where and when a Wanted or Pirate captain was last seen (police contact,
+  Federation scanners as they enter FedSpace or a starbase sector, a customs flight), if within
+  `alignment.last_seen_hours` (48).
 * **Players and NPCs:** same endpoint as other trade (`commodity: "contraband"`), the web port page shows a black-market
   panel with a warning. Xenobe Raiders smuggle between markets (never through FedSpace or starbases, one run about every
   two hours); Guild and Police never touch it. LLM NPCs see the market and their cargo in the observation, and the

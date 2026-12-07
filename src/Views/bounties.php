@@ -33,7 +33,7 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, Y', strtotime($t))) :
 <?php else: ?>
 <div class="table-wrapper">
 <table style="margin-bottom: 25px;">
-    <thead><tr><th>Captain</th><th>Tier</th><th>Total</th><th>Federation</th><th>Players</th><th>Placed by</th><th>Next expiry</th><th></th></tr></thead>
+    <thead><tr><th>Captain</th><th>Tier</th><th>Total</th><th>Federation</th><th>Players</th><th>Placed by</th><th>Last seen</th><th>Next expiry</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($board as $row): ?>
         <tr>
@@ -55,6 +55,7 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, Y', strtotime($t))) :
                 echo implode(', ', $who);
                 ?>
             </td>
+            <td style="font-size: 13px;"><?php if ($row['last_seen_sector'] !== null): ?>Sector <?= (int)$row['last_seen_sector'] ?>, <?= htmlspecialchars(date('M j H:i', strtotime((string)$row['last_seen_at']))) ?><?php else: ?>-<?php endif; ?></td>
             <td><?= $row['expires_at'] ? $when($row['expires_at']) : '-' ?></td>
             <td><?php if ((int)$row['target_id'] !== (int)$ship['ship_id']): ?><a href="/bounties?target=<?= urlencode($row['character_name']) ?>#place">Add</a><?php endif; ?></td>
         </tr>

@@ -125,6 +125,26 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(200, $this->http('POST', '/api/v1/game/move/6', $tok)['status']);
     }
 
+    public function testCustomsDropOffAndLastSeenOnTheBoard(): void
+    {
+        $this->svc('contrabandService')->setRoundSwitch(true);
+        [$id, $tok] = $this->player('Marshal', ['sector' => 1, 'alignment' => 300, 'credits' => 0]);
+        $this->db()->execute('UPDATE ships SET ship_contraband = 4, seized_contraband = 4 WHERE ship_id = :id', ['id' => $id]);
+        $r = $this->http('POST', '/api/v1/customs/dropoff', $tok, ['amount' => 3]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(1500, $r['json']['data']['credits']);
+        $this->assertSame(1, (int)$r['json']['data']['ship']['ship_contraband']);
+        $this->assertSame(200, $this->http('POST', '/api/v1/customs/dropoff', $tok)['status'], 'the rest');
+        $this->assertSame('NOTHING_SEIZED', $this->http('POST', '/api/v1/customs/dropoff', $tok)['json']['error']['code']);
+
+        [$w] = $this->player('Runaway', ['sector' => 7]);
+        $this->db()->execute("UPDATE ships SET wanted_until = now() + interval '1 day', last_known_sector = 7, last_known_at = now() WHERE ship_id = :id", ['id' => $w]);
+        $this->svc('bountyService')->setFederationBounty($w, -500);
+        $board = $this->http('GET', '/api/v1/game/bounties', $tok)['json']['data']['board'];
+        $row = array_values(array_filter($board, fn($b) => $b['target_id'] === $w))[0];
+        $this->assertSame(7, $row['last_seen_sector']);
+    }
+
     /** Create a player directly and give them an API token. */
     private function player(string $name, array $over = []): array
     {

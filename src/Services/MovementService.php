@@ -257,6 +257,13 @@ class MovementService
         }
         $others = $this->shipModel->getShipsInSector($sector, $shipId);
         $meWanted = $this->alignment->isWanted($me);
+        if ($meWanted) {
+            // Federation scanners log Wanted ships entering FedSpace or a starbase sector (last seen on the bounty board).
+            $flags = $this->sectors->flags($sector);
+            if ($flags['federation'] || $flags['starbase']) {
+                $this->alignment->noteSighting($shipId, $sector);
+            }
+        }
         $mePolice = ($me['faction'] ?? null) === 'police' && $me['is_npc'];
         foreach ($others as $o) {
             $oPolice = !empty($o['is_npc']) && ($o['faction'] ?? null) === 'police';

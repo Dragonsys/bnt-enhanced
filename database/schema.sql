@@ -1007,3 +1007,6 @@ CREATE TABLE IF NOT EXISTS customs_stops (
     created_at TIMESTAMP NOT NULL DEFAULT now(),
     expires_at TIMESTAMP NOT NULL
 );
+
+-- Customs drop-off (identical to database/migrations/add_customs_dropoff.sql): seized contraband.
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS seized_contraband INTEGER NOT NULL DEFAULT 0;

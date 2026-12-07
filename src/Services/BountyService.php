@@ -184,27 +184,36 @@ class BountyService
     }
 
     /**
-     * The public bounty board: one entry per wanted ship, largest total first.
+     * The public bounty board: one entry per wanted ship, largest total first. A Wanted or Pirate captain seen in the
+     * last alignment.last_seen_hours (by police, Federation scanners or a scan) shows where and when.
      * @return list<array{target_id:int, character_name:string, ship_name:?string, tier:string, total:int, federation:int,
-     *   player:int, count:int, placers:list<string>, anonymous:int, expires_at:?string}>
+     *   player:int, count:int, placers:list<string>, anonymous:int, expires_at:?string, last_seen_sector:?int, last_seen_at:?string}>
      */
     public function board(int $limit = 50): array
     {
         $rows = $this->db->fetchAll(
             'SELECT b.target_id, t.character_name, t.ship_name, t.alignment, b.amount, b.placed_by, b.anonymous, b.expires_at,
+                    CASE WHEN (t.wanted_until > now() OR t.alignment < :pirate) AND t.last_known_at > now() - make_interval(hours => :h)
+                         THEN t.last_known_sector END AS last_seen_sector,
+                    CASE WHEN (t.wanted_until > now() OR t.alignment < :pirate2) AND t.last_known_at > now() - make_interval(hours => :h2)
+                         THEN t.last_known_at END AS last_seen_at,
                     p.character_name AS placed_by_name
              FROM bounties b
              JOIN ships t ON t.ship_id = b.target_id AND t.ship_destroyed = FALSE
              LEFT JOIN ships p ON p.ship_id = b.placed_by
              WHERE ' . self::OPEN . '
-             ORDER BY b.target_id, b.amount DESC, b.id'
+             ORDER BY b.target_id, b.amount DESC, b.id',
+            ['pirate' => $pirate = (int)($this->rules->config('tiers', [])['outlaw'] ?? -999), 'pirate2' => $pirate,
+             'h' => $hours = max(1, (int)$this->rules->config('last_seen_hours', 48)), 'h2' => $hours]
         );
         $board = [];
         foreach ($rows as $r) {
             $id = (int)$r['target_id'];
             $board[$id] ??= ['target_id' => $id, 'character_name' => (string)$r['character_name'], 'ship_name' => $r['ship_name'],
                 'tier' => $this->rules->label((int)$r['alignment']), 'total' => 0, 'federation' => 0, 'player' => 0, 'count' => 0,
-                'placers' => [], 'anonymous' => 0, 'expires_at' => null];
+                'placers' => [], 'anonymous' => 0, 'expires_at' => null,
+                'last_seen_sector' => $r['last_seen_sector'] === null ? null : (int)$r['last_seen_sector'],
+                'last_seen_at' => $r['last_seen_at']];
             $e = &$board[$id];
             $amount = (int)$r['amount'];
             $e['total'] += $amount;

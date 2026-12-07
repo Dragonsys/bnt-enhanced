@@ -638,7 +638,9 @@ there for a later round. Universes built before the modifier existed follow `con
 FedSpace scanners and Federation Police ships find contraband by chance (cloak lowers it), and Shielded Cargo Holds,
 sold at starbases in Smuggling rounds, hide 10 units each. A player who is caught is stopped at customs and chooses:
 submit (confiscation and a fine), bribe (a quarter of their credits, alignment down) or flee (a chance on engines; Wanted
-if it works, double fine if not).
+if it works, double fine if not). Contraband taken from kills and wrecks is seized evidence: customs ignores it, and
+Lawful captains (anyone, without Alignment & Bounties) hand it in at a starbase's customs drop-off for credits and
+alignment.
 **Sudden Death / Ironman**: escape pods and emergency warp drives are not sold or carried (ships kept from the last round
 lose them). A player whose ship is destroyed is knocked out: they only see the **Fallen Commander** page, the news and
 the rankings. The admin picks what happens next for the round: **start over after a cooldown** (24 hours by default: a
@@ -680,7 +682,8 @@ planet, damages its base or harms your ship, so it softens a planet before a ful
 Turn it off with `combat.sofa_enabled`.
 
 **Bounties**: The Bounties page (`/bounties`, in the menu) is the public bounty board: every captain with an open bounty,
-largest first, with the Federation's and players' shares, who placed them and when the next one expires. Place a bounty
+largest first, with the Federation's and players' shares, who placed them, where a Wanted captain was last seen (within
+`alignment.last_seen_hours`, 48) and when the next one expires. Place a bounty
 there (or from a player's profile) from your IGB balance, minimum 10,000 credits. Tick "Anonymous" to hide your name from
 everyone, the target included, for a 10% fee on top (`alignment.anonymous_bounty_fee_pct`). Player bounties expire after
 30 days (`alignment.player_bounty_days`, 0 = never) and half is paid back to your IGB account

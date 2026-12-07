@@ -71,12 +71,18 @@ class GameController
         $this->contraband = $contraband;
     }
 
-    /** POST /customs/:choice: Smuggling, answer a customs stop (submit, bribe or flee). */
+    /** POST /customs/:choice: Smuggling, answer a customs stop (submit, bribe or flee), or hand in seized cargo (dropoff). */
     public function customs(string $choice): void
     {
         $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->contraband) {
             $this->session->set('error', 'Invalid request');
+        } elseif ($choice === 'dropoff') {
+            $amount = trim((string)($_POST['amount'] ?? ''));
+            $r = $this->contraband->dropOff((int)$ship['ship_id'], $amount === '' ? null : (int)$amount);
+            $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
+            header('Location: /port');
+            exit;
         } else {
             $r = $this->contraband->resolve((int)$ship['ship_id'], $choice);
             $bad = !$r['success'] || $r['escaped'] === false || $r['choice'] === 'submit';

@@ -475,10 +475,22 @@ class Combat
      */
     public function destroyShip(int $shipId): bool
     {
-        return $this->db->execute(
+        $done = $this->db->execute(
             'UPDATE ships SET ship_destroyed = TRUE WHERE ship_id = :id',
             ['id' => $shipId]
         );
+        if ($done && $this->onDestroyed) {
+            ($this->onDestroyed)($shipId);
+        }
+        return $done;
+    }
+
+    /** @var ?callable(int): void called after a ship is destroyed (Ironman: elimination and derelict planets) */
+    private $onDestroyed = null;
+
+    public function setOnDestroyed(callable $callback): void
+    {
+        $this->onDestroyed = $callback;
     }
 
     /**

@@ -55,6 +55,7 @@ class Planet extends Model
             'owner' => $newOwner,
             'corp' => 0,          // a captured planet is no longer shared with the old owner's team
             'defeated' => false,
+            'derelict' => false,
         ]);
     }
 

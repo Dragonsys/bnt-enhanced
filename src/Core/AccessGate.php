@@ -8,8 +8,8 @@ use BNT\Services\BanService;
 use BNT\Services\MaintenanceMode;
 
 /**
- * Runs before routing: maintenance mode and bans. Admin pages always pass, and a signed-in admin may play during
- * maintenance. Account bans for API tokens are checked in ApiMiddleware, where the token's ship is known.
+ * Runs before routing: maintenance mode, bans and eliminated Ironman players. Admin pages always pass, and a signed-in
+ * admin may play during maintenance. Account bans for API tokens are checked in ApiMiddleware, where the token's ship is known.
  */
 class AccessGate
 {
@@ -17,8 +17,12 @@ class AccessGate
         private MaintenanceMode $maintenance,
         private BanService $bans,
         private Session $session,
-        private AdminAuth $adminAuth
+        private AdminAuth $adminAuth,
+        private ?\BNT\Services\IronmanService $ironman = null
     ) {}
+
+    /** Pages an eliminated Ironman player may still open. */
+    private const SPECTATOR_PATHS = ['/', '/fallen', '/fallen/restart', '/logout', '/news', '/ranking', '/ranking/teams', '/ranking/factions'];
 
     public function check(string $uri): void
     {
@@ -52,6 +56,13 @@ class AccessGate
                 $this->session->logout();
             }
             $this->page(403, 'Access suspended', BanService::describe($ban));
+        }
+
+        // Ironman: a player knocked out of the game only sees the Fallen Commander page, the news and the rankings.
+        if ($shipId && $this->ironman && !in_array($path, self::SPECTATOR_PATHS, true) && !str_starts_with($path, '/player/')
+            && $this->ironman->state($shipId) !== null) {
+            header('Location: /fallen');
+            exit;
         }
     }
 

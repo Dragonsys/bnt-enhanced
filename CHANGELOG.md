@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Universe modifiers: Sudden Death / Ironman** (part 1) - a Modifiers section on Admin -> Universe (create and reset)
+  and `--ironman[=cooldown_reset|permadeath_spectator]` / `--cooldown-hours=N` on `scripts/create_universe.php`, stored
+  with the universe until the next reset. Under Ironman escape pods and emergency warp drives are not sold or kept
+  (`DEVICE_UNAVAILABLE`); a destroyed player is knocked out to a **Fallen Commander** page (news and rankings still
+  open) and either starts over with a fresh ship after the cooldown or sits out the round (permadeath); their planets
+  turn **derelict** (no owner or production, defences kept), cannot be landed on or colonised while they have fighters,
+  and can be attacked without alignment cost or losing newbie protection. New `UniverseModifiers` and `IronmanService`;
+  migration `add_ironman.sql` (`ships.eliminated_at`, `ships.respawn_at`, `planets.derelict`); defaults
+  `modifiers.ironman.*`. Rogue sector defences and salvage follow in later parts.
 - **Map layouts: Dead-End Tycoon** - a fourth layout (Admin -> Universe or `--layout=dead_end_tycoon`): isolated
   clusters of 10-15 sectors, each a two-way web inside, joined only by one or two one-way exits per cluster and one or two
   two-way wormholes across the map. The first exit of each cluster forms a loop through every cluster, so every sector

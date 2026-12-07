@@ -113,6 +113,13 @@ class PlanetController
             exit;
         }
 
+        // Ironman: a derelict planet is claimed by fighting through its defences first
+        if (!empty($planet['derelict']) && (int)$planet['fighters'] > 0) {
+            $this->session->set('error', 'This derelict planet still has ' . number_format((int)$planet['fighters']) . ' fighters: defeat them before claiming it');
+            header('Location: /planet/' . $planetId);
+            exit;
+        }
+
         // Protected ships cannot claim a planet in a sector where another player has defences
         if ($this->protection && $this->protection->isProtected($ship) && $this->protection->hostileDefencesIn((int)$ship['sector'], $ship)) {
             $this->session->set('error', 'A protected ship cannot claim a planet in a sector where another player has defences');
@@ -133,6 +140,7 @@ class PlanetController
         $this->planetModel->update($planetId, [
             'owner' => $ship['ship_id'],
             'corp' => 0,
+            'derelict' => false,
             'colonists' => $planet['colonists'] + $colonistsToTransfer
         ]);
 

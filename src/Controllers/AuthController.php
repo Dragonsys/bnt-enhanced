@@ -66,6 +66,13 @@ class AuthController
             exit;
         }
 
+        // Ironman: an eliminated player signs in to the Fallen Commander page (start over, or watch the round).
+        if ($ship['ship_destroyed'] && !empty($ship['eliminated_at'])) {
+            $this->session->setUserId((int)$ship['ship_id']);
+            header('Location: /fallen');
+            exit;
+        }
+
         if ($ship['ship_destroyed']) {
             if (!$ship['dev_escapepod']) {
                 $this->session->set('error', 'Your ship has been destroyed. Please create a new account.');

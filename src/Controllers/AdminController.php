@@ -657,7 +657,8 @@ class AdminController
         }
         @set_time_limit(300);
         $this->universeResult($this->universeGenerator()->reset(
-            (string)($_POST['mode'] ?? ''), (int)($_POST['sectors'] ?? 0), (int)($_POST['planets'] ?? 0), (string)($_POST['layout'] ?? 'random_web')
+            (string)($_POST['mode'] ?? ''), (int)($_POST['sectors'] ?? 0), (int)($_POST['planets'] ?? 0), (string)($_POST['layout'] ?? 'random_web'),
+            (array)($_POST['modifiers'] ?? [])
         ));
     }
 
@@ -670,7 +671,7 @@ class AdminController
         }
         @set_time_limit(300);
         $this->universeResult($this->universeGenerator()->create((int)($_POST['sectors'] ?? 0), (int)($_POST['planets'] ?? 0),
-            (string)($_POST['layout'] ?? 'random_web')));
+            (string)($_POST['layout'] ?? 'random_web'), (array)($_POST['modifiers'] ?? [])));
     }
 
     private ?\BNT\Services\UniverseGenerator $generator = null;

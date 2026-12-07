@@ -201,14 +201,13 @@ class Ship extends Model
 
         $score = 0;
 
-        // Ship upgrades value
+        // Ship upgrades value: each component's own 2^level (as in BlackNova). Raising 2 to the components' total
+        // instead overflowed the score past about 52 levels in all.
         $upgradeCost = 1000;
         $upgradeFactor = 2;
-        $levels = $ship['hull'] + $ship['engines'] + $ship['power'] +
-                  $ship['computer'] + $ship['sensors'] + $ship['beams'] +
-                  $ship['torp_launchers'] + $ship['shields'] +
-                  $ship['armor'] + $ship['cloak'];
-        $score += pow($upgradeFactor, $levels) * $upgradeCost;
+        foreach (['hull', 'engines', 'power', 'computer', 'sensors', 'beams', 'torp_launchers', 'shields', 'armor', 'cloak'] as $component) {
+            $score += pow($upgradeFactor, (int)$ship[$component]) * $upgradeCost;
+        }
 
         // Cargo value
         $score += $ship['ship_ore'] * 11;
@@ -260,7 +259,7 @@ class Ship extends Model
         }
 
         // Final score is square root of total value
-        $finalScore = (int)round(sqrt(max($score, 0)));
+        $finalScore = (int)min(2147483647, round(sqrt(max($score, 0))));   // the score column is an INTEGER
 
         // Update score in database
         $this->update($shipId, ['score' => $finalScore]);

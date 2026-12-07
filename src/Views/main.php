@@ -45,6 +45,19 @@ ob_start();
         </div>
     </div>
     <?php endif; ?>
+    <?php if (!empty($round['ascension']) && !$round['over']): $asc = $round['ascension']; $mine = null;
+        foreach ($asc['teams'] as $t) { if ($t['key'] === ((int)$ship['team'] > 0 ? 'team:' . (int)$ship['team'] : 'ship:' . (int)$ship['ship_id'])) { $mine = $t; } }
+        $lead = $asc['teams'][0] ?? null; ?>
+    <div class="ascension-bar" style="margin-top: 10px;">
+        <?= $asc['ceasefire'] ? '🕊️ Ceasefire for another ' . htmlspecialchars($asc['ceasefire_left']) . '.' : '⚔️ The ceasefire is over.' ?>
+        Your ship: <strong><?= number_format((int)($mine['members'][(int)$ship['ship_id']] ?? 0)) ?></strong> upgrade levels;
+        your team: <?= number_format((int)($mine['levels'] ?? 0)) ?> of <?= number_format((int)$asc['target']) ?>.
+        <?php if ($lead && $lead['levels'] > 0): ?>Most advanced: <?= htmlspecialchars($lead['name']) ?> (<?= (int)$lead['percent'] ?>%).<?php endif; ?>
+        <div style="background: rgba(255,255,255,0.15); height: 8px; border-radius: 4px; margin-top: 6px;" title="Your team's upgrade levels">
+            <div style="background: #3498db; height: 8px; border-radius: 4px; width: <?= (int)($mine['percent'] ?? 0) ?>%;"></div>
+        </div>
+    </div>
+    <?php endif; ?>
     <?php if (!empty($round['wonder']) && !$round['over']): $w = $round['wonder']; $top = $w['gates'][0] ?? null; ?>
     <div class="wonder-bar" style="margin-top: 10px;">
         <?= $w['ceasefire'] ? '🕊️ Ceasefire for another ' . htmlspecialchars($w['ceasefire_left']) . '.' : '⚔️ The ceasefire is over.' ?>

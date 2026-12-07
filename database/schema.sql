@@ -1086,3 +1086,6 @@ ALTER TABLE planets ADD COLUMN IF NOT EXISTS faction_role VARCHAR(10);
 ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_core JSONB;
 ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_waves INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_killed INTEGER NOT NULL DEFAULT 0;
+
+-- Cold War: Ascension (identical to database/migrations/add_ascension.sql): the news milestones each team has passed.
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS ascension_announced JSONB;

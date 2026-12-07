@@ -6,7 +6,8 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     'planets' => 'took every planet the captains held', 'gate' => 'finished a tier-10 Stellar Gate first',
     'infamy' => 'reached the target Infamy first', 'infamy_time' => 'were the most infamous when time ran out',
     'capital' => 'took the enemy Capital', 'overrun' => 'overran the core around sector 1', 'held_out' => 'held out against every Xenobe wave',
-    'bounty' => 'had the target price on their heads first', 'bounty_time' => 'were the most wanted when time ran out'];
+    'bounty' => 'had the target price on their heads first', 'bounty_time' => 'were the most wanted when time ran out',
+    'ascension' => 'raised their ships to the target upgrade level first', 'ascension_time' => 'had the most upgrade levels when time ran out'];
 ?>
 <h2>Hall of Fame</h2>
 <p style="color:#95a5a6; margin-bottom: 20px;">The winner and final top 10 of every finished round. Kept through every reset.</p>

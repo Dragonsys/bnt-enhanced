@@ -29,6 +29,8 @@
  *   port_percent          Pirate Havens: share of sectors with a port (applied when the universe is built)
  *   infamy_target         Pirate Havens: team Infamy that wins
  *   bounty_per_score      Pirate Havens: credits of automatic bounty on every captain per point of score
+ *   bounty_target         Bounty Target: the team bounty (the price on its captains' heads) that wins
+ *   bounty_per_infamy     Bounty Target: credits of automatic bounty on a captain per point of Infamy
  *
  * 'rules' sets config values for the whole round (dotted paths), e.g. Citadel Control's citadel.sector, which opens
  * sector 1 to combat, sector defences and genesis torpedoes and stops the towing of large ships out of it.
@@ -143,11 +145,12 @@ return [
         'variant_of' => 'pirate_havens',
         'variant' => 'Bounty Target',
         'tagline' => 'Most wanted',
-        'description' => 'Ports in only one sector in ten and three times the production. The galaxy puts a price on every captain\'s head.',
-        'win' => 'The first team whose combined bounty reaches the target.',
+        'description' => 'Ports in only one sector in ten and three times the production. Every act of piracy (destroying ships, raiding planets, claiming bounties) earns Infamy, and the Havens put a price on each captain\'s head that grows with it. A captain who is destroyed loses their price: the killer collects it. Bounties placed by a captain\'s own team do not count. Recommended modifiers: Living Galaxy, Alignment & Bounties, Smuggling.',
+        'win' => 'The first team whose combined bounty reaches the target; if nobody gets there, the most wanted team when time runs out.',
         'win_condition' => 'bounty_target',
-        'available' => false,
-        'defaults' => ['round_hours' => 336, 'production_multiplier' => 3.0, 'port_percent' => 10],
+        'available' => true,
+        'defaults' => ['round_hours' => 336, 'production_multiplier' => 3.0, 'port_percent' => 10, 'bounty_target' => 5000000, 'bounty_per_infamy' => 1000],
+        'rules' => ['infamy.enabled' => true, 'infamy.bounty_basis' => 'infamy'],
     ],
     'asymmetric_factions' => [
         'label' => 'Asymmetric Factions',

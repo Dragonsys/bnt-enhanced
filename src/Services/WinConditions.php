@@ -211,6 +211,22 @@ class WinConditions
             }
             return 'Round running' . ($top ? ", most infamous {$top['name']} (" . number_format($top['infamy']) . " of " . number_format($target) . ')' : '');
         }
+        if ($condition === 'bounty_target' && $this->infamy) {
+            $this->infamy->refreshBounties();
+            $teams = $this->infamy->teamBounties($standings);
+            $target = (int)($settings['bounty_target'] ?? 5000000);
+            $top = $teams[0] ?? null;
+            if ($top && $top['bounty'] >= $target) {
+                $this->end((int)$round['round_id'], $top, 'bounty');
+                return "Round over: {$top['name']} reached a bounty of " . number_format($top['bounty']) . ' credits';
+            }
+            if ($round['seconds_left'] !== null && (int)$round['seconds_left'] <= 0) {
+                $winner = $top && $top['bounty'] > 0 ? $top : ($standings[0] ?? null);
+                $this->end((int)$round['round_id'], $winner, $top && $top['bounty'] > 0 ? 'bounty_time' : 'time');
+                return 'Round over: time ran out' . ($winner ? ", {$winner['name']} wins" : '');
+            }
+            return 'Round running' . ($top ? ", most wanted {$top['name']} (" . number_format($top['bounty']) . ' of ' . number_format($target) . ' credits)' : '');
+        }
         if ($condition === 'wonder_tier' && $this->gate) {
             foreach ($this->gate->advance() as $p) {
                 foreach ($standings as $team) {
@@ -532,6 +548,8 @@ class WinConditions
                     'hives' => 'destroyed every Xenobe hive together',
                     'gate' => 'finished a tier-10 Stellar Gate first',
                     'infamy' => 'reached the target Infamy first (' . number_format((int)($winner['infamy'] ?? 0)) . ')',
+                    'bounty' => 'had the target price on their heads first (' . number_format((int)($winner['bounty'] ?? 0)) . ' credits)',
+                    'bounty_time' => 'were the most wanted when time ran out (' . number_format((int)($winner['bounty'] ?? 0)) . ' credits of bounty)',
                     'infamy_time' => 'was the most infamous when time ran out (' . number_format((int)($winner['infamy'] ?? 0)) . ' Infamy)',
                     'swarm' => 'outlasted the captains: hives still stood when time ran out',
                     'planets' => 'took every planet the captains held',

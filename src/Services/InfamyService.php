@@ -18,6 +18,10 @@ use BNT\Core\Database;
  *   included (BountyService::claim), so pirates keep earning Infamy from bounties.
  *
  * Only in rounds with `infamy.enabled`. A team's Infamy is the sum of its members'.
+ *
+ * Bounty Target (the variant, `infamy.bounty_basis` = infamy): the automatic bounty is `bounty_per_infamy` credits per
+ * point of Infamy, a destroyed captain's Infamy and price are wiped (wipe()), and the team whose open bounties
+ * (teamBounties(), not counting its own) reach `bounty_target` wins.
  */
 class InfamyService
 {
@@ -42,6 +46,10 @@ class InfamyService
             return 0;
         }
         $points = !empty($target['is_npc']) ? self::KILL_NPC : self::KILL_PLAYER + intdiv(max(0, (int)($target['score'] ?? 0)), 10);
+        // Bounty Target: a destroyed captain loses their price (the killer has just collected it).
+        if ($this->byInfamy() && empty($target['is_npc'])) {
+            $this->wipe((int)$target['ship_id']);
+        }
         return $this->add((int)$ship['ship_id'], $points + intdiv(max(0, $bountyPaid), self::BOUNTY_CREDITS));
     }
 
@@ -58,6 +66,13 @@ class InfamyService
         return $this->add((int)$ship['ship_id'], $human ? self::CAPTURE_PLAYER : self::CAPTURE_OTHER);
     }
 
+    /** Bounty Target: a destroyed captain's Infamy and the Havens' open bounty on them are gone. */
+    public function wipe(int $shipId): void
+    {
+        $this->db->execute('UPDATE ships SET infamy = 0 WHERE ship_id = :id', ['id' => $shipId]);
+        $this->db->execute('DELETE FROM bounties WHERE infamy AND claimed_by IS NULL AND target_id = :id', ['id' => $shipId]);
+    }
+
     private function add(int $shipId, int $points): int
     {
         if ($points > 0) {
@@ -66,17 +81,31 @@ class InfamyService
         return $points;
     }
 
-    /** Set every captain's automatic bounty from their score. @return int bounties now open */
+    /** Bounty Target: the Havens' bounty follows a captain's Infamy (and is lost when they are destroyed), not their score. */
+    public function byInfamy(): bool
+    {
+        return ($this->config['infamy']['bounty_basis'] ?? 'score') === 'infamy';
+    }
+
+    /**
+     * Set every captain's automatic bounty: `bounty_per_score` credits per point of score, or in Bounty Target
+     * `bounty_per_infamy` per point of Infamy (a destroyed captain's Infamy is wiped first). @return int bounties now open
+     */
     public function refreshBounties(): int
     {
-        $rate = (int)($this->config['infamy']['bounty_per_score'] ?? 100);
+        $infamy = $this->byInfamy();
+        $rate = $infamy ? (int)($this->config['infamy']['bounty_per_infamy'] ?? 1000) : (int)($this->config['infamy']['bounty_per_score'] ?? 100);
+        if ($infamy) {
+            $this->db->execute('UPDATE ships SET infamy = 0 WHERE ship_destroyed = TRUE AND is_npc = FALSE AND infamy <> 0');
+        }
         $this->db->execute('DELETE FROM bounties WHERE infamy AND claimed_by IS NULL');
         if ($rate <= 0) {
             return 0;
         }
+        $basis = $infamy ? 'infamy' : 'score';
         $this->db->execute(
-            'INSERT INTO bounties (target_id, placed_by, amount, infamy)
-             SELECT ship_id, NULL, score * :r, TRUE FROM ships WHERE is_npc = FALSE AND ship_destroyed = FALSE AND score > 0',
+            "INSERT INTO bounties (target_id, placed_by, amount, infamy)
+             SELECT ship_id, NULL, $basis * :r, TRUE FROM ships WHERE is_npc = FALSE AND ship_destroyed = FALSE AND $basis > 0",
             ['r' => $rate]
         );
         return (int)$this->db->fetchOne('SELECT COUNT(*) AS c FROM bounties WHERE infamy AND claimed_by IS NULL')['c'];
@@ -96,6 +125,33 @@ class InfamyService
         }
         unset($t);
         usort($standings, fn($a, $b) => [$b['infamy'], $b['score'], $a['name']] <=> [$a['infamy'], $a['score'], $b['name']]);
+        return $standings;
+    }
+
+    /**
+     * Bounty Target: teams by the price on their captains' heads, most first: every open bounty on a member (the
+     * Havens', the Federation's and players'), except those the member's own team (or the member) placed.
+     * @return list<array> the standings with each team's and member's bounty
+     */
+    public function teamBounties(array $standings): array
+    {
+        $by = array_column($this->db->fetchAll(
+            'SELECT s.ship_id, COALESCE(SUM(b.amount), 0) AS bounty FROM ships s
+             JOIN bounties b ON b.target_id = s.ship_id AND ' . BountyService::OPEN . '
+             LEFT JOIN ships p ON p.ship_id = b.placed_by
+             WHERE s.is_npc = FALSE AND (b.placed_by IS NULL OR (b.placed_by <> s.ship_id AND (s.team = 0 OR p.team IS DISTINCT FROM s.team)))
+             GROUP BY s.ship_id'
+        ), 'bounty', 'ship_id');
+        foreach ($standings as &$t) {
+            $t['bounty'] = 0;
+            foreach ($t['members'] as &$m) {
+                $m['bounty'] = (int)($by[$m['ship_id']] ?? 0);
+                $t['bounty'] += $m['bounty'];
+            }
+            unset($m);
+        }
+        unset($t);
+        usort($standings, fn($a, $b) => [$b['bounty'], $b['score'], $a['name']] <=> [$a['bounty'], $a['score'], $b['name']]);
         return $standings;
     }
 

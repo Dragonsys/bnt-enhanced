@@ -17,13 +17,24 @@ use BNT\Core\Database;
  * - wave(): every `wave_minutes`, each living hive launches one raider (a temporary Xenobe NPC marked "swarm") at its
  *   sector, up to three per living hive at a time. Swarm raiders hunt players' planets (NpcScriptedBrain) and are not
  *   respawned when destroyed.
+ * - Last Stand (the variant, xenobe_last_stand): no hives. seedLastStand() marks the core, lastStandWave() launches ever
+ *   larger and stronger waves from the rim; raiders hunt planets or march on the core (NpcScriptedBrain).
  */
 class XenobeSwarm
 {
     /** Swarm raiders alive at once, per living hive. */
     public const RAIDERS_PER_HIVE = 3;
+    /** Last Stand: sectors nearest sector 1 (outside FedSpace) that make up the core. */
+    public const CORE_SECTORS = 5;
+    /** Last Stand: share of the sectors, farthest from sector 1, where waves come in. */
+    public const RIM_PERCENT = 10;
+    /** Last Stand: most swarm raiders alive at once. */
+    public const MAX_RAIDERS = 60;
+    /** Last Stand: most extra tech levels a wave's raiders get. */
+    public const MAX_BONUS = 10;
 
-    public function __construct(private Database $db, private array $config, private NpcService $npcs) {}
+    /** The NPC service is needed only to place and launch raiders (not for reading the state). */
+    public function __construct(private Database $db, private array $config, private ?NpcService $npcs = null) {}
 
     /** Place the hive mind and the hives for a new round. @return int hives placed */
     public function seed(int $roundId, array $settings): int
@@ -96,12 +107,7 @@ class XenobeSwarm
     /** Launch a wave when it is due. @return int raiders launched */
     public function wave(array $round, array $settings): int
     {
-        // Swarm raiders that were destroyed stay dead.
-        $this->db->execute(
-            "UPDATE npc_profiles SET state = state || '{\"retired\": true}'::jsonb, respawn_at = NULL
-             WHERE (state ->> 'swarm') = 'true' AND (state ->> 'retired') IS NULL
-               AND ship_id IN (SELECT ship_id FROM ships WHERE ship_destroyed = TRUE)"
-        );
+        $this->retireDestroyed();
         $due = $this->db->fetchOne('SELECT swarm_wave_at IS NOT NULL AND swarm_wave_at <= now() AS due FROM rounds WHERE round_id = :r',
             ['r' => (int)$round['round_id']]);
         if (!$due || !$due['due']) {
@@ -121,6 +127,97 @@ class XenobeSwarm
             $launched++;
         }
         return $launched;
+    }
+
+    /** Swarm raiders that were destroyed stay dead. @return int raiders put away now */
+    private function retireDestroyed(): int
+    {
+        return count($this->db->fetchAll(
+            "UPDATE npc_profiles SET state = state || '{\"retired\": true}'::jsonb, respawn_at = NULL
+             WHERE (state ->> 'swarm') = 'true' AND (state ->> 'retired') IS NULL
+               AND ship_id IN (SELECT ship_id FROM ships WHERE ship_destroyed = TRUE)
+             RETURNING ship_id"
+        ));
+    }
+
+    /** Last Stand: mark the core (the sectors nearest sector 1 outside FedSpace) and time the first wave. @return int[] the core */
+    public function seedLastStand(int $roundId, array $settings): array
+    {
+        $core = array_slice(UniverseGenerator::sectorsByDistance($this->db), 0, self::CORE_SECTORS);
+        $this->db->execute(
+            'UPDATE rounds SET swarm_core = CAST(:c AS JSONB), swarm_waves = 0, swarm_killed = 0,
+                    swarm_wave_at = now() + make_interval(mins => :w) WHERE round_id = :r',
+            ['c' => json_encode($core), 'w' => (int)($settings['wave_minutes'] ?? 60), 'r' => $roundId]
+        );
+        return $core;
+    }
+
+    /** Last Stand: the core sectors. @return int[] */
+    public function coreSectors(array $round): array
+    {
+        return array_map('intval', json_decode((string)($round['swarm_core'] ?? '[]'), true) ?: []);
+    }
+
+    /** Last Stand: where waves come in, the sectors farthest from sector 1 (the outer tenth, at least three). @return int[] */
+    public function rimSectors(): array
+    {
+        $order = UniverseGenerator::sectorsByDistance($this->db);
+        return array_slice($order, -max(3, intdiv(count($order) * self::RIM_PERCENT, 100)));
+    }
+
+    /**
+     * Last Stand: count the raiders destroyed and launch a wave when it is due. Wave N has wave_size + N - 1 raiders
+     * (up to MAX_RAIDERS alive), each with N - 1 more levels of hull, engines, beams, shields, armour and computer (at
+     * most MAX_BONUS) and 20% more fighters a wave. Odd-numbered raiders of a wave march straight on the core; the rest
+     * hunt the captains' planets first. @return array{launched: int, wave: int, killed: int}
+     */
+    public function lastStandWave(array $round, array $settings): array
+    {
+        $roundId = (int)$round['round_id'];
+        $killed = $this->retireDestroyed();
+        if ($killed) {
+            $this->db->execute('UPDATE rounds SET swarm_killed = swarm_killed + :k WHERE round_id = :r', ['k' => $killed, 'r' => $roundId]);
+        }
+        $row = $this->db->fetchOne(
+            'UPDATE rounds SET swarm_waves = swarm_waves + 1, swarm_wave_at = now() + make_interval(mins => :w)
+             WHERE round_id = :r AND swarm_wave_at IS NOT NULL AND swarm_wave_at <= now() RETURNING swarm_waves',
+            ['w' => (int)($settings['wave_minutes'] ?? 60), 'r' => $roundId]
+        );
+        if (!$row) {
+            return ['launched' => 0, 'wave' => 0, 'killed' => $killed];
+        }
+        $wave = (int)$row['swarm_waves'];
+        $size = min((int)($settings['wave_size'] ?? 3) + $wave - 1, self::MAX_RAIDERS - $this->swarmRaiders());
+        $core = $this->coreSectors($round) ?: [1];
+        $rim = $this->rimSectors();
+        $bonus = min($wave - 1, self::MAX_BONUS);
+        $fighters = 100 + 20 * ($wave - 1);
+        for ($i = 0; $i < $size && $rim; $i++) {
+            $r = $this->npcs->spawn('xenobe', ['sector' => $rim[array_rand($rim)], 'temporary' => true]);
+            $this->db->execute(
+                "UPDATE ships SET hull = hull + :b, engines = engines + :b2, beams = beams + :b3, shields = shields + :b4,
+                        armor = armor + :b5, computer = computer + :b6, ship_fighters = ship_fighters * :f / 100 WHERE ship_id = :id",
+                ['b' => $bonus, 'b2' => $bonus, 'b3' => $bonus, 'b4' => $bonus, 'b5' => $bonus, 'b6' => $bonus, 'f' => $fighters, 'id' => $r['ship_id']]
+            );
+            $this->db->execute('UPDATE npc_profiles SET state = state || CAST(:s AS JSONB) WHERE ship_id = :id', ['id' => $r['ship_id'],
+                's' => json_encode(['swarm' => true, 'last_stand' => true, 'march' => $core[array_rand($core)], 'charge' => $i % 2 === 1, 'wave' => $wave])]);
+        }
+        return ['launched' => max(0, $i ?? 0), 'wave' => $wave, 'killed' => $killed];
+    }
+
+    /** Last Stand: swarm raiders in the core now. */
+    public function coreRaiders(array $round): int
+    {
+        $core = $this->coreSectors($round);
+        if (!$core) {
+            return 0;
+        }
+        return (int)$this->db->fetchOne(
+            "SELECT COUNT(*) AS c FROM npc_profiles p JOIN ships s ON s.ship_id = p.ship_id
+             WHERE (p.state ->> 'swarm') = 'true' AND s.ship_destroyed = FALSE AND (p.state ->> 'retired') IS NULL
+               AND s.sector = ANY(CAST(:core AS INT[]))",
+            ['core' => '{' . implode(',', $core) . '}']
+        )['c'];
     }
 
     /** Swarm raiders alive now. */

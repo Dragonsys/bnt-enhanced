@@ -7,7 +7,7 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     'hives' => 'destroyed every Xenobe hive together', 'swarm' => 'outlasted the captains: hives still stood when time ran out',
     'planets' => 'took every planet the captains held', 'gate' => 'finished a tier-10 Stellar Gate first',
     'infamy' => 'reached the target Infamy first', 'infamy_time' => 'were the most infamous when time ran out',
-    'capital' => 'took the enemy Capital'];
+    'capital' => 'took the enemy Capital', 'overrun' => 'overran the core around sector 1', 'held_out' => 'held out against every Xenobe wave'];
 ?>
 <h2>This Round: <?= htmlspecialchars($round['label']) ?></h2>
 <p style="color:#95a5a6; margin-bottom: 15px;"><?= htmlspecialchars($round['tagline']) ?></p>
@@ -15,7 +15,7 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
 <div class="alert alert-info" style="margin-bottom: 20px;">
     <?= htmlspecialchars($round['description']) ?><br>
     <strong>How to win:</strong> <?= htmlspecialchars($round['win']) ?>
-    <?php if ($round['win_condition'] === 'exterminate_hives'): ?>Every captain plays on the same side: no captain can attack another.
+    <?php if (in_array($round['win_condition'], ['exterminate_hives', 'survive_waves'], true)): ?>Every captain plays on the same side: no captain can attack another.
     <?php elseif ($round['win_condition'] === 'destroy_enemy_capital'): ?>Every captain flies for one of the two sides, which win together; a side's score is the sum of its captains' scores.
     <?php elseif ($round['win_condition'] === 'infamy_target'): ?>Teams win together: a team's Infamy is the sum of its members', and a captain without a team competes alone.
     <?php else: ?>Teams win together: a team's score is the sum of its members' scores, and a captain without a team competes alone.<?php endif; ?>
@@ -142,6 +142,14 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
 <?php else: ?>
 <p style="margin-bottom: 25px; color:#95a5a6;">No gate has been started yet.</p>
 <?php endif; ?>
+<?php endif; ?>
+
+<?php if (!empty($round['last_stand']) && !$round['over']): $ls = $round['last_stand']; ?>
+<h3>The last stand</h3>
+<p class="last-stand-status" style="margin-bottom: 25px;"><?= $ls['wave'] ? 'Wave ' . (int)$ls['wave'] . ' has come in' : 'No wave has come in yet' ?><?= $ls['next_wave'] !== null ? '; the next arrives in ' . htmlspecialchars($ls['next_wave']) . ' with ' . (int)$ls['next_size'] . ' raiders' : '' ?>.
+    <?= (int)$ls['raiders'] ?> swarm raider<?= $ls['raiders'] === 1 ? ' is' : 's are' ?> out and <?= number_format((int)$ls['killed']) ?> destroyed so far.
+    The core is sectors <?= htmlspecialchars(implode(', ', $ls['core'])) ?>: <?= (int)$ls['in_core'] ?> raider<?= $ls['in_core'] === 1 ? '' : 's' ?> there now, <?= (int)$ls['limit'] ?> at once overrun it.
+    The captains hold <?= number_format((int)$ls['planets']) ?> planet<?= $ls['planets'] === 1 ? '' : 's' ?>.</p>
 <?php endif; ?>
 
 <?php if (!empty($round['swarm']) && !$round['over']): $sw = $round['swarm']; ?>

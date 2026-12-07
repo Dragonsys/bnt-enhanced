@@ -635,7 +635,10 @@ port restocking) and, where the mode has one, its target. A round's settings ove
 a tick, five times the production; the first team to a score of 100,000, a net worth of 10 billion, starts a 60-minute countdown) and
 **Citadel Control** (14 days; hold sector 1 for 24 hours in total), **Xenobe Swarm** (14 days, co-op), **Cold War** (30 days, Stellar Gate), **Pirate Havens** (14 days, Infamy) and **Asymmetric Factions** (30 days,
 Empire against Rebels) can be picked; a mode marked `'available' => false` in `config/game_modes.php` is listed as coming
-later. Players see the round on the main page and on the
+later. Three modes have **variants**, picked after the mode (a Variant list on Admin -> Universe, `--variant=KEY` on the
+script): Xenobe Swarm (Extermination, or Last Stand), Cold War (Wonder Project; Ascension coming later) and Pirate Havens
+(Infamy; Bounty Target coming later). Each variant is an entry of its own in `config/game_modes.php` (`variant_of`), with
+its own settings, rules and win condition, and rounds show the mode with its variant, e.g. "Xenobe Swarm: Last Stand". Players see the round on the main page and on the
 public **Round** page (`/round`, `GET /api/v1/game/round` without a token), with live team standings for signed-in players.
 **Teams win**: a team's score is the sum of its members' scores (a captain without a team competes alone; NPCs never
 count). A score is the square root of net worth, so Blitz's target of 100,000 is a net worth of 10 billion. The scheduler's
@@ -657,7 +660,15 @@ PVP_OFF` on the API). Every `wave_minutes` (60) each standing hive launches a sw
 hunts the captains' planets and is not respawned. Capturing a hive kills it (in the news); when every hive has fallen
 all captains win together. The Xenobe win if time runs out, or if the captains held planets and, after the first day,
 hold none. The main page and the Round page show the hives still standing, the raiders out and the next wave
-(migration `add_xenobe_swarm.sql`). In **Cold War** captains cannot fight each other for the first `ceasefire_percent`
+(migration `add_xenobe_swarm.sql`). **Xenobe Swarm: Last Stand** (7 days) turns that around: there are no hives, and the
+captains defend. The core is the five sectors nearest sector 1 outside FedSpace. Every `wave_minutes` (60) a wave comes
+in from the rim (the tenth of the sectors farthest from sector 1): wave N has `wave_size` (3) + N - 1 raiders (at most 60
+alive), each with N - 1 more levels of hull, engines, beams, shields, armour and computer (up to 10) and 20% more
+fighters a wave. Half of each wave marches straight on the core; the rest hunt the captains' planets and march on the
+core when none is left. The Xenobe win if `core_raiders` (10) raiders are in the core at once, or if the captains held
+planets and, after the first day, hold none; the captains win together if time runs out while they hold a planet. The
+main page and the Round page show the wave, the raiders out and destroyed, the core and how close it is to falling
+(migration `add_last_stand.sql`). In **Cold War** captains cannot fight each other for the first `ceasefire_percent`
 (50%) of the round (`403 PVP_OFF`, with the time left), and ship upgrades cost `upgrade_cost_percent` (200%) of normal.
 A captain landed on their planet can start the next tier of its **Stellar Gate** (Manage Planet, or `POST
 /api/v1/game/planet/{id}/gate`): tier N costs N x 10,000 ore, organics, goods and energy and N x 1,000,000 credits from

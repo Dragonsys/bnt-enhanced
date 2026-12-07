@@ -261,8 +261,8 @@ class UniverseGenerator
 
     private function build(int $numSectors, int $numPlanets, string $layout = 'random_web', array $modifiers = [], array $round = []): array
     {
-        // Xenobe Swarm needs the NPC factions: Living Galaxy is always on in its rounds.
-        if (($round['mode'] ?? null) === 'xenobe_swarm' && empty($modifiers['living_galaxy'])) {
+        // Xenobe Swarm (both variants) needs the NPC factions: Living Galaxy is always on in its rounds.
+        if (in_array($round['mode'] ?? null, ['xenobe_swarm', 'xenobe_last_stand'], true) && empty($modifiers['living_galaxy'])) {
             $modifiers['living_galaxy'] = '1';
         }
         $modifiers = UniverseModifiers::normalise($modifiers, $this->config)['modifiers'];
@@ -459,17 +459,48 @@ class UniverseGenerator
             $this->say('Placing the Xenobe hives...');
             $this->swarm->seed($roundId, $game['settings']);
         }
+        if ($game['mode'] === 'xenobe_last_stand' && $this->swarm) {
+            $this->say('Marking the core the Xenobe will march on...');
+            $this->swarm->seedLastStand($roundId, $game['settings']);
+        }
         if ($game['mode'] === 'asymmetric_factions' && $this->factions) {
             $this->say('Placing the Empire and the Rebellion...');
             $this->factions->seed($roundId, $game['settings']);
         }
-        $modeLabel = GameRules::modes()[$game['mode']]['label'];
+        $modeLabel = GameRules::title($game['mode']);
 
         return ['success' => true, 'sectors' => $numSectors, 'links' => count($linkRows), 'planets' => $numPlanets,
             'starbases' => $starbases + 1, 'black_markets' => $markets, 'layout' => $layout, 'modifiers' => $modifiers,
             'round_id' => $roundId, 'game_mode' => $game['mode'], 'game_mode_label' => $modeLabel, 'round_settings' => $game['settings'],
             'message' => "Universe created: $numSectors sectors, $numPlanets planets ($modeLabel, " . self::LAYOUTS[$layout]
                 . ($modifiers ? '; modifiers: ' . UniverseModifiers::describe($modifiers) : '') . ')'];
+    }
+
+    /** Sectors that can hold a mode's special planets or targets (not sector 1, a starbase or FedSpace), nearest sector 1 first (by warps). @return int[] */
+    public static function sectorsByDistance(Database $db): array
+    {
+        $ok = array_flip(array_map('intval', array_column($db->fetchAll(
+            'SELECT u.sector_id FROM universe u LEFT JOIN zones z ON z.zone_id = u.zone_id
+             WHERE u.sector_id <> 1 AND NOT u.is_starbase AND NOT COALESCE(z.is_federation, FALSE)'
+        ), 'sector_id')));
+        $next = [];
+        foreach ($db->fetchAll('SELECT link_start, link_dest FROM links') as $l) {
+            $next[(int)$l['link_start']][] = (int)$l['link_dest'];
+        }
+        $dist = [1 => 0];
+        $queue = [1];
+        while ($queue) {
+            $at = array_shift($queue);
+            foreach ($next[$at] ?? [] as $to) {
+                if (!isset($dist[$to])) {
+                    $dist[$to] = $dist[$at] + 1;
+                    $queue[] = $to;
+                }
+            }
+        }
+        $order = array_keys(array_intersect_key($dist, $ok));
+        usort($order, fn($a, $b) => [$dist[$a], $a] <=> [$dist[$b], $b]);
+        return $order;
     }
 
     /**

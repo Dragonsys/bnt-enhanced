@@ -19,7 +19,9 @@
  *   control_hours         Citadel Control: how long a team must hold sector 1, in total, to win
  *   hives                 Xenobe Swarm: hive planets placed when the round starts
  *   hive_fighters         Xenobe Swarm: fighters defending each hive (a planetary base too)
- *   wave_minutes          Xenobe Swarm: minutes between raider waves (one raider from each hive)
+ *   wave_minutes          Xenobe Swarm: minutes between raider waves (one raider from each hive; Last Stand: a wave from the rim)
+ *   wave_size             Last Stand: raiders in the first wave; each wave has one more, and better-armed raiders
+ *   core_raiders          Last Stand: raiders in the core (the sectors nearest sector 1) at once that overrun it
  *   ceasefire_percent     Cold War: share of the round (from its start) with no fighting between players
  *   upgrade_cost_percent  Cold War: ship upgrade prices, percent of normal
  *   gate_cost_percent     Cold War: Stellar Gate tier costs, percent of normal
@@ -32,6 +34,10 @@
  * sector 1 to combat, sector defences and genesis torpedoes and stops the towing of large ships out of it.
  *
  * 'available' => false lists a mode as coming later: it is shown but cannot be chosen yet.
+ *
+ * Variants: a mode with more than one way to win names its own 'variant' (and a 'mode_tagline' for the mode as a
+ * whole); each other variant is an entry of its own with 'variant_of' => the mode's key. The admin picks the mode, then
+ * the variant; the round stores the variant's key, so everything else (settings, rules, win condition) is per entry.
  */
 return [
     'standard' => [
@@ -75,6 +81,8 @@ return [
     ],
     'xenobe_swarm' => [
         'label' => 'Xenobe Swarm',
+        'variant' => 'Extermination',
+        'mode_tagline' => 'Co-op against the Xenobe',
         'tagline' => 'Co-op extermination',
         'description' => 'Every captain against the Xenobe. Heavily defended hive planets launch raider waves that hunt players\' planets; captains cannot attack each other this round. Capture every hive to win together. Living Galaxy is always on, with three times the usual Xenobe Raiders.',
         'win' => 'The captains win together by capturing every hive; the Xenobe win if the round ends first, or if the captains lose every planet they held (after the first day).',
@@ -83,8 +91,22 @@ return [
         'defaults' => ['round_hours' => 336, 'hives' => 5, 'hive_fighters' => 20000, 'wave_minutes' => 60],
         'rules' => ['coop.no_pvp' => true, 'swarm.raider_multiplier' => 3],
     ],
+    'xenobe_last_stand' => [
+        'label' => 'Xenobe Swarm',
+        'variant_of' => 'xenobe_swarm',
+        'variant' => 'Last Stand',
+        'tagline' => 'Co-op defence',
+        'description' => 'Every captain against the Xenobe, on the defensive. There are no hives: raider waves come in from the rim of the map, each bigger and better armed than the last. Some hunt the captains\' planets, the rest march on the core, the sectors nearest sector 1. Captains cannot attack each other this round. Living Galaxy is always on.',
+        'win' => 'The captains win together by holding out until time runs out with at least one planet; the Xenobe win if enough raiders reach the core at once, or if the captains lose every planet (after the first day).',
+        'win_condition' => 'survive_waves',
+        'available' => true,
+        'defaults' => ['round_hours' => 168, 'wave_minutes' => 60, 'wave_size' => 3, 'core_raiders' => 10],
+        'rules' => ['coop.no_pvp' => true],
+    ],
     'cold_war' => [
         'label' => 'Cold War',
+        'variant' => 'Wonder Project',
+        'mode_tagline' => 'The tech race',
         'tagline' => 'The wonder project',
         'description' => 'No fighting between players for the first half of the round, and ship upgrades cost twice as much. Race to build a Stellar Gate to tier 10 on one of your planets: every tier costs planet stock and credits, takes time, and tells everyone where you are building. Recommended map: Dead-End Tycoon.',
         'win' => 'The first team to finish a tier-10 Stellar Gate; if nobody does, the highest team score when time runs out.',
@@ -93,8 +115,21 @@ return [
         'defaults' => ['round_hours' => 720, 'ceasefire_percent' => 50, 'upgrade_cost_percent' => 200, 'gate_cost_percent' => 100, 'gate_tier_hours' => 12],
         'rules' => ['wonder.enabled' => true],
     ],
+    'cold_war_ascension' => [
+        'label' => 'Cold War',
+        'variant_of' => 'cold_war',
+        'variant' => 'Ascension',
+        'tagline' => 'The upgrade race',
+        'description' => 'No fighting between players for the first half of the round. Race your team\'s ships up the upgrade levels.',
+        'win' => 'The first team whose ships reach the target total upgrade level.',
+        'win_condition' => 'ascension_level',
+        'available' => false,
+        'defaults' => ['round_hours' => 720, 'ceasefire_percent' => 50],
+    ],
     'pirate_havens' => [
         'label' => 'Pirate Havens',
+        'variant' => 'Infamy',
+        'mode_tagline' => 'The no-port economy',
         'tagline' => 'Infamy',
         'description' => 'Ports in only one sector in ten and three times the production. Infamy comes only from destroying ships, raiding planets and claiming bounties; trading earns none. Every captain carries a bounty that grows with their score. Recommended modifiers: Living Galaxy, Alignment & Bounties, Smuggling.',
         'win' => 'The first team to the target Infamy; if nobody gets there, the most infamous team when time runs out.',
@@ -102,6 +137,17 @@ return [
         'available' => true,
         'defaults' => ['round_hours' => 336, 'production_multiplier' => 3.0, 'port_percent' => 10, 'infamy_target' => 2500, 'bounty_per_score' => 100],
         'rules' => ['infamy.enabled' => true],
+    ],
+    'pirate_bounty_target' => [
+        'label' => 'Pirate Havens',
+        'variant_of' => 'pirate_havens',
+        'variant' => 'Bounty Target',
+        'tagline' => 'Most wanted',
+        'description' => 'Ports in only one sector in ten and three times the production. The galaxy puts a price on every captain\'s head.',
+        'win' => 'The first team whose combined bounty reaches the target.',
+        'win_condition' => 'bounty_target',
+        'available' => false,
+        'defaults' => ['round_hours' => 336, 'production_multiplier' => 3.0, 'port_percent' => 10],
     ],
     'asymmetric_factions' => [
         'label' => 'Asymmetric Factions',

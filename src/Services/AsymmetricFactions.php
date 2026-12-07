@@ -55,7 +55,7 @@ class AsymmetricFactions
     public function seed(int $roundId, array $settings): array
     {
         $relays = max(1, (int)($settings['relays'] ?? 3));
-        $order = $this->sectorsByDistance();
+        $order = UniverseGenerator::sectorsByDistance($this->db);
         if (count($order) < 2) {
             return [];
         }
@@ -180,33 +180,6 @@ class AsymmetricFactions
             ];
         }
         return $out;
-    }
-
-    /** Sectors a side can be placed in (not sector 1, a starbase or FedSpace), nearest sector 1 first. @return int[] */
-    private function sectorsByDistance(): array
-    {
-        $ok = array_flip(array_map('intval', array_column($this->db->fetchAll(
-            'SELECT u.sector_id FROM universe u LEFT JOIN zones z ON z.zone_id = u.zone_id
-             WHERE u.sector_id <> 1 AND NOT u.is_starbase AND NOT COALESCE(z.is_federation, FALSE)'
-        ), 'sector_id')));
-        $next = [];
-        foreach ($this->db->fetchAll('SELECT link_start, link_dest FROM links') as $l) {
-            $next[(int)$l['link_start']][] = (int)$l['link_dest'];
-        }
-        $dist = [1 => 0];
-        $queue = [1];
-        while ($queue) {
-            $at = array_shift($queue);
-            foreach ($next[$at] ?? [] as $to) {
-                if (!isset($dist[$to])) {
-                    $dist[$to] = $dist[$at] + 1;
-                    $queue[] = $to;
-                }
-            }
-        }
-        $order = array_keys(array_intersect_key($dist, $ok));
-        usort($order, fn($a, $b) => [$dist[$a], $a] <=> [$dist[$b], $b]);
-        return $order;
     }
 
     /** The side's command NPC: owns the side's planets and founds its team, never plays. */

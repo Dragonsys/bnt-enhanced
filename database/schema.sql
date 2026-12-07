@@ -1081,3 +1081,8 @@ ALTER TABLE rounds ADD COLUMN IF NOT EXISTS empire_team INTEGER;
 ALTER TABLE rounds ADD COLUMN IF NOT EXISTS rebel_team INTEGER;
 ALTER TABLE planets ADD COLUMN IF NOT EXISTS faction_side VARCHAR(10);
 ALTER TABLE planets ADD COLUMN IF NOT EXISTS faction_role VARCHAR(10);
+
+-- Xenobe Swarm: Last Stand (identical to database/migrations/add_last_stand.sql): the core, waves and raiders destroyed.
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_core JSONB;
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_waves INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS swarm_killed INTEGER NOT NULL DEFAULT 0;

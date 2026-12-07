@@ -5,7 +5,7 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     'hives' => 'destroyed every Xenobe hive together', 'swarm' => 'outlasted the captains: hives still stood when time ran out',
     'planets' => 'took every planet the captains held', 'gate' => 'finished a tier-10 Stellar Gate first',
     'infamy' => 'reached the target Infamy first', 'infamy_time' => 'were the most infamous when time ran out',
-    'capital' => 'took the enemy Capital'];
+    'capital' => 'took the enemy Capital', 'overrun' => 'overran the core around sector 1', 'held_out' => 'held out against every Xenobe wave'];
 ?>
 <h2>Hall of Fame</h2>
 <p style="color:#95a5a6; margin-bottom: 20px;">The winner and final top 10 of every finished round. Kept through every reset.</p>

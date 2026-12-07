@@ -739,7 +739,11 @@ class WebSmokeTest extends DbTestCase
             '<option value="concentric_rings">Concentric Rings</option>', '<option value="the_gauntlet">The Gauntlet</option>',
             '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman',
             'Game mode', '<option value="standard" selected>Standard - The classic game</option>', 'name="round[blitz][target_score]"',
-            '<option value="citadel_control">Citadel Control - King of the hill</option>', '<option value="xenobe_swarm">Xenobe Swarm - Co-op extermination</option>', '<option value="cold_war">Cold War - The wonder project</option>', '<option value="pirate_havens">Pirate Havens - Infamy</option>', '<option value="asymmetric_factions">Asymmetric Factions - Empire against Rebels</option>']);
+            '<option value="citadel_control">Citadel Control - King of the hill</option>', '<option value="xenobe_swarm">Xenobe Swarm - Co-op against the Xenobe</option>', '<option value="cold_war">Cold War - The tech race</option>', '<option value="pirate_havens">Pirate Havens - The no-port economy</option>',
+            // A mode with variants: the variant is picked next; one not built yet is listed as coming later.
+            '<select name="game_variant[xenobe_swarm]" class="game-variant-select"', '<option value="xenobe_swarm">Extermination - Co-op extermination</option>',
+            '<option value="xenobe_last_stand">Last Stand - Co-op defence</option>', '<option value="cold_war_ascension" disabled>Ascension - The upgrade race (coming later)</option>',
+            '<option value="pirate_bounty_target" disabled>Bounty Target - Most wanted (coming later)</option>', 'name="round[xenobe_last_stand][core_raiders]"', '<option value="asymmetric_factions">Asymmetric Factions - Empire against Rebels</option>']);
         $r = $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '3', 'planets' => '5']);
         $this->assertSame('/admin/universe', $r['location']);
         $this->assertContains('needs 10 to', $this->web('GET', '/admin/universe')['body']);
@@ -783,6 +787,16 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/main'), 'player after reset', ['Sector 1', 'Blitz</strong> round', 'Round details']);
         $this->assertPage($this->web('GET', '/round'), 'round page', ['This Round: Blitz', 'First to the billions',
             'Concentric Rings', 'Most turns a ship can bank', '300', 'Target team score', '100,000', 'Production (times normal)', '5x']);
+
+        // A variant: Xenobe Swarm, then Last Stand; only the variant's fields count.
+        $this->web('POST', '/admin/universe/regenerate', $form(['game_mode' => 'xenobe_swarm', 'game_variant' => ['xenobe_swarm' => 'xenobe_last_stand'],
+            'round' => ['xenobe_last_stand' => ['wave_size' => '5'], 'xenobe_swarm' => ['hives' => '9']]]));
+        $this->assertPage($this->web('GET', '/admin/universe'), 'variant reset', ['(Xenobe Swarm: Last Stand, Random Web (standard map)', 'Round 3:</strong> Xenobe Swarm: Last Stand',
+            '<option value="xenobe_swarm" selected>', '<option value="xenobe_last_stand" selected>']);
+        $round = $this->db()->fetchOne('SELECT game_mode, settings, swarm_core FROM rounds ORDER BY round_id DESC LIMIT 1');
+        $this->assertSame(['xenobe_last_stand', 5], [$round['game_mode'], json_decode($round['settings'], true)['wave_size']]);
+        $this->assertSame(5, count(json_decode((string)$round['swarm_core'], true)));
+        $this->assertPage($this->web('GET', '/round'), 'last stand round page', ['This Round: Xenobe Swarm: Last Stand', 'The last stand', 'No wave has come in yet']);
     }
 
     public function testEndingTheRoundLocksTheGameAndShowsTheResults(): void

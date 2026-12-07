@@ -46,6 +46,12 @@ ob_start();
         <?php if ($enemy && $enemy['capital']): ?>The enemy <?= htmlspecialchars($enemy['capital']['name']) ?> is in sector <?= (int)$enemy['capital']['sector'] ?>: <?= $enemy['shielded'] ? 'shielded by ' . count($enemy['relays']) . ' relay' . (count($enemy['relays']) === 1 ? '' : 's') : '<strong>open to attack</strong>' ?>.<?php endif; ?>
     </div>
     <?php endif; ?>
+    <?php if (!empty($round['last_stand']) && !$round['over']): $ls = $round['last_stand']; ?>
+    <div class="last-stand-bar" style="margin-top: 10px;">
+        🛡️ <?= $ls['wave'] ? 'Wave <strong>' . (int)$ls['wave'] . '</strong>' : 'No wave yet' ?>; <?= (int)$ls['raiders'] ?> swarm raider<?= $ls['raiders'] === 1 ? '' : 's' ?> out<?= $ls['next_wave'] !== null ? ', the next wave in ' . htmlspecialchars($ls['next_wave']) : '' ?>.
+        The core (sectors <?= htmlspecialchars(implode(', ', $ls['core'])) ?>): <strong><?= (int)$ls['in_core'] ?> of <?= (int)$ls['limit'] ?></strong> raiders to overrun it.
+    </div>
+    <?php endif; ?>
     <?php if (!empty($round['swarm']) && !$round['over']): $sw = $round['swarm']; ?>
     <div class="swarm-bar" style="margin-top: 10px;">
         🐝 <strong><?= (int)$sw['alive'] ?> of <?= (int)$sw['total'] ?></strong> Xenobe hives still stand;

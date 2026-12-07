@@ -88,6 +88,8 @@ class UniverseGenerator
         $n = fn(string $sql) => (int)($this->db->fetchOne($sql)['c'] ?? 0);
         return [
             'layout' => $this->layout(),
+            'round' => (new GameRules($this->db, $this->config))->current(),
+            'mode_defaults' => $this->modeDefaults(),
             'modifiers' => (new UniverseModifiers($this->db))->active(),
             'npc_enabled' => $this->npcSettings()->npcEnabled(),
             'smuggling_enabled' => $this->contraband?->enabled() ?? false,
@@ -99,6 +101,21 @@ class UniverseGenerator
             'npcs' => $n('SELECT COUNT(*) AS c FROM ships WHERE is_npc = TRUE'),
             'teams' => $n('SELECT COUNT(*) AS c FROM teams'),
         ];
+    }
+
+    /**
+     * Each game mode's starting settings on this server (its preset over the server's own settings, never the current
+     * round's), for the Create / Reset form. @return array<string, array<string, int|float>>
+     */
+    public function modeDefaults(): array
+    {
+        $out = [];
+        foreach (GameRules::modes() as $mode => $preset) {
+            foreach (GameRules::settingsFor($mode) as $key) {
+                $out[$mode][$key] = GameRules::defaultFor($mode, $key, $this->config);
+            }
+        }
+        return $out;
     }
 
     /** Layout of the current universe (universes built before layouts existed are Random Web). */
@@ -117,15 +134,15 @@ class UniverseGenerator
      *
      * @return array{success: bool, error?: string, code?: string, sectors?: int, links?: int, planets?: int, starbases?: int, black_markets?: int, message?: string}
      */
-    public function create(int $sectors, int $planets, string $layout = 'random_web', array $modifiers = []): array
+    public function create(int $sectors, int $planets, string $layout = 'random_web', array $modifiers = [], array $round = []): array
     {
-        if ($error = $this->validate($sectors, $planets, $layout, $modifiers)) {
+        if ($error = $this->validate($sectors, $planets, $layout, $modifiers, $round)) {
             return $error;
         }
         if ($this->status()['sectors'] > 0) {
             return ['success' => false, 'error' => 'A universe already exists; reset it instead', 'code' => 'UNIVERSE_EXISTS'];
         }
-        return $this->inTransaction(fn() => $this->build($sectors, $planets, $layout, $modifiers));
+        return $this->inTransaction(fn() => $this->build($sectors, $planets, $layout, $modifiers, $round));
     }
 
     /**
@@ -134,15 +151,15 @@ class UniverseGenerator
      *
      * @return array{success: bool, error?: string, code?: string, sectors?: int, links?: int, planets?: int, message?: string}
      */
-    public function reset(string $mode, int $sectors, int $planets, string $layout = 'random_web', array $modifiers = []): array
+    public function reset(string $mode, int $sectors, int $planets, string $layout = 'random_web', array $modifiers = [], array $round = []): array
     {
         if (!in_array($mode, self::MODES, true)) {
             return ['success' => false, 'error' => 'Choose whether to keep or wipe the players', 'code' => 'INVALID_MODE'];
         }
-        if ($error = $this->validate($sectors, $planets, $layout, $modifiers)) {
+        if ($error = $this->validate($sectors, $planets, $layout, $modifiers, $round)) {
             return $error;
         }
-        return $this->inTransaction(function () use ($mode, $sectors, $planets, $layout, $modifiers) {
+        return $this->inTransaction(function () use ($mode, $sectors, $planets, $layout, $modifiers, $round) {
             $this->say('Clearing the old universe...');
             $this->truncate(self::MAP_TABLES);
             if ($mode === 'wipe_all') {
@@ -157,23 +174,27 @@ class UniverseGenerator
                 // Players knocked out of the last round (Ironman) may start over at once in the new one.
                 $this->db->execute('UPDATE ships SET respawn_at = now() WHERE eliminated_at IS NOT NULL AND ship_destroyed = TRUE');
             }
-            $result = $this->build($sectors, $planets, $layout, $modifiers);
+            $result = $this->build($sectors, $planets, $layout, $modifiers, $round);
             $this->db->execute(
                 "INSERT INTO news (headline, newstext, user_id, news_type) VALUES (:h, :t, NULL, 'event')",
                 $mode === 'wipe_all'
-                    ? ['h' => 'A new game begins', 't' => "A new universe of {$result['sectors']} sectors has formed. Every captain starts fresh."]
-                    : ['h' => 'The galaxy has been remade', 't' => "A new universe of {$result['sectors']} sectors has formed. Every ship has been recalled to sector 1; planets, sector defences and trade routes from the old universe are gone."]
+                    ? ['h' => 'A new game begins', 't' => "A new universe of {$result['sectors']} sectors has formed for a round of {$result['game_mode_label']}. Every captain starts fresh."]
+                    : ['h' => 'The galaxy has been remade', 't' => "A new universe of {$result['sectors']} sectors has formed for a round of {$result['game_mode_label']}. Every ship has been recalled to sector 1; planets, sector defences and trade routes from the old universe are gone."]
             );
             $result['message'] = ($mode === 'wipe_all' ? 'Everything was wiped and a new universe' : 'A new universe')
-                . " of {$result['sectors']} sectors and {$result['planets']} planets (" . self::LAYOUTS[$layout]
+                . " of {$result['sectors']} sectors and {$result['planets']} planets ({$result['game_mode_label']}, " . self::LAYOUTS[$layout]
                 . ($result['modifiers'] ? '; modifiers: ' . UniverseModifiers::describe($result['modifiers']) : '') . ') was created'
                 . ($mode === 'wipe_all' ? '' : '; all ships are in sector 1');
             return $result;
         });
     }
 
-    private function validate(int $sectors, int $planets, string $layout = 'random_web', array $modifiers = []): ?array
+    private function validate(int $sectors, int $planets, string $layout = 'random_web', array $modifiers = [], array $round = []): ?array
     {
+        $mode = GameRules::normalise((string)($round['mode'] ?? GameRules::DEFAULT_MODE), (array)($round['settings'] ?? []), $this->config);
+        if (isset($mode['error'])) {
+            return $mode;
+        }
         if (!isset(self::LAYOUTS[$layout])) {
             return ['success' => false, 'code' => 'INVALID_LAYOUT', 'error' => 'Choose a map layout'];
         }
@@ -224,9 +245,10 @@ class UniverseGenerator
     }
 
     /** @return array{success: bool, sectors: int, links: int, planets: int, starbases: int, black_markets: int, message: string} */
-    private function build(int $numSectors, int $numPlanets, string $layout = 'random_web', array $modifiers = []): array
+    private function build(int $numSectors, int $numPlanets, string $layout = 'random_web', array $modifiers = [], array $round = []): array
     {
         $modifiers = UniverseModifiers::normalise($modifiers, $this->config)['modifiers'];
+        $game = GameRules::normalise((string)($round['mode'] ?? GameRules::DEFAULT_MODE), (array)($round['settings'] ?? []), $this->config);
         $this->say("Creating $numSectors sectors (" . self::LAYOUTS[$layout] . ')...');
         $starbasePct = (float)($this->config['game']['starbase_percentage'] ?? 5.0);
         $economy = $this->config['port_economy'];
@@ -408,9 +430,14 @@ class UniverseGenerator
             $this->db->execute('UPDATE ships SET dev_escapepod = FALSE, dev_emerwarp = 0');
         }
 
+        // The round: its game mode and settings, fixed until the next reset (GameRules applies them on every request).
+        $roundId = GameRules::startRound($this->db, $game['mode'], $game['settings'], $layout, $modifiers);
+        $modeLabel = GameRules::modes()[$game['mode']]['label'];
+
         return ['success' => true, 'sectors' => $numSectors, 'links' => count($linkRows), 'planets' => $numPlanets,
             'starbases' => $starbases + 1, 'black_markets' => $markets, 'layout' => $layout, 'modifiers' => $modifiers,
-            'message' => "Universe created: $numSectors sectors, $numPlanets planets (" . self::LAYOUTS[$layout]
+            'round_id' => $roundId, 'game_mode' => $game['mode'], 'game_mode_label' => $modeLabel, 'round_settings' => $game['settings'],
+            'message' => "Universe created: $numSectors sectors, $numPlanets planets ($modeLabel, " . self::LAYOUTS[$layout]
                 . ($modifiers ? '; modifiers: ' . UniverseModifiers::describe($modifiers) : '') . ')'];
     }
 

@@ -130,7 +130,7 @@ class IronmanService
         }
         $type = (string)($this->db->fetchOne('SELECT ship_type FROM ships WHERE ship_id = :id', ['id' => $shipId])['ship_type'] ?? 'balanced');
         $game = $this->config['game'];
-        $bonus = ShipType::getStartingBonuses($type);
+        $bonus = \BNT\Models\Ship::startingBonuses($type, $game);
         $fresh = [
             'credits' => $bonus['credits'] ?? $game['start_credits'], 'turns' => $bonus['turns'] ?? $game['start_turns'],
             'ship_energy' => $bonus['ship_energy'] ?? $game['start_energy'], 'ship_fighters' => $bonus['ship_fighters'] ?? $game['start_fighters'],

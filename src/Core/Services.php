@@ -20,6 +20,7 @@ use BNT\Services\ContrabandService;
 use BNT\Services\DeviceService;
 use BNT\Services\EventService;
 use BNT\Services\GameSettings;
+use BNT\Services\GameRules;
 use BNT\Services\Mailer;
 use BNT\Services\MilestoneService;
 use BNT\Services\NavigationService;
@@ -59,7 +60,11 @@ class Services
     public static function create(array $config, Database $db): array
     {
         $config = GameSettings::apply($db, $config);   // changes an admin made on /admin/settings (and the feature switches)
+        // The server's settings before this round's game mode is applied: a new round starts from these.
+        $serverConfig = $config;
+        $config = GameRules::apply($db, $config);       // the current round's game-mode settings
         $s = ['config' => $config];
+        $s['gameRules'] = new GameRules($db, $config);
         $s['shipModel'] = $ship = new Ship($db);
         $s['universeModel'] = $universe = new Universe($db);
         $s['planetModel'] = $planet = new Planet($db);
@@ -97,7 +102,7 @@ class Services
         $s['contrabandService'] = $contraband = new ContrabandService($db, $alignment, $sectors, $config);
         $s['tradeService'] = $trade = new TradeService($db, $ship, $universe, $skill, $alignment, $sectors, $config, $contraband);
         $s['realspaceService'] = $realspace = new \BNT\Services\RealspaceService($db, $config);
-        $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $config, $contraband, $graph, $sectors, $realspace);
+        $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $serverConfig, $contraband, $graph, $sectors, $realspace);
         $s['universeGenerator']->setNpcSettings($settings);
         $trade->setEvents($gameEvents);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);

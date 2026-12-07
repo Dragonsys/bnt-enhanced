@@ -32,7 +32,7 @@ final class TopologyTest extends DbTestCase
         $this->db()->execute('TRUNCATE universe, links, planets RESTART IDENTITY CASCADE');
         $r = $this->gen()->create(400, 20, 'concentric_rings');
         $this->assertTrue($r['success'], $r['error'] ?? '');
-        $this->assertContains('(Concentric Rings)', $r['message']);
+        $this->assertContains(', Concentric Rings)', $r['message']);
         $this->assertSame('concentric_rings', $this->gen()->status()['layout']);
 
         // Rings by sector id: 1 core, 10% inner, 30% mid, the rest on the rim.
@@ -100,7 +100,7 @@ final class TopologyTest extends DbTestCase
         $this->db()->execute('TRUNCATE universe, links, planets RESTART IDENTITY CASCADE');
         $r = $this->gen()->create(400, 20, 'the_gauntlet');
         $this->assertTrue($r['success'], $r['error'] ?? '');
-        $this->assertContains('(The Gauntlet)', $r['message']);
+        $this->assertContains(', The Gauntlet)', $r['message']);
         $this->assertSame('the_gauntlet', $this->gen()->status()['layout']);
 
         // One corridor: every link joins sectors at most 3 ids apart, so there is no loop back from the far end.
@@ -140,7 +140,7 @@ final class TopologyTest extends DbTestCase
         $this->db()->execute('TRUNCATE universe, links, planets RESTART IDENTITY CASCADE');
         $r = $this->gen()->create(400, 20, 'dead_end_tycoon');
         $this->assertTrue($r['success'], $r['error'] ?? '');
-        $this->assertContains('(Dead-End Tycoon)', $r['message']);
+        $this->assertContains(', Dead-End Tycoon)', $r['message']);
         $this->assertSame('dead_end_tycoon', $this->gen()->status()['layout']);
 
         // No trap: every sector is reachable from sector 1, and every sector can get back to it.

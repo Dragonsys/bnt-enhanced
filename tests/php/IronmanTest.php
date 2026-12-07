@@ -55,7 +55,7 @@ final class IronmanTest extends DbTestCase
         $r = $gen->reset('keep_players', 30, 5, 'random_web', ['ironman' => 1, 'ironman_death_penalty' => 'permadeath_spectator',
             'ironman_rogue_defence_hours' => 0, 'ironman_salvage_percent' => 0]);
         $this->assertTrue($r['success'], $r['error'] ?? '');
-        $this->assertContains('(Random Web (standard map); modifiers: Sudden Death / Ironman (permadeath; rogue defences until destroyed; salvage off)) was created', $r['message']);
+        $this->assertContains('(Standard, Random Web (standard map); modifiers: Sudden Death / Ironman (permadeath; rogue defences until destroyed; salvage off)) was created', $r['message']);
         $this->assertFalse((bool)$this->ship($kept)['dev_escapepod']);
         $this->assertSame(0, (int)$this->ship($kept)['dev_emerwarp']);
         $this->assertTrue($this->svc('ironmanService')->state($out)['ready'], 'a new round lets them start over');

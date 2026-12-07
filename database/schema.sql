@@ -1010,3 +1010,16 @@ CREATE TABLE IF NOT EXISTS customs_stops (
 
 -- Customs drop-off (identical to database/migrations/add_customs_dropoff.sql): seized contraband.
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS seized_contraband INTEGER NOT NULL DEFAULT 0;
+
+-- Rounds (identical to database/migrations/add_rounds.sql): game modes.
+CREATE TABLE IF NOT EXISTS rounds (
+    round_id SERIAL PRIMARY KEY,
+    game_mode VARCHAR(40) NOT NULL DEFAULT 'standard',
+    layout VARCHAR(40) NOT NULL DEFAULT 'random_web',
+    modifiers JSONB NOT NULL DEFAULT '{}',
+    settings JSONB NOT NULL DEFAULT '{}',
+    state VARCHAR(12) NOT NULL DEFAULT 'running',
+    started_at TIMESTAMP NOT NULL DEFAULT now(),
+    ends_at TIMESTAMP,
+    ended_at TIMESTAMP
+);

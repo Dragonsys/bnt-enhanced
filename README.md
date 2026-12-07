@@ -167,11 +167,12 @@ php scripts/create_universe.php 1000 200
 This creates 1000 sectors and 200 planets. Adjust as needed. Add `--layout=concentric_rings`, `--layout=the_gauntlet` or
 `--layout=dead_end_tycoon` for another map (see [Map layouts](#map-layouts)); the default is the standard Random Web.
 Add `--ironman` (or `--ironman=permadeath_spectator`, and `--cooldown-hours=N`) for the Sudden Death / Ironman
-[modifier](#universe-modifiers).
+[modifier](#universe-modifiers). Add `--mode=blitz` (and `--round-hours=N`, `--set=KEY=VALUE`) for another
+[game mode](#game-modes); the default is Standard.
 
 **No terminal on the server?** Skip this step: once the web server is set up (step 7), sign in at `/admin/login`
 and open **Admin -> Universe**. With no universe yet it offers a **Create universe** form (sectors and planets), which
-does the same as the script, with a **Map layout** choice and the **Modifiers**. The admin dashboard reminds you while the universe is missing.
+does the same as the script, with a **Game mode**, a **Map layout** choice and the **Modifiers**. The admin dashboard reminds you while the universe is missing.
 
 **Starting over.** The same page can reset an existing universe. You choose between a new map that keeps the
 players (accounts, ships, credits, teams and news stay; every ship moves to sector 1; planets, sector defences and
@@ -623,6 +624,18 @@ Federation space. Clusters are joined only by one or two **one-way exits** each 
 the whole map, so the trip back home can be long. The first exit out of each cluster is part of a loop through every
 cluster in random order, so no cluster is a trap. Settings `topology.dead_end.*`. Every layout keeps every sector
 reachable from sector 1 and back.
+
+<a id="game-modes"></a>**Game modes and rounds**: Every universe creation or reset starts a new **round**, stored in
+the `rounds` table (migration `add_rounds.sql`) with its game mode, map layout, modifiers, settings and end time. The
+admin picks the mode on Admin -> Universe (or `--mode=` on `scripts/create_universe.php`) and can change its settings
+there (`--round-hours=N`, `--set=KEY=VALUE`): round length, starting turns and credits (for a Balanced ship; the other
+ship types keep their proportion), most turns a ship can bank, turns per tick, a production multiplier (planets and
+port restocking) and, where the mode has one, its target. A round's settings override the config for that round only.
+**Standard** (30 days, highest score wins) and **Blitz / Weekend War** (48 hours, 250 turns, 50,000 credits, four turns
+a tick, five times the production; the first team to 10 billion starts a 60-minute countdown) can be picked now; the
+other modes in `config/game_modes.php` are listed as coming later. Players see the round on the main page and on the
+public **Round** page (`/round`, `GET /api/v1/game/round` without a token). How rounds are won, the Hall of Fame and the
+other modes are described in `docs/GAME_MODES.md` on the `docs/game-modes` branch and follow in later releases.
 
 <a id="universe-modifiers"></a>**Universe modifiers**: Switches ticked when the universe is created or reset (Admin ->
 Universe, or options on `scripts/create_universe.php`), fixed until the next reset and shown in the universe status.

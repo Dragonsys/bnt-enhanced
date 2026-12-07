@@ -1,0 +1,250 @@
+<?php
+
+declare(strict_types=1);
+
+namespace BNT\Services;
+
+use BNT\Core\Database;
+
+/**
+ * Game modes and rounds. A round starts when a universe is created or reset: the admin picks a game mode
+ * (config/game_modes.php), whose preset settings they may change, and the round is stored in the `rounds` table with
+ * the map layout and modifiers. The settings are fixed for the round and applied over config/config.php (and the
+ * admin's /admin/settings changes) on every request by apply(), so the rest of the game keeps reading its config.
+ */
+class GameRules
+{
+    /**
+     * Every round setting: label, type, bounds, the config value it replaces (null = round only) and the value used
+     * when neither the mode nor the server has one.
+     */
+    public const SETTINGS = [
+        'round_hours' => ['label' => 'Round length (hours)', 'type' => 'int', 'min' => 1, 'max' => 8760, 'path' => null, 'default' => 720],
+        // Starting turns and credits are a Balanced ship's; the other ship types get theirs in proportion (Ship::register).
+        'start_turns' => ['label' => 'Starting turns (Balanced ship)', 'type' => 'int', 'min' => 0, 'max' => 1000000, 'path' => 'game.round_start_turns', 'default' => 150],
+        'max_turns' => ['label' => 'Most turns a ship can bank', 'type' => 'int', 'min' => 1, 'max' => 1000000, 'path' => 'game.max_turns', 'default' => 2500],
+        'start_credits' => ['label' => 'Starting credits (Balanced ship)', 'type' => 'int', 'min' => 0, 'max' => 1000000000000, 'path' => 'game.round_start_credits', 'default' => 3000],
+        'turns_per_tick' => ['label' => 'Turns added every 2 minutes', 'type' => 'int', 'min' => 0, 'max' => 1000, 'path' => 'scheduler.turns', 'default' => 2],
+        'production_multiplier' => ['label' => 'Production (times normal)', 'type' => 'float', 'min' => 0.1, 'max' => 20, 'path' => null, 'default' => 1.0],
+        'target_score' => ['label' => 'Target team score', 'type' => 'int', 'min' => 1, 'max' => 1000000000000000, 'path' => null, 'default' => 10000000000],
+        'countdown_minutes' => ['label' => 'Countdown (minutes)', 'type' => 'int', 'min' => 1, 'max' => 10080, 'path' => null, 'default' => 60],
+    ];
+
+    /** Settings every mode has; a mode adds its own (e.g. Blitz's target) by listing them in its defaults. */
+    public const COMMON = ['round_hours', 'start_turns', 'max_turns', 'start_credits', 'turns_per_tick', 'production_multiplier'];
+
+    public const DEFAULT_MODE = 'standard';
+
+    private static ?array $modes = null;
+
+    public function __construct(private Database $db, private array $config) {}
+
+    /** @return array<string, array> mode key => preset (config/game_modes.php) */
+    public static function modes(): array
+    {
+        return self::$modes ??= require __DIR__ . '/../../config/game_modes.php';
+    }
+
+    /** The settings a mode has, in form order. @return string[] */
+    public static function settingsFor(string $mode): array
+    {
+        $extra = array_diff(array_keys(self::modes()[$mode]['defaults'] ?? []), self::COMMON);
+        return array_values(array_merge(self::COMMON, array_intersect(array_keys(self::SETTINGS), $extra)));
+    }
+
+    /** A mode's starting value for a setting: the preset's, else the server's (config), else the built-in default. */
+    public static function defaultFor(string $mode, string $key, array $config): int|float
+    {
+        $spec = self::SETTINGS[$key];
+        $value = self::modes()[$mode]['defaults'][$key] ?? ($spec['path'] ? self::configValue($config, $spec['path']) : null) ?? $spec['default'];
+        return $spec['type'] === 'float' ? (float)$value : (int)$value;
+    }
+
+    private static function configValue(array $config, string $path): mixed
+    {
+        [$section, $name] = explode('.', $path, 2);
+        return $config[$section][$name] ?? null;
+    }
+
+    /**
+     * Check a mode choice. $input holds the admin's values by setting key; a blank or missing value takes the mode's
+     * default (defaultFor).
+     *
+     * @return array{mode: string, settings: array<string, int|float>}|array{success: false, error: string, code: string}
+     */
+    public static function normalise(string $mode, array $input, array $config): array
+    {
+        $preset = self::modes()[$mode] ?? null;
+        if ($preset === null) {
+            return ['success' => false, 'code' => 'INVALID_GAME_MODE', 'error' => 'Choose a game mode'];
+        }
+        if (empty($preset['available'])) {
+            return ['success' => false, 'code' => 'GAME_MODE_NOT_AVAILABLE', 'error' => $preset['label'] . ' is not available yet'];
+        }
+        $settings = [];
+        foreach (self::settingsFor($mode) as $key) {
+            $spec = self::SETTINGS[$key];
+            $raw = $input[$key] ?? null;
+            if ($raw === null || $raw === '') {
+                $settings[$key] = self::defaultFor($mode, $key, $config);
+                continue;
+            }
+            if (!is_numeric($raw) || ($spec['type'] === 'int' && (float)$raw != (int)$raw)
+                || (float)$raw < $spec['min'] || (float)$raw > $spec['max']) {
+                return ['success' => false, 'code' => 'INVALID_ROUND_SETTING',
+                    'error' => "{$spec['label']} must be " . ($spec['type'] === 'int' ? 'a whole number ' : '')
+                        . 'from ' . self::bound($key, $spec['min']) . ' to ' . self::bound($key, $spec['max'])];
+            }
+            $settings[$key] = $spec['type'] === 'float' ? round((float)$raw, 2) : (int)$raw;
+        }
+        return ['mode' => $mode, 'settings' => $settings];
+    }
+
+    /** The round's settings over the config (and the admin's /admin/settings changes). No round: the config as it is. */
+    public static function apply(Database $db, array $config): array
+    {
+        try {
+            $round = self::latest($db);
+        } catch (\Throwable) {
+            return $config;   // no rounds table yet
+        }
+        if ($round === null) {
+            return $config;
+        }
+        foreach ($round['settings'] as $key => $value) {
+            $path = self::SETTINGS[$key]['path'] ?? null;
+            if ($path !== null) {
+                [$section, $name] = explode('.', $path, 2);
+                $config[$section][$name] = $value;
+            }
+        }
+        $m = (float)($round['settings']['production_multiplier'] ?? 1.0);
+        if ($m != 1.0) {
+            if (isset($config['planet_economy']['production_rate'])) {
+                $config['planet_economy']['production_rate'] *= $m;
+            }
+            foreach (($config['trading'] ?? []) as $commodity => $t) {
+                if (is_array($t) && isset($t['regeneration_rate'])) {
+                    $config['trading'][$commodity]['regeneration_rate'] = min(1.0, $t['regeneration_rate'] * $m);
+                }
+            }
+        }
+        return $config;
+    }
+
+    /** The newest round, decoded, or null when no universe has been built with rounds yet. */
+    private static function latest(Database $db): ?array
+    {
+        $row = $db->fetchOne('SELECT *, CAST(EXTRACT(EPOCH FROM ends_at - now()) AS BIGINT) AS seconds_left FROM rounds ORDER BY round_id DESC LIMIT 1');
+        if (!$row) {
+            return null;
+        }
+        $row['modifiers'] = json_decode((string)$row['modifiers'], true) ?: [];
+        $row['settings'] = json_decode((string)$row['settings'], true) ?: [];
+        return $row;
+    }
+
+    /** Start a round (UniverseGenerator, at create and reset). Any round still open is closed first. @return int round id */
+    public static function startRound(Database $db, string $mode, array $settings, string $layout, array $modifiers): int
+    {
+        $db->execute("UPDATE rounds SET state = 'ended', ended_at = now() WHERE state <> 'ended'");
+        $row = $db->fetchOne(
+            "INSERT INTO rounds (game_mode, layout, modifiers, settings, ends_at)
+             VALUES (:m, :l, CAST(:mods AS JSONB), CAST(:s AS JSONB), now() + make_interval(hours => :h))
+             RETURNING round_id",
+            ['m' => $mode, 'l' => $layout, 'mods' => json_encode($modifiers, JSON_FORCE_OBJECT),
+             's' => json_encode($settings, JSON_FORCE_OBJECT), 'h' => (int)($settings['round_hours'] ?? 720)]
+        );
+        return (int)$row['round_id'];
+    }
+
+    /** The current round, or null. */
+    public function current(): ?array
+    {
+        try {
+            return self::latest($this->db);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** A setting's value for showing to players, e.g. "48 hours", "10,000,000,000", "5x". */
+    public static function format(string $key, int|float $value): string
+    {
+        return match ($key) {
+            'round_hours' => self::hours((int)$value),
+            'production_multiplier' => rtrim(rtrim(number_format((float)$value, 2), '0'), '.') . 'x',
+            'countdown_minutes' => number_format((int)$value) . ' minutes',
+            default => number_format((int)$value),
+        };
+    }
+
+    /** A limit in an error message: plain numbers, in the unit the field's label names. */
+    private static function bound(string $key, int|float $value): string
+    {
+        return self::SETTINGS[$key]['type'] === 'float'
+            ? rtrim(rtrim(number_format((float)$value, 2), '0'), '.')
+            : number_format((int)$value);
+    }
+
+    private static function hours(int $h): string
+    {
+        if ($h >= 48 && $h % 24 === 0) {
+            return ($h / 24) . ' days';
+        }
+        return $h . ($h === 1 ? ' hour' : ' hours');
+    }
+
+    /** Seconds left as "2 days 3 hours", "45 minutes" or "ended" (null: "no end set"). */
+    public static function timeLeft(?int $s): string
+    {
+        if ($s === null) {
+            return 'no end set';
+        }
+        if ($s <= 0) {
+            return 'ended';
+        }
+        $d = intdiv($s, 86400);
+        $h = intdiv($s % 86400, 3600);
+        $m = intdiv($s % 3600, 60);
+        $parts = array_filter([$d ? "$d day" . ($d === 1 ? '' : 's') : '', $h ? "$h hour" . ($h === 1 ? '' : 's') : '',
+            !$d && $m ? "$m minute" . ($m === 1 ? '' : 's') : '']);
+        return $parts ? implode(' ', $parts) : 'less than a minute';
+    }
+
+    /**
+     * What players are told about the current round (the Round page, the main page and GET /api/v1/game/round).
+     * Universes built before rounds existed are reported as Standard with no end.
+     */
+    public function summary(): array
+    {
+        $round = $this->current();
+        $mode = $round['game_mode'] ?? self::DEFAULT_MODE;
+        $preset = self::modes()[$mode] ?? self::modes()[self::DEFAULT_MODE];
+        $settings = [];
+        foreach ($round['settings'] ?? [] as $key => $value) {
+            if (isset(self::SETTINGS[$key])) {
+                $settings[] = ['key' => $key, 'label' => self::SETTINGS[$key]['label'], 'value' => $value, 'text' => self::format($key, $value)];
+            }
+        }
+        $layout = $round['layout'] ?? null;
+        return [
+            'round_id' => isset($round['round_id']) ? (int)$round['round_id'] : null,
+            'mode' => $mode,
+            'label' => $preset['label'],
+            'tagline' => $preset['tagline'],
+            'description' => $preset['description'],
+            'win' => $preset['win'],
+            'win_condition' => $preset['win_condition'],
+            'layout' => $layout,
+            'layout_label' => $layout !== null ? (UniverseGenerator::LAYOUTS[$layout] ?? $layout) : null,
+            'modifiers' => $round !== null ? UniverseModifiers::describe($round['modifiers']) : null,
+            'state' => $round['state'] ?? 'running',
+            'started_at' => $round['started_at'] ?? null,
+            'ends_at' => $round['ends_at'] ?? null,
+            'seconds_left' => isset($round['seconds_left']) ? max(0, (int)$round['seconds_left']) : null,
+            'time_left' => self::timeLeft(isset($round['seconds_left']) ? (int)$round['seconds_left'] : null),
+            'settings' => $settings,
+        ];
+    }
+}

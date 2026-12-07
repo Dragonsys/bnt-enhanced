@@ -64,6 +64,13 @@ class GameController
         $this->salvage = $salvage;
     }
 
+    private ?\BNT\Services\GameRules $gameRules = null;
+
+    public function setGameRules(\BNT\Services\GameRules $rules): void
+    {
+        $this->gameRules = $rules;
+    }
+
     private ?\BNT\Services\ContrabandService $contraband = null;
 
     public function setContraband(\BNT\Services\ContrabandService $contraband): void
@@ -175,13 +182,14 @@ class GameController
         $salvage = $this->salvage?->inSector((int)$ship['sector'], (int)$ship['ship_id']) ?? [];
         $contrabandName = (string)($this->config['contraband']['name'] ?? 'Void Relics');
         $customs = $this->contraband?->pendingStop((int)$ship['ship_id']);
+        $round = $this->gameRules?->summary();
         
         $session = $this->session;
         $title = 'Main - BlackNova Traders';
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'session', 'title', 'showHeader'));
         
         ob_start();
         include __DIR__ . '/../Views/main.php';

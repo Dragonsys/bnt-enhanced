@@ -10,6 +10,7 @@ declare(strict_types=1);
  *       [--salvage-percent=35] [--salvage-claim-minutes=30] [--salvage-hours=48]
  *       [--no-living-galaxy] [--npc-population=100] [--npc-llm]   (Living Galaxy is on unless npc.enabled is false)
  *       [--smuggling | --no-smuggling]   (Smuggling follows contraband.enabled unless given)
+ *       [--mode=standard|blitz] [--round-hours=N] [--set=SETTING=VALUE ...]   (game mode; settings as in config/game_modes.php)
  *   php scripts/create_universe.php 1000 200 --reset=keep_players   (new map; accounts kept, ships moved to sector 1)
  *   php scripts/create_universe.php 1000 200 --reset=wipe_all       (new game: every account deleted)
  * The admin Universe page does the same from the browser.
@@ -32,6 +33,7 @@ $args = array_values(array_filter(array_slice($argv, 1), fn($a) => !str_starts_w
 $reset = null;
 $layout = 'random_web';
 $modifiers = ['living_galaxy' => !empty($config['npc']['enabled']) ? 1 : 0, 'smuggling' => !empty($config['contraband']['enabled']) ? 1 : 0];
+$round = ['mode' => \BNT\Services\GameRules::DEFAULT_MODE, 'settings' => []];
 foreach ($argv as $a) {
     if (str_starts_with($a, '--reset=')) {
         $reset = substr($a, 8);
@@ -56,6 +58,12 @@ foreach ($argv as $a) {
         $modifiers['smuggling'] = 1;
     } elseif ($a === '--no-smuggling') {
         $modifiers['smuggling'] = 0;
+    } elseif (str_starts_with($a, '--mode=')) {
+        $round['mode'] = substr($a, 7);
+    } elseif (str_starts_with($a, '--round-hours=')) {
+        $round['settings']['round_hours'] = substr($a, 14);
+    } elseif (preg_match('/^--set=([a-z_]+)=(.*)$/', $a, $m)) {
+        $round['settings'][$m[1]] = $m[2];
     } elseif ($a === '--npc-llm') {
         $modifiers['living_galaxy_llm'] = 1;
     } elseif (preg_match('/^--salvage-(percent|claim-minutes|hours)=(.*)$/', $a, $m)) {
@@ -65,12 +73,16 @@ foreach ($argv as $a) {
 $numSectors = (int)($args[0] ?? ($config['universe']['default_sectors'] ?? 1000));
 $numPlanets = (int)($args[1] ?? ($config['universe']['default_planets'] ?? 200));
 
-$result = $reset !== null ? $generator->reset($reset, $numSectors, $numPlanets, $layout, $modifiers)
-    : $generator->create($numSectors, $numPlanets, $layout, $modifiers);
+$result = $reset !== null ? $generator->reset($reset, $numSectors, $numPlanets, $layout, $modifiers, $round)
+    : $generator->create($numSectors, $numPlanets, $layout, $modifiers, $round);
 if (!$result['success']) {
     fwrite(STDERR, "\n{$result['error']}\n");
     if (($result['code'] ?? '') === 'UNIVERSE_EXISTS') {
         fwrite(STDERR, "Add --reset=keep_players or --reset=wipe_all to rebuild it, or use Admin -> Universe in the browser.\n");
+    }
+    if (in_array($result['code'] ?? '', ['INVALID_GAME_MODE', 'GAME_MODE_NOT_AVAILABLE'], true)) {
+        fwrite(STDERR, 'Modes: ' . implode(', ', array_keys(array_filter(\BNT\Services\GameRules::modes(), fn($m) => !empty($m['available'])))) . "
+");
     }
     if (($result['code'] ?? '') === 'INVALID_LAYOUT') {
         fwrite(STDERR, 'Layouts: ' . implode(', ', array_keys(\BNT\Services\UniverseGenerator::LAYOUTS)) . "
@@ -84,3 +96,4 @@ echo "Created:\n";
 echo "  - {$result['sectors']} sectors ({$result['starbases']} starbases, {$result['black_markets']} black markets)\n";
 echo "  - {$result['planets']} planets\n";
 echo "  - {$result['links']} warp links\n";
+echo "  - round {$result['round_id']}: {$result['game_mode_label']}\n";

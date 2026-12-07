@@ -737,13 +737,15 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['No universe yet']);
         $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe', 'Map layout',
             '<option value="concentric_rings">Concentric Rings</option>', '<option value="the_gauntlet">The Gauntlet</option>',
-            '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman']);
+            '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman',
+            'Game mode', '<option value="standard" selected>Standard - The classic game</option>', 'name="round[blitz][target_score]"',
+            '<option value="citadel_control" disabled>Citadel Control - King of the hill (coming later)</option>']);
         $r = $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '3', 'planets' => '5']);
         $this->assertSame('/admin/universe', $r['location']);
         $this->assertContains('needs 10 to', $this->web('GET', '/admin/universe')['body']);
         $this->web('POST', '/admin/universe/create', ['csrf_token' => $this->csrf('/admin/universe'), 'sectors' => '30', 'planets' => '5']);
         $page = $this->web('GET', '/admin/universe');
-        $this->assertPage($page, 'universe created', ['Universe created: 30 sectors, 5 planets (Random Web (standard map))', 'Danger zone: reset the universe']);
+        $this->assertPage($page, 'universe created', ['Universe created: 30 sectors, 5 planets (Standard, Random Web (standard map))', 'Danger zone: reset the universe', 'Round 1:</strong> Standard']);
         $this->assertNotContains('No universe yet', $this->web('GET', '/admin')['body']);
 
         // Reset: the admin password and the word RESET are both required.
@@ -757,15 +759,30 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', '/admin/universe/regenerate', $form(['mode' => '']));
         $this->assertSame(30, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c'], 'nothing changed yet');
 
-        $this->web('POST', '/admin/universe/regenerate', $form(['layout' => 'concentric_rings']));
-        $this->assertPage($this->web('GET', '/admin/universe'), 'universe reset', ['A new universe of 25 sectors and 3 planets (Concentric Rings) was created',
-            'Concentric Rings, 25 sectors', '<option value="concentric_rings" selected>']);
+        // An unavailable mode or a setting out of range changes nothing.
+        $this->web('POST', '/admin/universe/regenerate', $form(['game_mode' => 'citadel_control']));
+        $this->assertContains('Citadel Control is not available yet', $this->web('GET', '/admin/universe')['body']);
+        $this->web('POST', '/admin/universe/regenerate', $form(['game_mode' => 'blitz', 'round' => ['blitz' => ['round_hours' => '0']]]));
+        $this->assertContains('Round length (hours) must be a whole number from 1 to 8,760', $this->web('GET', '/admin/universe')['body']);
+        $this->assertSame(30, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c']);
+
+        // Only the chosen mode's fields count: Blitz with a 24-hour round, the Standard fields ignored.
+        $this->web('POST', '/admin/universe/regenerate', $form(['layout' => 'concentric_rings', 'game_mode' => 'blitz',
+            'round' => ['blitz' => ['round_hours' => '24', 'max_turns' => '300'], 'standard' => ['round_hours' => '5']]]));
+        $this->assertPage($this->web('GET', '/admin/universe'), 'universe reset', ['A new universe of 25 sectors and 3 planets (Blitz / Weekend War, Concentric Rings) was created',
+            'Concentric Rings, 25 sectors', '<option value="concentric_rings" selected>', 'Round 2:</strong> Blitz / Weekend War',
+            '<option value="blitz" selected>', 'name="round[blitz][max_turns]" min="1" max="1000000" step="1" value="300"']);
+        $round = $this->db()->fetchOne('SELECT game_mode, settings FROM rounds ORDER BY round_id DESC LIMIT 1');
+        $this->assertSame('blitz', $round['game_mode']);
+        $this->assertSame(24, json_decode($round['settings'], true)['round_hours']);
         $this->assertSame('super', $this->db()->fetchOne('SELECT port_type FROM universe WHERE sector_id = 1')['port_type']);
         $this->assertSame(25, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM universe')['c']);
         $this->assertSame(1, (int)$this->ship($player)['sector']);
         $this->assertSame(4242, (int)$this->ship($player)['credits']);
         $this->login($player);
-        $this->assertPage($this->web('GET', '/main'), 'player after reset', ['Sector 1']);
+        $this->assertPage($this->web('GET', '/main'), 'player after reset', ['Sector 1', 'Blitz / Weekend War</strong> round', 'Round details']);
+        $this->assertPage($this->web('GET', '/round'), 'round page', ['This Round: Blitz / Weekend War', 'First to the billions',
+            'Concentric Rings', 'Most turns a ship can bank', '300', 'Target team score', '10,000,000,000', 'Production (times normal)', '5x']);
     }
 
     public function testAdminDatabasePageListsAndAppliesMigrations(): void

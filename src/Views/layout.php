@@ -409,6 +409,7 @@
                 <a href="/logs">Logs</a>
                 <a href="/news">News</a>
                 <a href="/events">Events</a>
+                <a href="/round">Round</a>
                 <a href="/planets">Planets</a>
                 <a href="/teams">Teams</a>
                 <a href="/messages">Messages</a>

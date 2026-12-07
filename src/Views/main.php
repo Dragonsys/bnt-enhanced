@@ -18,6 +18,13 @@ ob_start();
     <?php endif; ?>
 </section>
 
+<?php if (!empty($round) && $round['round_id'] !== null): ?>
+<div class="alert alert-info" style="margin-bottom: 20px;">
+    <strong><?= htmlspecialchars($round['label']) ?></strong> round<?= $round['ends_at'] ? ' &middot; ' . htmlspecialchars($round['time_left']) . ' left' : '' ?>.
+    <?= htmlspecialchars($round['win']) ?> <a href="/round">Round details</a>
+</div>
+<?php endif; ?>
+
 <?php if (!empty($customs)): ?>
 <div class="alert alert-error" style="background: rgba(231, 76, 60, 0.25); border-color: #e74c3c; margin-bottom: 20px;">
     <strong>🚨 Customs stop</strong><br>

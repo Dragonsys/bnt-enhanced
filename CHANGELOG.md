@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Smuggling: detection** (part 2 of 4) - scans find contraband by chance instead of always: starbase inspectors
+  90%, FedSpace scanners 60% and a Federation Police ship in the sector you arrive in 50% (`contraband.detection`),
+  less 3% per cloak level, never below 10%. A missed scan says so and takes nothing. Police that find it confiscate
+  the exposed units and fine `contraband.police_fine` (25,000). New starbase device **Shielded Cargo Holds**
+  (`dev_shieldedholds`, up to 5 at 250,000, sold only in Smuggling rounds) hides 10 units per level from every scan;
+  only exposed units are taken or counted. Migration `add_smuggling_detection.sql`; Ironman restarts clear the device.
 - **Universe modifiers: Smuggling** (part 1 of 4) - contraband trading becomes a per-round switch on Admin -> Universe
   (and `--smuggling` / `--no-smuggling` on `scripts/create_universe.php`, which follows `contraband.enabled` otherwise).
   Creating or resetting the universe stores the round's switch (`smuggling.round_enabled` in npc_settings), which

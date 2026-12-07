@@ -16,6 +16,8 @@ class ContrabandTest extends DbTestCase
         $this->db()->execute("UPDATE universe SET is_blackmarket = TRUE, port_type = 'special', port_contraband = 200 WHERE sector_id = 8");
         $this->db()->execute("UPDATE universe SET is_blackmarket = TRUE, port_type = 'special', port_contraband = 20 WHERE sector_id = 12");
         $this->svc('sectorGraph')->refresh();
+        // Scans always find exposed cargo unless a test rolls otherwise.
+        $this->svc('contrabandService')->setRoller(fn(int $chance): bool => true);
     }
 
     public function tearDown(): void
@@ -108,6 +110,118 @@ class ContrabandTest extends DbTestCase
         $this->db()->execute('UPDATE ships SET ship_contraband = 3 WHERE ship_id = :id', ['id' => $b]);
         $this->svc('movementService')->move($this->ship($b), 1);
         $this->assertSame(0, (int)$this->ship($b)['credits']);
+    }
+
+    /** @return int[] the chances the scan was rolled at */
+    private function rollAs(bool $found): array
+    {
+        $seen = new \ArrayObject();
+        $this->svc('contrabandService')->setRoller(function (int $chance) use ($found, $seen): bool {
+            $seen[] = $chance;
+            return $found;
+        });
+        return [$seen];
+    }
+
+    private function carry(int $id, int $units, int $shielded = 0): void
+    {
+        $this->db()->execute('UPDATE ships SET ship_contraband = :u, dev_shieldedholds = :s WHERE ship_id = :id',
+            ['u' => $units, 's' => $shielded, 'id' => $id]);
+    }
+
+    public function testScansRollAChanceThatCloakLowers(): void
+    {
+        $c = $this->svc('contrabandService');
+        $this->assertSame(90, $c->detectionChance('starbase', ['cloak' => 0]));
+        $this->assertSame(60, $c->detectionChance('federation', ['cloak' => 0]));
+        $this->assertSame(50, $c->detectionChance('police', ['cloak' => 0]));
+        $this->assertSame(60, $c->detectionChance('starbase', ['cloak' => 10]));
+        $this->assertSame(10, $c->detectionChance('starbase', ['cloak' => 50]), 'never below min_chance');
+
+        // A missed scan at a starbase: nothing taken, no fine, and the roll used the ship's cloak.
+        [$seen] = $this->rollAs(false);
+        $a = $this->makePlayer('Lucky', ['sector' => 2, 'turns' => 100, 'credits' => 200000, 'cloak' => 5]);
+        $this->carry($a, 7);
+        $r = $this->svc('movementService')->move($this->ship($a), 1);
+        $this->assertSame('evaded', $r['contraband']['type']);
+        $this->assertSame([75], $seen->getArrayCopy());
+        $this->assertSame(7, (int)$this->ship($a)['ship_contraband']);
+        $this->assertSame(200000, (int)$this->ship($a)['credits']);
+
+        // A missed scan in FedSpace: not Wanted.
+        $b = $this->makePlayer('Lucky2', ['sector' => 3, 'turns' => 100]);
+        $this->carry($b, 5);
+        $this->assertSame('evaded', $this->svc('movementService')->move($this->ship($b), 2)['contraband']['type']);
+        $this->assertFalse($this->svc('alignmentService')->isWanted($this->ship($b)));
+        $this->assertSame(0, $this->alignmentOf($b));
+    }
+
+    public function testShieldedHoldsHideUnitsFromEveryScan(): void
+    {
+        // Bought at a starbase like any device.
+        $a = $this->makePlayer('Hider', ['sector' => 1, 'turns' => 100, 'credits' => 1000000]);
+        $buy = $this->svc('deviceService')->purchase($this->ship($a), 'shielded_holds');
+        $this->assertTrue($buy['success'], $buy['error'] ?? '');
+        $this->assertSame(1, (int)$this->ship($a)['dev_shieldedholds']);
+        $this->assertSame(750000, (int)$this->ship($a)['credits']);
+
+        // Everything hidden: the scan never rolls.
+        [$seen] = $this->rollAs(true);
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $a]);
+        $this->carry($a, 10, 1);
+        $r = $this->svc('movementService')->move($this->ship($a), 1);
+        $this->assertSame('evaded', $r['contraband']['type']);
+        $this->assertSame([], $seen->getArrayCopy());
+        $this->assertSame(10, (int)$this->ship($a)['ship_contraband']);
+
+        // More than the holds hide: only the exposed units are taken.
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $a]);
+        $this->carry($a, 15, 1);
+        $r = $this->svc('movementService')->move($this->ship($a), 1);
+        $this->assertSame('confiscated', $r['contraband']['type']);
+        $this->assertSame(5, $r['contraband']['units']);
+        $this->assertContains('kept 10 hidden', $r['contraband']['message']);
+        $this->assertSame(10, (int)$this->ship($a)['ship_contraband']);
+
+        // FedSpace counts only the exposed units too.
+        $b = $this->makePlayer('Hider2', ['sector' => 3, 'turns' => 100]);
+        $this->carry($b, 12, 1);
+        $r = $this->svc('movementService')->move($this->ship($b), 2);
+        $this->assertSame('wanted', $r['contraband']['type']);
+        $this->assertSame(2, $r['contraband']['units']);
+
+        // The limit and the Smuggling switch apply.
+        $this->db()->execute('UPDATE ships SET sector = 1, dev_shieldedholds = 5, credits = 1000000 WHERE ship_id = :id', ['id' => $a]);
+        $this->assertSame('DEVICE_LIMIT', $this->svc('deviceService')->purchase($this->ship($a), 'shielded_holds')['code']);
+        $this->svc('contrabandService')->setRoundSwitch(false);
+        $this->assertSame('DEVICE_UNAVAILABLE', $this->svc('deviceService')->purchase($this->ship($a), 'shielded_holds')['code']);
+        $this->assertFalse($this->svc('deviceService')->catalogue($this->ship($a))['shielded_holds']['can_buy']);
+    }
+
+    public function testPoliceShipsScanArrivalsInOrdinarySpace(): void
+    {
+        [$seen] = $this->rollAs(true);
+        $cop = $this->makePlayer('Officer Vale', ['sector' => 6]);
+        $this->db()->execute("UPDATE ships SET is_npc = TRUE WHERE ship_id = :id", ['id' => $cop]);
+        $this->db()->execute("INSERT INTO npc_profiles (ship_id, faction, archetype) VALUES (:id, 'police', 'patrol')", ['id' => $cop]);
+
+        $a = $this->makePlayer('Runner', ['sector' => 5, 'turns' => 100, 'credits' => 100000]);
+        $this->carry($a, 8);
+        $r = $this->svc('movementService')->move($this->ship($a), 6);
+        $this->assertSame('seized', $r['contraband']['type']);
+        $this->assertSame([50], $seen->getArrayCopy());
+        $this->assertContains('Officer Vale', $r['contraband']['message']);
+        $this->assertSame(0, (int)$this->ship($a)['ship_contraband']);
+        $this->assertSame(75000, (int)$this->ship($a)['credits']);
+        $this->assertFalse($this->svc('alignmentService')->isWanted($this->ship($a)));
+
+        // No scan from a destroyed police ship, or where there is none.
+        $this->db()->execute('UPDATE ships SET ship_destroyed = TRUE WHERE ship_id = :id', ['id' => $cop]);
+        $b = $this->makePlayer('Runner2', ['sector' => 5, 'turns' => 100]);
+        $this->carry($b, 8);
+        $this->assertSame(null, $this->svc('movementService')->move($this->ship($b), 6)['contraband']);
+        $this->assertSame(null, $this->svc('movementService')->move($this->ship($b), 7)['contraband']);
+        $this->assertSame(8, (int)$this->ship($b)['ship_contraband']);
     }
 
     public function testKillerSalvagesWhatFits(): void

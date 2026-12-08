@@ -248,6 +248,9 @@ $scheduler->registerTask('cleanup', [$tasks, 'cleanup'], 60);
 
 ## Monitoring
 
+**Admin -> Performance** lists every task with its runs, failures and times over the last day and what its latest run
+reported, so you can follow the tasks without cron's output. For more history, query the log:
+
 ### View Recent Activity
 ```sql
 SELECT * FROM scheduler_log ORDER BY run_time DESC LIMIT 20;

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Each task's latest result in Admin -> Performance** - the Scheduled tasks table has a "Last result" column: what
+  each task's latest run reported ("Added 6 turns to 106 active players", "Wanted 15, assigned 0, ..."), in red when it
+  failed. Cron's output usually goes to `/dev/null`, so this is where to follow the tasks.
 - **Cron with curl: `/webcron.php?key=...`** (also `/cron`) - for hosts where cron can't easily run PHP (Synology: DSM's own `php` has no
   PostgreSQL driver, `config/local.php` is readable only by the web server, a database in a container isn't reachable
   from the NAS's command line), cron can call `/cron` with curl instead. The tasks run in the web server's own PHP and

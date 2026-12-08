@@ -956,7 +956,7 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame('/admin/login', $this->web('GET', '/admin/backups')['location'], 'admin only');
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $this->assertPage($this->web('GET', '/admin/performance'), 'performance', ['Server performance', 'Last 24 hours', 'Slowest routes',
-            '<code>POST /admin/login</code>', 'Scheduled tasks', 'Largest tables', 'PHP and the machine', '/admin/backups']);
+            '<code>POST /admin/login</code>', 'Scheduled tasks', 'Last result', 'Largest tables', 'PHP and the machine', '/admin/backups']);
         $this->assertGreaterThan(0, (int)$this->db()->fetchOne("SELECT SUM(requests) AS n FROM request_metrics WHERE method = 'POST' AND route = '/admin/login'")['n'],
             'requests are timed by route pattern');
 

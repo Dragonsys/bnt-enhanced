@@ -27,6 +27,7 @@ $sch = $report['scheduler'];
     .perf-hours { display: flex; gap: 3px; font-size: 10px; color: #95a5a6; margin-bottom: 25px; }
     .perf-hours span { flex: 1; text-align: center; overflow: hidden; }
     table.perf td.num, table.perf th.num { text-align: right; }
+    table.perf td.task-result { font-size: 0.85em; opacity: 0.85; max-width: 420px; }
     .warn { color: #f39c12; }
     .bad { color: #e74c3c; }
 </style>
@@ -89,17 +90,18 @@ $sch = $report['scheduler'];
     <p class="bad"><?= htmlspecialchars($sch['error']) ?></p>
 <?php else: ?>
 <p style="margin-bottom: 10px;">
-    <?php if ($sch['cron_age'] === null): ?>The cron runner (<code>bin/scheduler.php</code>) has never run: page loads run the tasks.
+    <?php if ($sch['cron_age'] === null): ?>The cron runner (<code>bin/scheduler.php</code> or <code>/webcron.php</code>) has never run: page loads run the tasks.
     <?php else: ?>The cron runner last ran <?= $sch['cron_age'] < 120 ? $sch['cron_age'] . ' seconds' : number_format($sch['cron_age'] / 60, 1) . ' minutes' ?> ago<?= $sch['cron_age'] > 600 ? ' <strong class="warn">(it may have stopped)</strong>' : '' ?>.<?php endif; ?>
 </p>
 <table class="perf perf-tasks" style="margin-bottom: 15px;">
-    <thead><tr><th>Task</th><th class="num">Every</th><th>Last run</th><th class="num">Runs</th><th class="num">Failed</th><th class="num">Average</th><th class="num">Slowest</th></tr></thead>
+    <thead><tr><th>Task</th><th class="num">Every</th><th>Last run</th><th class="num">Runs</th><th class="num">Failed</th><th class="num">Average</th><th class="num">Slowest</th><th>Last result</th></tr></thead>
     <tbody>
     <?php foreach ($sch['tasks'] as $t): ?>
         <tr><td><?= htmlspecialchars($t['name']) ?></td><td class="num"><?= $t['interval'] >= 60 && $t['interval'] % 60 === 0 ? ($t['interval'] / 60) . ' h' : $t['interval'] . ' min' ?></td>
             <td><?= $when($t['last_run']) ?></td><td class="num"><?= number_format($t['runs']) ?></td>
             <td class="num <?= $t['failures'] ? 'bad' : '' ?>"><?= number_format($t['failures']) ?></td>
-            <td class="num"><?= $ms($t['avg_ms']) ?></td><td class="num"><?= $ms($t['max_ms']) ?></td></tr>
+            <td class="num"><?= $ms($t['avg_ms']) ?></td><td class="num"><?= $ms($t['max_ms']) ?></td>
+            <td class="task-result <?= $t['last_ok'] ? '' : 'bad' ?>"><?= $t['last_result'] === null ? '-' : htmlspecialchars(mb_substr($t['last_result'], 0, 200)) ?></td></tr>
     <?php endforeach; ?>
     </tbody>
 </table>

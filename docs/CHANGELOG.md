@@ -8,11 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Cron with curl: `/cron`** - for hosts where cron can't easily run PHP (Synology: DSM's own `php` has no
+- **Cron with curl: `/webcron.php?key=...`** (also `/cron`) - for hosts where cron can't easily run PHP (Synology: DSM's own `php` has no
   PostgreSQL driver, `config/local.php` is readable only by the web server, a database in a container isn't reachable
   from the NAS's command line), cron can call `/cron` with curl instead. The tasks run in the web server's own PHP and
   count as a cron run. Off until a secret key of 16+ characters is set (`scheduler.cron_key` in `config/local.php`, or
-  `CRON_KEY`), sent in an `X-Cron-Key` header; `?list` shows the tasks. See `docs/SCHEDULER.md`.
+  `CRON_KEY`), given as `?key=` or in an `X-Cron-Key` header; `?list` shows the tasks. See `docs/SCHEDULER.md`.
 - **Scheduler settings in `config/local.php`** - `'scheduler' => ['run_on_page_load' => false]` (and
   `cron_fallback_minutes`) can now go in `config/local.php`, which deploys never overwrite; before, the only
   deploy-safe way was the `SCHEDULER_ON_PAGE_LOAD` environment variable, which still wins. When `config/local.php`

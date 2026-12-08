@@ -172,7 +172,7 @@ or set `SCHEDULER_ON_PAGE_LOAD=false` in the web server's environment (it wins o
 ### Cron with curl (no command-line PHP)
 
 Where running PHP from cron is awkward (Synology, shared hosting, a database the web server reaches but the host's
-command line can't), cron can call the web site instead. `/cron` runs the due tasks in the web server's own PHP, with
+command line can't), cron can call the web site instead. `/webcron.php` (or `/cron`; they are the same) runs the due tasks in the web server's own PHP, with
 its extensions, `config/local.php` and database access, and counts as a cron run just as `bin/scheduler.php` does.
 
 1. **Pick a secret key** of at least 16 characters, for example from `openssl rand -hex 24` or a password manager.
@@ -182,21 +182,22 @@ its extensions, `config/local.php` and database access, and counts as a cron run
    ```php
        'scheduler' => ['cron_key' => 'paste-the-key-here'],
    ```
-3. **Call it every minute.** Crontab, or on Synology a Task Scheduler user-defined script (any user, every 1 minute):
+3. **Call it every minute** at the site's public address. Crontab, on Synology a Task Scheduler user-defined script
+   (any user, every 1 minute), or a web-cron service:
    ```
-   curl -fsS --max-time 290 -H "X-Cron-Key: paste-the-key-here" https://bnt.example.com/cron > /dev/null
+   curl -fsS -o /dev/null "https://bnt.example.com/webcron.php?key=paste-the-key-here"
    ```
-   On the server itself you can skip any proxy in front (such as Cloudflare) by calling the web server directly with
-   the site's host name: `curl -fsS --max-time 290 -H "Host: bnt.example.com" -H "X-Cron-Key: ..." http://127.0.0.1/cron > /dev/null`.
-   `-f` makes curl fail when a task fails (status 500), so the task's log or cron mail shows it.
-4. **Check it:** `curl -H "X-Cron-Key: ..." "https://bnt.example.com/cron?list"` shows each task, when it is next due
-   and when the cron runner last ran.
+   `-f` makes curl fail when a task fails (status 500), so the task's log or cron mail shows it. A key in the URL ends
+   up in web server and proxy access logs; to keep it out of them, send it as a header instead:
+   `curl -fsS -o /dev/null -H "X-Cron-Key: paste-the-key-here" https://bnt.example.com/webcron.php`.
+4. **Check it:** open `https://bnt.example.com/webcron.php?list&key=paste-the-key-here` in a browser: each task, when it
+   is next due and when the cron runner last ran.
 5. **Then turn off page-load runs** as below, in the same section:
    `'scheduler' => ['cron_key' => '...', 'run_on_page_load' => false],`.
 
-The answer is plain text: what ran, `Nothing was due.`, or the failures. A wrong or missing key gets 403. The key can
-also be given as `?key=`, but that ends up in web server and proxy logs, so prefer the header. The tasks finish even if
-curl or a proxy stops waiting, and two calls that overlap never run the same task twice.
+The answer is plain text: what ran, `Nothing was due.`, or the failures. A wrong or missing key gets 403. The tasks
+finish even if curl or a proxy in front (such as Cloudflare, which gives up after 100 seconds) stops waiting, and two
+calls that overlap never run the same task twice.
 
 ## Database Tables
 
@@ -406,7 +407,7 @@ UPDATE scheduler_tasks SET last_run = NOW() - INTERVAL '1 hour' WHERE task_name 
 - Executes in the same context as the web application
 - Logs may contain sensitive data - protect database access
 - Task methods should validate inputs and handle errors gracefully
-- `/cron` is off until a key of 16+ characters is set, and compares it in constant time. Someone with the key can only run tasks that are already due (each still runs at most once per interval), but keep it out of URLs and treat it like a password
+- `/cron` is off until a key of 16+ characters is set, and compares it in constant time. Someone with the key can only run tasks that are already due (each still runs at most once per interval). Treat it like a password: in a URL it appears in access logs, so change it if those are shared
 
 ## Performance Optimization
 

@@ -28,6 +28,7 @@ class WebSmokeTest extends DbTestCase
                 'MAIL_DRIVER' => 'log', 'MAIL_LOG_PATH' => self::$mailLog = sys_get_temp_dir() . '/bnt_web_mail_' . bin2hex(random_bytes(4)) . '.txt',
                 'BACKUP_DIR' => self::$backupDir = sys_get_temp_dir() . '/bnt_web_backups_' . bin2hex(random_bytes(4)), 'BACKUP_AUTO_HOURS' => '0',
                 'CRON_KEY' => 'test-cron-key-0123456789',
+                'UPDATE_CHECK' => 'false',   // never ask GitHub from the tests
             ], $root);
         } catch (\Throwable $e) {
             self::$skip = $e->getMessage();
@@ -301,6 +302,7 @@ class WebSmokeTest extends DbTestCase
         $id = $this->makePlayer('Locked Out', ['sector' => 5]);
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $this->assertPage($this->web('GET', "/admin/players/$id/edit"), 'edit page', ['Create reset link']);
+        $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['Latest release:', 'Check now', \BNT\Version::CURRENT]);
         $r = $this->web('POST', "/admin/players/$id/reset-link", ['csrf_token' => $this->csrf("/admin/players/$id/edit")]);
         $this->assertSame("/admin/players/$id/edit", $r['location']);
         $page = $this->web('GET', "/admin/players/$id/edit");
@@ -355,7 +357,8 @@ class WebSmokeTest extends DbTestCase
     {
         // AGPL-3.0 section 13: players of a network server must be offered the source.
         $link = 'href="https://github.com/Dragonsys/bnt-enhanced" rel="noopener"';
-        $this->assertPage($this->web('GET', '/'), 'login page', [$link, 'Source code</a> (AGPL-3.0)']);
+        $this->assertPage($this->web('GET', '/'), 'login page', [$link, 'Source code</a> (AGPL-3.0)',
+            '>' . \BNT\Version::display() . '</a>', 'A Modernized &amp; Enhanced Edition']);
         $this->login($this->makePlayer('Reader'));
         $this->assertPage($this->web('GET', '/main'), 'main page', [$link]);
         $this->assertContains($link, $this->web('GET', '/admin/login')['body'], 'admin login (its "Security Notice:" text rules out assertPage)');

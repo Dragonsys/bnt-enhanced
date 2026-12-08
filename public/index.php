@@ -370,6 +370,7 @@ $router->get('/admin/login', fn() => $adminController->showLogin());
 $router->post('/admin/login', fn() => $adminController->login());
 $router->get('/admin/logout', fn() => $adminController->logout());
 $router->get('/admin', fn() => $adminController->dashboard());
+$router->post('/admin/update-check', fn() => $adminController->checkForUpdate());
 $router->get('/admin/players', fn() => $adminController->players());
 $router->get('/admin/players/:id/edit', fn($id) => $adminController->editPlayer((int)$id));
 $router->post('/admin/players/:id/update', fn($id) => $adminController->updatePlayer((int)$id));

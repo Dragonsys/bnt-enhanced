@@ -1,4 +1,4 @@
-# BlackNova Traders - Modern PHP Edition
+# BlackNova Traders - A Modernized & Enhanced Edition
 
 A ground-up rewrite of the classic browser game [BlackNova Traders](https://sourceforge.net/projects/blacknova/): a
 multiplayer space trading and combat game where captains trade between ports, settle planets, build fleets and
@@ -93,7 +93,7 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) before contributing.
 
 ## License
 
-BlackNova Traders - Modern PHP Edition is free software: you can redistribute it and/or modify it under the terms of
+BlackNova Traders - A Modernized & Enhanced Edition is free software: you can redistribute it and/or modify it under the terms of
 the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License,
 or (at your option) any later version (`AGPL-3.0-or-later`). The full text is in [LICENSE](LICENSE).
 

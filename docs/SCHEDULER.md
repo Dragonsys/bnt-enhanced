@@ -113,6 +113,11 @@ LLM calls never run inside the scheduler; see `docs/ALIGNMENT_AND_NPCS.md`.
 - **Interval**: Every `backup.auto_hours` (24 by default, `BACKUP_AUTO_HOURS`; 0 leaves the task out)
 - **Details**: Makes an automatic backup of the whole database in `backup.dir` and deletes the oldest automatic backups beyond `backup.keep` (7). It keeps running after a round is over. On a server without cron a page load runs it, which makes that page slower by the time a backup takes.
 - **Method**: `BackupService::autoBackup()`
+
+### Update check
+- **Interval**: Every 24 hours
+- **Details**: Asks the game's GitHub repository for its latest release and stores it; Admin -> Dashboard shows a notice when it is newer than `src/Version.php`. Nothing is downloaded. Off with `update_check.enabled` (Admin -> Settings) or `UPDATE_CHECK=false`. The request gives up after 5 seconds. See [VERSIONING.md](VERSIONING.md#the-update-check).
+- **Method**: `UpdateCheck::run()`
 ## Configuration
 
 Edit `config/config.php` to adjust scheduler intervals:

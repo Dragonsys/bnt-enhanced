@@ -74,6 +74,13 @@ ob_start();
     </div>
 <?php endif; ?>
 
+<?php if ($update['newer']): ?>
+    <div class="alert alert-success" style="margin-bottom: 20px;">
+        <strong>BlackNova Traders <?= htmlspecialchars($update['last']['latest']) ?> is available</strong> (this server runs <?= htmlspecialchars($update['current']) ?>).
+        <a href="<?= htmlspecialchars($update['last']['url']) ?>" rel="noopener">Release notes and download</a>
+    </div>
+<?php endif; ?>
+
 <h3>System Overview</h3>
 <div class="stat-grid">
     <div class="stat-card">
@@ -163,7 +170,31 @@ ob_start();
             </tr>
             <tr>
                 <td>Version:</td>
-                <td><?= htmlspecialchars($config['game']['version']) ?></td>
+                <td><?= htmlspecialchars($update['current']) ?></td>
+            </tr>
+            <tr>
+                <td>Latest release:</td>
+                <td>
+                    <?php $last = $update['last']; ?>
+                    <?php if (!$update['enabled']): ?>
+                        update check off
+                    <?php elseif ($last === null): ?>
+                        not checked yet
+                    <?php elseif ($last['latest'] === null): ?>
+                        none published<?= $last['ok'] ? '' : ' (last check failed: ' . htmlspecialchars((string)$last['error']) . ')' ?>
+                    <?php else: ?>
+                        <a href="<?= htmlspecialchars((string)$last['url']) ?>" rel="noopener"><?= htmlspecialchars($last['latest']) ?></a>
+                        <?= $update['newer'] ? '(newer)' : '(up to date)' ?>
+                        <?= $last['ok'] ? '' : '<br>last check failed: ' . htmlspecialchars((string)$last['error']) ?>
+                    <?php endif; ?>
+                    <?php if ($last !== null): ?><br><small style="color: #7f8c8d;">checked <?= htmlspecialchars($last['checked_at']) ?></small><?php endif; ?>
+                    <?php if ($update['repository'] !== null): ?>
+                    <form action="/admin/update-check" method="post" style="margin-top: 6px;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                        <button type="submit" class="btn" style="padding: 3px 10px; font-size: 0.85em;">Check now</button>
+                    </form>
+                    <?php endif; ?>
+                </td>
             </tr>
             <tr>
                 <td>Max Turns:</td>

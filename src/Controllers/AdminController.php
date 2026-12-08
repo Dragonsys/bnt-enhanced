@@ -114,6 +114,9 @@ class AdminController
             $pendingMigrations = 0;
         }
 
+        // The update check's last answer (UpdateCheck): a notice when GitHub has a newer release.
+        $update = (new \BNT\Services\UpdateCheck($this->shipModel->getDb(), $this->config))->status();
+
         $session = $this->session;
         $config = $this->config;
         $title = 'Admin Dashboard - BlackNova Traders';
@@ -122,6 +125,27 @@ class AdminController
         ob_start();
         include __DIR__ . '/../Views/admin_dashboard.php';
         echo ob_get_clean();
+    }
+
+    /**
+     * "Check now" on the dashboard: ask GitHub for the latest release straight away.
+     */
+    public function checkForUpdate(): void
+    {
+        $this->adminAuth->requireAuth();
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+        } else {
+            $r = (new \BNT\Services\UpdateCheck($this->shipModel->getDb(), $this->config))->check();
+            if (!$r['ok']) {
+                $this->session->set('error', 'Update check failed: ' . $r['error']);
+            } else {
+                $this->session->set('message', $r['latest'] === null ? 'No release has been published on GitHub yet.'
+                    : 'Latest release on GitHub: ' . $r['latest'] . '.');
+            }
+        }
+        header('Location: /admin');
+        exit;
     }
 
     /**

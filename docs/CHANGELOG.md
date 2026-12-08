@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The version in the footer, and an update check** - the version is now set in one place, `src/Version.php`, and
+  every page's footer shows it ("BlackNova Traders 2.0.0", linked to the source code), as do Admin -> Dashboard and
+  backups; the footer used to say "v2.0", typed into the layout. Once a day the scheduler asks the GitHub repository for
+  its latest release, and Admin -> Dashboard says when a newer one is out (with "Check now"); nothing is downloaded.
+  Off in Admin -> Settings or with `UPDATE_CHECK=false`. How to make a release: `docs/VERSIONING.md`.
 - **Each task's latest result in Admin -> Performance** - the Scheduled tasks table has a "Last result" column: what
   each task's latest run reported ("Added 6 turns to 106 active players", "Wanted 15, assigned 0, ..."), in red when it
   failed. Cron's output usually goes to `/dev/null`, so this is where to follow the tasks.
@@ -33,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   blocks, tables, nested lists and GitHub-style heading anchors) turns them into HTML.
 
 ### Changed
+- **Footer wording** - "Modern PHP Edition" is now "A Modernized & Enhanced Edition" (also in the README).
 - **NPCs are no longer listed under Admin -> Players** - the Players page, its search, and the dashboard's player counts
   and recent activity show human players only. NPC ships are managed under Admin -> NPCs.
 - **Rankings are public** - "View Rankings" on the front page used to send visitors back to the sign-in screen. The

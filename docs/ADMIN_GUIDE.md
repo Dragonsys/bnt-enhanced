@@ -22,7 +22,7 @@ finished round, and a signed-in admin can still play to check the game.
 
 | Page | What it is for |
 |------|----------------|
-| **Dashboard** (`/admin`) | Game statistics and reminders (no universe yet, migrations pending) |
+| **Dashboard** (`/admin`) | Game statistics and reminders (no universe yet, migrations pending, a newer release on GitHub) |
 | **Players**, **Teams** | Browse, edit and delete accounts and teams |
 | **Universe** | Create or reset the universe, the round, end the round, edit sectors |
 | **NPCs**, **NPC Controls** | The NPC factions and the LLM worker |
@@ -156,3 +156,7 @@ Exit status: 0 done, 1 failed, 2 wrong usage.
 
 After installing a new version, open **Admin -> Database** (the dashboard reminds you when migrations are pending) and
 **Apply** the pending migrations; see [INSTALL.md](INSTALL.md#upgrading).
+
+The dashboard also says when a newer release has been published on GitHub (the daily update check, with a **Check now**
+button in Game Information). It only tells you; nothing is downloaded. The version this server runs is set in
+`src/Version.php`; see [VERSIONING.md](VERSIONING.md).

@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-07, against `main` at `6cda237` (after PR #60, the Ascension variant). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `9d8e90d` (after PR #62, server performance metrics and backups). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -34,7 +34,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Scheduler without visitors | page loads only | ✅ `bin/scheduler.php` runs the timed tasks from cron so a quiet galaxy keeps moving; page loads can step aside and take over if cron stops (PR #36) |
 | Bank settings | missing (blank rates, no loan ceiling) | ✅ `ibank` config block; loans capped at 25% of net worth in total, loan interest charged, the bank page opens again (PR #37) |
 | Game settings editor | read-only page | ✅ `/admin/settings` edits 71 gameplay settings in 12 groups, checked against a range, with defaults and reset (PR #38) |
-| Admin panel | basic | 🚧 sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31), universe creation and reset from the browser (PR #32), database install and migrations from the browser (PR #34), a game settings editor (PR #38); still no performance metrics or backup tools |
+| Admin panel | basic | ✅ sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31), universe creation and reset from the browser (PR #32), database install and migrations from the browser (PR #34), a game settings editor (PR #38), server performance metrics and backup/restore (PR #62) |
 
 New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
 
@@ -430,19 +430,18 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Content moderation | ✅ 🆕 | News review, rumour line approval, protection overrides |
 | Feature toggles | ✅ 🆕 | Protection, journalist, review mode, rumours (`/admin/content/toggle`) |
 
-### Advanced Admin Panel (Partly missing - LOW PRIORITY)
+### Advanced Admin Panel
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Game settings editor | ✅ 🆕 | `/admin/settings` edits 71 gameplay settings in 12 groups (features, new players, turns, starbase prices, bank, planets, law and bounties, protection, travel, trade routes, events and combat, communication). Values are range-checked, take effect on the next page load and are stored in the database over `config/config.php`; each shows its default and can be reset. NPC settings stay on NPC Controls, start-up settings (database, mail, universe size) in the config file (PR #38) |
 | Ban management | ✅ 🆕 | Account, IP and CIDR-range bans for 1-30 days or permanently, with a reason shown to the player; enforced on every page, at web and API login and on API tokens; lift early, history kept (PR #31). The old unused `ip_bans` table is superseded by `bans` |
 | Announcement system | ✅ 🆕 | Banner on every game page for a set time or until ended, notice or "Important", optionally in the news; `GET /api/v1/announcements` (PR #31) |
 | Maintenance mode | ✅ 🆕 | Game pages answer 503 with the admin's message and expected return, the API answers `MAINTENANCE`, the scheduler pauses; a signed-in admin can still play (PR #31) |
-| Server performance metrics | ❌ | **MISSING** |
-| Backup/restore tools | ❌ | **MISSING** |
+| Server performance metrics | ✅ 🆕 | Admin -> Performance: every request is timed into hourly totals per route (requests, average and slowest times, errors, slow requests, peak memory) for the last hour, day and week, with a 24-hour chart and the slowest and busiest routes; each scheduled task's runs, failures and times and when cron last ran; PostgreSQL size, connections, cache hits, transactions and largest tables; PHP, OPcache, load and disk space. Kept 14 days; the pruning task also trims the scheduler log, which was never trimmed before (PR #62) |
+| Backup/restore tools | ✅ 🆕 | Admin -> Backups and `scripts/backup.php`: the whole database in one gzipped file, made by PHP in one snapshot while the game runs (no `pg_dump` needed). Make with a note, download, upload, delete and restore; a restore needs a typed `RESTORE`, saves the game as it is first and runs in one transaction, so a damaged or unsuitable backup changes nothing. The maintenance switch is kept, and the timed tasks do not catch up on the time since the backup. Automatic backup every 24 hours, keeping the newest 7 (PR #62) |
 
 **Work Required:**
-1. Add performance monitoring
-2. Implement backup/restore functionality
+None left.
 
 ---
 
@@ -555,8 +554,7 @@ None left: every core gameplay item from the original game is now in.
 None left.
 
 ### 🟢 LOW PRIORITY (Nice to Have)
-1. **Advanced Admin Panel** - Performance metrics and backup/restore (the settings editor, bans, announcements and maintenance mode are done)
-2. **Tournament Modes** - Ladders, brackets and prizes
+1. **Tournament Modes** - Ladders, brackets and prizes
 
 ---
 
@@ -568,7 +566,7 @@ Remaining work only. Estimates are rough and assume the existing service layer (
 |---------|-----------|-----------------|------------------------|
 | Tournament System | Very High | 40-60h | Complete new system |
 
-**Total Estimated Remaining Effort:** 40-60 hours, not counting the admin performance metrics and backup tools (not estimated yet) (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news, 63-96 before the team treasury, 59-90 before the navigation computer and long-range scan, 52-79 before team planets as route ends, 50-75 before bans, announcements and maintenance mode, 54-81 before realspace navigation, and 44-66 before the settings editor)
+**Total Estimated Remaining Effort:** 40-60 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news, 63-96 before the team treasury, 59-90 before the navigation computer and long-range scan, 52-79 before team planets as route ends, 50-75 before bans, announcements and maintenance mode, 54-81 before realspace navigation, and 44-66 before the settings editor)
 
 ---
 

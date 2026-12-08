@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-07, against `main` at `9d8e90d` (after PR #62, server performance metrics and backups). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `27e2d0c` (after PR #63, the game modes design doc). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -469,7 +469,7 @@ Special rule sets now have their own section: [Special Game Modes, Map Topologie
 ## Special Game Modes, Map Topologies & Modifiers (Done)
 
 Ways to run a whole universe differently: a game mode sets the rules and how a game is won, a topology decides how the
-universe generates, and modifiers are switches ticked when the universe is set up. All three topologies are built and
+universe generates, and modifiers are switches ticked when the universe is set up. The design is in `docs/GAME_MODES.md` (PR #63). All three topologies are built and
 chosen in Admin -> Universe, beside a Game mode choice and a Modifiers section (Living Galaxy, Smuggling and Ironman). Since PR #50
 every creation or reset starts a **round** (`rounds` table) with its mode, layout, modifiers and per-round settings (length,
 starting turns and credits, most turns, turns per tick, production multiplier, target score, countdown), applied over the config

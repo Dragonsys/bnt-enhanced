@@ -47,6 +47,15 @@ class PortController
         return $ship;
     }
 
+    /**
+     * Whether the sector has a port to deal with: a trade port, or a starbase (which always has one, even where
+     * port_type is 'none', as in Sector 1). Every port action uses this, so the page and its forms agree.
+     */
+    private function hasPort(?array $sector): bool
+    {
+        return $sector !== null && ($sector['port_type'] !== 'none' || !empty($sector['is_starbase']));
+    }
+
     public function show(): void
     {
         $ship = $this->requireAuth();
@@ -61,10 +70,7 @@ class PortController
 
         $sector = $this->universeModel->getSector((int)$ship['sector']);
 
-        // Check if this is a starbase (starbases always have port access, even if port_type is 'none')
-        $isStarbase = $this->universeModel->isStarbase((int)$ship['sector']);
-        
-        if (!$sector || ($sector['port_type'] === 'none' && !$isStarbase)) {
+        if (!$this->hasPort($sector)) {
             $this->session->set('error', 'No port in this sector');
             header('Location: /main');
             exit;
@@ -312,7 +318,7 @@ class PortController
         }
 
         $sector = $this->universeModel->getSector((int)$ship['sector']);
-        if (!$sector || $sector['port_type'] === 'none') {
+        if (!$this->hasPort($sector)) {
             $this->session->set('error', 'No port in this sector');
             header('Location: /main');
             exit;
@@ -425,7 +431,7 @@ class PortController
         }
 
         $sector = $this->universeModel->getSector((int)$ship['sector']);
-        if (!$sector || $sector['port_type'] === 'none') {
+        if (!$this->hasPort($sector)) {
             $this->session->set('error', 'No port in this sector');
             header('Location: /main');
             exit;
@@ -519,7 +525,7 @@ class PortController
         }
 
         $sector = $this->universeModel->getSector((int)$ship['sector']);
-        if (!$sector || $sector['port_type'] === 'none') {
+        if (!$this->hasPort($sector)) {
             $this->session->set('error', 'No port in this sector');
             header('Location: /main');
             exit;

@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-08
+
+The first release since 2.0.0: everything below, published as the GitHub release `v2.1.0`.
+
 ### Added
 - **The version in the footer, and an update check** - the version is now set in one place, `src/Version.php`, and
-  every page's footer shows it ("BlackNova Traders 2.0.0", linked to the source code), as do Admin -> Dashboard and
+  every page's footer shows it ("BlackNova Traders 2.1.0", linked to the source code), as do Admin -> Dashboard and
   backups; the footer used to say "v2.0", typed into the layout. Once a day the scheduler asks the GitHub repository for
   its latest release, and Admin -> Dashboard says when a newer one is out (with "Check now"); nothing is downloaded.
   Off in Admin -> Settings or with `UPDATE_CHECK=false`. How to make a release: `docs/VERSIONING.md`.

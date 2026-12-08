@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-07, against `main` at `27e2d0c` (after PR #63, the game modes design doc). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `0b788a9` (after PR #64, the root Markdown docs moved into `docs/`). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -386,7 +386,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Rumour seeds | ✅ 🆕 | Hourly |
 | Cleanup tasks | ✅ | Every 60 minutes (fixed in PR #36: it failed on every run) |
 | No external cron needed | ✅ | Runs on page load (the LLM worker is a separate process) |
-| Cron runner | ✅ 🆕 | `bin/scheduler.php` every minute (`--list`, `--task=NAME`, `--quiet`); `SCHEDULER_ON_PAGE_LOAD=false` stops page loads doing the work, and they take over again if cron is silent for `cron_fallback_minutes` (10). Set-up for crontab and Synology in `SCHEDULER.md` (PR #36) |
+| Cron runner | ✅ 🆕 | `bin/scheduler.php` every minute (`--list`, `--task=NAME`, `--quiet`); `SCHEDULER_ON_PAGE_LOAD=false` stops page loads doing the work, and they take over again if cron is silent for `cron_fallback_minutes` (10). Set-up for crontab and Synology in `docs/SCHEDULER.md` (PR #36) |
 
 ### NPCs & Scheduled Events
 | Feature | Status | Notes |
@@ -582,7 +582,7 @@ This comparison was compiled from:
 
 ### BNT (Current Implementation)
 - [BNT GitHub Repository](https://github.com/upperdarkness/bnt)
-- BNT README.md, CHANGELOG.md, MIGRATION.md, SCHEDULER.md, docs/ALIGNMENT_AND_NPCS.md
+- BNT README.md, docs/CHANGELOG.md, docs/MIGRATION.md, docs/SCHEDULER.md, docs/ALIGNMENT_AND_NPCS.md
 - Database schema analysis (`/database/schema.sql`)
 - Codebase review of controllers, services and routes (`public/index.php`)
 

@@ -29,6 +29,11 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   The front page links to it next to "View Rankings". Signed-in players still get the game menu on it.
 
 ### Fixed
+- **The Courier can be given its token** - `php scripts/npc_spawn.php --rotate-tokens` only re-issued tokens for
+  LLM-controlled NPCs, so the Courier (a scripted NPC) never got the token the content worker needs, and no stories
+  were written. It now covers the Courier too, creating it first if the game has none. While the Journalist is on,
+  Admin -> News lists anything that stops the stories being written: LLM control off, the worker not checking in, or
+  no valid Courier token.
 - **Indented bullet lists** - the Trade Formula box on the port page, and the list of failed runs on Admin ->
   Performance, had their bullets right against the edge of the box. They are indented like the game's other lists.
 - **One source link in the footer** - the footer's "BlackNova Traders 2.2.0-dev" was a second link to the source code,

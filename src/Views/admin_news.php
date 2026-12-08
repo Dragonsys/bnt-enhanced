@@ -11,6 +11,14 @@ $labels = ['news.journalist_enabled' => 'Journalist', 'news.review_mode' => 'Rev
 <?php foreach ($switches as $switchKey => $switchOn): $switchLabel = $labels[$switchKey]; include __DIR__ . '/admin_switch.php'; endforeach; ?>
     <span style="color:#95a5a6;">Stories today: <?= (int)$storiesToday ?> of <?= (int)($config['news']['max_stories_per_day'] ?? 6) ?></span>
 </p>
+<?php if (!empty($writerProblems)): ?>
+<div class="alert alert-error" style="margin-bottom: 15px;">
+    <strong>The Courier cannot write stories yet</strong> (docs/ALIGNMENT_AND_NPCS.md, "The LLM worker"):
+    <ul style="margin: 8px 0 0 20px;">
+        <?php foreach ($writerProblems as $problem): ?><li><?= htmlspecialchars($problem) ?></li><?php endforeach; ?>
+    </ul>
+</div>
+<?php endif; ?>
 
 <h3>Pending review (<?= count($pending) ?>)</h3>
 <?php if (!$pending): ?>

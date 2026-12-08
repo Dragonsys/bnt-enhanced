@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Documentation split out of the README** - the README is now an overview: what is new over the original game, a
+  quick start and an index. Installing moved to `docs/INSTALL.md` (web installer first, then the command line; how
+  settings reach PHP, since `.env` is not read by the game; web server, cron, email, upgrades, troubleshooting).
+  New `docs/PLAYER_GUIDE.md` (the old Feature Guide, checked against the code and corrected: ship-type effects, skill
+  points, port trading, colonising, bases, messages, rankings), `docs/ROUNDS_AND_MODES.md` (every mode, variant, map
+  layout and modifier), `docs/ADMIN_GUIDE.md` and `docs/DEVELOPMENT.md`. `public/.htaccess` only sets PHP flags
+  under mod_php, so Apache with PHP-FPM no longer fails on them.
 - **License** - the project is now explicitly licensed under the GNU AGPL v3 or later (`LICENSE`, README "License"),
   matching the original BlackNova Traders (Affero GPL) and bnt2 (AGPL-3.0). Every page footer links to the source code
   (config `game.source_url`, env `SOURCE_URL`, default https://github.com/upperdarkness/bnt) as the AGPL asks of

@@ -1,0 +1,155 @@
+# Admin Guide
+
+Running a live server: the admin panel, rounds, settings, moderation, performance and backups. Setting a server up is
+in [INSTALL.md](INSTALL.md); the timed tasks are in [SCHEDULER.md](SCHEDULER.md).
+
+- [The admin panel](#the-admin-panel)
+- [Universe and rounds](#universe-and-rounds)
+- [Settings and configuration](#settings-and-configuration)
+- [Players and teams](#players-and-teams)
+- [Bans, announcements and maintenance mode](#bans-announcements-and-maintenance-mode)
+- [NPCs, news and rumours](#npcs-news-and-rumours)
+- [Server performance](#server-performance)
+- [Backups](#backups)
+- [Database upgrades](#database-upgrades)
+
+## The admin panel
+
+Sign in at **`/admin/login`** with the admin password (`ADMIN_PASSWORD_HASH`; see
+[INSTALL.md](INSTALL.md#3-set-the-configuration)). Admin pages are never blocked by bans, maintenance mode or a
+finished round, and a signed-in admin can still play to check the game.
+
+| Page | What it is for |
+|------|----------------|
+| **Dashboard** (`/admin`) | Game statistics and reminders (no universe yet, migrations pending) |
+| **Players**, **Teams** | Browse, edit and delete accounts and teams |
+| **Universe** | Create or reset the universe, the round, end the round, edit sectors |
+| **NPCs**, **NPC Controls** | The NPC factions and the LLM worker |
+| **News**, **Rumours**, **Protection** | Review the Courier's news and rumour lines; newbie-protection overrides |
+| **Events** | Galactic events: on/off, start or end one |
+| **Bans**, **Announcements**, **Maintenance** | Running a live server (below) |
+| **Database** | Migrations |
+| **Performance**, **Backups** | Server health and backups (below) |
+| **Settings** | About 70 gameplay settings |
+| **Logs**, **Statistics** | Admin and game logs; game statistics |
+
+## Universe and rounds
+
+**Admin -> Universe** shows the universe status (layout, sectors, links, planets, players, NPCs, teams and modifiers)
+and the current round.
+
+- **Create the universe** (a new server): game mode and its settings, map layout, modifiers, sectors and planets.
+- **End the round now** (admin password): the team with the highest score wins, the Hall of Fame entry is written
+  and the game is locked until the next round.
+- **Reset the universe** (admin password and `RESET` typed to confirm) builds a new universe and starts a new round:
+  - **New map, keep the players**: accounts, ships, credits, IGB balances, teams, bounties and the news stay; every
+    ship moves to sector 1. Planets (owned ones too), sector defences, trade routes and known ports are deleted.
+  - **Start a new game**: also deletes every player and NPC account with their teams, messages, logs, bounties and
+    news. Admin settings, IP bans, announcements and the Hall of Fame stay.
+
+  A reset cannot be undone: make a backup first.
+- **Sector editor**: open a sector to change its name, zone, port type and stock, beacon, starbase and black-market
+  flags, warp links and unowned planets.
+
+The same is possible from a terminal with `scripts/create_universe.php`
+([INSTALL.md](INSTALL.md#from-the-command-line-1)). Modes, layouts and modifiers are explained in
+[ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md); universe size limits are config `universe.*` and `game.sector_max`
+(5,000).
+
+## Settings and configuration
+
+Settings come from four places, each overriding the one before:
+
+1. `config/config.php`: every default, read from environment variables where there is one
+   ([INSTALL.md](INSTALL.md#3-set-the-configuration));
+2. `config/game_modes.php`: each game mode's preset;
+3. **Admin -> Settings** (`/admin/settings`): about 70 gameplay settings in 12 groups (features, new players, turns,
+   starbase prices, bank, planets, law and bounties, newbie protection, travel, trade routes, events and combat,
+   communication), each checked against a range and taking effect on the next page load;
+4. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
+   round starts.
+
+A change on Admin -> Settings is stored in the database (`npc_settings`, key `section.name`) and applied over
+`config/config.php`; setting a value back to its default, or pressing **reset**, removes it. The list lives in
+`src/Services/GameSettings.php`. NPC settings are on Admin -> NPC Controls. Database, mail, universe size and other
+start-up settings are only in `config/config.php` and the environment. The NPCs' LLM prompts are in
+`config/npc_prompts/`.
+
+## Players and teams
+
+**Players** lists every account (banned ones are marked). A player's **Edit** page changes their ship and account,
+adjusts their alignment or clears Wanted (with a log), links to the ban form, and **Create reset link** makes a
+password-reset link to send by hand when the server has no email. **Teams** lists and deletes teams.
+
+## Bans, announcements and maintenance mode
+
+Existing servers apply `add_admin_tools.sql` first (Admin -> Database).
+
+**Bans.** Ban a player (by name or ship id), an IP address or range (`203.0.113.0/24`), or both, for 1, 3, 7 or 30
+days or permanently, with a reason the player is shown. A banned player is signed out on their next page, cannot log
+in on the web or over the API, and their API tokens stop working. An IP ban shuts that network out of every game page,
+sign-up included. Bans can be lifted early, and past bans stay listed. NPCs are not banned (use the NPC pages).
+
+**Announcements.** A message at the top of every game page (the newest three, `admin_tools.banner_limit`) for a set
+time or until ended, as a notice or, in red, as "Important"; it can also be posted to the news. Also served at
+`GET /api/v1/announcements`.
+
+**Maintenance mode.** Every game page answers 503 with your message and an optional "expected back" time, and every API
+call fails with `MAINTENANCE`. Admin pages keep working and scheduled tasks pause until it is switched off.
+
+## NPCs, news and rumours
+
+The NPC factions, the optional LLM worker, the Galactic Courier, rumours and newbie protection have their own guide:
+[ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md). In short: **NPCs** lists every NPC with its actions and the LLM's
+decisions; **NPC Controls** holds the global switches, budgets and alerts; **News** and **Rumours** are where the
+Courier's articles and rumour lines wait for review when review mode is on; **Protection** overrides newbie
+protection for a player; **Events** controls galactic events (config `events.*`).
+
+## Server performance
+
+**Admin -> Performance.** Every page and API request is timed and added to an hourly total for its route (the router's
+pattern, e.g. `/admin/players/:id/edit`; `(none)` for a URL no route matched). The page shows:
+
+- requests, average and slowest times, errors (HTTP 500+), slow requests (over `metrics.slow_ms`, 1,000 ms) and peak
+  memory for the last hour, day and week, and requests hour by hour for the last day;
+- the slowest and busiest routes;
+- each scheduled task's runs, failures and times over the last day, and when cron last ran;
+- PostgreSQL's size, connections, cache hits, transactions, deadlocks and largest tables;
+- PHP's version, memory and OPcache, the machine's load and free disk space.
+
+Totals and the scheduler's log are kept for `metrics.keep_days` (14; the `metrics_prune` task). `METRICS_ENABLED=false`
+stops the timing. Existing servers apply `add_request_metrics.sql` first.
+
+## Backups
+
+**Admin -> Backups**, or `scripts/backup.php`, saves the whole game database in one gzipped file. PHP makes it (no
+`pg_dump` needed) inside one snapshot, so the game keeps running.
+
+- **Make** one with an optional note, **download**, **upload**, **delete** and **restore**.
+- **Restore**: type `RESTORE` to confirm. A backup of the game as it is now is made first, then the restore runs in one
+  transaction (foreign keys dropped, every table emptied and reloaded, sequences set and the keys put back, which
+  checks the data), so a damaged or unsuitable backup changes nothing.
+- A backup made before later migrations restores into the newer database; one made after migrations this server lacks
+  is refused until they are applied.
+- The maintenance switch stays as it is, and the timed tasks start again from the restore rather than catching up on
+  the time since the backup.
+- **Automatic backups**: the scheduler's `backup` task makes one every `backup.auto_hours` (`BACKUP_AUTO_HOURS`, 24;
+  0 = off) and keeps the newest `backup.keep` (7) automatic ones. Other backups are only deleted by hand.
+- Backups live in `backup.dir` (`BACKUP_DIR`, default `storage/backups`, outside the web root; the web server must be
+  able to write there). **Copy them somewhere else too**: a backup on the same disk does not survive the disk.
+
+```bash
+php scripts/backup.php --note="before the reset"   # make a backup
+php scripts/backup.php --list                      # list them
+php scripts/backup.php --verify=NAME               # check one is whole and fits this database
+php scripts/backup.php --restore=NAME --yes        # replace the game with it (NAME may be a path to a file elsewhere)
+php scripts/backup.php --restore=NAME --yes --no-safety-backup   # ...without the backup made first
+php scripts/backup.php --help
+```
+
+Exit status: 0 done, 1 failed, 2 wrong usage.
+
+## Database upgrades
+
+After installing a new version, open **Admin -> Database** (the dashboard reminds you when migrations are pending) and
+**Apply** the pending migrations; see [INSTALL.md](INSTALL.md#upgrading).

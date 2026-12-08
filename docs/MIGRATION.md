@@ -2,6 +2,15 @@
 
 This document explains the differences between the old BlackNova Traders and this modernized version.
 
+## Moving a server from the old version
+
+There is no import from the old PHP/MySQL database: the schemas are too different, and the old passwords were not
+securely hashed, so they cannot be carried over.
+
+1. Install this version with a fresh PostgreSQL database ([INSTALL.md](INSTALL.md)).
+2. If you want to keep anything (player names, teams), export it from the old database yourself.
+3. Players sign up again, or you create their accounts with new passwords.
+
 ## Major Changes
 
 ### PHP Version

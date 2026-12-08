@@ -1,0 +1,279 @@
+# Player Guide
+
+How BlackNova Traders plays: your ship, travel, trade, planets, combat, the law, teams and the round you are playing
+in. Numbers are the defaults; an admin can change many of them (Admin -> Settings), and a round's
+[game mode](ROUNDS_AND_MODES.md) can change starting credits, turns and production.
+
+- [Getting started](#getting-started)
+- [Your ship](#your-ship)
+- [Skills](#skills)
+- [Getting around](#getting-around)
+- [Trading](#trading)
+- [The Intergalactic Bank](#the-intergalactic-bank)
+- [Planets](#planets)
+- [Combat](#combat)
+- [The law: alignment, Wanted and bounties](#the-law-alignment-wanted-and-bounties)
+- [Teams](#teams)
+- [Messages, news and events](#messages-news-and-events)
+- [Rankings and profiles](#rankings-and-profiles)
+- [Rounds and winning](#rounds-and-winning)
+- [Strategy tips](#strategy-tips)
+
+## Getting started
+
+Sign up on the front page with an email address, a password and a captain's name, and pick one of four ship types
+(below; the type cannot be changed later). You start in **sector 1**, a Federation starbase where nobody can attack
+you. New captains are also covered by **newbie protection** until they have played for a while or grown past a
+quarter of a typical active player's score; it can be given up early on the Status page.
+
+The menu at the top of every page leads to everything below. **Main** shows your sector: its port, planets, ships,
+links, the round and anything happening near you. **Status** shows your ship, cargo, devices and settings.
+
+Turns are the game's clock: moving, scanning and fighting cost them (trading at a port does not), and new ones arrive every two minutes up
+to a maximum you can bank.
+
+## Your ship
+
+### Ship types
+
+| | Scout | Merchant | Warship | Balanced |
+|---|---|---|---|---|
+| Cargo holds | 70% | 200% | 60% | 100% |
+| Damage you deal when attacking | 80% | 60% | 150% | 100% |
+| Damage you take when attacking | ÷0.7 | ÷0.8 | ÷1.4 | normal |
+| Escape (speed) | 150% | 80% | 90% | 100% |
+| Realspace turn cost | 50% | 120% | 150% | 100% |
+| Starting credits / turns | 2,000 / 200 | 5,000 / 100 | 1,000 / 150 | 3,000 / 150 |
+| Starting fighters / torpedoes | 10 / 0 | 10 / 0 | 5 / 10 | 10 / 0 |
+
+- **Cargo**: how much you can carry from ports, planets, trade routes and salvage. Holds grow with your hull level;
+  colonists and energy take up holds too.
+- **Combat**: your multiplier (times your Combat skill) scales the damage your own attacks do to ships and planets.
+  The defence figure divides the damage your ship takes back while attacking.
+- **Escape**: when another ship attacks you, your engines times this figure are compared with the attacker's; if
+  yours is higher you get away. A cloak better than the attacker's sensors also lets you slip away.
+- **Turn cost** applies to realspace jumps (below). A warp jump costs 1 turn for every ship type.
+- Starting credits and turns are for a Standard round. Other modes set a Balanced ship's starting values and scale the
+  other types by the same ratio, capped at the round's maximum turns.
+
+New players do well with Balanced or Merchant; Warships want a fight; Scouts reward careful play.
+
+### Upgrades
+
+At a starbase (Upgrades in the menu) you can raise ten components: **hull** (cargo holds), **engines** (realspace speed
+and escape), **power** (energy capacity), **computer**, **sensors** (long-range scan reach and seeing through cloaks),
+**beams**, **torpedo launchers**, **shields**, **armour** and **cloak**. Each level costs 1.5 times the last
+(1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half what it cost.
+
+At a starbase you can also buy fighters and torpedoes, and devices.
+
+### Devices
+
+Bought at a starbase, used under **Devices** or automatically:
+
+- **Escape pod**: if your ship is destroyed, a basic ship is rebuilt in sector 1 at your next login (other devices are
+  lost with the ship).
+- **Emergency warp drive**: fires when you are attacked and throws you to a random sector.
+- **Mine deflector**: absorbs a minefield hit (hull 8 or more).
+- **Fuel scoop**: gathers energy into free holds on every jump (not on trade-route runs), and 1 energy per light-year
+  in realspace.
+- **Long-range ship detector**: shows on Scan and Devices the last other ship to enter your sector and each linked one.
+- **Space beacon**: leaves a message in the current sector.
+- **Warp editor**: creates or destroys a warp link (one way or both) between your sector and another. Neither end may
+  be Federation space or a starbase; a sector keeps at least one link out and has at most `game.max_links`.
+- **Genesis torpedo**: creates a new, empty planet you own in the current sector. Not in Federation space, at a
+  starbase, past `devices.max_planets_per_sector` planets, or where someone outside your team has sector defences.
+- **Shielded cargo holds** (Smuggling rounds only): each hides 10 units of contraband.
+
+Escape pods and emergency warp drives are not sold in Sudden Death / Ironman rounds, and warp editors not on The
+Gauntlet map.
+
+## Skills
+
+Playing earns **skill points** into one pool, which you spend on any skill on the **Skills** page:
+
+| You | Points |
+|-----|--------|
+| make a single trade worth 50,000 credits or more | 1 per 50,000 credits of that trade |
+| destroy another ship | 3 |
+| capture a planet | 3 |
+| raise a ship component to a level that is a multiple of 5 | 1 |
+
+| Skill (0-100) | Bonus per level | At 100 |
+|---------------|-----------------|--------|
+| **Trading** | 0.5% better port prices (you buy cheaper and sell dearer) | 50% |
+| **Combat** | 1% more damage when you attack | double damage |
+| **Engineering** | 0.4% off ship upgrades | 40% off |
+| **Leadership** | 0.25% (shown, but not yet used by any game rule) | 25% |
+
+Raising a skill from level N costs 1 + N/10 points (rounded down): levels 0-9 cost 1 point each, 10-19 cost 2, and
+so on; 550 points take one skill from 0 to 100. Combat stacks with your ship type: a Warship with Combat 100 deals
+1.5 x 2 = 3 times normal damage when it attacks.
+
+## Getting around
+
+**Warp.** Each sector links to a few others; a jump along a link costs 1 turn. Entering a sector can trigger its
+**sector defences** (mines and fighters someone has deployed there) and, in Federation space, an inspection.
+
+**Navigation computer.** Enter a sector under "Plot a course" on the main page, or pick one on the galaxy map: it
+shows the shortest warp route (up to 20 jumps), every stop and the turns it costs. "Engage autopilot" flies it, and
+drops out of warp early if mines or sector fighters hit you, a hostile ship waits on the way or your turns run out.
+
+**Realspace.** Every sector has a place in space, in light-years from sector 1 at the centre. You can jump straight
+to any sector, linked or not: the cost is the distance divided by your speed (every engine level is 20% faster),
+rounded up, times your ship type's turn cost, at least 1 turn. Close by, warp is usually cheaper; across the galaxy,
+with good engines, realspace wins. Mines, fighters and inspections wait at the other end as usual.
+
+**Galaxy map** (`/galaxy`). Every sector and warp link at its real position, to pan, zoom and plot courses on.
+
+**Scanning.** **Scan** shows ships and what is in your sector. A **long-range scan** costs 1 turn and lists every sector
+within 2 jumps (one more per 10 sensor levels, up to 4) with its port, planets, ships and whether defences are
+deployed. Ships whose cloak beats your sensors do not show up.
+
+**Sector 1 towing.** Large ships (hull over 5) are towed out of sector 1 by the Federation every few minutes.
+
+## Trading
+
+**Ports.** Each port sells its own product and buys the other three:
+
+| Port | Sells | Buys |
+|------|-------|------|
+| Ore | ore | organics, goods, energy |
+| Organics | organics | ore, goods, energy |
+| Goods | goods | ore, organics, energy |
+| Energy | energy | ore, organics, goods |
+
+Prices follow the port's stock: a well-stocked product is cheap, a product the port is short of pays well. Ports
+restock over time. On the Concentric Rings map, sector 1 is a **Super-Port** that sells all four, always full, and
+buys nothing. Your Trading skill improves every price.
+
+**Colonists, fighters and torpedoes.** Any port loads colonists into your holds (for your planets) and unloads them;
+starbases sell fighters and torpedoes.
+
+**Starbases** are ports in protected sectors that also sell upgrades and devices. Prices depend on your alignment.
+
+**Rumours.** At a port you can listen to tavern talk or pay an informant (1 turn each, a few a day) for a tip about
+the galaxy. Tips are true, stale or false by design.
+
+**Contraband.** In Smuggling rounds, black markets buy and sell Void Relics for big profits, at the risk of customs;
+see [Smuggling](ROUNDS_AND_MODES.md#smuggling).
+
+**Trade routes** (Routes in the menu). Save up to 10 routes between two ports that sell different products, and run one
+up to 10 times per click. Each run buys this port's product, flies to the other port and sells it; the next run
+carries the other product back. Runs stop for sector defences, hostile ships, too few turns, or a load that would not
+make a profit.
+
+- One end can be one of your planets: from the planet a run loads the ore, organics, goods and energy the port buys
+  (best price first) and sells them; the way back is empty, or, with "supply the planet", carries the port's product
+  to unload there.
+- A teammate's planet works too once its owner shares it ("Share with your team" on the planet's page). Sharing stops
+  when the owner unshares it, either of you leaves the team or the planet changes hands; a route through it then stops
+  with "planet lost".
+- Routes can travel by warp or by realspace.
+
+## The Intergalactic Bank
+
+**IGB** in the menu. Deposit credits for safe keeping (they earn interest and cannot be lost with your ship), withdraw
+them, transfer them to another player (5% fee, paid by the sender) and take loans (a 10% fee kept back, interest
+added every two minutes). Your total debt may not exceed 25% of your net worth (at least 10,000 credits).
+
+## Planets
+
+**Claiming one.** Carry at least 100 colonists (loaded at any port) to an unowned planet and **Colonize** it, or create
+your own with a genesis torpedo. **Planets** in the menu lists yours.
+
+**Production.** On the planet's management page, split its colonists between ore, organics, goods, energy, fighters
+and torpedoes (percentages). Planets also collect tax and interest credits, eat organics, and grow, or starve without
+food. Move goods, colonists, fighters, torpedoes and credits between your ship and the planet from the same page.
+
+**Bases.** For 10 million credits plus 10,000 each of ore, organics and goods from the planet, build a **base**. It
+raises the planet's credit limit (from 10 million to 100 billion) and its defences (500 beams instead of 100, and
+much heavier return fire), and an attacker must knock it out before the planet can be captured.
+
+**Sharing.** "Share with your team" lets teammates use the planet as a trade-route end.
+
+## Combat
+
+**Ships** (Combat in the menu). Attack another ship in your sector for 1 turn. Beams, torpedoes and fighters all count,
+shields absorb damage and armour takes the rest. The target may escape (above), or fire an emergency warp drive.
+Destroying a ship pays its bounty to a lawful killer and, in Ironman rounds, leaves salvage.
+
+**Planets.** Attacking a planet costs 5 turns. A planet with a base must lose its base first; a planet without one is
+captured when its defences fall. A planet's beams and fighters hit back.
+
+**Fighter bombing (SOFA).** On the Combat page, "Bomb" launches some or all of your fighters at a planet in your sector
+for 1 turn. The planet's beams shoot down up to 100 of them (500 with a base), each costing the planet one energy;
+the rest destroy the planet's fighters one for one and any left over come home. It never captures the planet,
+damages its base or harms your ship: it softens a planet before a real attack.
+
+**Sector defences** (Defenses in the menu). Deploy mines and fighters in a sector to hit anyone who enters; sector
+defences fight each other too. You can see and retrieve your deployments from the same page.
+
+**Where you can fight.** Not in Federation space or at starbases, not against teammates, and not against captains
+under newbie protection. Attacks shift your alignment, and attacking in protected space makes you Wanted.
+
+**Attack logs** (Logs in the menu): every attack you made and received, with the outcome (success, failure,
+destroyed or escaped), damage, sector and time, and totals.
+
+## The law: alignment, Wanted and bounties
+
+Every captain has an **alignment** from Paragon to Pirate (the Alignment page). It moves with what you do: attacking
+the innocent or smuggling lowers it, hunting outlaws raises it. It decides how far Federation space protects you, what
+starbases charge you, and whether Federation Police NPCs hunt you. Breaking the law in Federation space makes you
+**Wanted**; paying the fine at a starbase clears it. Full rules: [ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md).
+
+**Bounties** (`/bounties`). The public board lists every captain with an open bounty, the Federation's and players'
+shares, who placed them, and where a Wanted captain was last seen (within 48 hours). Place a bounty there or from a
+profile, paid from your IGB balance, at least 10,000 credits; "Anonymous" hides your name from everyone for a 10% fee.
+Player bounties expire after 30 days with half paid back; Federation bounties last while the target is Wanted. The
+killer collects them if they are lawful.
+
+## Teams
+
+**Teams** in the menu: create a team or accept an invitation. Members share team chat, a team page and a **treasury**:
+anyone pays in from their ship, the founder withdraws freely and sets a daily withdrawal limit for the others (0 =
+founder only), and every movement is logged. Any member can invite captains; the founder edits the team, kicks members and can
+disband it (the treasury goes to the founder). Teams compete in the rankings and win rounds: a team's score is the sum of its
+members'.
+
+## Messages, news and events
+
+**Messages**: private messages to any captain, with inbox and sent folders. Opening a message marks it read; "mark all
+read" clears the rest. Deleting removes it from your view only.
+
+**News**: the Galactic News reports combat, captures, bounties, milestones (big trades, score, planets, kills, team
+achievements), events and Federation reports, with filters. The **Galactic Courier**, an NPC journalist, may ask to
+interview you; you can opt out on the Status page.
+
+**Events** (`/events`): each hour may bring a local event (a space plague, a plasma storm, a meteor swarm, a colonist
+boom or a port windfall); now and then a galaxy-wide event runs for 12-48 hours (a trade boom, a turn surge, a harvest
+season or a Federation amnesty). Active events show as a banner on every page.
+
+**NPCs.** The galaxy is shared with NPC factions (Merchant Guild traders, Federation Police, Xenobe Raiders and Free
+Captains) who follow the same rules as players.
+
+## Rankings and profiles
+
+**Rankings**: the top 100 captains, sorted by score, turns used, last login, alignment, team or efficiency; the top 20
+teams by total score; and the NPC factions. A captain's score grows with their net worth.
+
+**Profiles**: click a name for a captain's team, alignment, statistics, milestones and whether they are online (active
+in the last 5 minutes). Search for captains by name.
+
+## Rounds and winning
+
+The game is played in **rounds**. The **Round** page shows the mode, the time left, how to win and the team standings;
+the main page shows your progress. When a round ends, the winning team and the top 10 go to the **Hall of Fame** and
+the game is locked until the next round starts. Each mode, map layout and modifier is explained in
+[ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md).
+
+## Strategy tips
+
+1. **Start by trading** to build capital; a route between two ports that buy each other's products pays every trip.
+2. **Bank your credits**: credits in the IGB earn interest and are not lost with your ship.
+3. **Upgrade hull for cargo** when trading, **engines** for realspace and escaping, **shields and armour** before
+   fighting.
+4. **Scan before you jump** into unknown sectors, and read your attack logs to find who is hunting you.
+5. **Join a team**: rounds are won by teams, and teammates share planets, routes and a treasury.
+6. **Settle planets** and feed them: a well-run planet produces while you are away.
+7. **Mind your alignment**: an outlaw pays more, loses Federation protection and attracts police and bounty hunters.

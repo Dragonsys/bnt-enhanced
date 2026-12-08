@@ -55,7 +55,7 @@ ob_start();
         <li>Then create the universe in Admin &rarr; Universe &rarr; Create universe.</li>
     </ol>
     <p style="color:#95a5a6;">This page only works while the database is empty. Change the admin password first if it is still the
-        default (<code>ADMIN_PASSWORD_HASH</code>, see the README).</p>
+        default (<code>ADMIN_PASSWORD_HASH</code>, see docs/INSTALL.md).</p>
     <form method="POST" action="/setup">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
         <label for="password">Admin password</label>

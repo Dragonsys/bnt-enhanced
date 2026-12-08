@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
 
-**Last updated:** 2026-12-07, against `main` at `0b788a9` (after PR #64, the root Markdown docs moved into `docs/`). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` after PR #67 (the README split into docs/INSTALL.md, PLAYER_GUIDE.md, ROUNDS_AND_MODES.md, ADMIN_GUIDE.md and DEVELOPMENT.md). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -582,7 +582,7 @@ This comparison was compiled from:
 
 ### BNT (Current Implementation)
 - [BNT GitHub Repository](https://github.com/upperdarkness/bnt)
-- BNT README.md, docs/CHANGELOG.md, docs/MIGRATION.md, docs/SCHEDULER.md, docs/ALIGNMENT_AND_NPCS.md
+- BNT README.md, docs/PLAYER_GUIDE.md, docs/ROUNDS_AND_MODES.md, docs/ADMIN_GUIDE.md, docs/CHANGELOG.md, docs/SCHEDULER.md, docs/ALIGNMENT_AND_NPCS.md
 - Database schema analysis (`/database/schema.sql`)
 - Codebase review of controllers, services and routes (`public/index.php`)
 

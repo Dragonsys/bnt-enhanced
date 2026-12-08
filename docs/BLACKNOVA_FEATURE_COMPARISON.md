@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [Dragonsys/bnt-enhanced](https://github.com/Dragonsys/bnt-enhanced).
 
-**Last updated:** 2026-12-08, against `dev` at `5c84313` (2.2.0-dev; PR #95 makes links in page text a readable light blue; PR #93 builds release zips: `scripts/build_release.php`, attached to release 2.1.0; release **2.1.0** is PR #92; PR #91 set the version in one place, `src/Version.php`, shown in the footer, and added a daily check for new GitHub releases; PR #89 leaves NPC ships out of Admin -> Players; PR #87 shows each scheduled task's latest result in Admin -> Performance; PR #85 added cron with curl at `/webcron.php?key=...`; PR #83 added scheduler settings in `config/local.php` and cron with curl; PR #81 shows every document in `docs/` on the site; PR #80 added a favicon; PR #78 added the Player Guide at `/help` and public rankings; PR #76 added Synology Web Station support; PR #74 moved the web installer into its own self-deleting folder with no built-in admin password). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-08, against `dev` at `afc6ba6` (2.2.0-dev; PR #97 opens the Galactic News to visitors, like the rankings; PR #95 makes links in page text a readable light blue; PR #93 builds release zips: `scripts/build_release.php`, attached to release 2.1.0; release **2.1.0** is PR #92; PR #91 set the version in one place, `src/Version.php`, shown in the footer, and added a daily check for new GitHub releases; PR #89 leaves NPC ships out of Admin -> Players; PR #87 shows each scheduled task's latest result in Admin -> Performance; PR #85 added cron with curl at `/webcron.php?key=...`; PR #83 added scheduler settings in `config/local.php` and cron with curl; PR #81 shows every document in `docs/` on the site; PR #80 added a favicon; PR #78 added the Player Guide at `/help` and public rankings; PR #76 added Synology Web Station support; PR #74 moved the web installer into its own self-deleting folder with no built-in admin password). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -365,6 +365,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Team achievement news | ✅ 🆕 | Team members, combined score, planets, trade and kills (PR #27) |
 | Player milestone news | ✅ 🆕 | Score, planets owned, ships destroyed and turns used, alongside rank changes; listed on player profiles. Each level is reported once, only the highest of a jump, and a server's first scan is silent (PR #27) |
 | News filters | ✅ 🆕 | Combat, Milestones, Events and Federation filters on the news page and `GET /api/v1/game/news?type=` (PR #27) |
+| Public news | ✅ 🆕 | `/news` can be read without signing in, like the rankings, and the front page links to it; published stories only, with the same filters (PR #97) |
 
 ---
 

@@ -1,0 +1,591 @@
+# BlackNova vs BNT Feature Comparison
+
+This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
+
+**Last updated:** 2026-12-07, against `main` at `0b788a9` (after PR #64, the root Markdown docs moved into `docs/`). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+
+## Status Legend
+- ✅ **Fully Implemented** - Feature is complete and functional
+- 🚧 **Partially Implemented** - Feature exists but incomplete
+- ❌ **Not Implemented** - Feature missing or only has database schema
+- 📋 **Planned** - Feature documented in schema/TODOs
+- ➖ **Not applicable / left out on purpose** - see the notes
+- 🆕 **New since the first comparison** - landed after 2025-12-02
+
+## What Changed Since the First Comparison
+
+| Area | Then | Now |
+|------|------|-----|
+| Trade routes | 📋 table only | ✅ save port-to-port or port-to-planet routes, including planets a teammate shares with the team, and run them up to 10 times per click, on the web and over the API (PRs #20, #23, #30) |
+| Emergency warp | 📋 column only | ✅ bought at starbases, fires automatically when attacked |
+| Mine deflector | 📋 column only | ✅ bought at starbases, absorbs a minefield hit (hull 8+) |
+| Escape pod | 📋 column only | ✅ bought at starbases; a destroyed ship respawns in sector 1 at the next login (PR #21) |
+| Warp editor, space beacon, fuel scoop, LSSD | 📋 columns only | ✅ bought at starbases and usable from the Devices page or passively, on the web and over the API (PR #21) |
+| Genesis torpedoes | 📋 column only | ✅ bought at starbases, create an empty owned planet in the current sector (PR #22) |
+| SOFA planet bombing | ❌ | ✅ launch fighters at a planet to wear down its fighters before an attack, on the web and over the API (PR #24) |
+| Xenobe / NPC enemies | ❌ | ✅ replaced by an NPC framework: four factions (traders, raiders, police, free captains), scripted behaviour, optional LLM control |
+| Bounty system | 📋 table only | ✅ player and Federation bounties, payout on kill, public bounty board, anonymous bounties and expiry (PR #25) |
+| Random / server-wide events | ❌ | ✅ hourly random local events and timed galaxy-wide events, with an Events page, banner, news and admin controls (PR #26) |
+| Enhanced news | ❌ | ✅ NPC journalist, planet captures, bounties, Wanted status, rank changes, admin review, trade, player and team milestones, and filters by type (PR #27) |
+| Team treasury | 📋 stubs only | ✅ shared team balance with member deposits, founder withdrawals, a founder-set daily limit for members and a transaction log; the team pages were repaired at the same time (PR #28) |
+| Pathfinding | ❌ | ✅ navigation computer: players plot the shortest course with its turn cost and fly it on autopilot; also used by trade routes and NPCs (PR #29) |
+| Long-range scan | ❌ | ✅ a turn buys a look at every sector within 2-4 jumps: ports, planets, ships and defences (PR #29) |
+| Realspace navigation | ❌ | ✅ jump straight to any sector by distance and engine level, galaxy map drawn at real positions, realspace trade routes (PR #35) |
+| Scheduler without visitors | page loads only | ✅ `bin/scheduler.php` runs the timed tasks from cron so a quiet galaxy keeps moving; page loads can step aside and take over if cron stops (PR #36) |
+| Bank settings | missing (blank rates, no loan ceiling) | ✅ `ibank` config block; loans capped at 25% of net worth in total, loan interest charged, the bank page opens again (PR #37) |
+| Game settings editor | read-only page | ✅ `/admin/settings` edits 71 gameplay settings in 12 groups, checked against a range, with defaults and reset (PR #38) |
+| Admin panel | basic | ✅ sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31), universe creation and reset from the browser (PR #32), database install and migrations from the browser (PR #34), a game settings editor (PR #38), server performance metrics and backup/restore (PR #62) |
+
+New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
+
+---
+
+## Core Game Systems
+
+### Authentication & User Management
+| Feature | Status | Notes |
+|---------|--------|-------|
+| User registration with password hashing | ✅ | Using bcrypt |
+| Login/logout functionality | ✅ | With CSRF protection |
+| Session management | ✅ | Secure sessions |
+| Character creation | ✅ | Ship naming and customization |
+| API token login | ✅ 🆕 | `/api/v1/auth/*`, per-token rate limiting |
+
+### Ship Types & Progression
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Scout ship class | ✅ | 70% cargo, 50% turn costs, speed bonus |
+| Merchant ship class | ✅ | 200% cargo, 120% turn costs |
+| Warship ship class | ✅ | 150% combat, 140% defense |
+| Balanced ship class | ✅ | 100% all stats |
+| Ship type bonuses | ✅ | Cargo, combat, defense, speed multipliers |
+
+### Character Skill System
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Trading skill (0-100) | ✅ | 0.5% price improvement per level |
+| Combat skill (0-100) | ✅ | 1% damage increase per level |
+| Engineering skill (0-100) | ✅ | 0.4% upgrade cost reduction per level |
+| Leadership skill (0-100) | ✅ | 0.25% general bonus per level |
+| Skill point allocation | ✅ | Exponential cost scaling |
+| Skill points from gameplay | ✅ | Trading, combat, upgrades award points |
+
+---
+
+## Navigation & Exploration
+
+### Sector Navigation
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Move between linked sectors | ✅ | Turn-based movement (`MovementService`) |
+| Turn costs based on ship type | ✅ | Scout uses fewer turns |
+| Sector information display | ✅ | Shows ports, planets, ships |
+| Safe zones | ✅ | FedSpace (`zones.is_federation`) protects Neutral-or-better ships; starbases prohibit combat |
+| Large-ship towing from Sector 1 | ✅ 🆕 | Hull > 5 is towed out |
+| Galaxy map | ✅ 🆕 | `/galaxy`: pan/zoom map of every sector and warp link |
+| Movement logging | ✅ | Track player movements |
+
+### Advanced Navigation
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Navigation computer | ✅ 🆕 | `/navigation` (from the main page and the galaxy map): shortest warp course up to `navigation.max_hops` (20) jumps, every stop with its port and Federation status, and its turn cost for your ship. "Engage autopilot" flies it with `MovementService::goTo`, dropping out early on mines, sector fighters, a hostile ship or when turns run out. API `GET /api/v1/game/navigation/plot/:sector`, `POST /api/v1/game/navigation/go/:sector` (PR #29) |
+| Long-range scan | ✅ 🆕 | `/scan/long-range`, 1 turn: every sector within 2 jumps (+1 per 10 sensor levels, up to 4) with port, planets, ships, defences, links and beacon; ships cloaked beyond your sensors stay hidden. API `POST /api/v1/game/scan/long-range` (PR #29). `/scan` is now "Sector Scan" |
+| Realspace navigation | ✅ 🆕 | Every sector has x/y/z coordinates in light-years (new galaxies get them at creation; existing ones are laid out on first use). A jump goes straight to any sector: speed is `base_speed` × `engine_factor`^engines, turns are distance / speed (at least 1, scaled by hull type). From the navigation computer (with a cheaper/dearer-than-warp comparison) and the galaxy map, which now draws sectors at their real positions. NPCs jump when it beats the warp route. Settings under `realspace` in `config/config.php`. API `GET/POST /api/v1/game/navigation/realspace/:sector` (PR #35) |
+
+### Sector Hazards & Defenses
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Mine deployment | ✅ | Players can deploy mines |
+| Mine detection on entry | ✅ | Automatic damage; mines no longer hit their owner or the owner's team |
+| Fighter deployment | ✅ | Sector defense fighters |
+| Fighter attacks on entry | ✅ | Automatic combat |
+| Defense degradation | ✅ | 1% per cycle (the task failed on every run until PR #36) |
+| Retrieve defenses | ✅ | When in same sector |
+| Defense vs defense combat | ✅ | Automatic resolution |
+
+---
+
+## Economy & Trading
+
+### Port Trading System
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Five port types | ✅ | Ore, organics, goods, energy, special |
+| Port specialization | ✅ 🆕 | Each port sells its own good and buys the others |
+| Dynamic supply & demand pricing | ✅ | Price adjustments based on stock |
+| Port regeneration and consumption | ✅ 🆕 | Exports refill, imports are consumed; realistic stock caps (PR #16) |
+| Trading skill bonus | ✅ | Reduces buy prices, increases sell |
+| Four commodities | ✅ | Ore, organics, goods, energy |
+| Port colonists | ✅ 🆕 | Load/unload colonists at ports for colonizing; they regenerate over time |
+| Contraband (Void Relics) | ✅ 🆕 | Illegal good at black-market sectors; alignment cost, chance-based scans (starbase, FedSpace, police), shielded cargo holds, a customs choice when caught (submit, bribe, flee), salvage held as seized evidence and a customs drop-off for it. Switched per round by the Smuggling modifier |
+| Cargo management | ✅ | Based on ship type |
+
+### Trade Routes (Done)
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Create trade routes (start/end) | ✅ 🆕 | `/traderoutes` ("Routes" in the menu): two trading ports with different products, or a port and one of your planets, up to 20 jumps apart; up to 10 routes per player, optional names |
+| Route execution | ✅ 🆕 | Run 1-10 times per click. Each run sells what was brought from the other end, buys this port's product, flies the shortest warp path and sells there |
+| Circuit/loop routes | ✅ 🆕 | Runs alternate direction, so two runs make a round trip |
+| Turn consumption | ✅ 🆕 | Normal movement turns; a run checks it has enough turns for the whole trip before buying |
+| Safety stops | ✅ 🆕 | Stops for mines, sector fighters, hostile ships or an unprofitable load; only the route's two goods are traded |
+| Profit tracking and reporting | ✅ 🆕 | Per-run trade log; runs completed and total profit per route |
+| API | ✅ 🆕 | `GET/POST /api/v1/game/traderoutes`, `POST .../:id/run`, `POST .../:id/delete` |
+| Planet endpoints | ✅ 🆕 | One end can be one of your own planets (PR #23). Leaving the planet, a run loads its ore, organics, goods and energy that the port buys (best price first) and sells them there; leaving the port it flies back empty, or buys the port's product to stock the planet when the route supplies it. Stops with `planet_lost` if the planet changes hands |
+| Team planets as ends | ✅ 🆕 | Owners share a planet with their team from its management page; teammates can then use it as a route end until it is unshared, either leaves the team or the planet changes hands (PR #30) |
+| Move type selection (realspace) | ✅ 🆕 | Each route travels by warp or by realspace; the list shows hops or light-years and the turn cost per leg (PR #35) |
+| Background (scheduled) runs | ❌ | Not planned: runs are started by the player, as in the original |
+
+Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so prices, alignment, protection and defences apply as in manual play. Config `trade_routes.*`; tests in `tests/php/TradeRouteTest.php`.
+
+### Intergalactic Bank (IGB)
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Deposit/withdraw credits | ✅ | Full banking system (the page redirected every logged-in player until PR #37) |
+| Player-to-player transfers | ✅ | `ibank.transfer_fee` (5%), paid by the sender (PR #37) |
+| Loan system | ✅ | `ibank.loan_fee` (10%) kept back from a new loan; everything owed is capped at `ibank.loan_limit` (25%) of net worth (at least `min_net_worth`); `ibank.loan_interest` (0.1%) added to the loan each tick (never charged before PR #37) |
+| Interest on balances | ✅ | `ibank.interest`, 0.03% per tick, missed ticks compound (PR #37; the task failed on every run until PR #36) |
+| Net worth calculation | ✅ | Total assets |
+
+---
+
+## Combat System
+
+### Ship-to-Ship Combat
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Attack other ships | ✅ | Shared `CombatService` used by web UI, API and NPCs |
+| Beam weapons | ✅ | Damage calculation |
+| Torpedo weapons | ✅ | Consumption tracking |
+| Combat skill multipliers | ✅ | 1% per level |
+| Ship type multipliers | ✅ | Warship gets 150% damage |
+| Escape mechanics | ✅ | Based on ship stats |
+| Fighter vs fighter combat | ✅ | Automatic resolution |
+| Alignment consequences | ✅ 🆕 | Attacks shift alignment; FedSpace violations make you Wanted |
+| Newbie protection | ✅ 🆕 | New players are shielded until thresholds are met; can opt out |
+| Combat logging | ✅ | All outcomes tracked |
+
+### Planet Attacks
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Attack unowned planets | ✅ | Capture mechanics |
+| Attack enemy planets | ✅ | 5 turns required |
+| Planetary base destruction | ✅ | Bases can be destroyed |
+| Planet defense (fighters/torps) | ✅ | Defensive capabilities |
+| Planet capture | ✅ | Transfer ownership; now generates news |
+
+### Planet Bombing (Done)
+| Feature | Status | Notes |
+|---------|--------|-------|
+| SOFA (fighter bombing) | ✅ 🆕 | "Bomb" on the Combat page or `POST /api/v1/game/bomb/planet/:id` launches some or all fighters for 1 turn (PR #24) |
+| Planet beams | ✅ 🆕 | Shoot down up to 100 fighters (500 with a base), one planet energy each |
+| Fighter damage | ✅ 🆕 | Surviving fighters destroy planet fighters one for one; any left over return to the ship |
+| Limits | ✅ 🆕 | No capture, no base, torpedo or ship damage; same refusals as planet attacks; ends own newbie protection |
+| Logging | ✅ 🆕 | Logged as a planet attack; NPC owners are told. Config `combat.sofa_*` |
+
+---
+
+## Planet System
+
+### Planet Ownership & Management
+| Feature | Status | Notes |
+|---------|--------|-------|
+| View planets in sector | ✅ | Complete planet display |
+| Colonize unowned planets | ✅ | With 100+ colonists (now carried from ports) |
+| Claim ownership | ✅ | Transfer resources |
+| Planet transfers | ✅ 🆕 | `PlanetTransferService`, also over the API |
+| Planet information display | ✅ | Detailed stats |
+
+### Planetary Production
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Six production types | ✅ | Ore, organics, goods, energy, fighters, torpedoes |
+| Adjustable production allocation | ✅ | Must total 100% |
+| Production cycles | ✅ | Every 2 minutes |
+| Colonist-based production | ✅ | More colonists = more production |
+| Planetary economy | ✅ 🆕 | `PlanetEconomy` (PR #6) |
+| Resource accumulation | ✅ | Stored on planet |
+
+### Planetary Bases
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Build bases on planets | ✅ | Resource costs |
+| Enhanced defense with bases | ✅ | Better protection |
+| Base destruction | ✅ | On successful attack |
+| Sector ownership tracking | ✅ | Based on bases |
+
+### Genesis Torpedoes & Terraforming (Done)
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Genesis torpedo device | ✅ 🆕 | Bought at starbases (1,000,000 cr, up to 10); launched from the Devices page or `POST /api/v1/game/devices/genesis` (PR #22) |
+| Create new planets | ✅ 🆕 | One torpedo creates an empty planet (no colonists, goods or defences) owned by the launcher in the current sector, named by the player (40 characters, profanity-filtered) |
+| Placement rules | ✅ 🆕 | Not in FedSpace or at starbases, not where another player's (non-team) sector defences sit, and at most `devices.max_planets_per_sector` (5) planets per sector |
+| Terraforming mechanics | ➖ | Not applicable: planets here have no types to change |
+| Starting genesis torps | ➖ | Left out on purpose: it would hand every new account a 1,000,000-credit item. Could be a config option if wanted |
+
+---
+
+## Ship Upgrades & Equipment
+
+### Ship Component Upgrades
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Hull upgrades | ✅ | Increases armor |
+| Engine upgrades | ✅ | Speed and turn efficiency |
+| Power upgrades | ✅ | Overall performance |
+| Computer upgrades | ✅ | Targeting |
+| Sensor upgrades | ✅ | Detection |
+| Beam upgrades | ✅ | Weapon damage |
+| Torpedo launcher upgrades | ✅ | Capacity/damage |
+| Shield upgrades | ✅ | Defense |
+| Armor upgrades | ✅ | Hull protection |
+| Cloak upgrades | ✅ | Stealth |
+| Exponential cost scaling | ✅ | Gets expensive |
+| Engineering skill discount | ✅ | Up to 40% |
+| Upgrade/downgrade | ✅ | Refunds on downgrade |
+| Upgrades at starbases | ✅ 🆕 | Upgrades and fighters/torpedoes sold at starbases |
+
+### Special Devices (Done)
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Emergency warp | ✅ 🆕 | Bought at starbases (default 50,000 cr); auto-fires when attacked, warps to a random sector, single use |
+| Mine deflector | ✅ 🆕 | Bought at starbases (default 25,000 cr); absorbs a minefield hit, single use, hull 8+ only |
+| Escape pod | ✅ 🆕 | Bought at starbases (100,000 cr, one per ship); a destroyed ship respawns stripped in sector 1 at the next login, losing its other devices; the pod is used up |
+| Warp editor | ✅ 🆕 | Bought at starbases (100,000 cr, up to 10); creates or destroys a link from the current sector, one or both ways. Not in FedSpace or at starbases, respects `game.max_links`, never strands a sector |
+| Space beacon | ✅ 🆕 | Bought at starbases (100 cr, up to 10); sets the current sector's beacon text (100 characters, profanity-filtered). Not in FedSpace or at starbases |
+| Fuel scoop | ✅ 🆕 | Bought at starbases (100,000 cr); passive, gathers 100 energy per jump into free holds on warp jumps, and 1 energy per light-year on realspace jumps (not on trade-route runs) |
+| LSSD device | ✅ 🆕 | Bought at starbases (10,000,000 cr); passive, Scan, the Devices page and the scan API show the last other ship to enter the current and each linked sector |
+| Device API | ✅ 🆕 | `GET /api/v1/game/devices`, `POST .../devices/buy`, `/beacon`, `/warp-edit` |
+
+All devices go through `DeviceService`, so the web shop, the Devices page and the API share the same rules.
+
+---
+
+## Social Features
+
+### Teams/Alliances
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Create and join teams | ✅ | Full team system |
+| Team invitations | ✅ | Accept/decline (the invitation and team chat tables were missing until PR #28) |
+| Team membership management | ✅ | Kick members |
+| Leave team | ✅ | Voluntary departure |
+| Team descriptions | ✅ | Public description plus members-only notes (PR #28) |
+| Prevent same-team combat | ✅ | Safety check |
+| Team dissolution | ✅ | Founder can delete; the treasury is paid to the founder |
+
+### Team Communication
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Team chat/messaging | ✅ | Post messages |
+| View message history | ✅ | 20 recent messages |
+| Timestamps | ✅ | All messages |
+| Member-only posting | ✅ | Security |
+
+### Team Treasury (Done)
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Team credit storage | ✅ 🆕 | `teams.team_credits`, moved only by `TeamTreasuryService` (PR #28) |
+| Deposit to team bank | ✅ 🆕 | Any member, from the credits on their ship (PR #28) |
+| Withdraw from team bank | ✅ 🆕 | Founder: any amount. Other members: up to a founder-set daily limit, 0 = founder only (PR #28) |
+| Team financial tracking | ✅ 🆕 | `team_treasury_log`: recent activity and per-member contributions on the team page; treasury in the team statistics (members only). Disbanding pays the balance to the founder (PR #28) |
+| API | ✅ 🆕 | `GET /api/v1/game/team`, `POST /api/v1/game/team/treasury/deposit`, `/withdraw`, `/limit` (PR #28) |
+
+### Player Messaging
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Send private messages | ✅ | Player to player (also via API) |
+| Inbox/sent folders | ✅ | Message organization |
+| Read/unread tracking | ✅ | Status tracking |
+| Reply to messages | ✅ | Full functionality |
+| Delete messages | ✅ | Soft delete |
+| Message length limits | ✅ | 5000 chars max |
+| Pagination | ✅ | 25 per page |
+
+### Player Profiles & Search
+| Feature | Status | Notes |
+|---------|--------|-------|
+| View player profiles | ✅ | Repaired against the current schema |
+| Search players by name | ✅ | Search function |
+| View team affiliation | ✅ | Team display |
+| Alignment tier | ✅ 🆕 | Tier shown to everyone; exact value only to the owner and admins |
+| Combat statistics | ✅ | Win/loss tracking |
+| Online status | ✅ | Activity indicator (fixed in PR #17) |
+
+---
+
+## Rankings & Statistics
+
+### Player Rankings
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Score rankings | ✅ | Top 100 leaderboard |
+| Multiple sort options | ✅ | Now includes an alignment sort |
+| Turn count ranking | ✅ | Activity tracking |
+| Efficiency rating | ✅ | Performance metric |
+| Rank position display | ✅ | Current rank |
+
+### Team & Faction Rankings
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Team rankings | ✅ | Top 20 teams |
+| Aggregate statistics | ✅ | Team totals |
+| Member count | ✅ | Team size |
+| NPC faction leaderboard | ✅ 🆕 | `ranking_factions` view |
+
+### Combat Statistics & Logging
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Attack logs (all types) | ✅ | Ship, planet, defense |
+| Combat outcomes | ✅ | Success, failure, escaped |
+| Damage tracking | ✅ | Full statistics |
+| Attack history | ✅ | Paginated display |
+
+---
+
+## News & Events
+
+### News System
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Basic news generation | ✅ | Combat events |
+| News from combat | ✅ | Automated |
+| News display | ✅ | Recent events |
+
+### Enhanced News System (Done)
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Planet capture news | ✅ 🆕 | Scored and written up by the journalist |
+| Bounty and Wanted news | ✅ 🆕 | `bounty_claimed`, `wanted_set` |
+| Rank change news | ✅ 🆕 | From the rankings |
+| NPC journalist (Galactic Courier) | ✅ 🆕 | Newsworthiness scoring, interviews, digests; the LLM only writes prose around game-supplied facts. Off by default |
+| Admin review / retractions | ✅ 🆕 | `/admin/news`, review mode toggle |
+| NPC attack news | ✅ 🆕 | Combat news covers NPC raiders and police (the Xenobe role) |
+| Trade milestone news | ✅ 🆕 | `milestone_news` task (every 30 min): lifetime trade of 1M / 10M / 100M / 1B credits, counted in `ships.trade_volume` (PR #27) |
+| Team achievement news | ✅ 🆕 | Team members, combined score, planets, trade and kills (PR #27) |
+| Player milestone news | ✅ 🆕 | Score, planets owned, ships destroyed and turns used, alongside rank changes; listed on player profiles. Each level is reported once, only the highest of a jump, and a server's first scan is silent (PR #27) |
+| News filters | ✅ 🆕 | Combat, Milestones, Events and Federation filters on the news page and `GET /api/v1/game/news?type=` (PR #27) |
+
+---
+
+## Background Systems
+
+### Scheduler System
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Turn generation | ✅ | Every 2 minutes |
+| Missed cycle support | ✅ | Server downtime handling, 24-hour cap |
+| Port production | ✅ | Every 2 minutes |
+| Planet production | ✅ | Every 2 minutes |
+| IGB interest | ✅ | Every 2 minutes: deposit interest and loan interest from `ibank` settings (PR #37; fixed in PR #36: it failed on every run) |
+| Rankings update | ✅ | Every 30 minutes: recalculates every ship's score so the board is current without logins (PR #36; it used to write to a table that never existed) |
+| News generation | ✅ | Every 15 minutes |
+| Fighter degradation | ✅ | Every 6 minutes (1% decay; fixed in PR #36: it failed on every run) |
+| Alignment drift / Wanted expiry | ✅ 🆕 | Daily |
+| NPC population and scripted ticks | ✅ 🆕 | `npc_population`, `npc_scripted_tick` |
+| Police dispatch | ✅ 🆕 | `police_dispatch` |
+| Rumour seeds | ✅ 🆕 | Hourly |
+| Cleanup tasks | ✅ | Every 60 minutes (fixed in PR #36: it failed on every run) |
+| No external cron needed | ✅ | Runs on page load (the LLM worker is a separate process) |
+| Cron runner | ✅ 🆕 | `bin/scheduler.php` every minute (`--list`, `--task=NAME`, `--quiet`); `SCHEDULER_ON_PAGE_LOAD=false` stops page loads doing the work, and they take over again if cron is silent for `cron_fallback_minutes` (10). Set-up for crontab and Synology in `docs/SCHEDULER.md` (PR #36) |
+
+### NPCs & Scheduled Events
+| Feature | Status | Notes |
+|---------|--------|-------|
+| NPC enemy ships (Xenobe) | ✅ 🆕 | Replaced by NPC factions: traders, raiders, police, free captains, with respawn cooldowns. Optional LLM-driven NPCs via `bin/npc-agent.php` with budgets and a kill switch. See `docs/ALIGNMENT_AND_NPCS.md` |
+| Federation police | ✅ 🆕 | Police NPCs hunt Wanted ships |
+| Rumours | ✅ 🆕 | Buy tips at ports; true, stale or false by design. Off by default |
+| Random events | ✅ 🆕 | Hourly `random_events` task (25% chance): space plague, plasma storm, meteor swarm, colonist boom, port windfall. Harmful ones spare newbie-protected players; owners get a Courier message (PR #26) |
+| Server-wide events | ✅ 🆕 | 4% chance an hour, one at a time, 12-48 hours: trade boom (ports pay 20% more), turn surge (1.5x turns), harvest season (1.5x production), Federation amnesty (half-price fines). Banner on game pages, `/events`, news at start and end, `GET /api/v1/game/events`; Admin -> Events can switch them off, start/end one or fire a random event. All tunable under `events.*` |
+| Timed tournaments | ❌ | **MISSING** |
+
+---
+
+## Bounty System (Done)
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Place bounties on players | ✅ 🆕 | `/bounties` (or from a player's profile) and `POST /api/v1/game/bounty`, paid from the IGB |
+| Bounty collection | ✅ 🆕 | Paid on kill to Neutral-or-better ships; Paragons get 125% |
+| Federation bounties | ✅ 🆕 | Set automatically on Wanted ships |
+| Bounty display | ✅ 🆕 | Public bounty board on `/bounties` and `GET /api/v1/game/bounties`: captains with open bounties, largest first, Federation and player shares, named placers, next expiry; plus the bounties on you and the ones you placed (PR #25) |
+| Anonymous bounties | ✅ 🆕 | 10% fee on top; the placer's name is never shown to players, the target included (admins still see it) |
+| Bounty expiration | ✅ 🆕 | Player bounties expire after 30 days and stop paying out at once; the daily task refunds 50% to the placer's IGB. Federation bounties last while the target is Wanted. All configurable under `alignment.*` |
+
+---
+
+## Admin Functionality
+
+### Admin Panel
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Admin login | ✅ | Password authentication |
+| Player management | ✅ | View, edit, delete; alignment log/adjust, clear Wanted |
+| Team management | ✅ | View, delete |
+| View game statistics | ✅ | Dashboard |
+| System logs | ✅ | Event tracking |
+| Universe creation and reset | ✅ 🆕 | Create the universe on a fresh install and reset it from Admin -> Universe, no terminal needed: keep the players (new map, everyone to sector 1) or start a new game; the reset asks for the admin password and a typed `RESET` (PR #32). The old Regenerate button was broken. `scripts/create_universe.php` shares the code and gained `--reset` |
+| Database install and migrations | ✅ 🆕 | No terminal needed: `/setup` loads `schema.sql` into an empty database after the admin password is entered (refused once any table exists; until then every page redirects there and the API answers `503 NOT_INSTALLED`). Admin -> Database lists the migrations as applied or pending and applies them, all or one at a time, each in its own transaction, stopping at the first failure; the dashboard reminds the admin when any are pending. Applied migrations are recorded in `schema_migrations` (PR #34) |
+| Sector editor | ✅ 🆕 | Name, zone, port type and stock, beacon, starbase, black market, links, unowned planets |
+| NPC management | ✅ 🆕 | NPC list, per-NPC pages, wake replay, global controls and alerts |
+| Content moderation | ✅ 🆕 | News review, rumour line approval, protection overrides |
+| Feature toggles | ✅ 🆕 | Protection, journalist, review mode, rumours (`/admin/content/toggle`) |
+
+### Advanced Admin Panel
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Game settings editor | ✅ 🆕 | `/admin/settings` edits 71 gameplay settings in 12 groups (features, new players, turns, starbase prices, bank, planets, law and bounties, protection, travel, trade routes, events and combat, communication). Values are range-checked, take effect on the next page load and are stored in the database over `config/config.php`; each shows its default and can be reset. NPC settings stay on NPC Controls, start-up settings (database, mail, universe size) in the config file (PR #38) |
+| Ban management | ✅ 🆕 | Account, IP and CIDR-range bans for 1-30 days or permanently, with a reason shown to the player; enforced on every page, at web and API login and on API tokens; lift early, history kept (PR #31). The old unused `ip_bans` table is superseded by `bans` |
+| Announcement system | ✅ 🆕 | Banner on every game page for a set time or until ended, notice or "Important", optionally in the news; `GET /api/v1/announcements` (PR #31) |
+| Maintenance mode | ✅ 🆕 | Game pages answer 503 with the admin's message and expected return, the API answers `MAINTENANCE`, the scheduler pauses; a signed-in admin can still play (PR #31) |
+| Server performance metrics | ✅ 🆕 | Admin -> Performance: every request is timed into hourly totals per route (requests, average and slowest times, errors, slow requests, peak memory) for the last hour, day and week, with a 24-hour chart and the slowest and busiest routes; each scheduled task's runs, failures and times and when cron last ran; PostgreSQL size, connections, cache hits, transactions and largest tables; PHP, OPcache, load and disk space. Kept 14 days; the pruning task also trims the scheduler log, which was never trimmed before (PR #62) |
+| Backup/restore tools | ✅ 🆕 | Admin -> Backups and `scripts/backup.php`: the whole database in one gzipped file, made by PHP in one snapshot while the game runs (no `pg_dump` needed). Make with a note, download, upload, delete and restore; a restore needs a typed `RESTORE`, saves the game as it is first and runs in one transaction, so a damaged or unsuitable backup changes nothing. The maintenance switch is kept, and the timed tasks do not catch up on the time since the backup. Automatic backup every 24 hours, keeping the newest 7 (PR #62) |
+
+**Work Required:**
+None left.
+
+---
+
+## Tournament Modes (Missing - LOW PRIORITY)
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Tournament mode | ❌ | **MISSING** |
+| Ladder/season system | ❌ | **MISSING** |
+| Tournament brackets | ❌ | **MISSING** |
+| Prize/reward system | ❌ | **MISSING** |
+
+**Work Required:**
+1. Design tournament structure
+2. Create tournament registration system
+3. Implement tournament brackets
+4. Create separate tournament universe
+5. Implement prize distribution
+6. Add tournament history/archives
+
+Special rule sets now have their own section: [Special Game Modes, Map Topologies & Modifiers](#special-game-modes-map-topologies--modifiers-done).
+
+---
+
+## Special Game Modes, Map Topologies & Modifiers (Done)
+
+Ways to run a whole universe differently: a game mode sets the rules and how a game is won, a topology decides how the
+universe generates, and modifiers are switches ticked when the universe is set up. The design is in `docs/GAME_MODES.md` (PR #63). All three topologies are built and
+chosen in Admin -> Universe, beside a Game mode choice and a Modifiers section (Living Galaxy, Smuggling and Ironman). Since PR #50
+every creation or reset starts a **round** (`rounds` table) with its mode, layout, modifiers and per-round settings (length,
+starting turns and credits, most turns, turns per tick, production multiplier, target score, countdown), applied over the config
+by `GameRules` and shown to players on the main page and the public Round page (`/round`, `GET /api/v1/game/round`). Standard and
+Blitz can be chosen and won (PR #51): teams win on the sum of their members' scores, a `round_check` scheduler task ends the round,
+the winner and final top 10 go to a Hall of Fame that every reset keeps, and a finished round locks the game (`ROUND_OVER`)
+until the next one starts. Citadel Control followed (PR #52), then Xenobe Swarm (PR #53), Cold War (PR #54), Pirate Havens (PR #55) and Asymmetric Factions (PR #57), so every mode can now be chosen. Since PR #58 a mode with variants (Xenobe Swarm, Cold War, Pirate Havens) has a Variant list on Admin -> Universe, picked after the mode; each variant is its own preset with its own settings and win condition, and rounds and the Hall of Fame show "Mode: Variant". The notes on the modes say what is already in place to build on.
+
+### Special Game Modes
+| Mode | Variants | Status | Notes |
+|------|----------|--------|-------|
+| Blitz | | ✅ 🆕 | PRs #50-#51: selectable with its preset (48 hours, 250 turns, 50,000 credits, 4 turns a tick, 5x production, a target of 100,000 points, which is a net worth of 10 billion, and a 60-minute countdown). The countdown is announced in the news and on every page, breaks if the team falls below the target, and wins if it holds; otherwise the highest team score wins when time runs out |
+| Asymmetric Factions | | ✅ 🆕 | PR #57 ("Capital Siege"): two locked teams, The Empire and The Rebellion, each led by a command NPC owning a Capital and relay planets (the Empire's nearest sector 1, the Rebellion's on the rim). Captains are dealt to the smaller side at the reset and at signup; Empire ships get +2 hull, beams, armour and shields and start in sector 1, Rebel ships +2 engines, cloak and sensors and start at the Rebel Capital. Teams cannot be created, joined or left for the round. A Capital cannot be attacked while its side holds a relay; taking the enemy Capital wins, else the higher-scoring side at the end. Side status on the main page, both sides' Capitals and relays on the Round page |
+| Xenobe Swarm | "Extermination / Last Stand" | ✅ 🆕 | PR #53 ("Extermination"): Xenobe hive planets owned by a hive mind, outside sector 1 and FedSpace; Living Galaxy forced on with 3x Xenobe Raiders; no PvP (ships, planets and sector defences). Each standing hive launches a swarm raider per wave (max three per hive) that hunts captains' planets and is not respawned. Every hive captured: all captains win; time out or every planet lost after the first day: the Xenobe win. Hive status on the main and Round pages.<br><br>PR #58 ("Last Stand"): no hives; the captains defend the core (the 5 sectors nearest sector 1 outside FedSpace). A wave comes in from the rim every hour, each with one more raider than the last (from 3) and better armed; half march on the core, half hunt the captains' planets. The Xenobe win when 10 raiders hold the core at once or the captains lose every planet; the captains win if they still hold a planet at the end. Wave and core status on the main and Round pages |
+| Citadel Control | | ✅ 🆕 | PR #52: sector 1 loses its FedSpace and starbase protection for the round (combat, sector defences, genesis and devices allowed; port and shop open; no towing). The owner of its strongest planet, or with no planet the captain with the most sector fighters, holds it; the time goes to their team, with news at 25/50/75/90%. The first team to 24 hours in total (editable) wins. Control bar on the main page, team times on the Round page and in the Hall of Fame |
+| Pirate Havens | "Infamy / Bounty Target" | ✅ 🆕 | PR #55 ("Infamy"): ports in 10% of sectors, production x3. Infamy wins and trading earns none: kills (100 plus a tenth of the victim's score, 25 for an NPC), planet captures (75 from a captain, 25 otherwise), knocked-out bases (10) and bounties claimed (1 per 1,000 credits). Every captain carries an automatic bounty that grows with their score; Outlaws can claim it (but not Federation or player bounties). The first team to 2,500 Infamy wins, else the most infamous at the end. Infamy bar on the main page, team Infamy and a Most Wanted board on the Round page.<br><br>PR #59 ("Bounty Target"): the same setup as Infamy, but the price on a captain's head grows with their Infamy (1,000 credits a point) instead of their score. A destroyed captain loses their Infamy and price. A team's bounty is every open bounty on its members (bounties placed by the team on itself do not count); the first team to 5,000,000 credits wins, else the most wanted team at the end. Price bar on the main page, team bounties and a Most Wanted board on the Round page; target and credits per point set by the admin |
+| Cold War | "Ascension / Wonder Project" | ✅ 🆕 | PR #54 ("Wonder Project"): a ceasefire between captains for the first half of the round, upgrades at twice the price. A Stellar Gate is built on a planet one tier at a time (planet stock and credits growing with the tier, 12 hours each, announced with the sector; it stays with the planet if captured). The first team owning a tier-10 gate wins, else the highest score. Gate panel on Manage Planet and an API endpoint; ceasefire and gates on the main and Round pages.<br><br>PR #60 ("Ascension"): the same ceasefire and doubled upgrade prices, but no Stellar Gates. A team's upgrade levels are every component level of every member's ship (NPCs and destroyed ships never count); the first team to 750 wins, else the team with the most levels at the end. Teams passing 25, 50, 75 and 90% of the target are announced in the news. Levels on the main page, the teams' totals on the Round page; the target is set by the admin. The same PR fixed ship scores, which overflowed past about 52 upgrade levels in all |
+
+### Map Topologies (How the Universe Generates)
+| Topology | Status | Notes |
+|----------|--------|-------|
+| The Gauntlet (Linear Corridor) | ✅ 🆕 | PR #40. One corridor from sector 1 to the last sector, not a loop; 10-15% of sectors get a short bypass or become a dead-end spur (about 2.1 links a sector). Warp editors are not sold or usable on this map (`topology.gauntlet.warp_editors`). Settings `topology.gauntlet.*` |
+| Dead-End Tycoon (Isolated Pockets) | ✅ 🆕 | PR #41. Clusters of 10-15 sectors joined only by one-way exits (the first of each forms a loop through every cluster, so none is a trap) and 1-2 two-way wormholes; sector 1's cluster is Federation space. Settings `topology.dead_end.*` |
+| Concentric Rings (Tightly webbed core fading into sparse outer rings) | ✅ 🆕 | PR #39. Inner ring, mid ring and outer rim (10/30/60% of sectors), links and ports thinning out towards the rim; sector 1 is a Super-Port selling every commodity, always full; core ports restock faster, rim ports slower. Settings `topology.rings.*`. No higher planet limit at the Super-Port |
+
+### Universe Modifiers (Toggleable Checkboxes)
+| Modifier | Status | Notes |
+|----------|--------|-------|
+| Living Galaxy (NPC Factions) | ✅ 🆕 | PR #45. A checkbox on Admin -> Universe with an NPC population of 25-400% and LLM control on or off; it sets `npc.enabled` and `npc.llm_enabled` for the round. In a round without it the faction NPCs stand down until a later round brings them back. The NPC factions keep their faction leaderboard; faction dominance stays ordinary play, not a win condition (a design decision) |
+| Sudden Death / Ironman | ✅ 🆕 | PRs #42, #43 and #44: switch on Admin -> Universe; no escape pods or emergency warp; a destroyed player is knocked out to a Fallen Commander page and starts over after a cooldown or sits out the round (permadeath); their planets turn derelict (no owner or production, defences kept, fought for); their sector fighters and mines go rogue and attack everyone until destroyed or cleared after a set time (24 hours by default); every destroyed ship, NPCs too, leaves salvage (35% of cargo, credits and upgrade/device value), first claim to the killer for 30 minutes, then anyone, gone after 48 hours (web and `POST /api/v1/salvage/{id}/claim`). All settings per round. NPCs do not scoop salvage on their own yet |
+| Smuggling | ✅ 🆕 | PRs #46-#49. PR #46 (part 1): a checkbox on Admin -> Universe switches contraband trading for the round (universes built before it follow `contraband.enabled`); without it black markets are closed. PR #47 (part 2): scans find contraband by chance (starbase 90%, FedSpace 60%, Federation Police ships 50%, less cloak), police seize and fine, and Shielded Cargo Holds hide 10 units each. PR #48 (part 3): a player who is caught is stopped at customs and chooses submit (confiscation and fine), bribe (25% of credits, alignment down) or flee (chance on engines; Wanted and a Federation bounty if it works). PR #49 (part 4): the bounty board shows where and when a Wanted captain was last seen (48 hours), and contraband taken from kills and wrecks is seized evidence that customs ignores and Lawful captains hand in at a starbase's customs drop-off for credits and alignment |
+
+**Work Required:**
+Every game mode (PRs #50-#57), map topology and modifier is done, with the variant picker and every variant: Xenobe Swarm's Last Stand (PR #58), Pirate Havens' Bounty Target (PR #59) and Cold War's Ascension (PR #60). Nothing in this section is left.
+
+---
+
+## New BNT Systems (Not in the Original Comparison)
+
+These go beyond the original BlackNova feature set.
+
+| System | Notes |
+|--------|-------|
+| Alignment | -10,000..+10,000 per ship, five tiers (Paragon to Pirate), full audit log, daily drift |
+| Federation law | FedSpace protection by tier, Wanted status, fines, starbase pricing by tier |
+| Starbases | Configurable share of ports; safe zones that sell upgrades, equipment and devices |
+| Contraband | Void Relics at black-market sectors |
+| Newbie protection | Shields new players; admin overrides and opt-out |
+| Rumours | Paid tips with designed truthfulness |
+| NPC framework + LLM agents | Scripted factions, optional LLM control with prompt-injection defences and spend budgets |
+| REST API | `/api/v1/*` for game state, trading, combat, planets, messaging, bounties; built for an iPhone app |
+| Galaxy map and artwork | Interactive map, ship/planet/station art |
+| Mobile layout | Responsive design |
+| Test suite | `php tests/run.php` (unit, database, API, worker, injection) plus `scripts/npc_simulate.php` |
+
+---
+
+## Security & Infrastructure
+
+### Security Features (Implemented)
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Password hashing (bcrypt) | ✅ | Secure passwords |
+| SQL injection prevention | ✅ | PDO prepared statements |
+| XSS protection | ✅ | Output escaping |
+| CSRF protection | ✅ | Token validation |
+| Session management | ✅ | Secure sessions |
+| Admin authentication | ✅ | Separate system |
+| API rate limiting | ✅ 🆕 | Per token, `429` + `Retry-After` |
+| LLM prompt-injection defences | ✅ 🆕 | Untrusted text wrapping, content validation, injection test suite |
+
+---
+
+## Summary: Priority Work Items
+
+Completed since the first comparison: trade routes, all special devices (emergency warp, mine deflector, escape pod, warp editor, space beacon, fuel scoop, LSSD), genesis torpedoes, SOFA planet bombing, NPC enemies (as NPC factions), the full bounty system (board, anonymous bounties, expiry), random and server-wide events, the enhanced news (milestones and filters), the team treasury, the navigation computer, the long-range scan, team planets as trade route ends, admin bans, announcements and maintenance mode, universe creation and reset from the browser, database install and migrations from the browser, realspace navigation, a cron runner for the scheduler, working bank settings (rates, loan limit, loan interest), and the game settings editor.
+
+### 🔴 HIGH PRIORITY (Core Gameplay)
+None left: every core gameplay item from the original game is now in.
+
+### 🟡 MEDIUM PRIORITY (Enhanced Gameplay)
+None left.
+
+### 🟢 LOW PRIORITY (Nice to Have)
+1. **Tournament Modes** - Ladders, brackets and prizes
+
+---
+
+## Estimated Development Effort
+
+Remaining work only. Estimates are rough and assume the existing service layer (`CombatService`, `MovementService`, `TradeService`) is reused so the web UI, API and NPCs stay consistent.
+
+| Feature | Complexity | Estimated Hours | Files to Create/Modify |
+|---------|-----------|-----------------|------------------------|
+| Tournament System | Very High | 40-60h | Complete new system |
+
+**Total Estimated Remaining Effort:** 40-60 hours (down from 184-258 hours in the first comparison, 135-200 before trade routes, 121-180 before special devices, 96-145 before genesis torpedoes, 88-133 before planet route ends, 84-127 before SOFA bombing, 78-119 before the bounty extras, 75-114 before galactic events, 67-102 before milestone news, 63-96 before the team treasury, 59-90 before the navigation computer and long-range scan, 52-79 before team planets as route ends, 50-75 before bans, announcements and maintenance mode, 54-81 before realspace navigation, and 44-66 before the settings editor)
+
+---
+
+## References
+
+This comparison was compiled from:
+
+### BlackNova Traders (Original)
+- [BlackNova Traders on SourceForge](https://sourceforge.net/projects/blacknova/)
+- [BlackNova Git Repository](https://github.com/photogabble/blacknova)
+- [BlackNova Traders FAQ](https://bnt.wikidot.com/faq)
+- [NewRPG BlackNova Overview](https://newrpg.com/browser-games/blacknova-traders/)
+
+### BNT (Current Implementation)
+- [BNT GitHub Repository](https://github.com/upperdarkness/bnt)
+- BNT README.md, docs/CHANGELOG.md, docs/MIGRATION.md, docs/SCHEDULER.md, docs/ALIGNMENT_AND_NPCS.md
+- Database schema analysis (`/database/schema.sql`)
+- Codebase review of controllers, services and routes (`public/index.php`)
+
+---
+
+*First generated: 2025-12-02. Updated: 2026-12-06 against `main` at `e902eae` (trade routes added).*

@@ -193,7 +193,7 @@ class PerformanceMetrics
         ];
     }
 
-    /** Each scheduled task over the last 24 hours, and when cron last ran the scheduler. */
+    /** Each scheduled task over the last 24 hours (with what its latest run did), and when cron last ran the scheduler. */
     public function scheduler(): array
     {
         $tasks = $this->db->fetchAll(
@@ -206,12 +206,22 @@ class PerformanceMetrics
         $failed = $this->db->fetchAll(
             "SELECT task_name, result, run_time FROM scheduler_log WHERE status <> 'success' ORDER BY run_time DESC LIMIT 5"
         );
+        // What each task's latest run reported ("Wanted 15, assigned 0, ..."): cron's output goes nowhere, so this is where
+        // an admin sees it.
+        $last = [];
+        foreach ($this->db->fetchAll(
+            'SELECT DISTINCT ON (task_name) task_name, status, result FROM scheduler_log ORDER BY task_name, run_time DESC, log_id DESC'
+        ) as $row) {
+            $last[$row['task_name']] = $row;
+        }
         return [
             'cron_age' => \BNT\Core\GameSchedule::cronAge($this->db),
             'tasks' => array_map(fn($t) => ['name' => $t['task_name'], 'interval' => (int)$t['interval_minutes'], 'last_run' => $t['last_run'],
                 'runs' => (int)$t['runs'], 'failures' => (int)$t['failures'],
                 'avg_ms' => $t['avg_ms'] !== null ? round((float)$t['avg_ms'], 1) : null,
-                'max_ms' => $t['max_ms'] !== null ? round((float)$t['max_ms'], 1) : null], $tasks),
+                'max_ms' => $t['max_ms'] !== null ? round((float)$t['max_ms'], 1) : null,
+                'last_result' => isset($last[$t['task_name']]) ? (string)$last[$t['task_name']]['result'] : null,
+                'last_ok' => ($last[$t['task_name']]['status'] ?? 'success') === 'success'], $tasks),
             'failed' => $failed,
         ];
     }

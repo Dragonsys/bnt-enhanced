@@ -114,7 +114,8 @@ pattern, e.g. `/admin/players/:id/edit`; `(none)` for a URL no route matched). T
 - requests, average and slowest times, errors (HTTP 500+), slow requests (over `metrics.slow_ms`, 1,000 ms) and peak
   memory for the last hour, day and week, and requests hour by hour for the last day;
 - the slowest and busiest routes;
-- each scheduled task's runs, failures and times over the last day, and when cron last ran;
+- each scheduled task's runs, failures and times over the last day, what its latest run reported (for example
+  `police_dispatch`'s "Wanted 15, assigned 0, ..."; cron's own output is usually thrown away), and when cron last ran;
 - PostgreSQL's size, connections, cache hits, transactions, deadlocks and largest tables;
 - PHP's version, memory and OPcache, the machine's load and free disk space.
 

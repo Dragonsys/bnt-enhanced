@@ -64,6 +64,8 @@ final class PerformanceMetricsTest extends DbTestCase
             $tasks['turn_generation']['avg_ms'], $tasks['turn_generation']['max_ms'], $tasks['turn_generation']['interval']]);
         $this->assertSame([0, null], [$tasks['cleanup']['runs'], $tasks['cleanup']['avg_ms']]);
         $this->assertSame('boom', $r['scheduler']['failed'][0]['result']);
+        $this->assertSame(['boom', false], [$tasks['turn_generation']['last_result'], $tasks['turn_generation']['last_ok']], 'the latest run\'s result');
+        $this->assertSame([null, true], [$tasks['cleanup']['last_result'], $tasks['cleanup']['last_ok']], 'a task that has not run');
         $this->assertLessThan(60, (int)$r['scheduler']['cron_age']);
 
         $db = $r['database'];

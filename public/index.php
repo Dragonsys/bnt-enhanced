@@ -274,6 +274,7 @@ $router->post('/port/colonists', fn() => $portController->colonists());
 $router->post('/port/purchase', fn() => $portController->purchase());
 $router->post('/port/purchase-device', fn() => $portController->purchaseDevice());
 $router->post('/port/fine', fn() => $portController->payFine());
+$router->post('/port/exit', fn() => $portController->exitPort());
 
 $router->get('/traderoutes', fn() => $tradeRouteController->index());
 $router->post('/traderoutes', fn() => $tradeRouteController->create());

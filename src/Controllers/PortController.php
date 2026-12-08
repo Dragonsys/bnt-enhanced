@@ -15,6 +15,9 @@ use BNT\Services\TradeService;
 
 class PortController
 {
+    /** Session key: the sector whose port the player is docked at. Main brings them back here until they exit. */
+    public const DOCKED_KEY = 'docked_port';
+
     public function __construct(
         private Ship $shipModel,
         private Universe $universeModel,
@@ -71,10 +74,12 @@ class PortController
         $sector = $this->universeModel->getSector((int)$ship['sector']);
 
         if (!$this->hasPort($sector)) {
+            $this->session->remove(self::DOCKED_KEY);   // or Main would send the player straight back here
             $this->session->set('error', 'No port in this sector');
             header('Location: /main');
             exit;
         }
+        $this->session->set(self::DOCKED_KEY, (int)$ship['sector']);
 
         $portType = $sector['port_type'];
         $tradingConfig = $this->config['trading'];
@@ -537,6 +542,20 @@ class PortController
             : ['success' => false, 'error' => 'Devices are not available'];
         $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
         header('Location: /port');
+        exit;
+    }
+
+    /** "Exit Port": undock, back to the sector screen. */
+    public function exitPort(): void
+    {
+        $this->requireAuth();
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /port');
+            exit;
+        }
+        $this->session->remove(self::DOCKED_KEY);
+        header('Location: /main');
         exit;
     }
 

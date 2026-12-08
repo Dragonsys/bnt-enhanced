@@ -98,14 +98,21 @@ ob_start();
 <?php endif; ?>
 
 <div style="margin-top: 30px;">
-    <a href="/main" class="btn">Back to Main</a>
+    <?php if (!$isOnPlanet): ?><a href="/main" class="btn">Back to Main</a><?php endif; ?>
 
     <?php if ($planet['owner'] == 0): ?>
     <!-- Unclaimed Planet -->
+    <?php if ($isOnPlanet): ?>
+    <form action="/leave" method="post" style="display: inline;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <button type="submit" class="btn" style="background: rgba(52, 152, 219, 0.3); border-color: #3498db;">Leave Planet</button>
+    </form>
+    <?php else: ?>
     <form action="/land/<?= (int)$planet['planet_id'] ?>" method="post" style="display: inline;">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
         <button type="submit" class="btn">Land on Planet</button>
     </form>
+    <?php endif; ?>
     <?php if ($ship['ship_colonists'] >= 100): ?>
     <form action="/planet/colonize/<?= (int)$planet['planet_id'] ?>" method="post" style="display: inline;"
           onsubmit="return confirm('Colonize this planet? This will transfer 100 colonists to claim it.');">

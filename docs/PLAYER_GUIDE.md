@@ -27,7 +27,9 @@ you. New captains are also covered by **newbie protection** until they have play
 quarter of a typical active player's score; it can be given up early on the Status page.
 
 The menu at the top of every page leads to everything below. **Main** shows your sector: its port, planets, ships,
-links, the round and anything happening near you. **Status** shows your ship, cargo, devices and settings.
+links, the round and anything happening near you. While you are docked at a port or landed on a planet, **Main** takes
+you back there instead: press **Exit Port** or **Leave Planet** to return to the sector (moving away also undocks you).
+**Status** shows your ship, cargo, devices and settings.
 
 Turns are the game's clock: moving, scanning and fighting cost them (trading at a port does not), and new ones arrive every two minutes up
 to a maximum you can bank.

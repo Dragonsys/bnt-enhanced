@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [Dragonsys/bnt-enhanced](https://github.com/Dragonsys/bnt-enhanced).
 
-**Last updated:** 2026-12-08, against `dev` at `afc6ba6` (2.2.0-dev; PR #97 opens the Galactic News to visitors, like the rankings; PR #95 makes links in page text a readable light blue; PR #93 builds release zips: `scripts/build_release.php`, attached to release 2.1.0; release **2.1.0** is PR #92; PR #91 set the version in one place, `src/Version.php`, shown in the footer, and added a daily check for new GitHub releases; PR #89 leaves NPC ships out of Admin -> Players; PR #87 shows each scheduled task's latest result in Admin -> Performance; PR #85 added cron with curl at `/webcron.php?key=...`; PR #83 added scheduler settings in `config/local.php` and cron with curl; PR #81 shows every document in `docs/` on the site; PR #80 added a favicon; PR #78 added the Player Guide at `/help` and public rankings; PR #76 added Synology Web Station support; PR #74 moved the web installer into its own self-deleting folder with no built-in admin password). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-08, against `dev` at `b08791f` (2.2.0-dev; PR #99 fixes buying equipment, devices and colonists at a starbase with no trade port, such as Sector 1; PR #97 opens the Galactic News to visitors, like the rankings; PR #95 makes links in page text a readable light blue; PR #93 builds release zips: `scripts/build_release.php`, attached to release 2.1.0; release **2.1.0** is PR #92; PR #91 set the version in one place, `src/Version.php`, shown in the footer, and added a daily check for new GitHub releases; PR #89 leaves NPC ships out of Admin -> Players; PR #87 shows each scheduled task's latest result in Admin -> Performance; PR #85 added cron with curl at `/webcron.php?key=...`; PR #83 added scheduler settings in `config/local.php` and cron with curl; PR #81 shows every document in `docs/` on the site; PR #80 added a favicon; PR #78 added the Player Guide at `/help` and public rankings; PR #76 added Synology Web Station support; PR #74 moved the web installer into its own self-deleting folder with no built-in admin password). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -242,7 +242,7 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Exponential cost scaling | ✅ | Gets expensive |
 | Engineering skill discount | ✅ | Up to 40% |
 | Upgrade/downgrade | ✅ | Refunds on downgrade |
-| Upgrades at starbases | ✅ 🆕 | Upgrades and fighters/torpedoes sold at starbases |
+| Upgrades at starbases | ✅ 🆕 | Upgrades and fighters/torpedoes sold at starbases, including a starbase with no trade port, such as Sector 1 (fixed in PR #99) |
 
 ### Special Devices (Done)
 | Feature | Status | Notes |

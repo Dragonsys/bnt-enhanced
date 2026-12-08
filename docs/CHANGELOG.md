@@ -19,6 +19,12 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   an `INSTALL.txt` on top. Building the same tag again gives the same zip. Release 2.1.0 has one attached.
   `docs/VERSIONING.md` and `docs/INSTALL.md` explain it.
 
+### Fixed
+- **Readable links** - links in page text (such as "Events" in the event notice and "Round details" on the main page)
+  used the browser's default dark blue, purple once visited, which was hard to read on the dark panels. They are now
+  the light blue the Player Guide already used (`#5dade2`, paler on hover), before and after a visit. Menus, buttons
+  and links with their own colour are unchanged.
+
 ## [2.1.0] - 2026-12-08
 
 The first release since 2.0.0: everything below, published as the GitHub release `v2.1.0`.

@@ -107,7 +107,7 @@ $sch = $report['scheduler'];
 </table>
 <?php if ($sch['failed']): ?>
 <details style="margin-bottom: 25px;"><summary>Latest failures</summary>
-    <ul><?php foreach ($sch['failed'] as $f): ?><li><?= $when($f['run_time']) ?> <strong><?= htmlspecialchars($f['task_name']) ?></strong>: <?= htmlspecialchars(mb_substr((string)$f['result'], 0, 300)) ?></li><?php endforeach; ?></ul>
+    <ul style="margin-left: 20px;"><?php foreach ($sch['failed'] as $f): ?><li><?= $when($f['run_time']) ?> <strong><?= htmlspecialchars($f['task_name']) ?></strong>: <?= htmlspecialchars(mb_substr((string)$f['result'], 0, 300)) ?></li><?php endforeach; ?></ul>
 </details>
 <?php else: ?><div style="margin-bottom: 25px;"></div><?php endif; ?>
 <?php endif; ?>

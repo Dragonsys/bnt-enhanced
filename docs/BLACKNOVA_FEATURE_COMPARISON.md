@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [Dragonsys/bnt-enhanced](https://github.com/Dragonsys/bnt-enhanced).
 
-**Last updated:** 2026-12-07, against `main` at `e778771` (after PR #72, planet attacks now use the damage multiplier; PR #70 fixed the kill check, planet bases, ship-type turn costs and Leadership). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `b2ba30d` (after PR #74, the web installer in its own self-deleting folder with no built-in admin password; PR #72 made planet attacks use the damage multiplier). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -424,7 +424,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | View game statistics | ✅ | Dashboard |
 | System logs | ✅ | Event tracking |
 | Universe creation and reset | ✅ 🆕 | Create the universe on a fresh install and reset it from Admin -> Universe, no terminal needed: keep the players (new map, everyone to sector 1) or start a new game; the reset asks for the admin password and a typed `RESET` (PR #32). The old Regenerate button was broken. `scripts/create_universe.php` shares the code and gained `--reset` |
-| Database install and migrations | ✅ 🆕 | No terminal needed: `/setup` loads `schema.sql` into an empty database after the admin password is entered (refused once any table exists; until then every page redirects there and the API answers `503 NOT_INSTALLED`). Admin -> Database lists the migrations as applied or pending and applies them, all or one at a time, each in its own transaction, stopping at the first failure; the dashboard reminds the admin when any are pending. Applied migrations are recorded in `schema_migrations` (PR #34) |
+| Database install and migrations | ✅ 🆕 | No terminal needed: the web installer (`public/setup/`, PR #74) asks for the database connection and an admin password, loads `schema.sql` into an empty database, saves the settings in the git-ignored `config/local.php` (environment variables still win), signs the admin in and deletes its own folder (refused once any table exists; until then every page redirects there and the API answers `503 NOT_INSTALLED`). There is no built-in admin password; `scripts/set_admin_password.php` changes it from a terminal. Admin -> Database lists the migrations as applied or pending and applies them, all or one at a time, each in its own transaction, stopping at the first failure; the dashboard reminds the admin when any are pending. Applied migrations are recorded in `schema_migrations` (PR #34) |
 | Sector editor | ✅ 🆕 | Name, zone, port type and stock, beacon, starbase, black market, links, unowned planets |
 | NPC management | ✅ 🆕 | NPC list, per-NPC pages, wake replay, global controls and alerts |
 | Content moderation | ✅ 🆕 | News review, rumour line approval, protection overrides |

@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   under mod_php, so Apache with PHP-FPM no longer fails on them.
 - **License** - the project is now explicitly licensed under the GNU AGPL v3 or later (`LICENSE`, README "License"),
   matching the original BlackNova Traders (Affero GPL) and bnt2 (AGPL-3.0). Every page footer links to the source code
-  (config `game.source_url`, env `SOURCE_URL`, default https://github.com/upperdarkness/bnt) as the AGPL asks of
+  (config `game.source_url`, env `SOURCE_URL`, default https://github.com/Dragonsys/bnt-enhanced) as the AGPL asks of
   network servers.
 - **Admin -> Performance** - server metrics. Every request is timed into hourly totals per route (`request_metrics`,
   migration `add_request_metrics.sql`): requests, average and slowest times, errors, slow requests (`metrics.slow_ms`)

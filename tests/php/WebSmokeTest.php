@@ -341,7 +341,7 @@ class WebSmokeTest extends DbTestCase
     public function testEveryPageLinksToTheSourceCode(): void
     {
         // AGPL-3.0 section 13: players of a network server must be offered the source.
-        $link = 'href="https://github.com/upperdarkness/bnt" rel="noopener"';
+        $link = 'href="https://github.com/Dragonsys/bnt-enhanced" rel="noopener"';
         $this->assertPage($this->web('GET', '/'), 'login page', [$link, 'Source code</a> (AGPL-3.0)']);
         $this->login($this->makePlayer('Reader'));
         $this->assertPage($this->web('GET', '/main'), 'main page', [$link]);

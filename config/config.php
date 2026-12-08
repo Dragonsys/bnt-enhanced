@@ -25,7 +25,7 @@ return [
         'version' => '2.0.0',
         // AGPL-3.0-or-later: every page footer links here so players can get the source of the code this server runs.
         // Point it at your own public repository if you run a modified version.
-        'source_url' => getenv('SOURCE_URL') ?: 'https://github.com/upperdarkness/bnt',
+        'source_url' => getenv('SOURCE_URL') ?: 'https://github.com/Dragonsys/bnt-enhanced',
         'max_turns' => 2500,
         'start_turns' => 1200,
         'start_credits' => 1000,

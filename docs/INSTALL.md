@@ -44,7 +44,7 @@ Installing the PostgreSQL client alone does not give PHP the driver.
 ## 1. Get the code
 
 ```bash
-git clone https://github.com/upperdarkness/bnt.git blacknova
+git clone https://github.com/Dragonsys/bnt-enhanced.git blacknova
 cd blacknova
 ```
 
@@ -73,7 +73,7 @@ file by itself. `.env.example` lists every variable with a comment; give the val
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` | `localhost`, `5432`, `blacknova`, `bnt`, `bnt` | The database |
 | `ADMIN_PASSWORD_HASH` | the hash of `secret` | The admin password. **Change it before you install.** |
 | `APP_URL` | empty | The public address, used in emailed links, e.g. `https://bnt.example.com` |
-| `SOURCE_URL` | `https://github.com/upperdarkness/bnt` | Where players can get the code you run (the AGPL requires it; see the README) |
+| `SOURCE_URL` | `https://github.com/Dragonsys/bnt-enhanced` | Where players can get the code you run (the AGPL requires it; see the README) |
 | `SCHEDULER_ON_PAGE_LOAD` | `true` | Set to `false` once cron runs the scheduler ([step 7](#7-run-the-scheduler-from-cron)) |
 | `BACKUP_DIR`, `BACKUP_AUTO_HOURS` | `storage/backups`, `24` | Where backups go and how often one is made automatically (`0` = never) |
 | `MAIL_*` | email off | See [Outgoing email](#outgoing-email) |

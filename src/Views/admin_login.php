@@ -47,6 +47,12 @@ ob_start();
         <?php $session->remove('error'); ?>
     <?php endif; ?>
 
+    <?php if (empty($adminConfigured)): ?>
+        <div class="alert alert-error">No admin password has been set for this server, so admin sign-in is off.
+            Set one with the installer at <a href="/setup/">/setup/</a> (an installed game asks for the old password first),
+            or run <code>php scripts/set_admin_password.php</code>.</div>
+    <?php endif; ?>
+
     <form action="/admin/login" method="post">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
 
@@ -75,7 +81,7 @@ ob_start();
 
     <div class="alert alert-warning" style="margin-top: 30px;">
         <strong>⚠️ Security Notice:</strong> Admin access provides full control over the game.
-        Change the default password in config.php immediately.
+        Keep the admin password private; change it with <code>php scripts/set_admin_password.php</code>.
     </div>
 </div>
 

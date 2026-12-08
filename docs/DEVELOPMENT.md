@@ -21,6 +21,7 @@ bnt/
 │   └── npc-agent.php        # the LLM NPC worker, run under systemd (docs/ALIGNMENT_AND_NPCS.md)
 ├── config/
 │   ├── config.php           # every setting and its default, read from environment variables
+│   ├── local.php            # this server's database and admin password, written by the installer; not in git
 │   ├── game_modes.php       # game-mode and variant presets
 │   └── npc_prompts/         # the LLM prompts (rules, persona, journalist, rumours, ...)
 ├── database/
@@ -30,6 +31,7 @@ bnt/
 ├── public/                  # the web root
 │   ├── index.php            # entry point: wiring, access checks and every route
 │   ├── router.php           # for PHP's built-in server
+│   ├── setup/               # the web installer (SetupController); deletes itself once the game is installed
 │   ├── .htaccess            # Apache rewriting
 │   └── assets/              # art, CSS and JavaScript
 ├── scripts/                 # command-line tools: init_db.sh, create_universe.php, backup.php,
@@ -56,7 +58,8 @@ bnt/
 
 `public/index.php` does everything in order:
 
-1. loads `config/config.php` and connects to the database (or sends an empty database to `/setup`);
+1. loads `config/config.php` (which reads `config/local.php`) and connects to the database (or sends a new install to
+   the installer at `/setup/`);
 2. `Services::create($config, $db)` (`src/Core/Services.php`) applies the Admin -> Settings changes and the round's
    game-mode settings over the config and builds every model and service; `extract()` turns them into variables;
 3. registers a shutdown function that records the request's time for Admin -> Performance;
@@ -164,7 +167,13 @@ php tests/run.php Ascension  # only test classes or methods whose name contains 
 Tests are classes in `tests/php/*Test.php`. Database tests (`DbTestCase`) create a throwaway database for each class
 with the PostgreSQL client tools, using the usual `PGHOST`, `PGUSER`, `PGPASSWORD` variables (and `PG_BIN` if `psql`
 is not on the path); without them they are skipped, not failed. The suite also starts PHP's built-in server for web
-and API tests, and mock OpenRouter and SMTP servers.
+and API tests, and mock OpenRouter and SMTP servers. The runner gives every test server the admin password `secret`
+and points `BNT_LOCAL_CONFIG` at a temporary file, so your own `config/local.php` is never read or changed.
+
+**The installer in a development checkout.** When it finishes, the installer deletes `public/setup/`, which would
+remove the folder from your git checkout. Set `BNT_SETUP_KEEP=1` for the PHP server you develop with to keep it (the
+tests do). `BNT_LOCAL_CONFIG=/path/to/file.php` makes the game read and write a different settings file than
+`config/local.php`.
 
 `php scripts/npc_simulate.php` runs the NPCs for seven game days on a 1,000-sector galaxy to check their behaviour.
 

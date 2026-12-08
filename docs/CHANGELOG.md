@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Web installer** - the installer now has its own folder, `public/setup/` (it was a `/setup` route in `index.php`).
+  It asks for the database connection (unless `DB_*` environment variables give it) and an admin password, tests the
+  connection, installs the schema, and saves the settings in the new, git-ignored `config/local.php`. It then signs
+  the admin in and **deletes its own folder**. If it can't, it tells the admin to. If `config/` isn't writable, it
+  shows the file to create by hand. It still refuses a database that has tables.
+  - `config/config.php` reads `config/local.php`; environment variables still take precedence, and the command-line
+    scripts and cron read the same file.
+  - New `scripts/set_admin_password.php` sets or changes the admin password from a terminal.
+  - `BNT_SETUP_KEEP=1` keeps the folder in development checkouts; `BNT_LOCAL_CONFIG` points at another settings file.
+- **No built-in admin password** - the default `secret` is gone. Until a password is set, admin sign-in is off and
+  the sign-in page says how to set one.
+  - **Upgrading:** a server that still used `secret` sets a new password at `/setup/` by entering `secret` once, or with
+    `scripts/set_admin_password.php`. Servers with `ADMIN_PASSWORD_HASH` are not affected.
+
 ### Added
 - **Documentation split out of the README** - the README is now an overview: what is new over the original game, a
   quick start and an index. Installing moved to `docs/INSTALL.md` (web installer first, then the command line; how

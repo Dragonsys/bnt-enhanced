@@ -17,6 +17,12 @@ class Database
         $this->config = $config;
     }
 
+    /** Drop the shared connection, so the next query connects again (the installer tries new connection details). */
+    public static function disconnect(): void
+    {
+        self::$connection = null;
+    }
+
     public function getConnection(): PDO
     {
         if (self::$connection === null) {

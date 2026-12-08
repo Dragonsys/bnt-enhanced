@@ -933,57 +933,133 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/main'), 'game still works after migrating');
     }
 
-    public function testSetupPageInstallsTheSchemaIntoAnEmptyDatabase(): void
+    public function testWebInstallerSetsUpANewServerAndDeletesItself(): void
     {
         $root = dirname(__DIR__, 2);
         $pgBin = getenv('PG_BIN') ?: '';
         $bin = fn(string $b) => ($pgBin ? rtrim($pgBin, '/') . '/' : '') . $b;
         $name = self::$dbName . '_setup';
         exec('LC_ALL=en_US.UTF-8 ' . escapeshellarg($bin('createdb')) . ' ' . escapeshellarg($name) . ' 2>&1');
-        $port = HttpServers::start($root . '/public', $root . '/public/router.php', [
-            'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
-            'DB_NAME' => $name, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x', 'display_errors' => '1',
-        ], $root);
+        // A copy of public/ (so the installer deletes its copy, not this checkout's) whose src/ and config/ lead back here.
+        $tree = sys_get_temp_dir() . '/bnt_install_' . bin2hex(random_bytes(4));
+        mkdir($tree . '/public/setup', 0777, true);
+        mkdir($tree . '/src');
+        mkdir($tree . '/config');
+        foreach (['index.php', 'router.php', 'setup/index.php'] as $f) {
+            copy($root . '/public/' . $f, $tree . '/public/' . $f);
+        }
+        file_put_contents($tree . '/src/autoload.php', '<?php require ' . var_export($root . '/src/autoload.php', true) . ';');
+        file_put_contents($tree . '/config/config.php', '<?php return require ' . var_export($root . '/config/config.php', true) . ';');
+        $local = $tree . '/config/local.php';
+        $port = HttpServers::start($tree . '/public', $tree . '/public/router.php', [
+            'DB_HOST' => null, 'DB_PORT' => null, 'DB_NAME' => null, 'DB_USER' => null, 'DB_PASS' => null,
+            'ADMIN_PASSWORD_HASH' => null, 'BNT_SETUP_KEEP' => null, 'BNT_LOCAL_CONFIG' => $local, 'display_errors' => '1',
+        ], $tree);
         $psql = fn(string $sql) => trim((string)shell_exec(escapeshellarg($bin('psql')) . ' -X -At -d ' . escapeshellarg($name) . ' -c ' . escapeshellarg($sql) . ' 2>&1'));
+        $db = self::$config['database'];
+        $form = fn(array $over = []) => array_replace([
+            'csrf_token' => $this->csrf('/setup/', $port), 'db_host' => $db['host'], 'db_port' => (string)$db['port'], 'db_name' => $name,
+            'db_user' => $db['username'], 'db_pass' => 'x', 'password' => 'n3w-admin-pw', 'password_confirm' => 'n3w-admin-pw',
+        ], $over);
         try {
-            // Every page sends a new install to the setup page; the API says so in JSON.
-            $this->assertSame('/setup', $this->web('GET', '/', [], $port)['location']);
-            $this->assertSame('/setup', $this->web('GET', '/admin/login', [], $port)['location']);
+            // A new server has no database settings: every page sends it to the installer; the API says so in JSON.
+            $this->assertSame('/setup/', $this->web('GET', '/', [], $port)['location']);
+            $this->assertSame('/setup/', $this->web('GET', '/admin/login', [], $port)['location']);
             $api = $this->web('GET', '/api/v1/game/status', [], $port);
             $this->assertSame(503, $api['status']);
             $this->assertContains('NOT_INSTALLED', $api['body']);
 
-            $this->assertPage($this->web('GET', '/setup', [], $port), 'setup form', ['Set up the database', 'Install database schema', 'Create universe']);
-            $r = $this->web('POST', '/setup', ['csrf_token' => $this->csrf('/setup', $port), 'password' => 'wrong'], $port);
-            $this->assertSame('/setup', $r['location']);
-            $this->assertContains('Invalid admin password', $this->web('GET', '/setup', [], $port)['body']);
-            $this->assertSame('0', $psql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public'"), 'nothing installed');
-            $r = $this->web('POST', '/setup', ['csrf_token' => 'forged', 'password' => 'secret'], $port);
-            $this->assertSame('/setup', $r['location'], 'CSRF checked');
+            $this->assertPage($this->web('GET', '/setup/', [], $port), 'installer form',
+                ['Install BlackNova Traders', 'name="db_name"', 'name="db_pass"', 'name="password_confirm"', 'deletes itself']);
 
-            $r = $this->web('POST', '/setup', ['csrf_token' => $this->csrf('/setup', $port), 'password' => 'secret'], $port);
-            $this->assertPage($r, 'installed', ['Database ready', 'Schema installed', 'Admin &rarr; Universe', 'href="/admin/universe#universe-setup"']);
+            $bad = [
+                'passwords differ' => [['password_confirm' => 'something-else'], 'do not match'],
+                'short password' => [['password' => 'short', 'password_confirm' => 'short'], '8 to 72 characters'],
+                'no such database' => [['db_name' => $name . '_missing'], 'Could not connect to the database'],
+                'bad port' => [['db_port' => 'abc'], 'must be a number'],
+                'forged form' => [['csrf_token' => 'forged'], 'The form expired'],
+            ];
+            foreach ($bad as $label => [$over, $message]) {
+                $r = $this->web('POST', '/setup/', $form($over), $port);
+                $this->assertTrue(in_array($r['status'], [400, 422], true), "$label refused ({$r['status']})");
+                $this->assertContains($message, $r['body'], $label);
+            }
+            $this->assertSame('0', $psql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public'"), 'nothing installed');
+            $this->assertFalse(is_file($local), 'nothing saved');
+
+            $r = $this->web('POST', '/setup/', $form(), $port);
+            $this->assertPage($r, 'installed', ['Installed', 'Schema installed', 'Settings saved', 'deleted itself', 'href="/admin/universe#universe-setup"']);
             $this->assertSame('t', $psql("SELECT to_regclass('public.ships') IS NOT NULL"));
             $this->assertSame((string)count(\BNT\Services\Migrator::ORDER), $psql('SELECT COUNT(*) FROM schema_migrations'));
+            $this->assertFalse(is_dir($tree . '/public/setup'), 'the installer deleted its folder');
+            $saved = require $local;
+            $this->assertSame($name, $saved['database']['database']);
+            $this->assertSame((int)$db['port'], $saved['database']['port']);
+            $this->assertTrue(password_verify('n3w-admin-pw', $saved['security']['admin_password']), 'the admin password hash is saved');
+            $this->assertNotContains('n3w-admin-pw', (string)file_get_contents($local), 'never the password itself');
 
-            // Signed in as admin by the setup password; nothing is pending on a fresh install.
+            // The game now runs from the saved settings; the installer signed the admin in.
             $this->assertPage($this->web('GET', '/admin/database', [], $port), 'database page', ['Up to date']);
-            $universe = $this->web('GET', '/admin/universe', [], $port);   // the page itself says "Warning:", so no assertPage
+            $universe = $this->web('GET', '/admin/universe', [], $port);
             $this->assertSame(200, $universe['status'], 'next step: the universe page opens');
-            $this->assertNotContains('Fatal error', $universe['body']);
             $this->assertContains('Create universe', $universe['body'], 'an empty universe offers the create form');
-            $this->assertPage($this->web('GET', '/', [], $port), 'login page now');
+            $this->assertNotContains('Install BlackNova Traders', $this->web('GET', '/setup/', [], $port)['body'], 'the installer is gone');
 
-            // Refuses to run again.
-            $this->assertPage($this->web('GET', '/setup', [], $port), 'setup refused', ['Already set up', '/admin/database']);
-            $psql("INSERT INTO zones (zone_name) VALUES ('Keep me')");
-            $r = $this->web('POST', '/setup', ['csrf_token' => $this->csrf('/admin/maintenance', $port), 'password' => 'secret'], $port);
-            $this->assertSame(409, $r['status']);
-            $this->assertContains('Already set up', $r['body']);
-            $this->assertSame('1', $psql("SELECT COUNT(*) FROM zones WHERE zone_name = 'Keep me'"), 'existing data untouched');
+            $this->web('GET', '/admin/logout', [], $port);
+            $r = $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login', $port), 'password' => 'secret'], $port);
+            $this->assertSame('/admin/login', $r['location'], 'the old default password does not work');
+            $r = $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login', $port), 'password' => 'n3w-admin-pw'], $port);
+            $this->assertSame('/admin', $r['location'], 'the chosen password works');
         } finally {
             HttpServers::stop($port);
             exec(escapeshellarg($bin('dropdb')) . ' --if-exists ' . escapeshellarg($name) . ' 2>&1');
+            exec('rm -rf ' . escapeshellarg($tree));
+        }
+    }
+
+    public function testInstallerRefusesAnInstalledGameAndReplacesTheOldDefaultPassword(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $local = sys_get_temp_dir() . '/bnt_local_' . bin2hex(random_bytes(4)) . '.php';
+        // An installed game that relied on the old built-in password: no ADMIN_PASSWORD_HASH and no saved one.
+        $port = HttpServers::start($root . '/public', $root . '/public/router.php', [
+            'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
+            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x',
+            'ADMIN_PASSWORD_HASH' => null, 'BNT_LOCAL_CONFIG' => $local, 'display_errors' => '1',
+        ], $root);
+        try {
+            $this->web('GET', '/admin/logout', [], $port);
+            $login = $this->web('GET', '/admin/login', [], $port);   // the page says "Security Notice:", so no assertPage
+            $this->assertSame(200, $login['status']);
+            $this->assertContains('No admin password has been set', $login['body']);
+            $this->assertContains('href="/setup/"', $login['body']);
+            $r = $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login', $port), 'password' => 'secret'], $port);
+            $this->assertSame('/admin/login', $r['location'], 'no built-in admin password any more');
+
+            $this->assertPage($this->web('GET', '/setup/', [], $port), 'password form', ['Set an admin password', 'name="current_password"']);
+            $r = $this->web('POST', '/setup/', ['csrf_token' => $this->csrf('/setup/', $port), 'current_password' => 'guess',
+                'password' => 'n3w-admin-pw', 'password_confirm' => 'n3w-admin-pw'], $port);
+            $this->assertSame(422, $r['status']);
+            $this->assertContains('not the old admin password', $r['body']);
+            $this->assertFalse(is_file($local));
+
+            $r = $this->web('POST', '/setup/', ['csrf_token' => $this->csrf('/setup/', $port), 'current_password' => 'secret',
+                'password' => 'n3w-admin-pw', 'password_confirm' => 'n3w-admin-pw'], $port);
+            $this->assertPage($r, 'password set', ['Admin password set', 'Settings saved', 'BNT_SETUP_KEEP']);
+            $this->assertTrue(is_dir($root . '/public/setup'), 'a development checkout keeps its installer (BNT_SETUP_KEEP)');
+            $this->assertTrue(password_verify('n3w-admin-pw', (require $local)['security']['admin_password']));
+            $this->assertFalse(isset((require $local)['database']), 'database settings come from the environment, so none are saved');
+
+            // From now on the installer refuses to run, and the new password signs in.
+            $this->assertPage($this->web('GET', '/setup/', [], $port), 'installer refused', ['Already installed', '/admin/database']);
+            $r = $this->web('POST', '/setup/', ['csrf_token' => 'any', 'password' => 'x', 'password_confirm' => 'x'], $port);
+            $this->assertSame(409, $r['status']);
+            $this->web('GET', '/admin/logout', [], $port);
+            $r = $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login', $port), 'password' => 'n3w-admin-pw'], $port);
+            $this->assertSame('/admin', $r['location']);
+        } finally {
+            HttpServers::stop($port);
+            @unlink($local);
         }
     }
 }

@@ -44,8 +44,9 @@ feature by feature. The game modes started from the design in [docs/GAME_MODES.m
 
 You need PHP 8.1+ with `pdo_pgsql` and `mbstring`, PostgreSQL 12+, and a web server pointed at `public/`.
 
-1. Create an empty PostgreSQL database, and give PHP its `DB_*` settings and an `ADMIN_PASSWORD_HASH`.
-2. Open the game in a browser: it sends you to **`/setup`**, which installs the database.
+1. Create an empty PostgreSQL database.
+2. Open the game in a browser: it sends you to the installer at **`/setup/`**. It asks for the database details and an
+   admin password, installs the database, and then deletes itself.
 3. In **Admin -> Universe**, create the universe and pick the game mode.
 4. Run `bin/scheduler.php` from cron every minute, and sign up on the front page.
 

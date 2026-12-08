@@ -17,6 +17,19 @@ require_once __DIR__ . '/php/DbTestCase.php';
 require_once __DIR__ . '/php/HttpServers.php';
 require_once __DIR__ . '/php/WorkerHarness.php';
 
+// Keep tests away from this checkout's own config/local.php and public/setup/ folder, and give every test server the
+// admin password 'secret' (there is no built-in default any more). A test can override these per server.
+foreach ([
+    'BNT_LOCAL_CONFIG' => sys_get_temp_dir() . '/bnt_test_no_local_config.php',
+    'ADMIN_PASSWORD_HASH' => '$2y$10$V/K7PJK7mD2D6eJpk08dqO0ZnWRuK89TIAI5VRyiz8H7Uylw.PORa',
+    'BNT_SETUP_KEEP' => '1',
+] as $name => $value) {
+    if (getenv($name) === false) {
+        putenv("$name=$value");
+    }
+}
+@unlink(sys_get_temp_dir() . '/bnt_test_no_local_config.php');
+
 $filter = $argv[1] ?? '';
 $files = glob(__DIR__ . '/php/*Test.php') ?: [];
 sort($files);

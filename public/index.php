@@ -96,26 +96,32 @@ $session = new Session();
 $router = new Router();
 $adminAuth = new AdminAuth($session, $config);
 
-// Database setup without a terminal: /setup installs the schema into an empty database (Admin -> Database applies
-// migrations later). Handled before anything else touches the game's tables.
+// A new install goes to the web installer (public/setup/, which deletes itself when done). Admin -> Database applies
+// migrations later. Checked before anything else touches the game's tables.
 $migrator = new \BNT\Services\Migrator($db);
 $databaseAdminController = new \BNT\Controllers\DatabaseAdminController($migrator, $session, $adminAuth, $config);
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-if ($requestPath === '/setup') {
-    ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' ? $databaseAdminController->install() : $databaseAdminController->setup();
-    exit;
-}
 try {
     $needsSetup = $migrator->gameTablesMissing();
 } catch (\Throwable) {
-    $needsSetup = false;  // cannot connect: leave the error to the page that needs the database
+    // Cannot connect. With no database settings yet this is a new install; otherwise leave the error to the page.
+    $needsSetup = !($config['database']['configured'] ?? false);
 }
 if ($needsSetup) {
     if (str_starts_with($requestPath, '/api/')) {
         \BNT\Core\ApiResponse::error('The game database has not been set up yet', 'NOT_INSTALLED', 503);
         exit;
     }
-    header('Location: /setup');
+    if (is_file(__DIR__ . '/setup/index.php')) {
+        header('Location: /setup/');
+        exit;
+    }
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "BlackNova Traders is not installed yet.
+
+Upload the public/setup/ folder again and open /setup/, or install from a terminal (docs/INSTALL.md).
+";
     exit;
 }
 

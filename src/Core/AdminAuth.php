@@ -38,7 +38,7 @@ class AdminAuth
      */
     public function authenticate(string $password): bool
     {
-        if (password_verify($password, $this->config['security']['admin_password'])) {
+        if ($this->isConfigured() && $password !== '' && password_verify($password, $this->config['security']['admin_password'])) {
             $this->session->set('admin_authenticated', true);
             $this->session->set('admin_login_time', time());
             return true;
@@ -50,7 +50,13 @@ class AdminAuth
     /** Check the admin password without changing the session (re-entered before destructive actions). */
     public function verifyPassword(string $password): bool
     {
-        return $password !== '' && password_verify($password, $this->config['security']['admin_password']);
+        return $this->isConfigured() && $password !== '' && password_verify($password, $this->config['security']['admin_password']);
+    }
+
+    /** False until an admin password has been set (installer, scripts/set_admin_password.php or ADMIN_PASSWORD_HASH). */
+    public function isConfigured(): bool
+    {
+        return (string)($this->config['security']['admin_password'] ?? '') !== '';
     }
 
     /**

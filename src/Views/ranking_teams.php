@@ -33,16 +33,17 @@
             </thead>
             <tbody>
                 <?php foreach ($teamRankings as $team): ?>
-                <tr style="<?= $ship['team_id'] && $team['team_id'] == $ship['team_id'] ? 'background: rgba(52, 152, 219, 0.2); font-weight: bold;' : '' ?>">
+                <tr style="<?= $ship && $ship['team_id'] && $team['team_id'] == $ship['team_id'] ? 'background: rgba(52, 152, 219, 0.2); font-weight: bold;' : '' ?>">
                     <td style="text-align: center;">
                         <span style="color: <?= $team['rank'] <= 3 ? '#f39c12' : '#95a5a6' ?>;">
                             #<?= number_format($team['rank']) ?>
                         </span>
                     </td>
                     <td>
+                        <?php if ($ship): ?>
                         <a href="/teams/<?= (int)$team['team_id'] ?>" style="color: #9b59b6; font-weight: bold; text-decoration: none;">
                             <?= htmlspecialchars($team['team_name']) ?>
-                        </a>
+                        </a><?php else: ?><span style="color: #9b59b6; font-weight: bold;"><?= htmlspecialchars($team['team_name']) ?></span><?php endif; ?>
                     </td>
                     <td style="text-align: right; color: #3498db;">
                         <?= number_format((int)$team['member_count']) ?>
@@ -75,5 +76,5 @@
 
 <div style="margin-top: 20px;">
     <a href="/ranking" class="btn">Player Rankings</a>
-    <a href="/main" class="btn">← Back to Main</a>
+    <?php if ($ship): ?><a href="/main" class="btn">← Back to Main</a><?php else: ?><a href="/" class="btn">← Front page</a><?php endif; ?>
 </div>

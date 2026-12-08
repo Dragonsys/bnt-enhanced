@@ -266,8 +266,9 @@ Captains) who follow the same rules as players.
 
 ## Rankings and profiles
 
-**Rankings**: the top 100 captains, sorted by score, turns used, last login, alignment, team or efficiency; the top 20
-teams by total score; and the NPC factions. A captain's score grows with their net worth.
+**Rankings** (open to everyone, signed in or not): the top 100 captains, sorted by score, turns used, last login,
+alignment, team or efficiency; the top 20 teams by total score; and the NPC factions.
+A captain's score grows with their net worth.
 
 **Profiles**: click a name for a captain's team, alignment, statistics, milestones and whether they are online (active
 in the last 5 minutes). Search for captains by name.

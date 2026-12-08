@@ -420,6 +420,7 @@
                 <a href="/bounties">Bounties</a>
                 <a href="/ibank">IGB</a>
                 <a href="/ranking">Rankings</a>
+                <a href="/help">Help</a>
                 <a href="/logout">Logout</a>
             </div>
             <?php endif; ?>

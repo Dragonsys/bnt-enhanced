@@ -37,4 +37,5 @@
 
 <div style="margin-top: 20px;">
     <a href="/ranking" class="btn">← Player Rankings</a>
+    <?php if (empty($ship)): ?><a href="/" class="btn">Front page</a><?php endif; ?>
 </div>

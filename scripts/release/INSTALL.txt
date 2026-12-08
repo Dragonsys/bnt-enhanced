@@ -1,0 +1,54 @@
+BlackNova Traders {VERSION} - A Modernized & Enhanced Edition
+=============================================================
+
+This folder is the whole game. Put it on your web server as it is; there is nothing to build and no Composer.
+
+The full guides are in docs/ (docs/INSTALL.md first). Once the game runs, it also shows them at /help.
+Source code and releases: https://github.com/Dragonsys/bnt-enhanced
+
+
+Check the download (optional)
+-----------------------------
+The release page also has bnt-enhanced-{VERSION}.zip.sha256. In the folder holding both files:
+
+    sha256sum -c bnt-enhanced-{VERSION}.zip.sha256
+
+It should print "bnt-enhanced-{VERSION}.zip: OK".
+
+
+You need
+--------
+- PHP 8.1 or newer, with pdo_pgsql, mbstring and zlib (and openssl for email over TLS)
+- PostgreSQL 12 or newer, with an empty database and a user that owns it
+- A web server that sends requests for missing files to public/index.php (Apache with mod_rewrite, nginx, or
+  Synology Web Station)
+
+
+New install
+-----------
+1. Copy this folder to the server, for example to /var/www/blacknova.
+2. Point the web server's document root at its public/ folder. Only public/ should be reachable from the web.
+   Where the document root must be the folder itself (Synology Web Station), the .htaccess file here sends every
+   request to public/.
+3. Open the site in a browser. It sends you to /setup/, which asks for the database connection and an admin
+   password, then installs the database and deletes itself.
+4. Sign in at /admin and create the universe (Admin -> Universe).
+5. Run the scheduler from cron every minute (docs/SCHEDULER.md); without cron, page loads run it.
+
+Details for each step, nginx and Synology: docs/INSTALL.md.
+
+
+Upgrading from an earlier version
+---------------------------------
+1. Back up the database: Admin -> Backups, or php scripts/backup.php.
+2. Copy these files over the old ones. Keep your config/local.php (it is not in this package). You may leave out
+   public/setup/.
+3. Open Admin -> Database and apply the pending migrations.
+
+What changed: docs/CHANGELOG.md. More: docs/INSTALL.md, "Upgrading".
+
+
+License
+-------
+BlackNova Traders is free software under the GNU Affero General Public License, version 3 or later (LICENSE).
+If you run a modified copy for others to play, offer them your source code: set SOURCE_URL to it (docs/INSTALL.md).

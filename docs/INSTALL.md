@@ -44,12 +44,16 @@ Installing the PostgreSQL client alone does not give PHP the driver.
 
 ## 1. Get the code
 
+**Download a release** (recommended). On the [releases page](https://github.com/Dragonsys/bnt-enhanced/releases), download `bnt-enhanced-<version>.zip` from the latest release and unzip it. The `bnt-enhanced-<version>/` folder inside is the game. Its `INSTALL.txt` is a short version of this guide. To check the download, put the release's `.zip.sha256` file next to the zip and run `sha256sum -c bnt-enhanced-<version>.zip.sha256`.
+
+**Or clone the repository**, to follow `main` between releases:
+
 ```bash
 git clone https://github.com/Dragonsys/bnt-enhanced.git blacknova
 cd blacknova
 ```
 
-You can also download the code and copy it to the server. Only the `public/` folder should be reachable from the web.
+Either way, copy the folder to the server. Only the `public/` folder should be reachable from the web.
 The rest (`config/`, `src/`, `database/`, `storage/`) stays outside the web root.
 
 ## 2. Create the database
@@ -319,8 +323,9 @@ for the sending domain so the messages are not marked as spam.
 ## Upgrading
 
 1. **Back up:** Admin -> Backups -> Make a backup, or `php scripts/backup.php --note="before upgrading"`.
-2. Replace the code with the new version (`git pull`). `config/local.php` is yours and is not replaced. If you copy
-   the files over by hand, you may leave out `public/setup/`.
+2. Replace the code with the new version: download the new release's zip and copy its folder over the old one, or
+   `git pull`. `config/local.php` is yours and is never in a release, so it is not replaced. If you copy the files over
+   by hand, you may leave out `public/setup/`.
 3. **Apply the migrations.** Open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
    lists every file in `database/migrations/` as applied or pending. **Apply** runs the pending ones in order, each in
    its own transaction. If one fails, it is rolled back, the ones after it are not run, and the error is shown.

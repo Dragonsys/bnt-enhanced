@@ -411,6 +411,48 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('No port in this sector', $this->web('GET', '/port')['body']);
     }
 
+    public function testMainReturnsToThePortOrPlanetYouAreAt(): void
+    {
+        $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");
+        $me = $this->makePlayer('Homebody', ['sector' => 5]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner) VALUES ('Hearth', 5, :o)", ['o' => $me]);
+        $mine = (int)$this->db()->fetchOne('SELECT MAX(planet_id) AS id FROM planets')['id'];
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner) VALUES ('Wild', 5, NULL)");
+        $wild = (int)$this->db()->fetchOne('SELECT MAX(planet_id) AS id FROM planets')['id'];
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/main'), 'main before docking', ['Enter Port']);
+
+        // Docked at the port: Main brings you back until you exit.
+        $this->assertPage($this->web('GET', '/port'), 'port', ['/port/exit']);
+        $this->assertSame('/port', $this->web('GET', '/main')['location'], 'Main returns to the port');
+        $this->assertSame('/main', $this->web('POST', '/port/exit', ['csrf_token' => $this->csrf('/port')])['location']);
+        $this->assertPage($this->web('GET', '/main'), 'main after exiting the port', ['Enter Port']);
+
+        // Docked, then moved away: Main is the sector screen again.
+        $this->web('GET', '/port');
+        $this->db()->execute('UPDATE ships SET sector = 6 WHERE ship_id = :id', ['id' => $me]);
+        $this->assertSame(200, $this->web('GET', '/main')['status'], 'moved on: no longer docked');
+        $this->db()->execute('UPDATE ships SET sector = 5 WHERE ship_id = :id', ['id' => $me]);
+        $this->assertSame(200, $this->web('GET', '/main')['status'], 'and coming back does not dock you again');
+
+        // Landed on your planet: Main brings you back, and no longer launches you.
+        $this->web('GET', '/port');
+        $this->assertSame("/planet/$mine", $this->web('POST', "/land/$mine", ['csrf_token' => $this->csrf("/planet/$mine")])['location']);
+        $this->assertSame("/planet/$mine", $this->web('GET', '/main')['location'], 'Main returns to the planet');
+        $this->assertTrue((bool)$this->ship($me)['on_planet'], 'still landed after Main');
+        $page = $this->web('GET', "/planet/$mine");
+        $this->assertPage($page, 'landed planet', ['Leave Planet']);
+        $this->assertNotContains('Back to Main', $page['body'], 'no button that would only come back here');
+        $this->assertSame('/main', $this->web('POST', '/leave', ['csrf_token' => $this->csrf("/planet/$mine")])['location']);
+        $this->assertPage($this->web('GET', '/main'), 'main after leaving: landing undocked you', ['Enter Port']);
+        $this->assertFalse((bool)$this->ship($me)['on_planet']);
+
+        // An unowned planet you landed on offers Leave Planet too.
+        $this->web('POST', "/land/$wild", ['csrf_token' => $this->csrf("/planet/$wild")]);
+        $this->assertSame("/planet/$wild", $this->web('GET', '/main')['location']);
+        $this->assertPage($this->web('GET', "/planet/$wild"), 'landed unowned planet', ['action="/leave"']);
+    }
+
     public function testNewsIsOpenToVisitors(): void
     {
         $this->db()->execute("INSERT INTO news (headline, newstext, user_id, news_type, source, status)

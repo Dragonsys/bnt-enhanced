@@ -20,6 +20,10 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   `docs/VERSIONING.md` and `docs/INSTALL.md` explain it.
 
 ### Changed
+- **Main returns you to your port or planet** - after you enter a port, **Main** brings you back to it until you press
+  **Exit Port** or move away; while you are landed on a planet, **Main** brings you back to the planet until you press
+  **Leave Planet**. Main used to launch your ship from the planet, which also gave up a landed ship's cover from attack.
+  A landed player on an unclaimed planet now gets a **Leave Planet** button too.
 - **The Galactic News is public** - like the rankings, `/news` can now be read without signing in; it used to send
   visitors back to the front page. It shows the same published stories (nothing waiting for review), with its filters.
   The front page links to it next to "View Rankings". Signed-in players still get the game menu on it.

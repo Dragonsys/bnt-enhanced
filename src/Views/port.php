@@ -319,7 +319,10 @@ ob_start();
 </div>
 
 <div style="margin-top: 30px;">
-    <a href="/main" class="btn">Exit Port</a>
+    <form action="/port/exit" method="post" style="display: inline;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <button type="submit" class="btn">Exit Port</button>
+    </form>
 </div>
 
 <?php

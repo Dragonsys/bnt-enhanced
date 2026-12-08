@@ -75,7 +75,7 @@ The scheduler handles the following tasks:
 - **Interval**: Every 15 minutes
 - **Function**: Creates news from recent combat events
 - **Details**: Publishes ship destructions and planet captures from structured attack logs. Processes up to 500 unpublished events per run, including events older than one interval. Keeps the latest 100 articles. Publication markers prevent replay after retention; event names and outcomes are public, but locations, cargo, and combat details remain private.
-- **Player feed**: `/news`, linked from the game navigation.
+- **Player feed**: `/news`, linked from the game navigation and the front page; open to visitors too, like the rankings.
 - **Method**: `SchedulerTasks::generateNews()`
 
 ### Fighter Degradation

@@ -19,6 +19,11 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   an `INSTALL.txt` on top. Building the same tag again gives the same zip. Release 2.1.0 has one attached.
   `docs/VERSIONING.md` and `docs/INSTALL.md` explain it.
 
+### Changed
+- **The Galactic News is public** - like the rankings, `/news` can now be read without signing in; it used to send
+  visitors back to the front page. It shows the same published stories (nothing waiting for review), with its filters.
+  The front page links to it next to "View Rankings". Signed-in players still get the game menu on it.
+
 ### Fixed
 - **Readable links** - links in page text (such as "Events" in the event notice and "Round details" on the main page)
   used the browser's default dark blue, purple once visited, which was hard to read on the dark panels. They are now

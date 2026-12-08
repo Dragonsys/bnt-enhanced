@@ -76,6 +76,7 @@ ob_start();
     </div>
 
     <div style="margin-top: 30px; text-align: center;">
+        <a href="/news" class="btn">Galactic News</a>
         <a href="/ranking" class="btn">View Rankings</a>
         <a href="/help" class="btn">Player Guide</a>
     </div>

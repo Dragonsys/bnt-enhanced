@@ -386,6 +386,25 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/help'), 'player help', ['Back to Main', 'href="/help"']);
     }
 
+    public function testNewsIsOpenToVisitors(): void
+    {
+        $this->db()->execute("INSERT INTO news (headline, newstext, user_id, news_type, source, status)
+            VALUES ('Public wire story', 'x', NULL, 'ship_destroyed', 'system', 'published'),
+                   ('Held back story', 'y', NULL, 'ship_destroyed', 'system', 'pending_review')");
+        $this->assertContains('href="/news"', $this->web('GET', '/')['body'], 'the front page links to the news');
+
+        $news = $this->web('GET', '/news');
+        $this->assertPage($news, 'guest news', ['Galactic News', 'Public wire story', 'Sign in or sign up', 'Front page']);
+        $this->assertNotContains('Held back story', $news['body'], 'only published stories');
+        $this->assertNotContains('href="/main"', $news['body'], 'guests get no game menu');
+        $this->assertPage($this->web('GET', '/news?type=combat'), 'guest news filter', ['Public wire story']);
+
+        $this->login($this->makePlayer('News Reader'));
+        $mine = $this->web('GET', '/news');
+        $this->assertPage($mine, 'player news', ['Public wire story', 'href="/main"', 'Back to Main']);
+        $this->assertNotContains('Sign in or sign up', $mine['body']);
+    }
+
     public function testTheOtherDocumentsAreShownOnTheSite(): void
     {
         $guide = $this->web('GET', '/help')['body'];

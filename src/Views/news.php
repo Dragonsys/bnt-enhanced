@@ -5,6 +5,9 @@ ob_start();
 ?>
 <h2>Galactic News</h2>
 <p>Battles, captures, milestones and events from across the galaxy.</p>
+<?php if (!$ship): ?>
+<p style="margin-bottom: 15px;"><a href="/" class="btn">Sign in or sign up</a> <a href="/ranking" class="btn">View Rankings</a></p>
+<?php endif; ?>
 <p style="margin-bottom: 15px; display: flex; gap: 8px; flex-wrap: wrap;">
     <?php
     $filters = ['' => 'All', 'source=journalist' => 'From the Courier', 'source=system' => 'Wire reports', 'type=combat' => 'Combat',
@@ -30,6 +33,9 @@ ob_start();
 </article>
 <?php endforeach; ?>
 <?php endif; ?>
+<div style="margin-top: 20px;">
+    <?php if ($ship): ?><a href="/main" class="btn">← Back to Main</a><?php else: ?><a href="/" class="btn">← Front page</a><?php endif; ?>
+</div>
 <?php
 $content = ob_get_clean();
 include __DIR__ . '/layout.php';

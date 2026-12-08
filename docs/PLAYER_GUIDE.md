@@ -253,7 +253,7 @@ members'.
 **Messages**: private messages to any captain, with inbox and sent folders. Opening a message marks it read; "mark all
 read" clears the rest. Deleting removes it from your view only.
 
-**News**: the Galactic News reports combat, captures, bounties, milestones (big trades, score, planets, kills, team
+**News** (`/news`, open to everyone, signed in or not): the Galactic News reports combat, captures, bounties, milestones (big trades, score, planets, kills, team
 achievements), events and Federation reports, with filters. The **Galactic Courier**, an NPC journalist, may ask to
 interview you; you can opt out on the Status page.
 

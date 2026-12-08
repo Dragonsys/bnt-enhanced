@@ -32,6 +32,10 @@ Use case: stylized-concept. Production artwork for BlackNova Traders dark navy b
 
 Use case: stylized-concept. Production artwork for BlackNova Traders dark navy browser game. Refined cinematic painted 3D science-fiction concept art, believable worn industrial materials, crisp readable silhouette, cold light upper left with faint warm rimlight, subtle cyan emissive lights. No text, logos, borders, UI, or watermark. Wide panoramic deep-space sector environment, subtle vast blue-teal and violet nebula wisps along outer edges, fine sparse distant stars, near-black navy center leaving quiet negative space for game content, distant soft amber glow at far right. Premium cinematic astronomical matte painting, restrained contrast, no foreground subjects, no planets, no ships, no station, no text. Landscape 3:2.
 
+## Favicon
+
+`public/favicon.ico` and `public/apple-touch-icon.png` are drawn in code by `scripts/make_favicon.php` (PHP with GD), not generated: a ringed blue planet with an amber orbit on the site's navy, kept simple so it still reads at 16 px. Edit the script and run it again to change them.
+
 ## Integration
 
 Ship portraits appear on the status page and sector scene; planet art appears on planet detail and management pages and populated sector scenes; the station appears at ports and starbase sectors. The nebula supports three deterministic sector palettes. A static CSS starfield supplies the site backdrop, with procedural stars in the map. Art depicts sector types rather than exact planet geology or station models.

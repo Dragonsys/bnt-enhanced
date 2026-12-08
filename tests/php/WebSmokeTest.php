@@ -390,6 +390,17 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame('/help/alignment-and-npcs', \BNT\Controllers\HelpController::pathFor('ALIGNMENT_AND_NPCS.md'));
     }
 
+    public function testTheGameHasAnIcon(): void
+    {
+        $this->assertPage($this->web('GET', '/'), 'front page', ['<link rel="icon" href="/favicon.ico"', 'href="/apple-touch-icon.png"']);
+        $ico = $this->web('GET', '/favicon.ico');
+        $this->assertSame(200, $ico['status']);
+        $this->assertSame("\0\0\1\0", substr($ico['body'], 0, 4), 'an ICO file');
+        $this->assertSame(6, unpack('v', $ico['body'], 4)[1], 'six sizes, 16 to 256 px');
+        $png = $this->web('GET', '/apple-touch-icon.png');
+        $this->assertSame([180, 180], array_slice(getimagesizefromstring($png['body']) ?: [], 0, 2));
+    }
+
     public function testPlayingKeepsYouOnline(): void
     {
         $me = $this->makePlayer('Skipper', ['sector' => 5]);

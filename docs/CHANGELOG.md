@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Favicon** - the game now has an icon for browser tabs and bookmarks: a ringed blue planet on the game's dark navy,
+  in `public/favicon.ico` (16 to 256 px), plus `public/apple-touch-icon.png` for phone home screens.
+  `php scripts/make_favicon.php` draws both, so the design can be changed and rebuilt.
 - **In-game Player Guide at `/help`** - the front page's "Help" link (and a new Help link in the game menu) gave a 404.
   `/help` now shows `docs/PLAYER_GUIDE.md` in the game's style, for visitors and players alike, with working section
   links. The other documents in `docs/` open on the site too, at `/help/<name>` (`/help/rounds-and-modes` is

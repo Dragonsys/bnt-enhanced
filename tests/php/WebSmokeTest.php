@@ -415,6 +415,12 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(200, $list['status']);
         $this->assertContains('Cron runner: last ran', $list['body']);
         $this->assertContains('Next due', $list['body']);
+
+        // The form a web-cron service or a NAS task uses: the key in the URL of /webcron.php.
+        $this->assertSame(403, $this->webWithHeaders('/webcron.php?key=wrong-key-wrong-key-1', [])['status']);
+        $web = $this->webWithHeaders('/webcron.php?key=test-cron-key-0123456789', []);
+        $this->assertSame(200, $web['status'], $web['body']);
+        $this->assertContains('Nothing was due.', $web['body'], 'the run a moment ago already did everything');
     }
 
     public function testTheGameHasAnIcon(): void

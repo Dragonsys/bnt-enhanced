@@ -283,7 +283,7 @@ when someone loads a page. That works, but a quiet galaxy stands still. Run them
 If the installer saved the settings in `config/local.php`, run the cron job as the web server's user or as root (the file
 is readable only by them); otherwise give it the same `DB_*` variables as the web server. Once it runs, add
 `'scheduler' => ['run_on_page_load' => false],` to `config/local.php`, or set `SCHEDULER_ON_PAGE_LOAD=false`.
-Where cron can't easily run PHP (Synology, shared hosting), it can call `/cron` with curl and a secret key instead:
+Where cron can't easily run PHP (Synology, shared hosting), it can call `/webcron.php?key=...` with curl instead:
 see [cron with curl](SCHEDULER.md#cron-with-curl-no-command-line-php).
 [SCHEDULER.md](SCHEDULER.md#running-from-cron) has the details, including the Synology Task Scheduler setup and what
 each task does.

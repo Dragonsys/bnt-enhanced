@@ -9,12 +9,13 @@ use BNT\Core\GameSchedule;
 use BNT\Services\MaintenanceMode;
 
 /**
- * /cron: runs the game's due tasks over HTTP, for hosts where cron can't easily run PHP itself (Synology: the Task
+ * /cron, also answered as /webcron.php: runs the game's due tasks over HTTP, for hosts where cron can't easily run PHP itself (Synology: the Task
  * Scheduler calls it with curl, and the tasks run in the web server's own PHP, with its extensions, settings and
  * database access). It does what bin/scheduler.php does.
  *
  * Off until a key of at least 16 characters is set (scheduler.cron_key in config/local.php, or CRON_KEY). Send the key
- * in an X-Cron-Key header (or ?key=, which ends up in access logs). ?list shows the tasks instead of running them.
+ * as ?key= (curl -fsS -o /dev/null "https://example.com/webcron.php?key=...") or in an X-Cron-Key header, which keeps it
+ * out of access logs. ?list shows the tasks instead of running them.
  * Plain-text answer: 200 when everything ran, 500 when a task failed, 403 for a wrong key, 404 while it is off.
  */
 class CronController

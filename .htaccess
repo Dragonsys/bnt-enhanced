@@ -1,0 +1,7 @@
+# For hosts where PHP can only see the web root, such as Synology Web Station: make this project folder the
+# document root, and this file serves every request from public/. Nothing outside public/ (.git, config, src,
+# docs) can be reached. Where the document root is public/ itself (the usual setup), this file is never read.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(?!public/)(.*)$ public/$1 [L]
+</IfModule>

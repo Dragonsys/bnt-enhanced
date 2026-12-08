@@ -1,6 +1,6 @@
 # BlackNova vs BNT Feature Comparison
 
-This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
+This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [Dragonsys/bnt-enhanced](https://github.com/Dragonsys/bnt-enhanced).
 
 **Last updated:** 2026-12-07, against `main` after PR #67 (the README split into docs/INSTALL.md, PLAYER_GUIDE.md, ROUNDS_AND_MODES.md, ADMIN_GUIDE.md and DEVELOPMENT.md). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
@@ -581,7 +581,7 @@ This comparison was compiled from:
 - [NewRPG BlackNova Overview](https://newrpg.com/browser-games/blacknova-traders/)
 
 ### BNT (Current Implementation)
-- [BNT GitHub Repository](https://github.com/upperdarkness/bnt)
+- [BNT GitHub Repository](https://github.com/Dragonsys/bnt-enhanced)
 - BNT README.md, docs/PLAYER_GUIDE.md, docs/ROUNDS_AND_MODES.md, docs/ADMIN_GUIDE.md, docs/CHANGELOG.md, docs/SCHEDULER.md, docs/ALIGNMENT_AND_NPCS.md
 - Database schema analysis (`/database/schema.sql`)
 - Codebase review of controllers, services and routes (`public/index.php`)

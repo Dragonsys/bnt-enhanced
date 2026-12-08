@@ -107,4 +107,4 @@ authors and the contributors to this version.
 
 **Running a public server:** the AGPL requires that players who use a modified version over the network can get its
 source code. Every page footer links to it: set `SOURCE_URL` (config `game.source_url`) to the public repository of
-the code you actually run, including your changes. It defaults to https://github.com/upperdarkness/bnt.
+the code you actually run, including your changes. It defaults to https://github.com/Dragonsys/bnt-enhanced.

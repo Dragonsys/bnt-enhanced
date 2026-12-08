@@ -310,7 +310,7 @@ ob_start();
     <div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; margin-top: 15px;">
         <h4>Trade Formula</h4>
         <p>Prices fluctuate based on port inventory. Buy low, sell high!</p>
-        <ul>
+        <ul style="margin: 8px 0 0 20px;">
             <li>Port sells expensive when stock is low</li>
             <li>Port buys cheap when stock is high</li>
             <li>Find profitable trade routes between ports</li>

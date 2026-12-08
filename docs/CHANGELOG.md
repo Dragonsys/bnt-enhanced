@@ -29,6 +29,8 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   The front page links to it next to "View Rankings". Signed-in players still get the game menu on it.
 
 ### Fixed
+- **Indented bullet lists** - the Trade Formula box on the port page, and the list of failed runs on Admin ->
+  Performance, had their bullets right against the edge of the box. They are indented like the game's other lists.
 - **One source link in the footer** - the footer's "BlackNova Traders 2.2.0-dev" was a second link to the source code,
   next to "Source code". It is plain text now; "Source code" still links to the repository.
 - **Buying at a starbase with no trade port** - at a starbase in a sector without a trade port, such as Sector 1,

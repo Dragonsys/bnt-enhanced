@@ -10,6 +10,9 @@ declare(strict_types=1);
  *                             [--name="Kraal Vesh"] [--token-file=/etc/bnt/npc_tokens.json]
  *   php scripts/npc_spawn.php --rotate-tokens --token-file=/etc/bnt/npc_tokens.json
  *
+ * --rotate-tokens re-issues the token of every LLM-controlled NPC and of the Courier (the press NPC that the
+ * content worker writes news stories and rumour lines as), creating the Courier first if the game has none yet.
+ *
  * Tokens are written ONLY to the token file (mode 0600), a JSON map of ship_id => token
  * that the worker reads. The database stores only SHA-256 hashes, so a lost token must be re-issued.
  */
@@ -23,13 +26,14 @@ use BNT\Services\AlignmentRules;
 use BNT\Services\AlignmentService;
 use BNT\Services\BountyService;
 use BNT\Services\NpcService;
+use BNT\Services\PressService;
 use BNT\Services\SectorRules;
 
 $opts = getopt('', ['faction:', 'count:', 'controller:', 'model:', 'name:', 'token-file:', 'rotate-tokens', 'help']);
 if (isset($opts['help']) || (!isset($opts['faction']) && !isset($opts['rotate-tokens']))) {
     fwrite(STDERR, "Usage: php scripts/npc_spawn.php --faction=<police|guild|xenobe|free> [--count=N] [--controller=scripted|llm]\n"
         . "         [--model=ID] [--name=NAME] [--token-file=PATH]\n"
-        . "       php scripts/npc_spawn.php --rotate-tokens --token-file=PATH\n");
+        . "       php scripts/npc_spawn.php --rotate-tokens --token-file=PATH   (LLM NPCs and the Courier)\n");
     exit(isset($opts['help']) ? 0 : 1);
 }
 
@@ -64,7 +68,14 @@ function saveTokens(?string $file, array $tokens): void
 
 if (isset($opts['rotate-tokens'])) {
     $tokens = loadTokens($tokenFile);
-    foreach ($db->fetchAll("SELECT ship_id FROM npc_profiles WHERE controller = 'llm'") as $row) {
+    // The Courier is a scripted NPC, but the content worker writes as it and needs its token; reporterId() creates it if missing.
+    $pressId = (new PressService($db, $npcs, $config))->reporterId();
+    $ids = $db->fetchAll(
+        "SELECT p.ship_id FROM npc_profiles p JOIN ships s ON s.ship_id = p.ship_id
+         WHERE s.ship_destroyed = FALSE AND (p.controller = 'llm' OR p.ship_id = :press) ORDER BY p.ship_id",
+        ['press' => $pressId ?? 0]
+    );
+    foreach ($ids as $row) {
         $t = $npcs->issueToken((int)$row['ship_id']);
         $tokens[(string)$row['ship_id']] = $t['token'];
         echo "Rotated token for ship {$row['ship_id']} (expires {$t['expires_at']})\n";

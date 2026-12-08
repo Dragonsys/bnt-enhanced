@@ -45,6 +45,30 @@ class NpcFrameworkTest extends DbTestCase
         $this->assertTrue($this->svc('apiAuth')->validateToken($again['token']) !== null);
     }
 
+    public function testRotateTokensCreatesTheCourierAndIssuesItsToken(): void
+    {
+        // The content worker writes the Courier's stories with the Courier's own token, so --rotate-tokens
+        // must cover it even though the Courier is a scripted NPC, and create it if the game has none yet.
+        $llm = $this->npcs()->spawn('free', ['sector' => 5, 'controller' => 'llm']);
+        $scripted = $this->npcs()->spawn('guild', ['sector' => 6]);
+        $this->assertSame(null, $this->svc('pressService')->reporterId(false), 'no Courier yet');
+        $file = sys_get_temp_dir() . '/bnt_rotate_' . bin2hex(random_bytes(4)) . '.json';
+        $db = self::$config['database'];
+        $env = 'DB_HOST=' . escapeshellarg((string)$db['host']) . ' DB_PORT=' . escapeshellarg((string)$db['port'])
+            . ' DB_NAME=' . escapeshellarg(self::$dbName) . ' DB_USER=' . escapeshellarg((string)$db['username']) . ' DB_PASS=x';
+        exec($env . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/scripts/npc_spawn.php')
+            . ' --rotate-tokens --token-file=' . escapeshellarg($file) . ' 2>&1', $out, $rc);
+        $tokens = json_decode((string)@file_get_contents($file), true) ?: [];
+        @unlink($file);
+        $this->assertSame(0, $rc, implode("\n", $out));
+        $press = $this->svc('pressService')->reporterId(false);
+        $this->assertTrue($press !== null, 'the Courier was created');
+        $this->assertSame([(string)$llm['ship_id'], (string)$press], array_map('strval', array_keys($tokens)), 'LLM NPCs and the Courier, not scripted NPCs');
+        $this->assertFalse(isset($tokens[(string)$scripted['ship_id']]));
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        $this->assertTrue($this->svc('apiAuth')->validateToken($tokens[(string)$press]) !== null, 'the Courier token works');
+    }
+
     public function testFactionDefaultsAndPirateRaidersStartWanted(): void
     {
         $want = ['police' => 5000, 'guild' => 500, 'xenobe' => -3000, 'free' => 0];

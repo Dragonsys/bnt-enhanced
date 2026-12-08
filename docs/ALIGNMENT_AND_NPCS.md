@@ -104,6 +104,8 @@ php scripts/npc_spawn.php --faction=free --count=2 --controller=llm --model=prov
 sudo install -m 600 docs/systemd/bnt-npc-agent.env.example /etc/bnt/npc-agent.env   # then edit
 sudo cp docs/systemd/bnt-npc-agent.service /etc/systemd/system/ && sudo systemctl enable --now bnt-npc-agent
 # 3. Turn it on: set npc.llm_enabled (config/env) or use "Enable LLM control" on /admin/npcs/global
+# 4. Re-issue tokens before they expire (30 days); this also covers the Courier (creating it if needed)
+php scripts/npc_spawn.php --rotate-tokens --token-file=/etc/bnt/npc_tokens.json
 ```
 
 Cron alternative (no systemd): `* * * * * php /path/bin/npc-agent.php --once` (a lock file prevents overlap).
@@ -245,6 +247,11 @@ and rumours (`RUMOURS_ENABLED`) are off by default and can also be switched from
   real names/sectors/quotes, then publishes (or queues it when review mode is on). One retry with the validator's feedback, then the template news item stands.
   Quotations are only ever player replies via `{{quote_n}}`. Everything the model saw, said and was told is in `npc_action_log` under the Courier.
 * Admins can approve, reject (with reason) or retract (publishes a correction) from `/admin/news`.
+* **Turning the Courier on:** switch on the Journalist on `/admin/news` (or `NEWS_JOURNALIST_ENABLED=true`), turn on LLM control, run the
+  worker, and give it the Courier's token with `php scripts/npc_spawn.php --rotate-tokens --token-file=PATH` (the file the worker reads as
+  `NPC_TOKENS_FILE`). While the Journalist is on and any of these is missing, `/admin/news` lists what is missing.
+* **Without an LLM** the Courier still exists: it sends protection notices, the template news items are published as usual, and players in big
+  events still get interview questions. Only the written stories and the daily digest need the worker.
 
 ### Rumours
 

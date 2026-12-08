@@ -582,7 +582,14 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('Give up protection', $this->web('GET', '/status')['body']);
 
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
-        $this->assertPage($this->web('GET', '/admin/news'), 'admin news');
+        // The Journalist is on, but nothing can write its stories yet: Admin -> News says what is missing.
+        $this->assertPage($this->web('GET', '/admin/news'), 'admin news', ['The Courier cannot write stories yet', 'LLM control is off',
+            'has never checked in', 'The Courier has no valid API token']);
+        (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('llm_enabled', true);
+        $this->db()->execute('INSERT INTO npc_worker_status (id, heartbeat_at) VALUES (1, now()) ON CONFLICT (id) DO UPDATE SET heartbeat_at = now()');
+        $this->svc('npcService')->issueToken($press);
+        $this->assertNotContains('The Courier cannot write stories yet', $this->web('GET', '/admin/news')['body'], 'no warning once the worker can write');
+        (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('llm_enabled', false);
         $this->assertPage($this->web('GET', '/admin/rumours'), 'admin rumours');
         $this->assertPage($this->web('GET', '/admin/protection'), 'admin protection');
         $r = $this->web('POST', "/admin/protection/$me/grant", ['csrf_token' => $this->csrf('/admin/protection'), 'reason' => 'support ticket']);

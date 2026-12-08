@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [Dragonsys/bnt-enhanced](https://github.com/Dragonsys/bnt-enhanced).
 
-**Last updated:** 2026-12-07, against `main` at `8437240` (after PR #83, scheduler settings in `config/local.php` and cron with curl; PR #81 shows every document in `docs/` on the site; PR #80 added a favicon; PR #78 added the Player Guide at `/help` and public rankings; PR #76 added Synology Web Station support; PR #74 moved the web installer into its own self-deleting folder with no built-in admin password). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `5671500` (after PR #85, cron with curl at `/webcron.php?key=...`; PR #83 added scheduler settings in `config/local.php` and cron with curl; PR #81 shows every document in `docs/` on the site; PR #80 added a favicon; PR #78 added the Player Guide at `/help` and public rankings; PR #76 added Synology Web Station support; PR #74 moved the web installer into its own self-deleting folder with no built-in admin password). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -387,7 +387,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Rumour seeds | ✅ 🆕 | Hourly |
 | Cleanup tasks | ✅ | Every 60 minutes (fixed in PR #36: it failed on every run) |
 | No external cron needed | ✅ | Runs on page load (the LLM worker is a separate process) |
-| Cron runner | ✅ 🆕 | `bin/scheduler.php` every minute (`--list`, `--task=NAME`, `--quiet`); `SCHEDULER_ON_PAGE_LOAD=false` stops page loads doing the work, and they take over again if cron is silent for `cron_fallback_minutes` (10). Set-up for crontab and Synology in `docs/SCHEDULER.md` (PR #36). Where cron can't easily run PHP (Synology), it can call `/cron` with curl and a secret key (`X-Cron-Key`), and the tasks run in the web server's own PHP; the key and `run_on_page_load` can go in `config/local.php`, which deploys never overwrite (PR #83) |
+| Cron runner | ✅ 🆕 | `bin/scheduler.php` every minute (`--list`, `--task=NAME`, `--quiet`); `SCHEDULER_ON_PAGE_LOAD=false` stops page loads doing the work, and they take over again if cron is silent for `cron_fallback_minutes` (10). Set-up for crontab and Synology in `docs/SCHEDULER.md` (PR #36). Where cron can't easily run PHP (Synology), it can call the public URL with curl and a secret key (`curl -fsS -o /dev/null "https://.../webcron.php?key=..."`, also `/cron` with an `X-Cron-Key` header), and the tasks run in the web server's own PHP (PRs #83 and #85); the key and `run_on_page_load` can go in `config/local.php`, which deploys never overwrite (PR #83) |
 
 ### NPCs & Scheduled Events
 | Feature | Status | Notes |

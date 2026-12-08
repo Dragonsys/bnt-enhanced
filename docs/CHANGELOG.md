@@ -38,6 +38,10 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   The front page links to it next to "View Rankings". Signed-in players still get the game menu on it.
 
 ### Fixed
+- **LLM NPCs were refused by the API** - NPC tokens were only accepted from loopback or the server's own
+  address, so when the worker's call reached the game through Cloudflare (or the host's loopback did not answer) every
+  wake failed with "Invalid or expired API token". The worker now sends a worker key (`X-NPC-Worker-Key`, made once and
+  kept in `npc_settings`), which the API accepts from any address; a refused NPC call now says why.
 - **The Courier can be given its token** - `php scripts/npc_spawn.php --rotate-tokens` only re-issued tokens for
   LLM-controlled NPCs, so the Courier (a scripted NPC) never got the token the content worker needs, and no stories
   were written. It now covers the Courier too, creating it first if the game has none. While the Journalist is on,

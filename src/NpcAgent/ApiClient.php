@@ -14,7 +14,7 @@ class ApiClient
      * @param bool $loopback connect to 127.0.0.1 (keeping the real host name, for virtual hosts and TLS) when the API's
      *                       host is a name; if nothing answers there, fall back to the normal address for good
      */
-    public function __construct(private string $baseUrl, private int $timeout = 20, private bool $loopback = false) {}
+    public function __construct(private string $baseUrl, private int $timeout = 20, private bool $loopback = false, private string $workerKey = '') {}
 
     /**
      * @return array{status: int, body: array, retry_after: ?int}
@@ -26,6 +26,10 @@ class ApiClient
             $url .= '?' . http_build_query($query);
         }
         $headers = ['Authorization: Bearer ' . $token, 'Accept: application/json'];
+        if ($this->workerKey !== '') {
+            // Proves the call comes from this server's own worker wherever it connects from (ApiAuth::npcSourceAllowed).
+            $headers[] = 'X-NPC-Worker-Key: ' . $this->workerKey;
+        }
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,

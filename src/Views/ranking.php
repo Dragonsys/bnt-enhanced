@@ -1,8 +1,10 @@
 <h2>Player Rankings</h2>
 
 <div style="margin-bottom: 20px;">
-    <a href="/player/search" class="btn">🔍 Search Players</a>
+    <?php if ($ship): ?><a href="/player/search" class="btn">🔍 Search Players</a><?php endif; ?>
+    <a href="/ranking/teams" class="btn">👥 Team Rankings</a>
     <a href="/ranking/factions" class="btn">🏴 Faction Rankings</a>
+    <?php if (!$ship): ?><a href="/" class="btn">Sign in or sign up</a><?php endif; ?>
 </div>
 
 <div class="stat-grid" style="margin-bottom: 25px;">
@@ -11,12 +13,14 @@
         <div class="stat-value"><?= number_format($playerCount) ?></div>
     </div>
 
+    <?php if ($ship): ?>
     <div class="stat-card">
         <div class="stat-label">Your Rank</div>
         <div class="stat-value" style="color: #f39c12;">
             <?= $currentPlayerRank ? '#' . number_format($currentPlayerRank) : 'Unranked' ?>
         </div>
     </div>
+    <?php endif; ?>
 
     <div class="stat-card">
         <div class="stat-label">Displaying</div>
@@ -77,7 +81,7 @@
             </thead>
             <tbody>
                 <?php foreach ($rankings as $player): ?>
-                <tr style="<?= $player['ship_id'] == $ship['ship_id'] ? 'background: rgba(52, 152, 219, 0.2); font-weight: bold;' : '' ?>">
+                <tr style="<?= $ship && $player['ship_id'] == $ship['ship_id'] ? 'background: rgba(52, 152, 219, 0.2); font-weight: bold;' : '' ?>">
                     <td style="text-align: center;">
                         <span style="color: <?= $player['rank'] <= 3 ? '#f39c12' : '#95a5a6' ?>;">
                             #<?= number_format($player['rank']) ?>
@@ -87,9 +91,10 @@
                         <?= number_format((int)$player['score']) ?>
                     </td>
                     <td>
+                        <?php if ($ship): ?>
                         <a href="/player/<?= (int)$player['ship_id'] ?>" style="color: #3498db; font-weight: bold; text-decoration: none;">
                             <?= htmlspecialchars($player['character_name']) ?>
-                        </a><?= (!empty($alignmentService) && $alignmentService->isProtectedRow($player)) ? ' <span title="Under newbie protection">🛡️</span>' : '' ?>
+                        </a><?php else: ?><span style="color: #3498db; font-weight: bold;"><?= htmlspecialchars($player['character_name']) ?></span><?php endif; ?><?= (!empty($alignmentService) && $alignmentService->isProtectedRow($player)) ? ' <span title="Under newbie protection">🛡️</span>' : '' ?>
                     </td>
                     <td style="text-align: right;">
                         <?= number_format((int)$player['turns_used']) ?>
@@ -151,5 +156,5 @@
 <?php endif; ?>
 
 <div style="margin-top: 20px;">
-    <a href="/main" class="btn">← Back to Main</a>
+    <?php if ($ship): ?><a href="/main" class="btn">← Back to Main</a><?php else: ?><a href="/" class="btn">← Front page</a><?php endif; ?>
 </div>

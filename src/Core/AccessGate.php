@@ -27,7 +27,7 @@ class AccessGate
         '/messages/mark-all-read', '/settings/interviews'];
 
     /** Pages an eliminated Ironman player may still open. */
-    private const SPECTATOR_PATHS = ['/', '/fallen', '/fallen/restart', '/logout', '/news', '/ranking', '/ranking/teams', '/ranking/factions'];
+    private const SPECTATOR_PATHS = ['/', '/fallen', '/fallen/restart', '/logout', '/news', '/ranking', '/ranking/teams', '/ranking/factions', '/help'];
 
     public function check(string $uri): void
     {

@@ -77,7 +77,7 @@ ob_start();
 
     <div style="margin-top: 30px; text-align: center;">
         <a href="/ranking" class="btn">View Rankings</a>
-        <a href="/help" class="btn">Help & FAQ</a>
+        <a href="/help" class="btn">Player Guide</a>
     </div>
 </div>
 

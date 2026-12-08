@@ -184,6 +184,7 @@ $planetController = new PlanetController($shipModel, $universeModel, $planetMode
 $teamController = new TeamController($shipModel, $teamModel, $session, $config, $teamTreasuryService);
 $messageController = new MessageController($shipModel, $messageModel, $session, $config);
 $rankingController = new RankingController($rankingModel, $shipModel, $session, $config, $alignmentService);
+$helpController = new \BNT\Controllers\HelpController($session, $shipModel, $config);
 $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillModel, $session, $config, $tradeService);
 $playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService);
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
@@ -330,6 +331,7 @@ $router->post('/messages/:id/delete', fn($id) => $messageController->delete((int
 $router->post('/messages/mark-all-read', fn() => $messageController->markAllRead());
 
 $router->get('/ranking', fn() => $rankingController->index());
+$router->get('/help', fn() => $helpController->index());
 $router->get('/ranking/teams', fn() => $rankingController->teams());
 $router->get('/ranking/factions', fn() => $rankingController->factions());
 

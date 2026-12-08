@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **In-game Player Guide at `/help`** - the front page's "Help" link (and a new Help link in the game menu) gave a 404.
+  `/help` now shows `docs/PLAYER_GUIDE.md` in the game's style, for visitors and players alike, with working section
+  links. Links to the other documents go to the source repository. A small, escaping Markdown renderer
+  (`src/Services/MarkdownRenderer.php`) turns the guide into HTML.
+
+### Changed
+- **Rankings are public** - "View Rankings" on the front page used to send visitors back to the sign-in screen. The
+  player, team and faction rankings can now be viewed without signing in. Signed-in players still see their own row
+  highlighted, their rank card, player search and links to profiles; captain profiles still need a sign-in.
+
+### Removed
+- **`faq.html` and `newplayer.html`** - the original guides from 2000 described the old game and had lost their
+  styling. The Player Guide at `/help` replaces them.
+
 ### Fixed
 - **Synology Web Station** - its PHP only sees the portal's document root, so with `public/` as the root every page
   failed ("Failed opening required .../src/autoload.php"). A new `.htaccess` in the project folder serves every

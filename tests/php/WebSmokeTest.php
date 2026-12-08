@@ -349,6 +349,27 @@ class WebSmokeTest extends DbTestCase
         $this->assertContains('GNU AFFERO GENERAL PUBLIC LICENSE', (string)file_get_contents(dirname(__DIR__, 2) . '/LICENSE'));
     }
 
+    public function testHelpAndRankingsAreOpenToVisitors(): void
+    {
+        $this->makePlayer('Public Pilot');
+        $help = $this->web('GET', '/help');
+        $this->assertPage($help, 'guest help', ['Player Guide', 'id="getting-started"', 'href="#combat"', 'Front page']);
+        $this->assertContains('href="/help"', $this->web('GET', '/')['body'], 'the front page links to the guide');
+
+        $rank = $this->web('GET', '/ranking');
+        $this->assertPage($rank, 'guest rankings', ['Public Pilot', 'Sign in or sign up', 'Front page']);
+        $this->assertNotContains('/player/search', $rank['body'], 'guests get no player search');
+        $this->assertNotContains('Your Rank', $rank['body']);
+        $this->assertPage($this->web('GET', '/ranking/teams'), 'guest team rankings', ['Front page']);
+        $this->assertPage($this->web('GET', '/ranking/factions'), 'guest faction rankings', ['Front page']);
+
+        $this->login($this->makePlayer('Signed Pilot'));
+        $mine = $this->web('GET', '/ranking');
+        $this->assertPage($mine, 'player rankings', ['Your Rank', '/player/search', 'rgba(52, 152, 219, 0.2)']);
+        $this->assertNotContains('Sign in or sign up', $mine['body']);
+        $this->assertPage($this->web('GET', '/help'), 'player help', ['Back to Main', 'href="/help"']);
+    }
+
     public function testPlayingKeepsYouOnline(): void
     {
         $me = $this->makePlayer('Skipper', ['sector' => 5]);

@@ -18,29 +18,24 @@ class RankingController
     ) {}
 
     /**
+     * The signed-in player's ship, or null for a visitor. The rankings are public, as in the original game; a
+     * signed-in player also gets the game menu and their own row highlighted.
+     */
+    private function viewer(): ?array
+    {
+        if (!$this->session->isLoggedIn() || !($id = $this->session->getUserId())) {
+            return null;
+        }
+        return $this->shipModel->find($id) ?: null;
+    }
+
+    /**
      * Display player rankings
      */
     public function index(): void
     {
-        // Require authentication
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /');
-            exit;
-        }
-
-        $playerId = $this->session->getUserId();
-        if (!$playerId) {
-            header('Location: /');
-            exit;
-        }
-
-        // Get current player's ship data
-        $ship = $this->shipModel->find($playerId);
-        if (!$ship) {
-            $this->session->set('error', 'Ship not found');
-            header('Location: /');
-            exit;
-        }
+        $ship = $this->viewer();
+        $playerId = $ship ? (int)$ship['ship_id'] : null;
 
         // Get sort parameter from query string
         $sortBy = $_GET['sort'] ?? 'score';
@@ -57,7 +52,7 @@ class RankingController
         $includeNpcs = (bool)($this->config['npc']['show_in_rankings'] ?? false);
         $rankings = $this->rankingModel->getRankings($sortBy, $maxRank, $includeNpcs);
         $playerCount = $this->rankingModel->getPlayerCount($includeNpcs);
-        $currentPlayerRank = $this->rankingModel->getPlayerRank($playerId, $includeNpcs);
+        $currentPlayerRank = $playerId ? $this->rankingModel->getPlayerRank($playerId, $includeNpcs) : null;
 
         // Add rank numbers to results
         foreach ($rankings as $index => &$player) {
@@ -86,25 +81,7 @@ class RankingController
      */
     public function teams(): void
     {
-        // Require authentication
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /');
-            exit;
-        }
-
-        $playerId = $this->session->getUserId();
-        if (!$playerId) {
-            header('Location: /');
-            exit;
-        }
-
-        // Get current player's ship data
-        $ship = $this->shipModel->find($playerId);
-        if (!$ship) {
-            $this->session->set('error', 'Ship not found');
-            header('Location: /');
-            exit;
-        }
+        $ship = $this->viewer();
 
         // Fetch team rankings
         $teamRankings = $this->rankingModel->getTeamRankings(20);
@@ -130,15 +107,7 @@ class RankingController
      */
     public function factions(): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /');
-            exit;
-        }
-        $ship = $this->shipModel->find($this->session->getUserId());
-        if (!$ship) {
-            header('Location: /');
-            exit;
-        }
+        $ship = $this->viewer();
         $this->render('ranking_factions', [
             'ship' => $ship,
             'factions' => $this->rankingModel->getFactionLeaderboard(),

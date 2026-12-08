@@ -101,6 +101,11 @@ class InstallerTest extends TestCase
             $config = require dirname(__DIR__, 2) . '/config/config.php';
             $this->assertFalse($config['scheduler']['run_on_page_load']);
             $this->assertSame(20, $config['scheduler']['cron_fallback_minutes']);
+            $this->assertSame('', $config['scheduler']['cron_key'], '/cron is off by default');
+            LocalConfig::save(['scheduler' => ['cron_key' => 'a-long-enough-cron-key']]);
+            $config = require dirname(__DIR__, 2) . '/config/config.php';
+            $this->assertSame('a-long-enough-cron-key', $config['scheduler']['cron_key']);
+            $this->assertFalse($config['scheduler']['run_on_page_load'], 'adding a key keeps the other scheduler settings');
 
             putenv('SCHEDULER_ON_PAGE_LOAD=true');
             $config = require dirname(__DIR__, 2) . '/config/config.php';

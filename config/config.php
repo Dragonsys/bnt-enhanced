@@ -103,6 +103,9 @@ return [
             : var_export($localScheduler['run_on_page_load'] ?? true, true), FILTER_VALIDATE_BOOLEAN),
         // With page loads off, they still run the tasks while the cron runner has been silent this long (0 = never).
         'cron_fallback_minutes' => (int)($localScheduler['cron_fallback_minutes'] ?? 10),
+        // Turns on /cron (the due tasks over HTTP, for a cron job that calls curl): at least 16 characters, sent in an
+        // X-Cron-Key header. Empty = /cron is off. CRON_KEY wins over config/local.php.
+        'cron_key' => (string)(getenv('CRON_KEY') ?: ($localScheduler['cron_key'] ?? '')),
     ],
 
     // Per planet-production cycle. These are configurable modern defaults.

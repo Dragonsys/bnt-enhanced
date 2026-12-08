@@ -82,6 +82,7 @@ game does **not** read a `.env` file by itself. `.env.example` lists every varia
 | `ADMIN_PASSWORD_HASH` | from `config/local.php`, else none | The admin password's hash. With none set, admin sign-in is off. |
 | `APP_URL` | empty | The public address, used in emailed links, e.g. `https://bnt.example.com` |
 | `SOURCE_URL` | `https://github.com/Dragonsys/bnt-enhanced` | Where players can get the code you run (the AGPL requires it; see the README) |
+| `CRON_KEY` | from `config/local.php`, else none | Turns on `/cron`, so cron can run the tasks with curl ([SCHEDULER.md](SCHEDULER.md#cron-with-curl-no-command-line-php)) |
 | `SCHEDULER_ON_PAGE_LOAD` | from `config/local.php`, else `true` | Set to `false` once cron runs the scheduler ([step 7](#7-run-the-scheduler-from-cron)) |
 | `BACKUP_DIR`, `BACKUP_AUTO_HOURS` | `storage/backups`, `24` | Where backups go and how often one is made automatically (`0` = never) |
 | `MAIL_*` | email off | See [Outgoing email](#outgoing-email) |
@@ -282,6 +283,8 @@ when someone loads a page. That works, but a quiet galaxy stands still. Run them
 If the installer saved the settings in `config/local.php`, run the cron job as the web server's user or as root (the file
 is readable only by them); otherwise give it the same `DB_*` variables as the web server. Once it runs, add
 `'scheduler' => ['run_on_page_load' => false],` to `config/local.php`, or set `SCHEDULER_ON_PAGE_LOAD=false`.
+Where cron can't easily run PHP (Synology, shared hosting), it can call `/cron` with curl and a secret key instead:
+see [cron with curl](SCHEDULER.md#cron-with-curl-no-command-line-php).
 [SCHEDULER.md](SCHEDULER.md#running-from-cron) has the details, including the Synology Task Scheduler setup and what
 each task does.
 

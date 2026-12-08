@@ -60,6 +60,7 @@ abstract class DbTestCase extends TestCase
         self::$config['npc']['graph_cache_path'] = sys_get_temp_dir() . '/bnt_test_graph_' . $name . '.json';
         self::$config['npc']['prompt_dir'] = $root . '/config/npc_prompts';
         self::$config['backup']['dir'] = sys_get_temp_dir() . '/bnt_test_backups_' . $name;   // never the real backup folder
+        self::$config['update_check']['enabled'] = false;   // tests never ask GitHub (UpdateCheckTest uses a fake)
         // Database holds a static PDO; reflect to reset between classes.
         $ref = new \ReflectionProperty(Database::class, 'connection');
         $ref->setValue(null, null);

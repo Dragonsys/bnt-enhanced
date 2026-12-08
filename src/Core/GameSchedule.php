@@ -47,6 +47,10 @@ final class GameSchedule
         if (isset($services['backupService']) && $autoHours > 0) {
             $scheduler->registerTask('backup', [$services['backupService'], 'autoBackup'], $autoHours * 60);
         }
+        // Once a day, ask GitHub for the latest release (Admin -> Dashboard shows a notice when it is newer).
+        if (isset($services['updateCheck'])) {
+            $scheduler->registerTask('update_check', [$services['updateCheck'], 'run'], 1440);
+        }
         $scheduler->registerTask('npc_population', [$npc, 'population'], 10);
         $scheduler->registerTask('npc_scripted_tick', [$npc, 'scriptedTick'], 2);
         $scheduler->registerTask('police_dispatch', [$npc, 'policeDispatch'], 2);
@@ -66,7 +70,7 @@ final class GameSchedule
             $win = $services['winConditions'];
             $scheduler->registerTask('round_check', [$win, 'check'], 1);
             if ($win->isOver()) {
-                $scheduler->hold(['round_check', 'cleanup', 'metrics_prune', 'backup']);
+                $scheduler->hold(['round_check', 'cleanup', 'metrics_prune', 'backup', 'update_check']);
             }
         }
 

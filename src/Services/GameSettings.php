@@ -33,6 +33,7 @@ final class GameSettings
             'rumours.require_line_approval' => ['bool', 'New rumour lines wait for an admin'],
             'news.journalist_enabled' => ['bool', 'News journalist (LLM stories)'],
             'news.review_mode' => ['bool', 'Journalist stories wait for an admin'],
+            'update_check.enabled' => ['bool', 'Daily check for a new release on GitHub'],
         ],
         'New players' => [
             'game.start_turns' => ['int', 'Starting turns', 0, 1000000],

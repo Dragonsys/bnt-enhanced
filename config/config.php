@@ -17,6 +17,9 @@ $local = is_array($local) ? $local : [];
 $localDb = is_array($local['database'] ?? null) ? $local['database'] : [];
 $localScheduler = is_array($local['scheduler'] ?? null) ? $local['scheduler'] : [];
 
+// The game's version is set in one place, src/Version.php (docs/VERSIONING.md).
+require_once dirname(__DIR__) . '/src/Version.php';
+
 return [
     // Database Configuration
     'database' => [
@@ -39,7 +42,7 @@ return [
     // Game Configuration
     'game' => [
         'name' => 'BlackNova Traders',
-        'version' => '2.0.0',
+        'version' => \BNT\Version::CURRENT,   // set in src/Version.php, not here
         // AGPL-3.0-or-later: every page footer links here so players can get the source of the code this server runs.
         // Point it at your own public repository if you run a modified version.
         'source_url' => getenv('SOURCE_URL') ?: 'https://github.com/Dragonsys/bnt-enhanced',
@@ -506,6 +509,14 @@ return [
         'dir' => getenv('BACKUP_DIR') ?: dirname(__DIR__) . '/storage/backups',
         'auto_hours' => (int)(is_numeric(getenv('BACKUP_AUTO_HOURS')) ? getenv('BACKUP_AUTO_HOURS') : 24),   // hours between the scheduler's automatic backups (0 = off)
         'keep' => 7,                 // automatic backups kept (the oldest beyond this are deleted); manual ones are never deleted
+    ],
+
+    // Update check (UpdateCheck): once a day, ask the game's GitHub repository for its latest release and show a notice
+    // on Admin -> Dashboard when it is newer than this server. Nothing is downloaded. The repository is "owner/name";
+    // left empty, it is the one game.source_url points at. Switch it off here or in Admin -> Settings.
+    'update_check' => [
+        'enabled' => filter_var(getenv('UPDATE_CHECK') === false ? 'true' : getenv('UPDATE_CHECK'), FILTER_VALIDATE_BOOLEAN),
+        'repository' => getenv('UPDATE_CHECK_REPOSITORY') ?: '',
     ],
 
     // Teams. The treasury is a shared balance members pay into from their ship's credits; the founder withdraws

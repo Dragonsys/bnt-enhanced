@@ -5,3 +5,5 @@
 npc_tokens.json
 *.tokens.json
 storage/
+config/local.php
+config/local.php.*.tmp

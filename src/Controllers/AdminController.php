@@ -34,6 +34,7 @@ class AdminController
         }
 
         $session = $this->session;
+        $adminConfigured = $this->adminAuth->isConfigured();
         $title = 'Admin Login - BlackNova Traders';
         $showHeader = false;
 

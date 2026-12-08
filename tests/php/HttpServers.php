@@ -10,7 +10,7 @@ class HttpServers
     /** @var array<int,resource> */
     private static array $procs = [];
 
-    /** @return int the port */
+    /** @return int the port. An $env value of null removes that variable from the server's environment. */
     public static function start(string $docRoot, string $router, array $env, string $cwd): int
     {
         $port = random_int(30000, 39000);
@@ -19,7 +19,7 @@ class HttpServers
             [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
             $pipes,
             $cwd,
-            array_merge(getenv(), $env)
+            array_filter(array_merge(getenv(), $env), static fn($v) => $v !== null)
         );
         for ($i = 0; $i < 60; $i++) {
             if (@fsockopen('127.0.0.1', $port, $e, $s, 0.1)) {

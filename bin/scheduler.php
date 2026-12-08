@@ -40,7 +40,7 @@ $config = require __DIR__ . '/../config/config.php';
 try {
     $db = new Database($config);
     if ((new \BNT\Services\Migrator($db))->gameTablesMissing()) {
-        fwrite(STDERR, "The game database has not been set up yet (open /setup in the browser).\n");
+        fwrite(STDERR, "The game database has not been set up yet (open /setup/ in the browser to run the installer).\n");
         exit(2);
     }
     $services = Services::create($config, $db);

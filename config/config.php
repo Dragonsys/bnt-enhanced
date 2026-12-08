@@ -2,15 +2,24 @@
 
 declare(strict_types=1);
 
+// This server's own settings (database connection, admin password hash), written by the web installer at /setup/ or
+// scripts/set_admin_password.php into config/local.php (git-ignored). Environment variables, when set, win over it.
+$localConfigPath = getenv('BNT_LOCAL_CONFIG') ?: __DIR__ . '/local.php';
+$local = is_file($localConfigPath) ? (require $localConfigPath) : [];
+$local = is_array($local) ? $local : [];
+$localDb = is_array($local['database'] ?? null) ? $local['database'] : [];
+
 return [
     // Database Configuration
     'database' => [
         'driver' => 'pgsql',
-        'host' => getenv('DB_HOST') ?: 'localhost',
-        'port' => (int)(getenv('DB_PORT') ?: 5432),
-        'database' => getenv('DB_NAME') ?: 'blacknova',
-        'username' => getenv('DB_USER') ?: 'bnt',
-        'password' => getenv('DB_PASS') ?: 'bnt',
+        'host' => getenv('DB_HOST') ?: ($localDb['host'] ?? 'localhost'),
+        'port' => (int)(getenv('DB_PORT') ?: ($localDb['port'] ?? 5432)),
+        'database' => getenv('DB_NAME') ?: ($localDb['database'] ?? 'blacknova'),
+        'username' => getenv('DB_USER') ?: ($localDb['username'] ?? 'bnt'),
+        'password' => getenv('DB_PASS') ?: ($localDb['password'] ?? 'bnt'),
+        // True once the connection has been set, by environment variables or by the installer (config/local.php).
+        'configured' => getenv('DB_NAME') !== false || getenv('DB_HOST') !== false || $localDb !== [],
         'charset' => 'utf8',
         'options' => [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -64,9 +73,10 @@ return [
         'session_lifetime' => 3600, // 1 hour
         'password_min_length' => 8,
         'password_max_length' => 72, // bcrypt limit
-        // bcrypt hash of the default password 'secret' - CHANGE THIS (php -r "echo password_hash('your_password', PASSWORD_DEFAULT);").
-        // A literal (rather than calling password_hash() here) avoids ~200 ms of bcrypt work on every request.
-        'admin_password' => getenv('ADMIN_PASSWORD_HASH') ?: '$2y$10$V/K7PJK7mD2D6eJpk08dqO0ZnWRuK89TIAI5VRyiz8H7Uylw.PORa',
+        // bcrypt hash of the admin password: chosen in the web installer (/setup/) or with scripts/set_admin_password.php
+        // and saved in config/local.php, or given as ADMIN_PASSWORD_HASH. There is no default: admin sign-in stays off
+        // until one is set.
+        'admin_password' => getenv('ADMIN_PASSWORD_HASH') ?: (string)($local['security']['admin_password'] ?? ''),
     ],
 
     // Scheduler Configuration

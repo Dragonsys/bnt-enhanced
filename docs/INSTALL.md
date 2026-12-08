@@ -65,38 +65,51 @@ CREATE DATABASE blacknova OWNER bnt;
 
 ## 3. Set the configuration
 
-Settings come from **environment variables**, with defaults in `config/config.php`. The game does **not** read a `.env`
-file by itself. `.env.example` lists every variable with a comment; give the values to PHP in one of the ways below.
+The game needs two things: the **database connection** and an **admin password**.
+
+**With the web installer, there is nothing to set now.** It asks for both in step 5 and saves them in
+`config/local.php`. That file is this server's own and is git-ignored, so new versions of the code never overwrite
+it. The web server must be able to write the `config/` folder for this. If it can't, the installer shows you the file
+to create by hand. The command-line scripts and cron read `config/local.php` too, so they need no extra settings.
+
+**Environment variables** can give the same settings instead, and they take precedence over `config/local.php`. The
+game does **not** read a `.env` file by itself. `.env.example` lists every variable with a comment.
 
 | Variable | Default | What it is |
 |----------|---------|------------|
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` | `localhost`, `5432`, `blacknova`, `bnt`, `bnt` | The database |
-| `ADMIN_PASSWORD_HASH` | the hash of `secret` | The admin password. **Change it before you install.** |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` | from `config/local.php`, else `localhost`, `5432`, `blacknova`, `bnt`, `bnt` | The database |
+| `ADMIN_PASSWORD_HASH` | from `config/local.php`, else none | The admin password's hash. With none set, admin sign-in is off. |
 | `APP_URL` | empty | The public address, used in emailed links, e.g. `https://bnt.example.com` |
 | `SOURCE_URL` | `https://github.com/Dragonsys/bnt-enhanced` | Where players can get the code you run (the AGPL requires it; see the README) |
 | `SCHEDULER_ON_PAGE_LOAD` | `true` | Set to `false` once cron runs the scheduler ([step 7](#7-run-the-scheduler-from-cron)) |
 | `BACKUP_DIR`, `BACKUP_AUTO_HOURS` | `storage/backups`, `24` | Where backups go and how often one is made automatically (`0` = never) |
 | `MAIL_*` | email off | See [Outgoing email](#outgoing-email) |
 
-Make the admin password hash with:
+There is no built-in admin password. To set one or change it from a terminal, run this. It asks for the password
+twice and saves its hash in `config/local.php`:
 
 ```bash
-php -r "echo password_hash('your_password', PASSWORD_DEFAULT) . PHP_EOL;"
+php scripts/set_admin_password.php
 ```
 
-**Giving the variables to the web server.** Pick whichever your server allows:
+**Giving variables to the web server.** Pick whichever your server allows:
 
 - **Apache:** add `SetEnv DB_PASS your_secure_password` lines to the virtual host.
-- **nginx with PHP-FPM:** add `fastcgi_param DB_PASS your_secure_password;` lines to the PHP `location` block, or
-  `env[DB_PASS] = your_secure_password` lines to the PHP-FPM pool file. nginx reads `$` as the start of a variable,
-  so put `ADMIN_PASSWORD_HASH` (which contains `$` signs) in the pool file, in quotes, rather than in nginx.
-- **No access to the server's configuration** (shared hosting, Synology Web Station): edit the defaults in
-  `config/config.php` instead. The hash goes in `'admin_password'` under `'security'`. Remember the edit when you
-  update the code, because a new version replaces the file.
+- **nginx with PHP-FPM:**
+  - add `fastcgi_param DB_PASS your_secure_password;` lines to the PHP `location` block, or
+    `env[DB_PASS] = your_secure_password` lines to the PHP-FPM pool file;
+  - nginx reads `$` as the start of a variable, so put `ADMIN_PASSWORD_HASH` (which contains `$` signs) in the pool
+    file, in quotes, rather than in nginx.
+- **No access to the server's configuration** (shared hosting, Synology Web Station): use the web installer, or edit
+  `config/local.php`.
 
-**Giving them to command-line scripts.** `scripts/init_db.sh`, `scripts/create_universe.php`, `bin/scheduler.php` and
-`scripts/backup.php` need the same values. Copy `.env.example` to `.env`, fill it in, and load it into the shell first. Keep `ADMIN_PASSWORD_HASH` in single
-quotes there, or the shell will mangle its `$` signs:
+**Giving them to command-line scripts.** `scripts/init_db.sh` reads only the shell's `DB_*` variables.
+`scripts/create_universe.php`, `bin/scheduler.php` and `scripts/backup.php` also read `config/local.php`. To use
+variables:
+1. Copy `.env.example` to `.env` and fill it in.
+2. Load it into the shell.
+
+Keep `ADMIN_PASSWORD_HASH` in single quotes in `.env`, or the shell will mangle its `$` signs:
 
 ```bash
 cp .env.example .env        # then edit .env; never commit it
@@ -159,15 +172,30 @@ php -S localhost:8000 -t public public/router.php
 
 ### With the web installer (no terminal)
 
-Open the game in a browser. While the database is empty, every page sends you to **`/setup`**. Enter the admin
-password and click **Install database schema**.
+Open the game in a browser. While nothing is installed, every page sends you to **`/setup/`**. The installer asks for:
 
-The installer loads `database/schema.sql` in one transaction, so if anything fails nothing is changed. It records
-every migration as applied and signs you in as admin. It refuses to run once the database has any table, so it cannot
-damage a running game.
+1. **The database:** host, port, name, user and password. If the server's environment already gives the `DB_*`
+   variables, it uses those and does not ask.
+2. **An admin password**, twice. Only its hash is saved.
 
-If `/setup` says it **cannot reach the database**, the `DB_*` settings (step 3) are wrong or not reaching PHP. The
-connection error is shown on the page.
+Then click **Install**. The installer:
+- tests the connection;
+- loads `database/schema.sql` in one transaction (if anything fails, nothing is changed) and records every migration
+  as applied;
+- saves the settings in `config/local.php` and signs you in as admin;
+- **deletes its own folder**, `public/setup/`.
+
+It refuses a database that already has tables, so it can't damage a running game.
+
+- **Can't delete its folder:** if the web server isn't allowed to delete `public/setup/`, the installer says so.
+  Delete the folder yourself.
+- **Can't write `config/`:** the installer shows the exact contents of `config/local.php` and installs nothing.
+  Create the file, then open `/setup/` again: it asks for the admin password you chose and finishes.
+- **Folder comes back:** copying a new version of the code over the server puts `public/setup/` back. It does no
+  harm: it won't run on an installed game, and deletes itself again the first time anyone opens it. You can also
+  leave it out of what you copy.
+- **Cannot reach the database:** if `/setup/` says this, the `DB_*` environment variables are wrong. Fix them, or
+  remove them and enter the details in the form instead.
 
 ### From the command line
 
@@ -176,7 +204,8 @@ connection error is shown on the page.
 ```
 
 The script creates the database if it is missing (the user needs the right to do that), loads the schema and records
-the migrations as applied. It uses the `DB_*` variables from the shell (step 3). To do the same by hand:
+the migrations as applied. It uses the `DB_*` variables from the shell (step 3). Then set the admin password with
+`php scripts/set_admin_password.php`, and delete the unused `public/setup/` folder. To load the schema by hand:
 
 ```bash
 psql -h localhost -U bnt -d blacknova -v ON_ERROR_STOP=1 --single-transaction -f database/schema.sql
@@ -270,27 +299,38 @@ for the sending domain so the messages are not marked as spam.
 ## Upgrading
 
 1. **Back up:** Admin -> Backups -> Make a backup, or `php scripts/backup.php --note="before upgrading"`.
-2. Replace the code with the new version (`git pull`), keeping your configuration.
+2. Replace the code with the new version (`git pull`). `config/local.php` is yours and is not replaced. If you copy
+   the files over by hand, you may leave out `public/setup/`.
 3. **Apply the migrations.** Open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
    lists every file in `database/migrations/` as applied or pending. **Apply** runs the pending ones in order, each in
    its own transaction. If one fails, it is rolled back, the ones after it are not run, and the error is shown.
 
    A server installed before migrations were recorded shows them all as pending the first time. Applying them all is
    safe, because every migration can run again without changing what is already there.
+4. **If you still used the old built-in admin password** (`secret`, from before the installer asked for one), it no
+   longer works, and the admin sign-in page says no password is set. Fix it in one of these ways:
+   - open `/setup/` (copy `public/setup/` back if you deleted it), enter `secret` and choose a new password;
+   - run `php scripts/set_admin_password.php`;
+   - set `ADMIN_PASSWORD_HASH`.
+
+   Servers that set `ADMIN_PASSWORD_HASH` already need do nothing.
 
 Read [CHANGELOG.md](CHANGELOG.md) for what changed. Moving from the original PHP/MySQL BlackNova is covered in
 [MIGRATION.md](MIGRATION.md): there is no database import, so start with a fresh database.
 
 ## Production checklist
 
-- **Admin password:** set `ADMIN_PASSWORD_HASH`. The default password is `secret`.
-- **Database password:** set a strong `DB_PASS`. Give the database user only its own database.
+- **Admin password:** a long one, chosen in the installer or with `scripts/set_admin_password.php`.
+- **Installer gone:** `public/setup/` should not exist once the game is installed.
+- **Database password:** use a strong one, and give the database user only its own database.
+- **Settings file private:** `config/local.php` holds the database password. Let only the web server's user read it
+  (the installer makes it `0640`). Keep `config/` out of the web root, as it is by default.
 - **HTTPS and email links:** serve the game over HTTPS, and set `APP_URL` to the https address.
 - **AGPL:** set `SOURCE_URL` to the code you actually run.
 - **Scheduler:** run it from cron (step 7).
 - **Backups:** keep the automatic backups on (every 24 hours, the newest 7 kept), and copy them off the server.
 - **Speed:** turn on OPcache. Admin -> Performance shows whether it is on.
-- **Secrets:** never commit `.env`, real passwords or API keys.
+- **Secrets:** never commit `.env`, `config/local.php`, real passwords or API keys.
 
 The optional LLM-driven NPCs have their own setup (an OpenRouter key and a worker service); see
 [ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md).
@@ -299,7 +339,9 @@ The optional LLM-driven NPCs have their own setup (an OpenRouter key and a worke
 
 | Problem | Fix |
 |---------|-----|
-| `/setup` or every page says it cannot reach the database | Check PostgreSQL is running and that the `DB_*` values reach PHP: the web server's own settings, not your shell's (step 3). |
+| `/setup/` or every page says it cannot reach the database | Check PostgreSQL is running. With environment variables, check that the `DB_*` values reach PHP: the web server's own settings, not your shell's (step 3). With the installer, check the `database` section of `config/local.php`. |
+| "BlackNova Traders is not installed yet" | The database has no tables, and `public/setup/` is gone. Copy that folder back and open `/setup/`, or install from the command line (step 5). |
+| Admin sign-in says no admin password is set | Set one: `/setup/` or `php scripts/set_admin_password.php` (see [Upgrading](#upgrading)). |
 | `could not find driver` | The web server's PHP has no `pdo_pgsql`. Install or enable it and restart PHP-FPM or Apache. |
 | Every page except the front page is 404 | Rewriting is off: enable `mod_rewrite` and `AllowOverride All` (Apache), or add the `try_files` line (nginx). |
 | Apache error 500 | Check Apache's error log. If PHP's `display_errors` is on, turn it off in production. |

@@ -358,7 +358,10 @@ class WebSmokeTest extends DbTestCase
         // AGPL-3.0 section 13: players of a network server must be offered the source.
         $link = 'href="https://github.com/Dragonsys/bnt-enhanced" rel="noopener"';
         $this->assertPage($this->web('GET', '/'), 'login page', [$link, 'Source code</a> (AGPL-3.0)',
-            '>' . \BNT\Version::display() . '</a>', 'A Modernized &amp; Enhanced Edition']);
+            \BNT\Version::display(), 'A Modernized &amp; Enhanced Edition']);
+        $front = $this->web('GET', '/')['body'];
+        $this->assertNotContains(\BNT\Version::display() . '</a>', $front, 'the version text is not a link');
+        $this->assertSame(1, substr_count($front, $link), 'one source link, at "Source code"');
         $this->login($this->makePlayer('Reader'));
         $this->assertPage($this->web('GET', '/main'), 'main page', [$link]);
         $this->assertContains($link, $this->web('GET', '/admin/login')['body'], 'admin login (its "Security Notice:" text rules out assertPage)');

@@ -488,8 +488,8 @@
 
         <footer>
             <?php $sourceUrl = $config['game']['source_url'] ?? (getenv('SOURCE_URL') ?: 'https://github.com/Dragonsys/bnt-enhanced'); ?>
-            <?php /* The name and version (src/Version.php) link to the source code: AGPL-3.0 section 13. */ ?>
-            <a href="<?= htmlspecialchars((string)$sourceUrl) ?>" rel="noopener" title="Source code" style="color: #7f8c8d;"><?= htmlspecialchars(\BNT\Version::display()) ?></a>
+            <?php /* The name and version (src/Version.php); "Source code" offers the source: AGPL-3.0 section 13. */ ?>
+            <?= htmlspecialchars(\BNT\Version::display()) ?>
             | A Modernized &amp; Enhanced Edition | &copy; <?= date('Y') ?>
             | <a href="<?= htmlspecialchars((string)$sourceUrl) ?>" rel="noopener" style="color: #7f8c8d;">Source code</a> (AGPL-3.0)
             <?php if (isset($session)): ?>

@@ -133,7 +133,7 @@ existing database; it includes index creation intended for a fresh installation.
 
 For existing installations adding planetary economy and Galactic News, apply
 `database/migrations/add_planet_economy_news.sql` with `psql -v ON_ERROR_STOP=1 --single-transaction`.
-See [economy rules and upgrade instructions](SCHEDULER.md#planet-economy-defaults).
+See [economy rules and upgrade instructions](docs/SCHEDULER.md#planet-economy-defaults).
 
 #### No terminal on the server?
 
@@ -251,7 +251,7 @@ selected NPCs through the public API via OpenRouter. Everything is off the criti
 default and the fallback, and LLM control is disabled until you turn it on.
 
 * Install: new databases already include it; existing ones apply `database/migrations/add_alignment_npcs.sql`. See **[docs/ALIGNMENT_AND_NPCS.md](docs/ALIGNMENT_AND_NPCS.md)**.
-* API additions (trading, combat, messaging, alignment, rate limits, agent endpoints): see `API_DOCUMENTATION.md`.
+* API additions (trading, combat, messaging, alignment, rate limits, agent endpoints): see [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md).
 * Tests: `php tests/run.php` (needs PostgreSQL client tools for the database tests); simulation: `php scripts/npc_simulate.php`.
 
 ## Password reset and outgoing email
@@ -471,7 +471,7 @@ blacknova/
   - Combat statistics and achievements
 
 #### Background Systems
-- **Automatic Scheduler**: Background task automation on page loads, or from cron with `bin/scheduler.php` so a quiet galaxy keeps moving ([SCHEDULER.md](SCHEDULER.md#running-from-cron))
+- **Automatic Scheduler**: Background task automation on page loads, or from cron with `bin/scheduler.php` so a quiet galaxy keeps moving ([SCHEDULER.md](docs/SCHEDULER.md#running-from-cron))
   - Turn generation every 2 minutes
   - Port production cycles
   - Planet production cycles

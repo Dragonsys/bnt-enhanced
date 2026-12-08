@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Release packages** - `php scripts/build_release.php --ref=v2.1.0` builds `bnt-enhanced-<version>.zip` (and its
+  `.sha256`) to attach to a release, so server admins download the game instead of cloning the repository. The zip is
+  the tagged commit's files in one `bnt-enhanced-<version>/` folder, without the developer-only files (`tests/`), with
+  an `INSTALL.txt` on top. Building the same tag again gives the same zip. Release 2.1.0 has one attached.
+  `docs/VERSIONING.md` and `docs/INSTALL.md` explain it.
+
 ## [2.1.0] - 2026-12-08
 
 The first release since 2.0.0: everything below, published as the GitHub release `v2.1.0`.

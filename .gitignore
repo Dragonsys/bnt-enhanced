@@ -7,3 +7,4 @@ npc_tokens.json
 storage/
 config/local.php
 config/local.php.*.tmp
+dist/

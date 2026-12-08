@@ -57,7 +57,7 @@ class TradeRouteController
         $routes = $this->routes->listFor($ship);
         $lastRun = $this->session->get('traderoute_report');
         $this->session->remove('traderoute_report');
-        $turnCost = ShipType::getTurnCost((string)$ship['ship_type']);
+        $turnCost = ShipType::turnsPerJump((string)$ship['ship_type']);
         $holds = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']);
         $maxRoutes = $this->routes->maxRoutes();
         $maxRuns = $this->routes->maxRunsPerRequest();

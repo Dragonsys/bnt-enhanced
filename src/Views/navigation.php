@@ -61,7 +61,7 @@ ob_start();
         <p>
             <strong><?= $plot['hops'] ?></strong> <?= $plot['hops'] === 1 ? 'jump' : 'jumps' ?> ·
             <strong><?= number_format($plot['turns_needed']) ?></strong> turns
-            (<?= $plot['turns_per_hop'] ?> per jump for your ship) ·
+            (<?= rtrim(rtrim(number_format((float)$plot['turns_per_hop'], 2), '0'), '.') ?> per jump for your ship) ·
             you have <?= number_format($plot['turns_available']) ?>
         </p>
         <?php if (!$plot['enough_turns']): ?>
@@ -85,7 +85,7 @@ ob_start();
         <form method="post" action="/navigation/go">
             <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
             <input type="hidden" name="target" value="<?= (int)$plot['target'] ?>">
-            <button type="submit" class="btn" <?= (int)$ship['turns'] < $plot['turns_per_hop'] ? 'disabled' : '' ?>>Engage autopilot</button>
+            <button type="submit" class="btn" <?= (int)$ship['turns'] < $plot['turns_first_hop'] ? 'disabled' : '' ?>>Engage autopilot</button>
         </form>
     </div>
     <?php endif; ?>

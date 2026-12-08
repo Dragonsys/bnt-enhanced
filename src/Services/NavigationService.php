@@ -71,7 +71,8 @@ class NavigationService
     /**
      * Shortest route from the ship's sector to $target, with its turn cost.
      * @return array{success: bool, error?: string, code?: string, target?: int, path?: list<array>, hops?: int,
-     *   turns_per_hop?: int, turns_needed?: int, turns_available?: int, enough_turns?: bool}
+     *   turns_per_hop?: float, turns_first_hop?: int, turns_needed?: int, turns_available?: int, enough_turns?: bool}
+     * turns_per_hop is the ship type's average (0.5 for a Scout); turns_needed counts carried-over credit.
      */
     public function plot(array $ship, int $target): array
     {
@@ -84,17 +85,20 @@ class NavigationService
             return ['success' => false, 'code' => 'NO_ROUTE',
                 'error' => "No warp route to sector $target within " . $this->maxHops() . ' jumps'];
         }
-        $perHop = ShipType::getTurnCost((string)$ship['ship_type']);
+        $type = (string)$ship['ship_type'];
+        $credit = (int)($ship['turn_credit'] ?? 0);
         $hops = count($path) - 1;
+        $needed = ShipType::jumpTurns($type, $hops, $credit);
         return [
             'success' => true,
             'target' => $target,
             'path' => $this->describe($path),
             'hops' => $hops,
-            'turns_per_hop' => $perHop,
-            'turns_needed' => $hops * $perHop,
+            'turns_per_hop' => ShipType::turnsPerJump($type),
+            'turns_first_hop' => ShipType::jumpTurns($type, 1, $credit),
+            'turns_needed' => $needed,
             'turns_available' => (int)$ship['turns'],
-            'enough_turns' => (int)$ship['turns'] >= $hops * $perHop,
+            'enough_turns' => (int)$ship['turns'] >= $needed,
         ];
     }
 
@@ -105,7 +109,7 @@ class NavigationService
         if (!$plot['success']) {
             return $plot;
         }
-        if ($plot['hops'] > 0 && (int)$ship['turns'] < $plot['turns_per_hop']) {
+        if ($plot['hops'] > 0 && (int)$ship['turns'] < $plot['turns_first_hop']) {
             return ['success' => false, 'error' => 'Not enough turns for even one jump', 'code' => 'INSUFFICIENT_TURNS'];
         }
         $r = $this->movement->goTo($ship, $target, $this->maxHops());

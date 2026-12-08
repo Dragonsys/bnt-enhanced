@@ -111,8 +111,37 @@ class ShipType
         return (int)($baseCapacity * $info['cargo_multiplier']);
     }
 
+    /** Turns one warp jump costs this ship type on average (Scout 0.5, Merchant 1.2, Warship 1.5). */
+    public static function turnsPerJump(string $type): float
+    {
+        return (float)self::getInfo($type)['turn_cost_multiplier'];
+    }
+
     /**
-     * Get turn cost for movement (applies to sector movement)
+     * What $jumps warp jumps cost, with fractions carried over between moves.
+     *
+     * Turns are whole numbers, so a jump is paid for in whole turns and any part of a turn paid but not used is kept
+     * as credit on the ship (ships.turn_credit, hundredths of a turn) for the next jump. A Scout pays 1 turn for every
+     * 2 jumps, a Merchant 6 turns for every 5 and a Warship 3 turns for every 2. Balanced ships pay 1 turn a jump.
+     *
+     * @return array{turns: int, credit: int} turns to spend now, and the ship's credit afterwards (0-99)
+     */
+    public static function jumpCharge(string $type, int $jumps, int $credit = 0): array
+    {
+        $owed = max(0, $jumps) * (int)round(self::turnsPerJump($type) * 100) - max(0, $credit);
+        $turns = $owed > 0 ? intdiv($owed + 99, 100) : 0;
+        return ['turns' => $turns, 'credit' => $turns * 100 - $owed];
+    }
+
+    /** Whole turns $jumps warp jumps cost now, for a ship carrying $credit hundredths of a turn. */
+    public static function jumpTurns(string $type, int $jumps, int $credit = 0): int
+    {
+        return self::jumpCharge($type, $jumps, $credit)['turns'];
+    }
+
+    /**
+     * Turn cost scaled by ship type for a multi-turn action (realspace jumps). Never less than 1. Warp jumps use
+     * jumpCharge() instead, because a 1-turn base would round every ship type to 1.
      */
     public static function getTurnCost(string $type, int $baseCost = 1): int
     {

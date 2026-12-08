@@ -121,7 +121,7 @@ class NpcScriptedBrain
     {
         $path = $this->graph->path((int)$ship['sector'], $target, (int)$this->config['npc']['max_path_depth'], $avoid);
         if ($this->realspace?->enabled() && $target !== (int)$ship['sector']) {
-            $warpTurns = $path === null ? PHP_INT_MAX : (count($path) - 1) * ShipType::getTurnCost((string)$ship['ship_type']);
+            $warpTurns = $path === null ? PHP_INT_MAX : ShipType::jumpTurns((string)$ship['ship_type'], count($path) - 1, (int)($ship['turn_credit'] ?? 0));
             $quote = $this->realspace->quote($ship, $target);
             if ($quote['success'] && $quote['enough_turns'] && $quote['turns_needed'] < $warpTurns) {
                 return $this->movement->realspace($ship, $target);

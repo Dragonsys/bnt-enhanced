@@ -119,10 +119,10 @@ class TradeService
         return $prices;
     }
 
-    /** Trading-skill percentage bonus for a ship row. */
+    /** Port price bonus (percentage) for a ship row: trading skill plus a teammate's Leadership in the same sector. */
     public function bonusFor(array $ship): float
     {
-        return $this->skills->getTradingBonus((int)($ship['skill_trading'] ?? 0));
+        return $this->skills->tradeBonusFor($ship);
     }
 
     /** Price a ship pays at this location (starbase alignment modifiers apply only at starbases). */
@@ -185,8 +185,7 @@ class TradeService
                 throw new TradeRefused(ucfirst($portType) . ' ports do not buy ' . $commodity
                     . ' (they only buy ' . implode(' and ', self::portBuys($portType)) . ')', 'PORT_WONT_BUY');
             }
-            $skills = $this->skills->getSkills($shipId);
-            $prices = $this->prices($sector, $this->skills->getTradingBonus($skills['trading']));
+            $prices = $this->prices($sector, $this->bonusFor($ship));
             $portCol = "port_$commodity";
             $shipCol = "ship_$commodity";
 

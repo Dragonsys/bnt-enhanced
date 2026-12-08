@@ -1,5 +1,5 @@
 <?php
-/** @var array $ship @var array $routes @var ?array $lastRun @var int $turnCost @var int $holds @var array $planets */
+/** @var array $ship @var array $routes @var ?array $lastRun @var float $turnCost @var int $holds @var array $planets */
 $endLabel = function (array $r, string $p): string {
     $sector = '<strong>' . (int)$r[$p . '_sector'] . '</strong> ';
     return !empty($r[$p . '_planet_id'])
@@ -26,7 +26,7 @@ $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n
 <div class="stat-grid" style="margin-bottom: 25px;">
     <div class="stat-card"><div class="stat-label">Current sector</div><div class="stat-value"><?= $here ?></div></div>
     <div class="stat-card"><div class="stat-label">Turns</div><div class="stat-value"><?= number_format((int)$ship['turns']) ?></div></div>
-    <div class="stat-card"><div class="stat-label">Turns per jump</div><div class="stat-value"><?= $turnCost ?></div></div>
+    <div class="stat-card"><div class="stat-label">Turns per jump</div><div class="stat-value"><?= rtrim(rtrim(number_format($turnCost, 2), '0'), '.') ?></div></div>
     <div class="stat-card"><div class="stat-label">Cargo holds</div><div class="stat-value"><?= number_format($holds) ?></div></div>
     <div class="stat-card"><div class="stat-label">Credits</div><div class="stat-value"><?= number_format((int)$ship['credits']) ?></div></div>
 </div>

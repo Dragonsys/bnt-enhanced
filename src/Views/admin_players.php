@@ -69,6 +69,7 @@ ob_start();
     <?php if ($search): ?>
         matching "<?= htmlspecialchars($search) ?>"
     <?php endif; ?>
+    &middot; NPCs are listed under <a href="/admin/npcs">NPCs</a>.
 </p>
 
 <table>

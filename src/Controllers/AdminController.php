@@ -86,10 +86,11 @@ class AdminController
         $this->adminAuth->requireAuth();
 
         // Get statistics
+        // Players only: NPC ships are counted and listed under Admin -> NPCs.
         $stats = [
-            'total_players' => $this->shipModel->getDb()->fetchOne('SELECT COUNT(*) as count FROM ships')['count'],
+            'total_players' => $this->shipModel->getDb()->fetchOne('SELECT COUNT(*) as count FROM ships WHERE is_npc = FALSE')['count'],
             'active_players' => $this->shipModel->getDb()->fetchOne(
-                "SELECT COUNT(*) as count FROM ships WHERE last_login > NOW() - INTERVAL '7 days'"
+                "SELECT COUNT(*) as count FROM ships WHERE is_npc = FALSE AND last_login > NOW() - INTERVAL '7 days'"
             )['count'],
             'total_teams' => $this->teamModel->getDb()->fetchOne('SELECT COUNT(*) as count FROM teams')['count'],
             'total_planets' => $this->planetModel->getDb()->fetchOne('SELECT COUNT(*) as count FROM planets')['count'],
@@ -101,6 +102,7 @@ class AdminController
         $recentPlayers = $this->shipModel->getDb()->fetchAll(
             'SELECT ship_id, character_name, email, last_login, score, credits
              FROM ships
+             WHERE is_npc = FALSE
              ORDER BY last_login DESC
              LIMIT 10'
         );
@@ -133,11 +135,13 @@ class AdminController
         $sql = "SELECT ship_id, character_name, email, last_login, score, credits, turns, team, ship_destroyed,
                        EXISTS (SELECT 1 FROM bans b WHERE b.ship_id = ships.ship_id AND b.lifted_at IS NULL
                                AND (b.expires_at IS NULL OR b.expires_at > now())) AS banned
-                FROM ships";
+                FROM ships
+                WHERE is_npc = FALSE";
 
+        // NPC ships have their own page (Admin -> NPCs), so they are left out here.
         $params = [];
         if (!empty($search)) {
-            $sql .= ' WHERE character_name ILIKE :search OR email ILIKE :search';
+            $sql .= ' AND (character_name ILIKE :search OR email ILIKE :search)';
             $params['search'] = "%$search%";
         }
 

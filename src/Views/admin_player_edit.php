@@ -43,6 +43,8 @@ ob_start();
     <a href="/admin/announcements">Announcements</a>
     <a href="/admin/maintenance">Maintenance</a>
     <a href="/admin/database">Database</a>
+    <a href="/admin/performance">Performance</a>
+    <a href="/admin/backups">Backups</a>
     <a href="/admin/settings">Settings</a>
 </div>
 

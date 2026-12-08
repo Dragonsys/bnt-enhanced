@@ -12,6 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matching the original BlackNova Traders (Affero GPL) and bnt2 (AGPL-3.0). Every page footer links to the source code
   (config `game.source_url`, env `SOURCE_URL`, default https://github.com/upperdarkness/bnt) as the AGPL asks of
   network servers.
+- **Admin -> Performance** - server metrics. Every request is timed into hourly totals per route (`request_metrics`,
+  migration `add_request_metrics.sql`): requests, average and slowest times, errors, slow requests (`metrics.slow_ms`)
+  and peak memory for the last hour, day and week, an hour-by-hour chart, and the slowest and busiest routes. Also each
+  scheduled task's runs, failures and times, when cron last ran, PostgreSQL's size, connections, cache hits,
+  transactions and largest tables, and PHP, OPcache, load and disk space. Kept `metrics.keep_days` (14) by the new
+  `metrics_prune` task, which also prunes `scheduler_log` (it was never pruned).
+- **Admin -> Backups** and `scripts/backup.php` - the whole game database as one gzipped file, made by PHP in one
+  snapshot: make (with a note), download, upload, delete and restore (typed confirmation; a "before-restore" backup
+  first; one transaction, so a damaged or unsuitable backup changes nothing; the maintenance switch is kept and the
+  scheduled tasks do not catch up on the time since the backup). The scheduler's `backup` task makes one every
+  `backup.auto_hours` (24) and keeps the newest `backup.keep` (7). Folder: `backup.dir` (`BACKUP_DIR`, default
+  `storage/backups`).
 - **Game-mode variants** - Xenobe Swarm, Cold War and Pirate Havens each have a Variant list on Admin -> Universe,
   shown when the mode is picked (`--variant=KEY` on `scripts/create_universe.php`). A variant is an entry of its own in
   `config/game_modes.php` (`variant_of`), so it has its own settings, rules and win condition; rounds, the Round page and

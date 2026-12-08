@@ -10,6 +10,7 @@ class WebSmokeTest extends DbTestCase
     private static int $port = 0;
     private static string $mailLog = '';
     private static string $jar = '';
+    private static string $backupDir = '';
 
     public static function setUpBeforeClass(): void
     {
@@ -25,6 +26,7 @@ class WebSmokeTest extends DbTestCase
                 'NPC_GRAPH_CACHE' => sys_get_temp_dir() . '/bnt_web_graph_' . self::$dbName . '.json',
                 'display_errors' => '1', 'CONTRABAND_ENABLED' => 'true', 'RUMOURS_ENABLED' => 'true', 'NEWS_JOURNALIST_ENABLED' => 'true',
                 'MAIL_DRIVER' => 'log', 'MAIL_LOG_PATH' => self::$mailLog = sys_get_temp_dir() . '/bnt_web_mail_' . bin2hex(random_bytes(4)) . '.txt',
+                'BACKUP_DIR' => self::$backupDir = sys_get_temp_dir() . '/bnt_web_backups_' . bin2hex(random_bytes(4)), 'BACKUP_AUTO_HOURS' => '0',
             ], $root);
         } catch (\Throwable $e) {
             self::$skip = $e->getMessage();
@@ -34,6 +36,10 @@ class WebSmokeTest extends DbTestCase
     public static function tearDownAfterClass(): void
     {
         @unlink(self::$mailLog);
+        foreach (glob(self::$backupDir . '/{,.}*', GLOB_BRACE) ?: [] as $f) {
+            is_file($f) && unlink($f);
+        }
+        @rmdir(self::$backupDir);
         HttpServers::stop(self::$port);
         @unlink(sys_get_temp_dir() . '/bnt_web_graph_' . self::$dbName . '.json');
         parent::tearDownAfterClass();
@@ -838,6 +844,41 @@ class WebSmokeTest extends DbTestCase
             'Final standings', 'Runner Up']);
         $this->assertPage($this->web('GET', '/hall-of-fame'), 'hall', ['Round 1: Blitz', 'Winner: Victor', 'Runner Up']);
         $this->assertPage($this->web('GET', '/news'), 'news', ['Victor wins the round']);
+    }
+
+    public function testAdminPerformanceAndBackupPages(): void
+    {
+        $this->assertSame('/admin/login', $this->web('GET', '/admin/backups')['location'], 'admin only');
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin/performance'), 'performance', ['Server performance', 'Last 24 hours', 'Slowest routes',
+            '<code>POST /admin/login</code>', 'Scheduled tasks', 'Largest tables', 'PHP and the machine', '/admin/backups']);
+        $this->assertGreaterThan(0, (int)$this->db()->fetchOne("SELECT SUM(requests) AS n FROM request_metrics WHERE method = 'POST' AND route = '/admin/login'")['n'],
+            'requests are timed by route pattern');
+
+        $this->assertPage($this->web('GET', '/admin/backups'), 'backups', ['No backups yet', 'Back up the game', 'Automatic backups are off']);
+        $this->makePlayer('Before');
+        $r = $this->web('POST', '/admin/backups', ['csrf_token' => $this->csrf('/admin/backups'), 'note' => 'web test']);
+        $this->assertSame('/admin/backups', $r['location']);
+        $page = $this->web('GET', '/admin/backups');
+        $this->assertPage($page, 'backup made', ['Backup bnt-', 'By hand', 'web test', 'Restore this backup']);
+        preg_match('/<code>(bnt-[^<]+-manual\.bnt\.gz)<\/code>/', $page['body'], $m);
+        $name = $m[1];
+
+        $download = $this->web('GET', "/admin/backups/$name/download");
+        $this->assertSame([200, "\x1f\x8b"], [$download['status'], substr($download['body'], 0, 2)], 'a gzip file');
+
+        $this->makePlayer('After');
+        $this->web('POST', "/admin/backups/$name/restore", ['csrf_token' => $this->csrf('/admin/backups'), 'confirm' => 'yes']);
+        $this->assertPage($this->web('GET', '/admin/backups'), 'not confirmed', ['Nothing restored: type RESTORE to confirm']);
+        $this->assertSame(2, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM ships')['c']);
+        $this->web('POST', "/admin/backups/$name/restore", ['csrf_token' => $this->csrf('/admin/backups'), 'confirm' => 'RESTORE']);
+        $this->assertPage($this->web('GET', '/admin/backups'), 'restored', ["Restored $name", 'Before a restore']);
+        $this->assertSame(['Before'], array_column($this->db()->fetchAll('SELECT character_name FROM ships'), 'character_name'));
+
+        $this->web('POST', "/admin/backups/$name/delete", ['csrf_token' => $this->csrf('/admin/backups')]);
+        $this->assertPage($this->web('GET', '/admin/backups'), 'deleted', ["Deleted $name"]);
+        $this->assertSame(302, $this->web('GET', "/admin/backups/$name/download")['status'], 'gone');
+        $this->assertSame('/admin/backups', $this->web('GET', '/admin/backups/..%2F..%2Fconfig%2Fconfig.php/download')['location'], 'only backup files');
     }
 
     public function testAdminDatabasePageListsAndAppliesMigrations(): void

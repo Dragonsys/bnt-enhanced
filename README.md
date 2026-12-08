@@ -314,6 +314,38 @@ Three admin pages (Admin -> Bans, Announcements, Maintenance) for running a live
 
 Admin pages are never blocked by bans or maintenance mode.
 
+### Server performance and backups
+
+Two admin pages for keeping a live server healthy. Existing servers apply
+`database/migrations/add_request_metrics.sql` first (Admin -> Database).
+
+- **Performance** (Admin -> Performance): every page and API request is timed and added to an hourly total for its route
+  (the router's pattern, e.g. `/admin/players/:id/edit`; `(none)` for a URL no route matched or a request stopped
+  before routing). The page shows requests, average and slowest times, errors (HTTP 500+), slow requests (over
+  `metrics.slow_ms`, 1,000 ms) and peak memory for the last hour, day and week; requests hour by hour for the last day;
+  the slowest and busiest routes; each scheduled task's runs, failures and times over the last day and when cron last
+  ran; PostgreSQL's size, connections, cache hits, transactions, deadlocks and largest tables; and PHP's version, memory,
+  OPcache, the machine's load and free disk space. Totals and the scheduler's log are kept for `metrics.keep_days` (14;
+  the `metrics_prune` task). `METRICS_ENABLED=false` stops the timing.
+- **Backups** (Admin -> Backups, or `php scripts/backup.php`): the whole game database in one gzipped file, made by PHP
+  (no `pg_dump` needed) inside one snapshot, so the game can keep running. Make one with an optional note, download,
+  upload, delete, and **restore**: you type `RESTORE` to confirm, a backup of the game as it is now is made first, and
+  the restore runs in one transaction (foreign keys are dropped, every table emptied and reloaded, sequences set and
+  the keys put back, which checks the data), so a damaged or unsuitable backup changes nothing. A backup made before
+  later migrations restores into the newer database; one made after migrations this server lacks is refused until they
+  are applied. The maintenance switch stays as it is, and the scheduled tasks start again from the restore rather than
+  catching up on the time since the backup. Backups live in `backup.dir` (`BACKUP_DIR`, default `storage/backups`,
+  outside the web root; the web server must be able to write there). The scheduler's `backup` task makes one every
+  `backup.auto_hours` (`BACKUP_AUTO_HOURS`, 24; 0 = off) and keeps the newest `backup.keep` (7) automatic ones; other
+  backups are only deleted by hand. Copy them somewhere else too: a backup on the same disk does not survive the disk.
+
+  ```bash
+  php scripts/backup.php --note="before the reset"   # make a backup
+  php scripts/backup.php --list                      # list them
+  php scripts/backup.php --verify=NAME               # check one is whole and fits this database
+  php scripts/backup.php --restore=NAME --yes        # replace the game with it (NAME may be a path to a file elsewhere)
+  ```
+
 ## Directory Structure
 
 ```
@@ -455,7 +487,6 @@ blacknova/
 The original game had additional features that could be added:
 
 - Terraforming
-- More admin panel features (server performance metrics, backup and restore)
 - Tournament modes
 
 ## Feature Guide
@@ -1018,7 +1049,7 @@ size and other start-up settings are only in `config/config.php`.
 
 ## Performance Tips
 
-1. **Enable opcache** in php.ini for production
+1. **Enable opcache** in php.ini for production (Admin -> Performance shows whether it is on)
 2. **Use connection pooling** for PostgreSQL
 3. **Add indexes** to frequently queried columns
 4. **Enable gzip compression** in your web server
@@ -1031,7 +1062,7 @@ size and other start-up settings are only in `config/config.php`.
 3. **Keep PHP updated** to the latest version
 4. **Restrict database user** privileges
 5. **Enable PostgreSQL SSL** connections
-6. **Regular backups** of the database
+6. **Regular backups** of the database (Admin -> Backups, automatic every day by default; keep copies off the server)
 7. **Monitor logs** for suspicious activity
 
 ## Troubleshooting

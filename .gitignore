@@ -4,3 +4,4 @@
 !.env.example
 npc_tokens.json
 *.tokens.json
+storage/

@@ -104,6 +104,15 @@ LLM calls never run inside the scheduler; see `docs/ALIGNMENT_AND_NPCS.md`.
 - **Details**: Removes old password reset tokens, logs older than 30 days and team invitations older than 7 days (PHP clears its own sessions)
 - **Method**: `SchedulerTasks::cleanup()`
 
+### Metrics prune
+- **Interval**: Every 24 hours
+- **Details**: Deletes the hourly request totals (Admin -> Performance) and `scheduler_log` rows older than `metrics.keep_days` (14)
+- **Method**: `PerformanceMetrics::prune()`
+
+### Backup
+- **Interval**: Every `backup.auto_hours` (24 by default, `BACKUP_AUTO_HOURS`; 0 leaves the task out)
+- **Details**: Makes an automatic backup of the whole database in `backup.dir` and deletes the oldest automatic backups beyond `backup.keep` (7). It keeps running after a round is over. On a server without cron a page load runs it, which makes that page slower by the time a backup takes.
+- **Method**: `BackupService::autoBackup()`
 ## Configuration
 
 Edit `config/config.php` to adjust scheduler intervals:

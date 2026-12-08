@@ -38,6 +38,19 @@ class NpcFrameworkTest extends DbTestCase
         $this->assertTrue($this->svc('apiAuth')->validateToken($token['token']) !== null);
         $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
         $this->assertSame(null, $this->svc('apiAuth')->validateToken($token['token']), 'accepted only from the worker\'s source IP');
+        // ...or with the worker key, from anywhere (a call that came through Cloudflare, or on a shared host).
+        $key = (new \BNT\NpcAgent\Store($this->db()->getConnection(), self::$config['npc']))->workerKey();
+        $this->assertSame(64, strlen($key));
+        $this->assertSame($key, (new \BNT\NpcAgent\Store($this->db()->getConnection(), self::$config['npc']))->workerKey(), 'made once, then kept');
+        $_SERVER['HTTP_X_NPC_WORKER_KEY'] = str_repeat('0', 64);
+        $this->assertSame(null, $this->svc('apiAuth')->validateToken($token['token']), 'a wrong key does not help');
+        $this->assertSame('npc_source', $this->svc('apiAuth')->lastFailure(), 'the refusal says why');
+        $_SERVER['HTTP_X_NPC_WORKER_KEY'] = $key;
+        $this->assertTrue($this->svc('apiAuth')->validateToken($token['token']) !== null, 'the right key lets the worker in from any address');
+        $this->svc('apiAuth')->setNpcWorkerIps([]);
+        $this->assertSame(null, $this->svc('apiAuth')->validateToken($token['token']), 'an empty npc.worker_ips still turns NPC tokens off');
+        $this->svc('apiAuth')->setNpcWorkerIps(self::$config['npc']['worker_ips']);
+        unset($_SERVER['HTTP_X_NPC_WORKER_KEY']);
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
         // Re-issuing revokes the previous token.
         $again = $this->npcs()->issueToken($n['ship_id']);

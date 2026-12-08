@@ -116,7 +116,10 @@ in `storage/npc_tokens.json` (mode 0600, outside the web root; `npc.tokens_file`
 **The game's API address:** the worker calls the game's REST API as each NPC. Left empty, it uses `app_url` + `/api/v1`,
 or else the address webcron was called on, and it connects over loopback (127.0.0.1, keeping the host name) when the
 server answers there, so the call does not leave the server or pass through a proxy such as Cloudflare. NPC tokens are
-only accepted from `npc.worker_ips` (default loopback) or the server's own address.
+only accepted from the game's own worker: its calls carry a worker key (`X-NPC-Worker-Key`, made once and kept in the
+database, never shown), so they work even when they arrive through a proxy or on a shared host. Without the key, a call
+must come from `npc.worker_ips` (default loopback) or the server's own address. An empty `npc.worker_ips` turns NPC
+tokens off altogether. A refused call says so ("NPC token refused ...") in the wake replay.
 
 **With a shell** you can run the worker as a long-running service instead; it reads the same settings, and while it
 runs, the webcron task leaves the work to it:
@@ -156,7 +159,7 @@ Injection is treated as certain; the controls make it harmless rather than rely 
 | Spam via NPC | 280 chars, 5/hour, recipients must be in sight or have messaged within 24 h, profanity filter, all stored |
 | Cost exhaustion | Event wake debounce, per-wake / per-NPC / global caps, kill switch |
 | Key leak | Key only in the worker environment; `.env` untracked and ignored; no token or key is ever logged |
-| NPC token misuse | NPC tokens honoured only from `npc.worker_ips` (default loopback), 30-day expiry, `npc_spawn.php --rotate-tokens` |
+| NPC token misuse | NPC tokens honoured only with the worker key or from `npc.worker_ips` (default loopback), 30-day expiry, `npc_spawn.php --rotate-tokens` |
 
 **Repository history:** `.env` has been removed from the index and is in `.gitignore`. It only ever held default local
 database settings, but if you ever stored real values in it, rewrite history (`git filter-repo --path .env

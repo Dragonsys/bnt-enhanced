@@ -35,7 +35,10 @@ class ApiMiddleware
         $ship = $this->apiAuth->validateToken($token);
         
         if (!$ship) {
-            ApiResponse::unauthorized('Invalid or expired API token');
+            ApiResponse::unauthorized($this->apiAuth->lastFailure() === 'npc_source'
+                ? 'NPC token refused: this call did not come from the game\'s LLM worker (no valid worker key, and '
+                    . 'the address ' . (string)($_SERVER['REMOTE_ADDR'] ?? '?') . ' is not in npc.worker_ips)'
+                : 'Invalid or expired API token');
             return null;
         }
 

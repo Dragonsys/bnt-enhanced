@@ -55,7 +55,10 @@ final class AgentFactory
         $prices = $npc['price_per_million'] ?? ['input' => 3.0, 'output' => 15.0];
         // Reach the game over loopback where the server answers there: the API only takes NPC tokens from the worker's
         // own machine (npc.worker_ips), and a public address may route through a proxy such as Cloudflare.
-        $api = static fn() => new ApiClient($apiBaseUrl, 20, true);
+        // The worker key lets the API accept the NPC tokens even when the call reaches it from another address
+        // (through a proxy such as Cloudflare, or a host whose loopback serves a different site).
+        $workerKey = $store->workerKey();
+        $api = static fn() => new ApiClient($apiBaseUrl, 20, true, $workerKey);
         $worker = new Worker(
             $store,
             $api(),

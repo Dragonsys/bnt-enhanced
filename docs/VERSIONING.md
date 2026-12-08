@@ -9,7 +9,7 @@ public const CURRENT = '2.2.0-dev';
 ```
 
 Everything else reads it from there:
-- the footer on every page ("BlackNova Traders 2.2.0-dev", linked to the source code);
+- the footer on every page ("BlackNova Traders 2.2.0-dev", next to its "Source code" link);
 - Admin -> Dashboard;
 - backups (`game_version` in a backup's header);
 - the update check;

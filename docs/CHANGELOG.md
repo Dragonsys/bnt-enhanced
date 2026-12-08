@@ -29,6 +29,8 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   The front page links to it next to "View Rankings". Signed-in players still get the game menu on it.
 
 ### Fixed
+- **One source link in the footer** - the footer's "BlackNova Traders 2.2.0-dev" was a second link to the source code,
+  next to "Source code". It is plain text now; "Source code" still links to the repository.
 - **Buying at a starbase with no trade port** - at a starbase in a sector without a trade port, such as Sector 1,
   buying fighters, torpedoes or special devices, or loading and unloading colonists, sent you back to the sector screen
   with "No port in this sector" and nothing changed hands. Those forms now check for a port the same way the port page

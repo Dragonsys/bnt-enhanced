@@ -88,6 +88,30 @@ class ShipTypeAndSkillRulesTest extends DbTestCase
         $this->assertFalse((bool)$this->db()->fetchOne('SELECT base FROM planets WHERE planet_id = :p', ['p' => $planet])['base']);
     }
 
+    public function testDamageMultiplierDecidesPlanetFightsAndIsLogged(): void
+    {
+        // beams 11 = 8650 + 10 fighters x 2 = 8670: short of a base's 10000 defence, but a Warship's x1.5 makes 13005.
+        $owner = $this->makePlayer('Owner', ['sector' => 9]);
+        $planet = $this->basePlanet($owner);
+        $loadout = ['sector' => 6, 'ship_fighters' => 10, 'beams' => 11, 'armor_pts' => 5000];
+        $damageLogged = fn(int $id) => (int)$this->db()->fetchOne(
+            "SELECT damage_dealt FROM attack_logs WHERE attacker_id = :a AND attack_type = 'planet' ORDER BY log_id DESC LIMIT 1",
+            ['a' => $id])['damage_dealt'];
+
+        $balanced = $this->makePlayer('Balanced', $this->plain($loadout));
+        $r = $this->svc('combatService')->attackPlanet($this->ship($balanced), $planet);
+        $this->assertContains('defenses hold', $r['text']);
+        $this->assertSame(8670, $r['data']['damage']);
+        $this->assertSame(8670, $damageLogged($balanced), 'planet attacks used to log 0 damage');
+
+        $warship = $this->makePlayer('Warship', $this->plain($loadout + ['ship_type' => 'warship']));
+        $r = $this->svc('combatService')->attackPlanet($this->ship($warship), $planet);
+        $this->assertContains('base destroyed', $r['text'], 'the Warship multiplier used to be ignored against planets');
+        $this->assertSame(13005, $r['data']['damage']);
+        $this->assertSame(13005, $damageLogged($warship));
+        $this->assertFalse((bool)$this->db()->fetchOne('SELECT base FROM planets WHERE planet_id = :p', ['p' => $planet])['base']);
+    }
+
     // ------------------------------------------------------------ bug 3: ship-type warp jump costs
 
     public function testJumpChargeCarriesFractionsOver(): void

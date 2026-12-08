@@ -255,6 +255,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   half its holds, a Scout too much) and ignored contraband. It now uses the same holds as port trading and the API.
 - **Skill points for a kill** - the formula read a `rating` column that does not exist, so it always gave 3. It is now
   simply 3 (`CombatService::KILL_SKILL_POINTS`), as the player guide says.
+- **Damage multiplier against planets** - `CombatService` scaled a `planet_damage` value that `Combat::shipVsPlanet`
+  never returned, so Combat skill and ship type did nothing against planets and planet attacks logged 0 damage. The
+  multiplier now goes into `shipVsPlanet` and counts before the planet's defence is checked (a Warship can break a
+  base a Balanced ship cannot), and the attack log and API `damage` show the scaled damage.
 
 ### Changed
 - Fixed: a ship's score raised 2 to the power of its upgrade levels added together, so a ship past about 52 levels in

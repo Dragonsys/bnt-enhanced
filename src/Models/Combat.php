@@ -216,9 +216,11 @@ class Combat
     }
 
     /**
-     * Execute planet attack
+     * Execute planet attack. $damageMultiplier (Combat skill x ship type) scales the attacker's damage before it is
+     * compared with the planet's defence, so it decides whether the planet is defeated; damage_dealt is the scaled
+     * figure.
      */
-    public function shipVsPlanet(array $ship, array $planet): array
+    public function shipVsPlanet(array $ship, array $planet, float $damageMultiplier = 1.0): array
     {
         $result = [
             'success' => false,
@@ -269,8 +271,8 @@ class Combat
             return $result;
         }
 
-        $totalDamage = $beamDamage + $torpDamage + $fighterDamage;
-        $result['damage_dealt'] = (int)$totalDamage;
+        $totalDamage = (int)(($beamDamage + $torpDamage + $fighterDamage) * $damageMultiplier);
+        $result['damage_dealt'] = $totalDamage;
 
         // Planet base provides defense
         $baseDefense = $planet['base'] ? 10000 : 0;

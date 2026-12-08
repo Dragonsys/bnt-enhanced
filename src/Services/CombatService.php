@@ -254,10 +254,8 @@ class CombatService
         $skills = $this->skills->getSkills((int)$ship['ship_id']);
         $total = $this->skills->getCombatMultiplier($skills['combat']) * ShipType::getCombatMultiplier($ship['ship_type']);
 
-        $result = $this->combat->shipVsPlanet($ship, $planet);
-        if ($total != 1.0 && isset($result['planet_damage'])) {
-            $result['planet_damage'] = (int)($result['planet_damage'] * $total);
-        }
+        // The multiplier goes in before the planet's defence is checked, so it can decide the fight.
+        $result = $this->combat->shipVsPlanet($ship, $planet, $total);
         $defenseMultiplier = ShipType::getDefenseMultiplier($ship['ship_type']);
         if ($defenseMultiplier != 1.0 && $result['ship_damage'] > 0) {
             $result['ship_damage'] = (int)($result['ship_damage'] / $defenseMultiplier);
@@ -284,7 +282,7 @@ class CombatService
             $text = 'Planet captured!';
             $flash = 'message';
             $resultType = 'destroyed';
-            $damage = $result['planet_damage'] ?? 0;
+            $damage = (int)$result['damage_dealt'];
             $captured = true;
         } elseif ($result['success']) {
             // Only a defeated planet loses its base; "damaged but defenses hold" keeps it.
@@ -294,7 +292,7 @@ class CombatService
             $text = $result['message'];
             $flash = 'message';
             $resultType = 'success';
-            $damage = $result['planet_damage'] ?? 0;
+            $damage = (int)$result['damage_dealt'];
         } else {
             $text = $result['message'];
             $flash = 'error';

@@ -97,18 +97,39 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
 
 ## The LLM worker
 
+The worker calls an [OpenRouter](https://openrouter.ai) model for the LLM-controlled NPCs and the Courier's stories. It
+needs no shell and no environment variables; everything is on **Admin -> NPCs -> Global**:
+
+1. **OpenRouter:** create an account and an API key at openrouter.ai (set a spending limit on the key there too), and
+   pick a model on [openrouter.ai/models](https://openrouter.ai/models); its id looks like `provider/model-name`.
+2. **Admin -> NPCs -> Global:** paste the key under *LLM worker* (it is kept in the database and never shown again,
+   only its last four characters), enter the model as the default model, and check the budgets.
+3. **Webcron:** have `/webcron.php?key=...` called every minute ([SCHEDULER.md](SCHEDULER.md#cron-with-curl-no-command-line-php)).
+   Each call also runs the `llm_worker` task, which wakes NPCs for up to `npc.webcron_seconds` (40) and lets the
+   Courier write. Page loads never run it.
+4. **Turn it on:** *Enable LLM control* on the same page. LLM-controlled NPCs can be spawned on **Admin -> NPCs**.
+
+**Tokens** look after themselves: the worker issues an API token for the Courier and each LLM-controlled NPC on its
+first run, and new ones three days before they expire (30 days). *Issue tokens now* replaces them early. They are kept
+in `storage/npc_tokens.json` (mode 0600, outside the web root; `npc.tokens_file`); the database keeps only hashes.
+
+**The game's API address:** the worker calls the game's REST API as each NPC. Left empty, it uses `app_url` + `/api/v1`,
+or else the address webcron was called on, and it connects over loopback (127.0.0.1, keeping the host name) when the
+server answers there, so the call does not leave the server or pass through a proxy such as Cloudflare. NPC tokens are
+only accepted from `npc.worker_ips` (default loopback) or the server's own address.
+
+**With a shell** you can run the worker as a long-running service instead; it reads the same settings, and while it
+runs, the webcron task leaves the work to it:
+
 ```bash
-# 1. Create LLM-controlled NPCs and their tokens (tokens live only in the 0600 token file; the DB stores hashes)
-php scripts/npc_spawn.php --faction=free --count=2 --controller=llm --model=provider/model-id --token-file=/etc/bnt/npc_tokens.json
-# 2. Configure the worker (environment only, never the repository)
-sudo install -m 600 docs/systemd/bnt-npc-agent.env.example /etc/bnt/npc-agent.env   # then edit
 sudo cp docs/systemd/bnt-npc-agent.service /etc/systemd/system/ && sudo systemctl enable --now bnt-npc-agent
-# 3. Turn it on: set npc.llm_enabled (config/env) or use "Enable LLM control" on /admin/npcs/global
-# 4. Re-issue tokens before they expire (30 days); this also covers the Courier (creating it if needed)
-php scripts/npc_spawn.php --rotate-tokens --token-file=/etc/bnt/npc_tokens.json
+# or from cron:  * * * * * php /path/bin/npc-agent.php --once
+php scripts/npc_spawn.php --faction=free --count=2 --controller=llm --model=provider/model-id   # spawn from the shell
+php scripts/npc_spawn.php --rotate-tokens                                                         # re-issue every token now
 ```
 
-Cron alternative (no systemd): `* * * * * php /path/bin/npc-agent.php --once` (a lock file prevents overlap).
+Any worker setting can also go in `config/local.php` (for example `'npc' => ['openrouter_api_key' => '...']`) or an
+environment variable (`OPENROUTER_API_KEY`, `NPC_TOKENS_FILE`, `NPC_API_BASE_URL`); the admin page wins over both.
 
 * The worker reads wake queue, budgets and the audit log from PostgreSQL directly, but plays **only** through the
   public REST API as each NPC. The game server never calls an LLM.
@@ -242,14 +263,14 @@ and rumours (`RUMOURS_ENABLED`) are off by default and can also be switched from
 
 * The game scores events (`news_candidates`: base x magnitude x prominence x rivalry x recency), at most 6 stories plus a daily digest. Events
   of score 50 or more may generate interview requests (messages to the participants; replies of at most 25 words are quoted).
-* The worker (`ContentWorker`, inside `bin/npc-agent.php`) gets a fact sheet and writes prose with `{{slot}}` placeholders. The **server** validates it
+* The worker (`ContentWorker`, part of the LLM worker) gets a fact sheet and writes prose with `{{slot}}` placeholders. The **server** validates it
   (no digits, capitalised words, unknown or missing slots, accusations next to player names, profanity, real-world terms, length), substitutes the
   real names/sectors/quotes, then publishes (or queues it when review mode is on). One retry with the validator's feedback, then the template news item stands.
   Quotations are only ever player replies via `{{quote_n}}`. Everything the model saw, said and was told is in `npc_action_log` under the Courier.
 * Admins can approve, reject (with reason) or retract (publishes a correction) from `/admin/news`.
-* **Turning the Courier on:** switch on the Journalist on `/admin/news` (or `NEWS_JOURNALIST_ENABLED=true`), turn on LLM control, run the
-  worker, and give it the Courier's token with `php scripts/npc_spawn.php --rotate-tokens --token-file=PATH` (the file the worker reads as
-  `NPC_TOKENS_FILE`). While the Journalist is on and any of these is missing, `/admin/news` lists what is missing.
+* **Turning the Courier on:** switch on the Journalist on `/admin/news`, then set up the LLM worker as above (OpenRouter key,
+  webcron, LLM control); the worker gives the Courier its token by itself. While the Journalist is on and any of these is
+  missing, `/admin/news` lists what is missing.
 * **Without an LLM** the Courier still exists: it sends protection notices, the template news items are published as usual, and players in big
   events still get interview questions. Only the written stories and the daily digest need the worker.
 

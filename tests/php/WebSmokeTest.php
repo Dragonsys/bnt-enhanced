@@ -11,6 +11,7 @@ class WebSmokeTest extends DbTestCase
     private static string $mailLog = '';
     private static string $jar = '';
     private static string $backupDir = '';
+    private static string $tokensFile = '';
 
     public static function setUpBeforeClass(): void
     {
@@ -28,6 +29,8 @@ class WebSmokeTest extends DbTestCase
                 'MAIL_DRIVER' => 'log', 'MAIL_LOG_PATH' => self::$mailLog = sys_get_temp_dir() . '/bnt_web_mail_' . bin2hex(random_bytes(4)) . '.txt',
                 'BACKUP_DIR' => self::$backupDir = sys_get_temp_dir() . '/bnt_web_backups_' . bin2hex(random_bytes(4)), 'BACKUP_AUTO_HOURS' => '0',
                 'CRON_KEY' => 'test-cron-key-0123456789',
+                'NPC_TOKENS_FILE' => self::$tokensFile = sys_get_temp_dir() . '/bnt_web_tokens_' . bin2hex(random_bytes(4)) . '/npc_tokens.json',
+                'NPC_LOCK_FILE' => sys_get_temp_dir() . '/bnt_web_npc_' . bin2hex(random_bytes(4)) . '.lock',
                 'UPDATE_CHECK' => 'false',   // never ask GitHub from the tests
             ], $root);
         } catch (\Throwable $e) {
@@ -525,6 +528,9 @@ class WebSmokeTest extends DbTestCase
         $web = $this->webWithHeaders('/webcron.php?key=test-cron-key-0123456789', []);
         $this->assertSame(200, $web['status'], $web['body']);
         $this->assertContains('Nothing was due.', $web['body'], 'the run a moment ago already did everything');
+        // Webcron also runs the LLM worker (page loads never do).
+        $this->assertContains('llm_worker', $this->webWithHeaders('/webcron.php?list&key=test-cron-key-0123456789', [])['body']);
+        $this->assertSame(1, (int)$this->db()->fetchOne("SELECT COUNT(*) AS c FROM scheduler_tasks WHERE task_name = 'llm_worker'")['c']);
     }
 
     public function testTheGameHasAnIcon(): void
@@ -584,12 +590,14 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         // The Journalist is on, but nothing can write its stories yet: Admin -> News says what is missing.
         $this->assertPage($this->web('GET', '/admin/news'), 'admin news', ['The Courier cannot write stories yet', 'LLM control is off',
-            'has never checked in', 'The Courier has no valid API token']);
+            'has never checked in', 'There is no OpenRouter API key', 'The Courier has no valid API token']);
         (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('llm_enabled', true);
+        (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('openrouter_api_key', 'sk-or-test-key');
         $this->db()->execute('INSERT INTO npc_worker_status (id, heartbeat_at) VALUES (1, now()) ON CONFLICT (id) DO UPDATE SET heartbeat_at = now()');
         $this->svc('npcService')->issueToken($press);
         $this->assertNotContains('The Courier cannot write stories yet', $this->web('GET', '/admin/news')['body'], 'no warning once the worker can write');
         (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('llm_enabled', false);
+        (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('openrouter_api_key', '');
         $this->assertPage($this->web('GET', '/admin/rumours'), 'admin rumours');
         $this->assertPage($this->web('GET', '/admin/protection'), 'admin protection');
         $r = $this->web('POST', "/admin/protection/$me/grant", ['csrf_token' => $this->csrf('/admin/protection'), 'reason' => 'support ticket']);
@@ -620,7 +628,8 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($detail, 'npc detail', ['Persona', 'Wake now', 'Notebook', 'Scouted', 'Replay']);
         $this->assertPage($this->web('GET', "/admin/npcs/$id/wakes/$wake"), 'replay', ['TURN BUDGET: 99 turns', 'go_to', 'Scouted']);
         $global = $this->web('GET', '/admin/npcs/global');
-        $this->assertPage($global, 'global', ['Worker heartbeat', 'Enable LLM control', 'OpenRouter error rate']);
+        $this->assertPage($global, 'global', ['Worker heartbeat', 'Enable LLM control', 'OpenRouter error rate', 'LLM worker',
+            'Not set: add it below', '/webcron.php?key=', 'Issue tokens now']);
 
         // Edit persona/model, switch controller, wake now, toggle the LLM switch.
         $csrf = $this->csrf('/admin/npcs/' . $id);
@@ -643,6 +652,35 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame('m/n', $this->freshSettings()->get('default_model'));
         $this->assertSame(0.5, $this->freshSettings()->get('daily_budget_usd'));
         $this->assertSame(15, $this->freshSettings()->get('wake_interval_min'));
+
+        // The worker needs no shell or environment: its key and API address are set here, and tokens issued here.
+        $this->web('POST', '/admin/npcs/global', ['csrf_token' => $csrfG, 'action' => 'save_worker', 'openrouter_api_key' => 'sk-or-v1-abcdef123456',
+            'api_base_url' => 'https://game.example.com/api/v1/']);
+        $this->assertSame('sk-or-v1-abcdef123456', $this->freshSettings()->get('openrouter_api_key'));
+        $this->assertSame('https://game.example.com/api/v1', $this->freshSettings()->get('api_base_url'));
+        $global = $this->web('GET', '/admin/npcs/global')['body'];
+        $this->assertContains('Set (…3456)', $global);
+        $this->assertNotContains('abcdef', $global, 'the saved key is never shown');
+        $this->web('POST', '/admin/npcs/global', ['csrf_token' => $csrfG, 'action' => 'save_worker', 'openrouter_api_key' => '', 'api_base_url' => '']);
+        $this->assertSame('sk-or-v1-abcdef123456', $this->freshSettings()->get('openrouter_api_key'), 'an empty field keeps the key');
+        $this->web('POST', '/admin/npcs/global', ['csrf_token' => $csrfG, 'action' => 'save_worker', 'api_base_url' => 'ftp://nope']);
+        $this->assertSame('', $this->freshSettings()->get('api_base_url'), 'a bad address is refused');
+        $this->web('POST', '/admin/npcs/global', ['csrf_token' => $csrfG, 'action' => 'issue_tokens']);
+        $tokens = json_decode((string)@file_get_contents(self::$tokensFile), true) ?: [];
+        $this->assertTrue(isset($tokens[(string)$id], $tokens[(string)$this->svc('pressService')->reporterId(false)]), 'the LLM NPC and the Courier got tokens');
+        $this->web('POST', '/admin/npcs/global', ['csrf_token' => $csrfG, 'action' => 'save_worker', 'clear_key' => '1']);
+        $this->assertSame('', $this->freshSettings()->get('openrouter_api_key'));
+
+        // Spawning NPCs from the admin pages, an LLM one with its token.
+        $this->web('POST', '/admin/npcs/spawn', ['csrf_token' => $this->csrf('/admin/npcs'), 'faction' => 'free', 'count' => '1', 'controller' => 'llm', 'name' => 'Vesh Arno']);
+        $new = $this->db()->fetchOne("SELECT s.ship_id, p.controller FROM ships s JOIN npc_profiles p ON p.ship_id = s.ship_id WHERE s.character_name LIKE '%Vesh Arno'");
+        $this->assertSame('llm', $new['controller'] ?? null);
+        $this->assertTrue(isset((json_decode((string)file_get_contents(self::$tokensFile), true) ?: [])[(string)$new['ship_id']]), 'its token is in the file');
+        $before = (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM npc_profiles')['c'];
+        $this->web('POST', '/admin/npcs/spawn', ['csrf_token' => $this->csrf('/admin/npcs'), 'faction' => 'press', 'count' => '1']);
+        $this->web('POST', '/admin/npcs/spawn', ['csrf_token' => $this->csrf('/admin/npcs'), 'faction' => 'guild', 'count' => '3']);
+        $this->assertSame($before + 3, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM npc_profiles')['c'], 'no second Courier; three Guild traders');
+        @unlink(self::$tokensFile);
 
         // Alignment tools: view, adjust (reason mandatory), clear Wanted.
         $this->svc('alignmentService')->apply($player, -300, 'bad');
@@ -1210,6 +1248,58 @@ class WebSmokeTest extends DbTestCase
             HttpServers::stop($port);
             exec(escapeshellarg($bin('dropdb')) . ' --if-exists ' . escapeshellarg($name) . ' 2>&1');
             exec('rm -rf ' . escapeshellarg($tree));
+        }
+    }
+
+    public function testAdminCanChangeThePasswordOnTheWeb(): void
+    {
+        // The main test server sets ADMIN_PASSWORD_HASH, which the form refuses to fight.
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin/settings'), 'settings, env password', ['ADMIN_PASSWORD_HASH', 'change it there']);
+        $r = $this->web('POST', '/admin/settings/password', ['csrf_token' => $this->csrf('/admin/settings'), 'current_password' => 'secret',
+            'new_password' => 'another-pw-1', 'confirm_password' => 'another-pw-1']);
+        $this->assertContains('only be changed there', $this->web('GET', '/admin/settings')['body']);
+
+        // A server whose password is in config/local.php, as the installer leaves it.
+        $root = dirname(__DIR__, 2);
+        $local = sys_get_temp_dir() . '/bnt_local_' . bin2hex(random_bytes(4)) . '.php';
+        file_put_contents($local, "<?php\nreturn ['security' => ['admin_password' => " . var_export(password_hash('old-admin-pw', PASSWORD_DEFAULT), true)
+            . "], 'mail' => ['from_name' => 'Kept Section']];\n");
+        $port = HttpServers::start($root . '/public', $root . '/public/router.php', [
+            'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
+            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x',
+            'ADMIN_PASSWORD_HASH' => null, 'BNT_LOCAL_CONFIG' => $local, 'display_errors' => '1',
+        ], $root);
+        try {
+            $this->web('GET', '/admin/logout', [], $port);
+            $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login', $port), 'password' => 'old-admin-pw'], $port);
+            $this->assertPage($this->web('GET', '/admin/settings', [], $port), 'settings', ['Admin password', 'Change admin password']);
+            $post = fn(array $f) => $this->web('POST', '/admin/settings/password', $f + ['csrf_token' => $this->csrf('/admin/settings', $port)], $port);
+            $post(['current_password' => 'wrong-pw', 'new_password' => 'new-admin-pw', 'confirm_password' => 'new-admin-pw']);
+            $this->assertContains('current admin password is wrong', $this->web('GET', '/admin/settings', [], $port)['body']);
+            $post(['current_password' => 'old-admin-pw', 'new_password' => 'short', 'confirm_password' => 'short']);
+            $this->assertContains('must be 8 to', $this->web('GET', '/admin/settings', [], $port)['body']);
+            $post(['current_password' => 'old-admin-pw', 'new_password' => 'new-admin-pw', 'confirm_password' => 'new-admin-px']);
+            $this->assertContains('do not match', $this->web('GET', '/admin/settings', [], $port)['body']);
+            $this->assertTrue(password_verify('old-admin-pw', (require $local)['security']['admin_password']), 'nothing changed yet');
+
+            $r = $post(['current_password' => 'old-admin-pw', 'new_password' => 'new-admin-pw', 'confirm_password' => 'new-admin-pw']);
+            $this->assertSame('/admin/settings#admin-password', $r['location']);
+            $this->assertContains('Admin password changed', $this->web('GET', '/admin/settings', [], $port)['body'], 'still signed in');
+            clearstatcache();
+            $saved = require $local;
+            $this->assertTrue(password_verify('new-admin-pw', $saved['security']['admin_password']));
+            $this->assertSame('Kept Section', $saved['mail']['from_name'], 'the rest of local.php is kept');
+            $this->assertNotContains('new-admin-pw', (string)file_get_contents($local), 'only the hash is saved');
+
+            $this->web('GET', '/admin/logout', [], $port);
+            $r = $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login', $port), 'password' => 'old-admin-pw'], $port);
+            $this->assertSame('/admin/login', $r['location'], 'the old password no longer works');
+            $r = $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login', $port), 'password' => 'new-admin-pw'], $port);
+            $this->assertSame('/admin', $r['location'], 'the new one does');
+        } finally {
+            HttpServers::stop($port);
+            @unlink($local);
         }
     }
 

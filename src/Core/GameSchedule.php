@@ -13,8 +13,12 @@ final class GameSchedule
     /** npc_settings key the cron runner stamps after every run. */
     public const CRON_KEY = 'scheduler.cron_last_run';
 
-    /** @param array $services what Services::create() returned */
-    public static function build(Database $db, array $config, array $services): Scheduler
+    /**
+     * @param array $services what Services::create() returned
+     * @param bool $fromCron true for webcron and bin/scheduler.php: they also run the LLM worker (llm_worker), which page
+     *                       loads never do because each run spends up to npc.webcron_seconds on model calls
+     */
+    public static function build(Database $db, array $config, array $services, bool $fromCron = false): Scheduler
     {
         $config = $services['config'] ?? $config;   // with the admin's changes from /admin/settings
         $scheduler = new Scheduler($db, $config);
@@ -55,6 +59,10 @@ final class GameSchedule
         $scheduler->registerTask('npc_scripted_tick', [$npc, 'scriptedTick'], 2);
         $scheduler->registerTask('police_dispatch', [$npc, 'policeDispatch'], 2);
         $scheduler->registerTask('alignment_drift', [$npc, 'alignmentDrift'], 1440);
+        if ($fromCron && isset($services['npcService'], $services['pressService'])) {
+            $llm = new \BNT\NpcAgent\LlmWorkerTask($db, $config, $services['npcService'], $services['pressService']);
+            $scheduler->registerTask('llm_worker', [$llm, 'run'], 1);
+        }
         $scheduler->registerTask('protection_tick', [$content, 'protectionTick'], 10);
         $scheduler->registerTask('news_candidates', [$content, 'newsCandidates'], 30);
         $scheduler->registerTask('rumour_seeds', [$content, 'rumourSeeds'], 60);

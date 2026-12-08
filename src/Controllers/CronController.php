@@ -42,7 +42,7 @@ class CronController
             $this->finish(403, "Wrong or missing cron key.\n");
         }
 
-        $scheduler = GameSchedule::build($this->db, $this->config, $this->scheduleServices);
+        $scheduler = GameSchedule::build($this->db, $this->config, $this->scheduleServices, true);
         if (isset($_GET['list'])) {
             $age = GameSchedule::cronAge($this->db);
             $out = ($age === null ? "Cron runner: never run before\n" : 'Cron runner: last ran ' . round($age / 60, 1) . " minutes ago\n")

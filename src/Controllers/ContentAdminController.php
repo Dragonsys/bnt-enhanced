@@ -164,8 +164,8 @@ class ContentAdminController
     /** @return array<string,bool> */
     /**
      * Why the Courier's stories would not be written: the journalist only scores events and asks for interviews; the
-     * prose comes from the LLM worker (bin/npc-agent.php), which needs LLM control on, to be checking in, and an API
-     * token for the Courier (php scripts/npc_spawn.php --rotate-tokens). An empty list means nothing is in the way.
+     * prose comes from the LLM worker (webcron's llm_worker task, or bin/npc-agent.php), which needs LLM control on, an
+     * OpenRouter key, to be running, and an API token for the Courier. An empty list means nothing is in the way.
      */
     private function writerProblems(): array
     {
@@ -173,24 +173,18 @@ class ContentAdminController
         $control = new \BNT\Services\NpcControl($this->db, $settings, $this->config);
         $problems = [];
         if (!$settings->llmEnabled()) {
-            $problems[] = 'LLM control is off: turn it on under NPCs -> Global (or NPC_LLM_ENABLED=true).';
+            $problems[] = 'LLM control is off: turn it on under NPCs -> Global.';
+        }
+        if (\BNT\NpcAgent\AgentFactory::apiKey(new \BNT\NpcAgent\Store($this->db->getConnection(), $this->config['npc']), $this->config['npc']) === '') {
+            $problems[] = 'There is no OpenRouter API key: add one under NPCs -> Global.';
         }
         if (!$control->workerAlive()) {
             $age = $control->heartbeatAgeMinutes();
-            $problems[] = 'The LLM worker (bin/npc-agent.php) ' . ($age === null ? 'has never checked in' : 'last checked in ' . number_format($age) . ' minutes ago')
-                . ': start it as a service, or from cron every minute with --once.';
+            $problems[] = 'The LLM worker ' . ($age === null ? 'has never checked in' : 'last checked in ' . number_format($age) . ' minutes ago')
+                . ': have webcron.php called every minute (NPCs -> Global shows the address), or run bin/npc-agent.php.';
         }
-        $press = $this->db->fetchOne(
-            "SELECT p.ship_id FROM npc_profiles p JOIN ships s ON s.ship_id = p.ship_id
-             WHERE p.faction = 'press' AND s.ship_destroyed = FALSE ORDER BY p.ship_id LIMIT 1"
-        );
-        $token = $press ? $this->db->fetchOne(
-            'SELECT 1 AS x FROM api_tokens WHERE ship_id = :id AND (expires_at IS NULL OR expires_at > now())',
-            ['id' => (int)$press['ship_id']]
-        ) : null;
-        if (!$token) {
-            $problems[] = 'The Courier has no valid API token: run php scripts/npc_spawn.php --rotate-tokens --token-file=PATH'
-                . ' (the file the worker reads as NPC_TOKENS_FILE), and again before the tokens expire.';
+        if (!\BNT\Services\NpcTokenFile::courierHasToken($this->db)) {
+            $problems[] = 'The Courier has no valid API token yet: the worker issues it on its first run, or use Issue tokens under NPCs -> Global.';
         }
         if ($problems) {
             $problems[] = 'Until then no stories are written, but players involved in big events are still sent interview questions.';

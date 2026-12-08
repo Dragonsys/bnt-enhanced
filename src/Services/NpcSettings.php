@@ -14,7 +14,7 @@ class NpcSettings
 {
     /** Keys an admin may override at runtime. */
     public const OVERRIDABLE = ['llm_enabled', 'default_model', 'daily_budget_usd', 'global_daily_budget_usd',
-        'wake_interval_min', 'min_turns_to_wake', 'max_steps', 'event_debounce_min', 'enabled'];
+        'wake_interval_min', 'min_turns_to_wake', 'max_steps', 'event_debounce_min', 'enabled', 'openrouter_api_key', 'api_base_url'];
 
     private ?array $overrides = null;
 

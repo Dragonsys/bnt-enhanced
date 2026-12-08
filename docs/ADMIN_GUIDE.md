@@ -15,9 +15,10 @@ in [INSTALL.md](INSTALL.md); the timed tasks are in [SCHEDULER.md](SCHEDULER.md)
 
 ## The admin panel
 
-Sign in at **`/admin/login`** with the admin password chosen in the web installer. To change it, run
-`php scripts/set_admin_password.php`, or set `ADMIN_PASSWORD_HASH` (see
-[INSTALL.md](INSTALL.md#3-set-the-configuration)). Admin pages are never blocked by bans, maintenance mode or a
+Sign in at **`/admin/login`** with the admin password chosen in the web installer. To change it, use **Admin ->
+Settings -> Admin password** (it asks for the current one and saves the new one in `config/local.php`). With a shell,
+`php scripts/set_admin_password.php` does the same; a server that sets `ADMIN_PASSWORD_HASH` (see
+[INSTALL.md](INSTALL.md#3-set-the-configuration)) changes it there. Admin pages are never blocked by bans, maintenance mode or a
 finished round, and a signed-in admin can still play to check the game.
 
 | Page | What it is for |

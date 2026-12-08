@@ -6,6 +6,7 @@ namespace BNT\Controllers;
 
 use BNT\Core\AdminAuth;
 use BNT\Core\Database;
+use BNT\Core\LocalConfig;
 use BNT\Core\Session;
 use BNT\Services\AnnouncementService;
 use BNT\Services\BanService;
@@ -181,6 +182,46 @@ class AdminToolsController
     }
 
     /** The config file's values, before any change made here. */
+    /**
+     * Admin -> Settings -> Admin password: what scripts/set_admin_password.php does, without a shell. Needs the current
+     * password; saves the new hash in config/local.php. Refused while ADMIN_PASSWORD_HASH is set, which would win.
+     */
+    public function changePassword(): void
+    {
+        $this->adminAuth->requireAuth();
+        $this->csrf('/admin/settings');
+        $back = '/admin/settings#admin-password';
+        $min = (int)($this->config['security']['password_min_length'] ?? 8);
+        $max = (int)($this->config['security']['password_max_length'] ?? 72);
+        $new = (string)($_POST['new_password'] ?? '');
+        if (self::passwordFromEnvironment()) {
+            $this->back($back, ['success' => false, 'error' => 'The admin password comes from the ADMIN_PASSWORD_HASH environment variable on this server, so it can only be changed there.']);
+        }
+        if (!$this->adminAuth->verifyPassword((string)($_POST['current_password'] ?? ''))) {
+            $this->back($back, ['success' => false, 'error' => 'The current admin password is wrong: nothing was changed.']);
+        }
+        if (strlen($new) < $min || strlen($new) > $max) {
+            $this->back($back, ['success' => false, 'error' => "The new admin password must be $min to $max characters."]);
+        }
+        if ($new !== (string)($_POST['confirm_password'] ?? '')) {
+            $this->back($back, ['success' => false, 'error' => 'The two new passwords do not match.']);
+        }
+        $hash = password_hash($new, PASSWORD_DEFAULT);
+        $saved = LocalConfig::save(['security' => ['admin_password' => $hash]]);
+        if (!$saved['ok']) {
+            // Only the line to add, not the whole file (it holds the database password).
+            $this->back($back, ['success' => false, 'error' => $saved['error'] . ' Nothing was changed. To set it by hand, put this in the '
+                . "'security' section of config/local.php: 'admin_password' => '$hash',"]);
+        }
+        $this->back($back, ['success' => true, 'message' => 'Admin password changed. Use the new one next time you sign in.']);
+    }
+
+    /** True while ADMIN_PASSWORD_HASH is set, which overrides the password saved in config/local.php. */
+    public static function passwordFromEnvironment(): bool
+    {
+        return (string)getenv('ADMIN_PASSWORD_HASH') !== '';
+    }
+
     private function defaults(): array
     {
         return require dirname(__DIR__, 2) . '/config/config.php';

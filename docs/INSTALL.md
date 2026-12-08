@@ -77,6 +77,21 @@ The game needs two things: the **database connection** and an **admin password**
 it. The web server must be able to write the `config/` folder for this. If it can't, the installer shows you the file
 to create by hand. The command-line scripts and cron read `config/local.php` too, so they need no extra settings.
 
+**Any other setting** in `config/config.php` can go in `config/local.php` too, so nothing needs an environment
+variable or a change to `config.php` (which upgrades replace). Name only what you change; associative sections merge
+key by key, and lists are replaced whole:
+
+```php
+return [
+    'database' => [ /* written by the installer */ ],
+    'mail' => ['driver' => 'smtp', 'host' => 'mail.example.com', 'username' => 'bnt', 'password' => '...'],
+    'app_url' => 'https://bnt.example.com',
+    'scheduler' => ['cron_key' => 'a-long-random-key', 'run_on_page_load' => false],
+];
+```
+
+Many game settings can also be changed on **Admin -> Settings**, which wins over both.
+
 **Environment variables** can give the same settings instead, and they take precedence over `config/local.php`. The
 game does **not** read a `.env` file by itself. `.env.example` lists every variable with a comment.
 
@@ -345,7 +360,7 @@ Read [CHANGELOG.md](CHANGELOG.md) for what changed. Moving from the original PHP
 
 ## Production checklist
 
-- **Admin password:** a long one, chosen in the installer or with `scripts/set_admin_password.php`.
+- **Admin password:** a long one, chosen in the installer; change it on Admin -> Settings (or with `scripts/set_admin_password.php`).
 - **Installer gone:** `public/setup/` should not exist once the game is installed.
 - **Database password:** use a strong one, and give the database user only its own database.
 - **Settings file private:** `config/local.php` holds the database password. Let only the web server's user read it

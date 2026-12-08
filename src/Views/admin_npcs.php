@@ -30,9 +30,29 @@ include __DIR__ . '/admin_npc_nav.php';
     </tbody>
 </table>
 
+<h3>Spawn NPCs</h3>
+<p style="color:#95a5a6; margin-bottom:10px;">The scheduler (<code>npc_population</code>) keeps each faction topped up by itself. Add more here,
+    for example an LLM-controlled captain (it gets its API token straight away; it plays once
+    <a href="/admin/npcs/global">LLM control and the worker</a> are on, and on scripted behaviour until then).</p>
+<form method="POST" action="/admin/npcs/spawn" class="npc-form" style="margin-bottom: 25px; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+    <div><label>Faction</label>
+        <select name="faction">
+            <?php foreach ($factions as $key => $f): if ($key === 'press') continue; ?>
+                <option value="<?= htmlspecialchars($key) ?>"><?= htmlspecialchars($f['label']) ?></option>
+            <?php endforeach; ?>
+        </select></div>
+    <div><label>How many</label><input type="number" name="count" value="1" min="1" max="10" style="width:70px;"></div>
+    <div><label>Controller</label>
+        <select name="controller"><option value="scripted">Scripted</option><option value="llm">LLM</option></select></div>
+    <div><label>Model (LLM, optional)</label><input type="text" name="model" placeholder="default model" style="width:200px;"></div>
+    <div><label>Name (one NPC, optional)</label><input type="text" name="name" maxlength="30" placeholder="random" style="width:150px;"></div>
+    <div><button class="btn" type="submit">Spawn</button></div>
+</form>
+
 <h3>NPCs (<?= count($npcs) ?>)</h3>
 <?php if (!$npcs): ?>
-    <div class="alert alert-info">No NPCs yet. They are spawned by the scheduler (<code>npc_population</code>) or with <code>php scripts/npc_spawn.php</code>.</div>
+    <div class="alert alert-info">No NPCs yet. The scheduler (<code>npc_population</code>) spawns them, or use the form above.</div>
 <?php else: ?>
 <div style="overflow-x:auto;">
 <table>

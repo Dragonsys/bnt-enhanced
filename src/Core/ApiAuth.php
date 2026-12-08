@@ -89,14 +89,18 @@ class ApiAuth
         return $ship;
     }
     
-    /** Config allow-list check for NPC tokens (default: loopback only). */
+    /**
+     * Config allow-list check for NPC tokens (default: loopback only). The server's own address also counts: on many
+     * hosts a request the worker sends to the site's public address arrives from it. An empty list turns NPC tokens off.
+     */
     private function npcSourceAllowed(): bool
     {
         $allowed = $this->allowedNpcIps ?? ['127.0.0.1', '::1'];
         if ($allowed === []) {
             return false;
         }
-        return in_array($_SERVER['REMOTE_ADDR'] ?? '', $allowed, true);
+        $from = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        return in_array($from, $allowed, true) || ($from !== '' && $from === (string)($_SERVER['SERVER_ADDR'] ?? ''));
     }
 
     public function setNpcWorkerIps(array $ips): void

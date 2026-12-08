@@ -96,7 +96,9 @@ The scheduler handles the following tasks:
 | `rumour_seeds` | 60 min | Expires old rumour seeds and tops up seeds per type |
 | `alignment_drift` | 24 h | Applies drift, expires Wanted, renews Pirate Wanted, prunes `npc_action_log` / old events / rate buckets |
 
-LLM calls never run inside the scheduler; see `docs/ALIGNMENT_AND_NPCS.md`.
+| `llm_worker` | 1 min | **Cron runs only** (webcron.php, `bin/scheduler.php`), never page loads: with LLM control on and an OpenRouter key set, wakes LLM-controlled NPCs and lets the Courier write for up to `npc.webcron_seconds` (40 s), and issues or renews their API tokens. Skipped while a long-running `bin/npc-agent.php` holds its lock |
+
+Page loads never call an LLM; see `docs/ALIGNMENT_AND_NPCS.md`.
 
 ### Cleanup
 - **Interval**: Every 60 minutes

@@ -68,6 +68,22 @@ class Store
         return $row ? (int)$row['ship_id'] : null;
     }
 
+    /** Unix time a recurring job of the worker last ran (npc_settings 'last_run.<job>'), 0 if never. */
+    public function lastRun(string $job): int
+    {
+        $st = $this->pdo->prepare('SELECT value FROM npc_settings WHERE key = :k');
+        $st->execute(['k' => 'last_run.' . $job]);
+        return (int)($st->fetchColumn() ?: 0);
+    }
+
+    public function markRun(string $job): void
+    {
+        $this->pdo->prepare(
+            'INSERT INTO npc_settings (key, value, updated_at) VALUES (:k, :v, now())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()'
+        )->execute(['k' => 'last_run.' . $job, 'v' => (string)time()]);
+    }
+
     public function heartbeat(): void
     {
         $this->pdo->exec('INSERT INTO npc_worker_status (id, heartbeat_at) VALUES (1, now())

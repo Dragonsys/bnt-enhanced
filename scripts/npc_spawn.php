@@ -4,17 +4,18 @@
 declare(strict_types=1);
 
 /**
- * Create NPC accounts (never through registration) and issue their API tokens.
+ * Create NPC accounts (never through registration) and issue their API tokens. The same can be done without a shell on
+ * Admin -> NPCs (Spawn NPCs) and Admin -> NPCs -> Global (Issue tokens).
  *
  *   php scripts/npc_spawn.php --faction=free --count=2 [--controller=llm] [--model=provider/model]
- *                             [--name="Kraal Vesh"] [--token-file=/etc/bnt/npc_tokens.json]
- *   php scripts/npc_spawn.php --rotate-tokens --token-file=/etc/bnt/npc_tokens.json
+ *                             [--name="Kraal Vesh"] [--token-file=PATH]
+ *   php scripts/npc_spawn.php --rotate-tokens [--token-file=PATH]
  *
  * --rotate-tokens re-issues the token of every LLM-controlled NPC and of the Courier (the press NPC that the
  * content worker writes news stories and rumour lines as), creating the Courier first if the game has none yet.
  *
- * Tokens are written ONLY to the token file (mode 0600), a JSON map of ship_id => token
- * that the worker reads. The database stores only SHA-256 hashes, so a lost token must be re-issued.
+ * Tokens are written ONLY to the token file (mode 0600, default storage/npc_tokens.json, npc.tokens_file), a JSON map
+ * of ship_id => token that the worker reads. The database stores only SHA-256 hashes, so a lost token must be re-issued.
  */
 
 require_once __DIR__ . '/../src/autoload.php';
@@ -26,6 +27,7 @@ use BNT\Services\AlignmentRules;
 use BNT\Services\AlignmentService;
 use BNT\Services\BountyService;
 use BNT\Services\NpcService;
+use BNT\Services\NpcTokenFile;
 use BNT\Services\PressService;
 use BNT\Services\SectorRules;
 
@@ -33,7 +35,7 @@ $opts = getopt('', ['faction:', 'count:', 'controller:', 'model:', 'name:', 'tok
 if (isset($opts['help']) || (!isset($opts['faction']) && !isset($opts['rotate-tokens']))) {
     fwrite(STDERR, "Usage: php scripts/npc_spawn.php --faction=<police|guild|xenobe|free> [--count=N] [--controller=scripted|llm]\n"
         . "         [--model=ID] [--name=NAME] [--token-file=PATH]\n"
-        . "       php scripts/npc_spawn.php --rotate-tokens --token-file=PATH   (LLM NPCs and the Courier)\n");
+        . "       php scripts/npc_spawn.php --rotate-tokens [--token-file=PATH]   (LLM NPCs and the Courier)\n");
     exit(isset($opts['help']) ? 0 : 1);
 }
 
@@ -44,43 +46,19 @@ $alignment = new AlignmentService($db, $rules, new BountyService($db, $rules), $
 $apiAuth = new ApiAuth($db, new Ship($db));
 $npcs = new NpcService($db, $alignment, $apiAuth, new SectorRules($db, $config), $config);
 
-$tokenFile = $opts['token-file'] ?? getenv('NPC_TOKENS_FILE') ?: null;
-
-function loadTokens(?string $file): array
-{
-    if ($file && is_readable($file)) {
-        return json_decode((string)file_get_contents($file), true) ?: [];
-    }
-    return [];
-}
-
-function saveTokens(?string $file, array $tokens): void
-{
-    if (!$file) {
-        fwrite(STDERR, "WARNING: no --token-file given; tokens cannot be shown again. Re-run with --rotate-tokens to re-issue.\n");
-        return;
-    }
-    $old = umask(0177);
-    file_put_contents($file, json_encode($tokens, JSON_PRETTY_PRINT), LOCK_EX);
-    umask($old);
-    @chmod($file, 0600);
-}
+// The same file the worker and Admin -> NPCs -> Global use (npc.tokens_file, default storage/npc_tokens.json).
+$tokenFile = new NpcTokenFile((string)($opts['token-file'] ?? $config['npc']['tokens_file']));
 
 if (isset($opts['rotate-tokens'])) {
-    $tokens = loadTokens($tokenFile);
-    // The Courier is a scripted NPC, but the content worker writes as it and needs its token; reporterId() creates it if missing.
-    $pressId = (new PressService($db, $npcs, $config))->reporterId();
-    $ids = $db->fetchAll(
-        "SELECT p.ship_id FROM npc_profiles p JOIN ships s ON s.ship_id = p.ship_id
-         WHERE s.ship_destroyed = FALSE AND (p.controller = 'llm' OR p.ship_id = :press) ORDER BY p.ship_id",
-        ['press' => $pressId ?? 0]
-    );
-    foreach ($ids as $row) {
-        $t = $npcs->issueToken((int)$row['ship_id']);
-        $tokens[(string)$row['ship_id']] = $t['token'];
-        echo "Rotated token for ship {$row['ship_id']} (expires {$t['expires_at']})\n";
+    $r = $tokenFile->rotate($db, $npcs, new PressService($db, $npcs, $config));
+    foreach ($r['issued'] as $shipId => $expires) {
+        echo "Rotated token for ship $shipId (expires $expires)\n";
     }
-    saveTokens($tokenFile, $tokens);
+    if ($r['error'] !== null) {
+        fwrite(STDERR, $r['error'] . "\n");
+        exit(1);
+    }
+    echo 'Saved to ' . $tokenFile->path() . "\n";
     exit(0);
 }
 
@@ -91,7 +69,6 @@ if (!in_array($controller, ['scripted', 'llm'], true)) {
     fwrite(STDERR, "--controller must be 'scripted' or 'llm'\n");
     exit(1);
 }
-$tokens = loadTokens($tokenFile);
 for ($i = 0; $i < $count; $i++) {
     $spawnOpts = ['controller' => $controller];
     if (isset($opts['model'])) {
@@ -102,12 +79,12 @@ for ($i = 0; $i < $count; $i++) {
     }
     $npc = $npcs->spawn($faction, $spawnOpts);
     echo "Created {$npc['name']} (ship {$npc['ship_id']}, {$npc['email']})\n";
-    if ($controller === 'llm' || $tokenFile) {
+    if ($controller === 'llm') {
         $t = $npcs->issueToken($npc['ship_id']);
-        $tokens[(string)$npc['ship_id']] = $t['token'];
+        if (($error = $tokenFile->put($npc['ship_id'], $t['token'])) !== null) {
+            fwrite(STDERR, $error . "\n");
+            exit(1);
+        }
         echo "  token issued, expires {$t['expires_at']}\n";
     }
-}
-if ($tokens) {
-    saveTokens($tokenFile, $tokens);
 }

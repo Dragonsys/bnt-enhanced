@@ -41,6 +41,50 @@ $pct = $settings['global_daily_budget_usd'] > 0 ? min(100, 100 * $spend['global'
     </div>
 </div>
 
+<h3>LLM worker</h3>
+<p style="color:#95a5a6; margin-bottom:10px;">The worker plays the LLM-controlled NPCs and writes the Courier's stories, calling an
+    <a href="https://openrouter.ai/models">OpenRouter</a> model. It runs from webcron, no shell needed: the
+    <code>llm_worker</code> task wakes NPCs for up to <?= (int)($config['npc']['webcron_seconds'] ?? 40) ?> seconds each minute.</p>
+<?php
+$checks = [
+    ['OpenRouter API key', $worker['keySet'], $worker['keySet'] ? 'Set (' . $worker['keyHint'] . ')' : 'Not set: add it below'],
+    ['Webcron', $worker['cronKeySet'] && $worker['cronAge'] !== null && $worker['cronAge'] < 300,
+        !$worker['cronKeySet'] ? 'No cron key: set scheduler.cron_key (16+ characters) in config/local.php, then call the address below every minute'
+        : ($worker['cronAge'] === null ? 'Never called: call the address below every minute' : 'Last called ' . number_format($worker['cronAge'] / 60, 1) . ' minutes ago')],
+    ['Courier token', $worker['courierToken'], $worker['courierToken'] ? 'Valid' . ($worker['soonestExpiry'] ? ', renewed by the worker before ' . date('M j', strtotime($worker['soonestExpiry'])) : '')
+        : 'None yet: the worker issues it on its first run, or use Issue tokens'],
+];
+?>
+<table style="margin-bottom: 12px;">
+    <tbody>
+    <?php foreach ($checks as [$label, $ok, $text]): ?>
+        <tr><td><?= htmlspecialchars($label) ?></td>
+            <td style="color: <?= $ok ? '#2ecc71' : '#e67e22' ?>;"><?= $ok ? '✓' : '!' ?> <?= htmlspecialchars($text) ?></td></tr>
+    <?php endforeach; ?>
+    <tr><td>Webcron address</td><td><code><?= htmlspecialchars($worker['webcronUrl']) ?>YOUR-CRON-KEY</code>
+        <small style="color:#95a5a6;">(any cron service or your host's cron can call it; see docs/SCHEDULER.md)</small></td></tr>
+    <tr><td>Game API the worker calls</td><td><code><?= htmlspecialchars($worker['effectiveApiUrl']) ?></code></td></tr>
+    <tr><td>Token file</td><td><code><?= htmlspecialchars($worker['tokensFile']) ?></code> (<?= (int)$worker['tokensInFile'] ?> token<?= $worker['tokensInFile'] === 1 ? '' : 's' ?>)</td></tr>
+    </tbody>
+</table>
+<form method="POST" action="/admin/npcs/global" class="npc-form" style="margin-bottom: 10px;">
+    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+    <input type="hidden" name="action" value="save_worker">
+    <label>OpenRouter API key <?= $worker['keySet'] ? '(leave empty to keep the current one)' : '' ?></label>
+    <input type="password" name="openrouter_api_key" value="" autocomplete="off" placeholder="<?= $worker['keySet'] ? htmlspecialchars($worker['keyHint']) : 'sk-or-...' ?>">
+    <?php if ($worker['keySet']): ?>
+        <label style="display:block; margin-top:6px;"><input type="checkbox" name="clear_key" value="1"> Remove the saved key</label>
+    <?php endif; ?>
+    <label>Game API address (empty: the address webcron is called on)</label>
+    <input type="text" name="api_base_url" value="<?= htmlspecialchars($worker['apiBaseUrl']) ?>" placeholder="https://your-game.example.com/api/v1">
+    <p style="margin-top:12px;"><button class="btn" type="submit">Save worker settings</button></p>
+</form>
+<form method="POST" action="/admin/npcs/global" style="margin-bottom: 30px;">
+    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+    <button class="btn" name="action" value="issue_tokens" onclick="return confirm('Issue new tokens for the Courier and every LLM-controlled NPC? The old ones stop working.');">Issue tokens now</button>
+    <small style="color:#95a5a6; margin-left:8px;">Only needed to replace them early: the worker issues and renews tokens by itself.</small>
+</form>
+
 <h3>Settings</h3>
 <form method="POST" action="/admin/npcs/global" class="npc-form" style="margin-bottom: 30px;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">

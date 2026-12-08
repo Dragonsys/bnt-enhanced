@@ -20,6 +20,15 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   `docs/VERSIONING.md` and `docs/INSTALL.md` explain it.
 
 ### Changed
+- **No shell or environment variables needed** - `config/local.php` can now set any setting in `config/config.php`
+  (environment variables still win when set), and the LLM worker runs from webcron: Admin -> NPCs -> Global takes the
+  OpenRouter API key and the game's API address, the `llm_worker` task (cron runs only, never page loads) wakes the
+  NPCs and lets the Courier write, and it issues and renews the NPC and Courier API tokens by itself, kept in
+  `storage/npc_tokens.json`. Admin -> NPCs has a Spawn form, including LLM-controlled NPCs. `bin/npc-agent.php` and
+  `scripts/npc_spawn.php` still work and read the same settings.
+- **Change the admin password on the web** - Admin -> Settings -> Admin password asks for the current password and
+  saves the new one in `config/local.php`, so `scripts/set_admin_password.php` is no longer the only way after the
+  installer has deleted itself.
 - **Main returns you to your port or planet** - after you enter a port, **Main** brings you back to it until you press
   **Exit Port** or move away; while you are landed on a planet, **Main** brings you back to the planet until you press
   **Leave Planet**. Main used to launch your ship from the planet, which also gave up a landed ship's cover from attack.

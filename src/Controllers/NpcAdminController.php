@@ -6,13 +6,18 @@ namespace BNT\Controllers;
 
 use BNT\Core\AdminAuth;
 use BNT\Core\Database;
+use BNT\Core\GameSchedule;
 use BNT\Core\Session;
+use BNT\NpcAgent\AgentFactory;
+use BNT\NpcAgent\Store;
 use BNT\Services\AlignmentService;
 use BNT\Services\NpcControl;
 use BNT\Services\NpcEvents;
 use BNT\Services\NpcMonitor;
 use BNT\Services\NpcService;
 use BNT\Services\NpcSettings;
+use BNT\Services\NpcTokenFile;
+use BNT\Services\PressService;
 
 /** Admin panel: NPC list, per-NPC pages, global controls and alignment tools. */
 class NpcAdminController
@@ -192,8 +197,77 @@ class NpcAdminController
             'errorRate' => ((int)$stats['calls']) > 0 ? (int)$stats['errors'] / (int)$stats['calls'] : null,
             'calls' => (int)$stats['calls'],
             'alerts' => $this->monitor->open(),
+            'worker' => $this->workerStatus(),
             'title' => 'NPC Controls - Admin',
         ]);
+    }
+
+    /** What the LLM worker would use and whether it can run, for the Worker section of the Global page. */
+    private function workerStatus(): array
+    {
+        $store = new Store($this->db->getConnection(), $this->config['npc']);
+        $key = AgentFactory::apiKey($store, $this->config['npc']);
+        $file = new NpcTokenFile((string)$this->config['npc']['tokens_file']);
+        $cronKey = (string)($this->config['scheduler']['cron_key'] ?? '');
+        $base = AgentFactory::requestBase();
+        return [
+            'keySet' => $key !== '',
+            'keyHint' => $key !== '' ? '…' . substr($key, -4) : '',
+            'apiBaseUrl' => (string)$this->settings->get('api_base_url', ''),
+            'effectiveApiUrl' => AgentFactory::apiBaseUrl($store, $this->config, $base),
+            'tokensInFile' => count($file->load()),
+            'tokensFile' => $file->path(),
+            'courierToken' => NpcTokenFile::courierHasToken($this->db),
+            'soonestExpiry' => NpcTokenFile::soonestExpiry($this->db),
+            'cronKeySet' => strlen($cronKey) >= 16,
+            'cronAge' => GameSchedule::cronAge($this->db),
+            'webcronUrl' => ($base ?? '') . '/webcron.php?key=',
+        ];
+    }
+
+    // ------------------------------------------------------------ spawn
+
+    /** Admin -> NPCs -> Spawn: what scripts/npc_spawn.php does, without a shell. */
+    public function spawn(): void
+    {
+        $this->adminAuth->requireAuth();
+        $this->checkCsrf('/admin/npcs');
+        $faction = (string)($_POST['faction'] ?? '');
+        $count = max(1, min(10, (int)($_POST['count'] ?? 1)));
+        $controller = ($_POST['controller'] ?? '') === 'llm' ? 'llm' : 'scripted';
+        $model = trim((string)($_POST['model'] ?? ''));
+        $name = trim((string)($_POST['name'] ?? ''));
+        if (!isset($this->config['npc']['factions'][$faction]) || $faction === 'press') {
+            $this->session->set('error', 'Pick a faction.');
+        } elseif ($model !== '' && !preg_match('#^[A-Za-z0-9._:/-]{1,100}$#', $model)) {
+            $this->session->set('error', 'Model id contains invalid characters');
+        } elseif ($name !== '' && !preg_match('/^[\p{L}\p{N} .\'-]{1,30}$/u', $name)) {
+            $this->session->set('error', 'Names are up to 30 letters, digits, spaces, dots, dashes and apostrophes.');
+        } else {
+            $file = new NpcTokenFile((string)$this->config['npc']['tokens_file']);
+            $made = [];
+            $error = null;
+            for ($i = 0; $i < $count; $i++) {
+                $opts = ['controller' => $controller];
+                if ($model !== '') {
+                    $opts['model'] = $model;
+                }
+                if ($name !== '' && $count === 1) {
+                    $opts['name'] = $name;
+                }
+                $npc = $this->npcs->spawn($faction, $opts);
+                $made[] = $npc['name'];
+                if ($controller === 'llm') {
+                    $error = $file->put((int)$npc['ship_id'], $this->npcs->issueToken((int)$npc['ship_id'])['token']) ?? $error;
+                }
+            }
+            $this->session->set('message', 'Created ' . implode(', ', $made) . '.');
+            if ($error !== null) {
+                $this->session->set('error', $error);
+            }
+        }
+        header('Location: /admin/npcs');
+        exit;
     }
 
     public function updateGlobal(): void
@@ -220,6 +294,31 @@ class NpcAdminController
                 $this->settings->set('global_daily_budget_usd', max(0, (float)($_POST['global_daily_budget_usd'] ?? 10)));
                 $this->settings->set('wake_interval_min', max(1, (int)($_POST['wake_interval_min'] ?? 10)));
                 $this->session->set('message', 'Settings saved');
+            }
+        } elseif ($action === 'save_worker') {
+            $url = rtrim(trim((string)($_POST['api_base_url'] ?? '')), '/');
+            $key = trim((string)($_POST['openrouter_api_key'] ?? ''));
+            if ($url !== '' && !preg_match('#^https?://[^\s/]+(/\S*)?$#', $url)) {
+                $this->session->set('error', 'The game API address must start with http:// or https://');
+            } elseif ($key !== '' && !preg_match('/^[!-~]{8,300}$/', $key)) {
+                $this->session->set('error', 'That does not look like an API key.');
+            } else {
+                $this->settings->set('api_base_url', $url);
+                if ($key !== '') {
+                    $this->settings->set('openrouter_api_key', $key);
+                } elseif (!empty($_POST['clear_key'])) {
+                    $this->settings->set('openrouter_api_key', '');
+                }
+                $this->session->set('message', 'Worker settings saved');
+            }
+        } elseif ($action === 'issue_tokens') {
+            $file = new NpcTokenFile((string)$this->config['npc']['tokens_file']);
+            $r = $file->rotate($this->db, $this->npcs, new PressService($this->db, $this->npcs, $this->config));
+            if ($r['error'] !== null) {
+                $this->session->set('error', $r['error']);
+            } else {
+                $this->session->set('message', 'Issued ' . count($r['issued']) . ' token' . (count($r['issued']) === 1 ? '' : 's')
+                    . ' (the Courier and every LLM-controlled NPC). The worker renews them by itself before they run out.');
             }
         } elseif ($action === 'ack') {
             $this->monitor->acknowledge((int)($_POST['alert_id'] ?? 0));

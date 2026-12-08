@@ -52,12 +52,15 @@ class ContentWorker
         return $out;
     }
 
+    /** Kept in the database too, so a worker that runs once a minute from webcron keeps the same pace as a long-running one. */
     private function due(string $job, int $everySeconds): bool
     {
-        if (time() - ($this->lastRun[$job] ?? 0) < $everySeconds) {
+        $last = max($this->lastRun[$job] ?? 0, $this->store->lastRun('content.' . $job));
+        if (time() - $last < $everySeconds) {
             return false;
         }
         $this->lastRun[$job] = time();
+        $this->store->markRun('content.' . $job);
         return true;
     }
 

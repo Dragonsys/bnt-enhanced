@@ -338,6 +338,17 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(400, $this->apiJson('/api/v1/auth/reset-password', ['token' => $token, 'password' => 'api-new-password-2'])['status'], 'one use only');
     }
 
+    public function testEveryPageLinksToTheSourceCode(): void
+    {
+        // AGPL-3.0 section 13: players of a network server must be offered the source.
+        $link = 'href="https://github.com/upperdarkness/bnt" rel="noopener"';
+        $this->assertPage($this->web('GET', '/'), 'login page', [$link, 'Source code</a> (AGPL-3.0)']);
+        $this->login($this->makePlayer('Reader'));
+        $this->assertPage($this->web('GET', '/main'), 'main page', [$link]);
+        $this->assertContains($link, $this->web('GET', '/admin/login')['body'], 'admin login (its "Security Notice:" text rules out assertPage)');
+        $this->assertContains('GNU AFFERO GENERAL PUBLIC LICENSE', (string)file_get_contents(dirname(__DIR__, 2) . '/LICENSE'));
+    }
+
     public function testPlayingKeepsYouOnline(): void
     {
         $me = $this->makePlayer('Skipper', ['sector' => 5]);

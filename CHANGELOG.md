@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **License** - the project is now explicitly licensed under the GNU AGPL v3 or later (`LICENSE`, README "License"),
+  matching the original BlackNova Traders (Affero GPL) and bnt2 (AGPL-3.0). Every page footer links to the source code
+  (config `game.source_url`, env `SOURCE_URL`, default https://github.com/upperdarkness/bnt) as the AGPL asks of
+  network servers.
 - **Admin -> Performance** - server metrics. Every request is timed into hourly totals per route (`request_metrics`,
   migration `add_request_metrics.sql`): requests, average and slowest times, errors, slow requests (`metrics.slow_ms`)
   and peak memory for the last hour, day and week, an hour-by-hour chart, and the slowest and busiest routes. Also each

@@ -1099,7 +1099,7 @@ sudo chmod 1777 /var/lib/php/sessions
 
 - **Original BlackNova Traders**: Created by the BlackNova development team
 - **Modern Rewrite**: Completely rewritten with modern PHP and PostgreSQL
-- **License**: Check original license terms
+- **License**: GNU Affero General Public License v3 or later (see [License](#license))
 
 ## Contributing
 
@@ -1121,7 +1121,22 @@ For issues, questions, or contributions:
 
 ## License
 
-This is a modernized version of BlackNova Traders. Please respect the original license terms.
+BlackNova Traders - Modern PHP Edition is free software: you can redistribute it and/or modify it under the terms of
+the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License,
+or (at your option) any later version (`AGPL-3.0-or-later`). The full text is in [LICENSE](LICENSE).
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more
+details.
+
+It is a modernized version of [BlackNova Traders](https://sourceforge.net/projects/blacknova/), released under the
+Affero GNU Public License by its original authors; their later version,
+[bnt2](https://github.com/harwoodr/bnt2), is AGPL-3.0. Copyright remains with the original BlackNova Traders
+authors and the contributors to this version.
+
+**Running a public server:** the AGPL requires that players who use a modified version over the network can get its
+source code. Every page footer links to it: set `SOURCE_URL` (config `game.source_url`) to the public repository of
+the code you actually run, including your changes. It defaults to https://github.com/upperdarkness/bnt.
 
 ---
 

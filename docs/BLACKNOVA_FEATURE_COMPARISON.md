@@ -1,8 +1,8 @@
 # BlackNova vs BNT Feature Comparison
 
-This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [upperdarkness/bnt](https://github.com/upperdarkness/bnt).
+This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [Dragonsys/bnt-enhanced](https://github.com/Dragonsys/bnt-enhanced).
 
-**Last updated:** 2026-12-07, against `main` after PR #67 (the README split into docs/INSTALL.md, PLAYER_GUIDE.md, ROUNDS_AND_MODES.md, ADMIN_GUIDE.md and DEVELOPMENT.md). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `c662d49` (after PR #70, the gameplay rule fixes: kill check, planet bases, ship-type turn costs, Leadership). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -54,8 +54,8 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 ### Ship Types & Progression
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Scout ship class | ✅ | 70% cargo, 50% turn costs, speed bonus |
-| Merchant ship class | ✅ | 200% cargo, 120% turn costs |
+| Scout ship class | ✅ | 70% cargo, 50% turn costs (warp and realspace; fixed in PR #70, they applied to realspace only), best escape |
+| Merchant ship class | ✅ | 200% cargo, 120% turn costs (PR #70) |
 | Warship ship class | ✅ | 150% combat, 140% defense |
 | Balanced ship class | ✅ | 100% all stats |
 | Ship type bonuses | ✅ | Cargo, combat, defense, speed multipliers |
@@ -66,7 +66,7 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 | Trading skill (0-100) | ✅ | 0.5% price improvement per level |
 | Combat skill (0-100) | ✅ | 1% damage increase per level |
 | Engineering skill (0-100) | ✅ | 0.4% upgrade cost reduction per level |
-| Leadership skill (0-100) | ✅ | 0.25% general bonus per level |
+| Leadership skill (0-100) | ✅ | 0.25% per level added to teammates' Trading bonus in the same sector, capped at 50% with Trading (PR #70: it did nothing before) |
 | Skill point allocation | ✅ | Exponential cost scaling |
 | Skill points from gameplay | ✅ | Trading, combat, upgrades award points |
 
@@ -78,7 +78,7 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Move between linked sectors | ✅ | Turn-based movement (`MovementService`) |
-| Turn costs based on ship type | ✅ | Scout uses fewer turns |
+| Turn costs based on ship type | ✅ | Warp, autopilot and trade routes: Scout 1 turn per 2 jumps, Merchant 6 per 5, Warship 3 per 2; the unused part of a turn is kept (`ships.turn_credit`, PR #70) |
 | Sector information display | ✅ | Shows ports, planets, ships |
 | Safe zones | ✅ | FedSpace (`zones.is_federation`) protects Neutral-or-better ships; starbases prohibit combat |
 | Large-ship towing from Sector 1 | ✅ 🆕 | Hull > 5 is towed out |
@@ -581,7 +581,7 @@ This comparison was compiled from:
 - [NewRPG BlackNova Overview](https://newrpg.com/browser-games/blacknova-traders/)
 
 ### BNT (Current Implementation)
-- [BNT GitHub Repository](https://github.com/upperdarkness/bnt)
+- [BNT GitHub Repository](https://github.com/Dragonsys/bnt-enhanced)
 - BNT README.md, docs/PLAYER_GUIDE.md, docs/ROUNDS_AND_MODES.md, docs/ADMIN_GUIDE.md, docs/CHANGELOG.md, docs/SCHEDULER.md, docs/ALIGNMENT_AND_NPCS.md
 - Database schema analysis (`/database/schema.sql`)
 - Codebase review of controllers, services and routes (`public/index.php`)

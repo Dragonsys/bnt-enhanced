@@ -74,9 +74,8 @@ class PortController
         $tradingConfig = $this->config['trading'];
         $isStarbase = $this->universeModel->isStarbase((int)$ship['sector']);
 
-        // Get trading skill bonus
-        $skills = $this->skillModel->getSkills((int)$ship['ship_id']);
-        $tradingBonus = $this->skillModel->getTradingBonus($skills['trading']);
+        // Trading skill bonus, plus a teammate's Leadership in this sector (the same rule TradeService uses)
+        $tradingBonus = $this->skillModel->tradeBonusFor($ship);
 
         // Calculate port prices based on inventory
         $prices = $this->calculatePrices($sector, $tradingConfig, $tradingBonus, $portType);

@@ -341,7 +341,7 @@ class WebSmokeTest extends DbTestCase
     public function testEveryPageLinksToTheSourceCode(): void
     {
         // AGPL-3.0 section 13: players of a network server must be offered the source.
-        $link = 'href="https://github.com/upperdarkness/bnt" rel="noopener"';
+        $link = 'href="https://github.com/Dragonsys/bnt-enhanced" rel="noopener"';
         $this->assertPage($this->web('GET', '/'), 'login page', [$link, 'Source code</a> (AGPL-3.0)']);
         $this->login($this->makePlayer('Reader'));
         $this->assertPage($this->web('GET', '/main'), 'main page', [$link]);
@@ -591,6 +591,26 @@ class WebSmokeTest extends DbTestCase
         self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
         $this->login($member);
         $this->assertPage($this->web('GET', '/traderoutes'), 'trade routes', ['Depot', 'team, Planet Keeper']);
+    }
+
+    public function testWebPlanetTransferUsesTheShipTypeCargoSpace(): void
+    {
+        // A Merchant's hull-0 holds are 200 (100 x 2.0); the web page used to allow only 100.
+        $owner = $this->makePlayer('Hauler', ['sector' => 5, 'ship_type' => 'merchant', 'hull' => 0, 'ship_ore' => 0,
+            'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, ore) VALUES ('Mine', 5, :o, 500)", ['o' => $owner]);
+        $planetId = (int)$this->db()->fetchOne("SELECT planet_id FROM planets WHERE planet_name = 'Mine'")['planet_id'];
+        $this->db()->execute('UPDATE ships SET on_planet = TRUE, planet_id = :p WHERE ship_id = :id', ['p' => $planetId, 'id' => $owner]);
+
+        $this->login($owner);
+        $form = fn(int $n) => ['csrf_token' => $this->csrf("/planet/manage/$planetId"), 'direction' => 'to_ship',
+            'resource_type' => 'ore', 'amount' => (string)$n];
+        $this->web('POST', "/planet/transfer/$planetId", $form(150));
+        $this->assertSame(150, (int)$this->ship($owner)['ship_ore'], 'a Merchant can load past 100 holds');
+        $this->web('POST', "/planet/transfer/$planetId", $form(60));
+        $this->assertSame(150, (int)$this->ship($owner)['ship_ore'], '150 + 60 is more than 200 holds');
+        $this->web('POST', "/planet/transfer/$planetId", $form(50));
+        $this->assertSame(200, (int)$this->ship($owner)['ship_ore']);
     }
     public function testAdminSettingsEditor(): void
     {

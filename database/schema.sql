@@ -1103,3 +1103,7 @@ CREATE TABLE IF NOT EXISTS request_metrics (
     max_memory BIGINT NOT NULL DEFAULT 0, -- peak memory of one request, bytes
     PRIMARY KEY (bucket, method, route)
 );
+
+-- Ship-type warp jump costs (identical to database/migrations/add_turn_credit.sql): the part of a turn paid for but
+-- not yet used, in hundredths of a turn (0-99).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS turn_credit SMALLINT NOT NULL DEFAULT 0;

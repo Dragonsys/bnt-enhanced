@@ -129,6 +129,19 @@ class Combat
     }
 
     /**
+     * Whether $damage (already past the shields) destroys $defender: the damage gets past the
+     * armour level's cap, or it uses up all of the ship's remaining armour points.
+     */
+    public function destroysShip(array $defender, int $damage): bool
+    {
+        if ($damage <= 0) {
+            return false;
+        }
+        $armorStrength = $this->calculateArmorStrength((int)$defender['armor'], (int)$defender['armor_pts']);
+        return $damage > $armorStrength || (int)$defender['armor_pts'] <= min($damage, $armorStrength);
+    }
+
+    /**
      * Execute ship-to-ship combat
      */
     public function shipVsShip(array $attacker, array $defender): array
@@ -177,14 +190,9 @@ class Combat
         // Total damage to defender
         $totalDamage = $beamDamage + $torpDamage + $fighterDamage;
 
-        // Calculate defender's shields and armor
+        // Calculate defender's shields, then apply damage
         $shieldStrength = $this->calculateShieldStrength($defender['shields']);
-        $armorStrength = $this->calculateArmorStrength($defender['armor'], $defender['armor_pts']);
-
-        // Apply damage
         $damageAfterShields = max(0, $totalDamage - $shieldStrength);
-        $damageToArmor = min($damageAfterShields, $armorStrength);
-        $hullDamage = max(0, $damageAfterShields - $armorStrength);
 
         $result['defender_damage'] = (int)$damageAfterShields;
 
@@ -195,7 +203,7 @@ class Combat
         $result['attacker_damage'] = (int)$attackerDamage;
 
         // Check if defender is destroyed
-        if ($hullDamage > 0 || $defender['armor_pts'] <= $damageToArmor) {
+        if ($this->destroysShip($defender, (int)$damageAfterShields)) {
             $result['defender_destroyed'] = true;
             $result['success'] = true;
             $result['message'] = 'Target destroyed!';
@@ -216,6 +224,7 @@ class Combat
             'success' => false,
             'planet_destroyed' => false,
             'planet_captured' => false,
+            'base_destroyed' => false,
             'damage_dealt' => 0,
             'ship_damage' => 0,
             'torpedos_used' => 0,
@@ -271,6 +280,7 @@ class Combat
             // Planet defeated
             if ($planet['base']) {
                 // Destroy base
+                $result['base_destroyed'] = true;
                 $result['success'] = true;
                 $result['message'] = 'Planet base destroyed! You can now capture it.';
             } else {

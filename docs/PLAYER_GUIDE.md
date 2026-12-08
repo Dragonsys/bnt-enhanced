@@ -42,7 +42,7 @@ to a maximum you can bank.
 | Damage you deal when attacking | 80% | 60% | 150% | 100% |
 | Damage you take when attacking | ÷0.7 | ÷0.8 | ÷1.4 | normal |
 | Escape (speed) | 150% | 80% | 90% | 100% |
-| Realspace turn cost | 50% | 120% | 150% | 100% |
+| Turn cost (warp and realspace) | 50% | 120% | 150% | 100% |
 | Starting credits / turns | 2,000 / 200 | 5,000 / 100 | 1,000 / 150 | 3,000 / 150 |
 | Starting fighters / torpedoes | 10 / 0 | 10 / 0 | 5 / 10 | 10 / 0 |
 
@@ -52,7 +52,11 @@ to a maximum you can bank.
   The defence figure divides the damage your ship takes back while attacking.
 - **Escape**: when another ship attacks you, your engines times this figure are compared with the attacker's; if
   yours is higher you get away. A cloak better than the attacker's sensors also lets you slip away.
-- **Turn cost** applies to realspace jumps (below). A warp jump costs 1 turn for every ship type.
+- **Turn cost** scales warp jumps and realspace jumps (below). Turns are whole numbers, so on a warp jump you pay
+  whole turns and the part of a turn you paid but did not use is kept for your next jump: a Scout pays 1 turn for
+  every 2 jumps (1 turn, then a free jump), a Merchant 6 turns for every 5 jumps and a Warship 3 turns for every 2
+  (2 turns, then 1). You need enough turns for what the next jump charges, so a Warship with 1 turn left may be stuck.
+  The navigation computer and trade routes show the turns a trip will really cost.
 - Starting credits and turns are for a Standard round. Other modes set a Balanced ship's starting values and scale the
   other types by the same ratio, capped at the round's maximum turns.
 
@@ -104,15 +108,22 @@ Playing earns **skill points** into one pool, which you spend on any skill on th
 | **Trading** | 0.5% better port prices (you buy cheaper and sell dearer) | 50% |
 | **Combat** | 1% more damage when you attack | double damage |
 | **Engineering** | 0.4% off ship upgrades | 40% off |
-| **Leadership** | 0.25% (shown, but not yet used by any game rule) | 25% |
+| **Leadership** | 0.25% better port prices for your teammates in the same sector | 25% |
 
 Raising a skill from level N costs 1 + N/10 points (rounded down): levels 0-9 cost 1 point each, 10-19 cost 2, and
 so on; 550 points take one skill from 0 to 100. Combat stacks with your ship type: a Warship with Combat 100 deals
 1.5 x 2 = 3 times normal damage when it attacks.
 
+Leadership helps your team, not you: when you trade at a port, the highest Leadership among your teammates in that
+sector is added to your own Trading bonus. The two together never improve prices by more than 50%. A ship with no
+team gets nothing from Leadership.
+
+Destroying a ship always earns 3 points, whoever it was.
+
 ## Getting around
 
-**Warp.** Each sector links to a few others; a jump along a link costs 1 turn. Entering a sector can trigger its
+**Warp.** Each sector links to a few others; a jump along a link costs 1 turn, scaled by your ship type (see Ship
+types). Entering a sector can trigger its
 **sector defences** (mines and fighters someone has deployed there) and, in Federation space, an inspection.
 
 **Navigation computer.** Enter a sector under "Plot a course" on the main page, or pick one on the galaxy map: it
@@ -195,11 +206,12 @@ much heavier return fire), and an attacker must knock it out before the planet c
 ## Combat
 
 **Ships** (Combat in the menu). Attack another ship in your sector for 1 turn. Beams, torpedoes and fighters all count,
-shields absorb damage and armour takes the rest. The target may escape (above), or fire an emergency warp drive.
+shields absorb damage and armour takes the rest; the ship is destroyed when the damage that gets past its shields
+uses up its remaining armour points (or breaks through what its armour level can stop). The target may escape (above), or fire an emergency warp drive.
 Destroying a ship pays its bounty to a lawful killer and, in Ironman rounds, leaves salvage.
 
 **Planets.** Attacking a planet costs 5 turns. A planet with a base must lose its base first; a planet without one is
-captured when its defences fall. A planet's beams and fighters hit back.
+captured when its defences fall. An attack that does not beat the defences ("defenses hold") leaves the base standing. A planet's beams and fighters hit back.
 
 **Fighter bombing (SOFA).** On the Combat page, "Bomb" launches some or all of your fighters at a planet in your sector
 for 1 turn. The planet's beams shoot down up to 100 of them (500 with a base), each costing the planet one energy;

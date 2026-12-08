@@ -49,7 +49,9 @@ class MovementService
     public function move(array $ship, int $destination, bool $scoop = true): array
     {
         $shipId = (int)$ship['ship_id'];
-        $turnCost = ShipType::getTurnCost($ship['ship_type']);
+        // Ship type scales the cost; the part of a turn not used is carried over (ShipType::jumpCharge).
+        $charge = ShipType::jumpCharge((string)$ship['ship_type'], 1, (int)($ship['turn_credit'] ?? 0));
+        $turnCost = $charge['turns'];
         if ((int)$ship['turns'] < $turnCost) {
             return ['success' => false, 'error' => 'Not enough turns', 'code' => 'INSUFFICIENT_TURNS'];
         }
@@ -66,7 +68,7 @@ class MovementService
                 'error' => 'Hostile defences in that sector block your protected ship. You turn back.'];
         }
 
-        return $this->arrive($ship, $destination, $turnCost, $scoop ? null : 0);
+        return $this->arrive($ship, $destination, $turnCost, $scoop ? null : 0, $charge['credit']);
     }
 
     /**
@@ -103,12 +105,16 @@ class MovementService
 
     /**
      * Spend the turns, put the ship in the sector and resolve what waits there. $scoopEnergy: null = a warp jump's
-     * fuel scoop amount, 0 = no scooping.
+     * fuel scoop amount, 0 = no scooping. $turnCredit: the ship's carried-over part of a turn after a warp jump
+     * (null = unchanged).
      */
-    private function arrive(array $ship, int $destination, int $turnCost, ?int $scoopEnergy): array
+    private function arrive(array $ship, int $destination, int $turnCost, ?int $scoopEnergy, ?int $turnCredit = null): array
     {
         $shipId = (int)$ship['ship_id'];
         $this->shipModel->useTurns($shipId, $turnCost);
+        if ($turnCredit !== null) {
+            $this->db->execute('UPDATE ships SET turn_credit = :c WHERE ship_id = :id', ['c' => $turnCredit, 'id' => $shipId]);
+        }
         $this->db->execute(
             'UPDATE ships SET sector = :s, on_planet = FALSE, planet_id = 0 WHERE ship_id = :id',
             ['s' => $destination, 'id' => $shipId]

@@ -74,7 +74,7 @@ class AccessGate
         }
 
         // Ironman: a player knocked out of the game only sees the Fallen Commander page, the news and the rankings.
-        if ($shipId && $this->ironman && !in_array($path, self::SPECTATOR_PATHS, true) && !str_starts_with($path, '/player/')
+        if ($shipId && $this->ironman && !in_array($path, self::SPECTATOR_PATHS, true) && !str_starts_with($path, '/player/') && !str_starts_with($path, '/help/')
             && $this->ironman->state($shipId) !== null) {
             header('Location: /fallen');
             exit;

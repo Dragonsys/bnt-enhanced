@@ -1,6 +1,6 @@
 # Game Modes, Map Topologies & Universe Modifiers
 
-Design for letting an admin start a round as one **game mode** on one **map topology**, with any number of **universe modifiers** layered on top. Status: draft for review. Nothing here is built yet; the existing pieces it reuses are named in each section.
+Design for letting an admin start a round as one **game mode** on one **map topology**, with any number of **universe modifiers** layered on top. Status: the original design, kept for reference. Most of it has been built, with changes (variants were added; computer players and an Alignment & Bounties modifier were not built): [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md) describes the game as it is. When it was written, nothing was built yet; the existing pieces it reuses are named in each section.
 
 ## Decisions so far
 

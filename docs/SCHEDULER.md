@@ -152,13 +152,22 @@ It reads `config/config.php`, so give the cron job the same `DB_HOST`, `DB_PORT`
 * * * * * cd /var/www/bnt && php bin/scheduler.php --quiet
 ```
 
-**Synology DSM:** Control Panel -> Task Scheduler -> Create -> Scheduled Task -> User-defined script. Run as a user that can read the game's folder; Schedule: daily, every 1 minute; Task Settings -> Run command:
-```
-cd /volume1/web/bnt && DB_NAME=blacknova DB_USER=bnt DB_PASS=secret php bin/scheduler.php --quiet
-```
-(Use the PHP 8.1+ binary your Web Station profile uses if plain `php` is older, for example `/usr/local/bin/php81`.)
+If the web installer saved the settings in `config/local.php`, the cron job reads them from there and needs no variables. That file is readable only by the web server's user (it holds the database password), so run the job as that user or as root.
 
-**Once cron is running**, set `SCHEDULER_ON_PAGE_LOAD=false` in the web server's environment (or `scheduler.run_on_page_load => false` in `config/config.php`) so page loads stop doing the work. As a safety net, page loads take over again whenever the cron runner has not run for `cron_fallback_minutes` (10), so a stopped cron job slows the game down instead of freezing it. Leaving page loads on as well is harmless: whichever comes first runs a due task, and the other skips it.
+**Synology DSM:** Control Panel -> Task Scheduler -> Create -> Scheduled Task -> User-defined script. User: **root** (another user can't read `config/local.php`: the log shows "Failed opening required .../config/local.php"); Schedule: daily, every 1 minute; Task Settings -> Run command:
+```
+cd /volume1/web/bnt && /usr/local/bin/php83 bin/scheduler.php --quiet
+```
+- **Use the Web Station PHP package's binary** (`/usr/local/bin/php81`, `php82`, `php83`, ...; `ls /usr/local/bin/php*`). Plain `php` is DSM's own PHP, which has no PostgreSQL driver ("could not find driver"). The extensions ticked in a Web Station profile don't apply to the command line; check with `/usr/local/bin/php83 -m | grep -E 'pdo_pgsql|mbstring'`, and if one is missing, add `-d extension=pdo_pgsql.so` (or the full path of the `.so` file) after the binary.
+- **PostgreSQL in a container** (Container Manager): the host name the web site uses, such as `database`, only resolves inside Docker's network, so the task fails with "could not translate host name". Publish the container's port to the NAS (in a Project's YAML, `ports: ["127.0.0.1:5432:5432"]` keeps it off the LAN; `docker ps` shows what is published) and point only the task at it: `cd /volume1/web/bnt && DB_HOST=127.0.0.1 DB_PORT=5432 /usr/local/bin/php83 bin/scheduler.php --quiet`. The other settings still come from `config/local.php`. If PostgreSQL then answers "no pg_hba.conf entry for host \"127.0.0.1\"", add `host  bnt  bnt  127.0.0.1/32  scram-sha-256` to the file `docker exec database psql -U postgres -tAc "SHOW hba_file"` names, and reload with `docker exec database psql -U postgres -c "SELECT pg_reload_conf()"`.
+- Without `config/local.php`, put all the `DB_*` variables before the binary, as in `DB_NAME=blacknova DB_USER=bnt DB_PASS=secret /usr/local/bin/php83 bin/scheduler.php --quiet`.
+- Check it with `--list` in place of `--quiet`: it shows when cron last ran.
+
+**Once cron is running**, turn off the page-load runs so page loads stop doing the work. Either add this to `config/local.php` (inside the `return [ ... ];`, next to `'database'`), which deploys never overwrite:
+```php
+    'scheduler' => ['run_on_page_load' => false],
+```
+or set `SCHEDULER_ON_PAGE_LOAD=false` in the web server's environment (it wins over the file). `cron_fallback_minutes` can go in the same section. As a safety net, page loads take over again whenever the cron runner has not run for `cron_fallback_minutes` (10), so a stopped cron job slows the game down instead of freezing it. Leaving page loads on as well is harmless: whichever comes first runs a due task, and the other skips it.
 
 ## Database Tables
 

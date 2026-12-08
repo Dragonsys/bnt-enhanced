@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Scheduler settings in `config/local.php`** - `'scheduler' => ['run_on_page_load' => false]` (and
+  `cron_fallback_minutes`) can now go in `config/local.php`, which deploys never overwrite; before, the only
+  deploy-safe way was the `SCHEDULER_ON_PAGE_LOAD` environment variable, which still wins. When `config/local.php`
+  exists but can't be read (a cron job running as a user other than the web server's), the error now says so and how
+  to fix it, instead of PHP's "Failed opening required". The Synology steps in `docs/SCHEDULER.md` now run the task as
+  root with the Web Station PHP binary, and cover a database in a container.
 - **Favicon** - the game now has an icon for browser tabs and bookmarks: a ringed blue planet on the game's dark navy,
   in `public/favicon.ico` (16 to 256 px), plus `public/apple-touch-icon.png` for phone home screens.
   `php scripts/make_favicon.php` draws both, so the design can be changed and rebuilt.

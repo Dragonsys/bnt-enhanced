@@ -41,7 +41,8 @@ final class LocalConfig
         return "<?php\n\n"
             . "// This server's own settings, written by the BlackNova Traders installer on " . gmdate('Y-m-d H:i') . " UTC.\n"
             . "// Keep this file private: it holds the database password. Environment variables, when set, override it.\n"
-            . "// Change the admin password with: php scripts/set_admin_password.php\n\n"
+            . "// Change the admin password with: php scripts/set_admin_password.php\n"
+            . "// Once cron runs bin/scheduler.php, add: 'scheduler' => ['run_on_page_load' => false],\n\n"
             . 'return ' . self::export($values) . ";\n";
     }
 

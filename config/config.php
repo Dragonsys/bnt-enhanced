@@ -4,10 +4,18 @@ declare(strict_types=1);
 
 // This server's own settings (database connection, admin password hash), written by the web installer at /setup/ or
 // scripts/set_admin_password.php into config/local.php (git-ignored). Environment variables, when set, win over it.
+// A 'scheduler' section added by hand (for example ['run_on_page_load' => false]) survives later saves.
 $localConfigPath = getenv('BNT_LOCAL_CONFIG') ?: __DIR__ . '/local.php';
+if (is_file($localConfigPath) && !is_readable($localConfigPath)) {
+    // The installer saves it readable by the web server's user only (it holds the database password).
+    $who = function_exists('posix_geteuid') ? ((posix_getpwuid(posix_geteuid()) ?: [])['name'] ?? 'this user') : 'this user';
+    throw new \RuntimeException($localConfigPath . ' exists but ' . $who . ' cannot read it. Run this as the web server\'s'
+        . ' user or as root (on Synology, set the Task Scheduler task\'s user to root), or let this user\'s group read the file.');
+}
 $local = is_file($localConfigPath) ? (require $localConfigPath) : [];
 $local = is_array($local) ? $local : [];
 $localDb = is_array($local['database'] ?? null) ? $local['database'] : [];
+$localScheduler = is_array($local['scheduler'] ?? null) ? $local['scheduler'] : [];
 
 return [
     // Database Configuration
@@ -89,10 +97,12 @@ return [
         'ranking' => 30, // Rankings generation
         'news' => 15, // News generation
         'degrade' => 6, // Fighter degradation
-        // Page loads run the due tasks. Turn this off once bin/scheduler.php runs from cron (SCHEDULER_ON_PAGE_LOAD=false).
-        'run_on_page_load' => filter_var(getenv('SCHEDULER_ON_PAGE_LOAD') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        // Page loads run the due tasks. Turn this off once bin/scheduler.php runs from cron: SCHEDULER_ON_PAGE_LOAD=false,
+        // or 'scheduler' => ['run_on_page_load' => false] in config/local.php (the environment variable wins).
+        'run_on_page_load' => filter_var(getenv('SCHEDULER_ON_PAGE_LOAD') !== false ? getenv('SCHEDULER_ON_PAGE_LOAD')
+            : var_export($localScheduler['run_on_page_load'] ?? true, true), FILTER_VALIDATE_BOOLEAN),
         // With page loads off, they still run the tasks while the cron runner has been silent this long (0 = never).
-        'cron_fallback_minutes' => 10,
+        'cron_fallback_minutes' => (int)($localScheduler['cron_fallback_minutes'] ?? 10),
     ],
 
     // Per planet-production cycle. These are configurable modern defaults.

@@ -386,6 +386,31 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/help'), 'player help', ['Back to Main', 'href="/help"']);
     }
 
+    public function testAStarbaseWithoutATradePortSellsEquipmentDevicesAndColonists(): void
+    {
+        // Sector 1's starbase has no trade port (port_type 'none'); these forms used to answer "No port in this sector".
+        $this->db()->execute("UPDATE universe SET port_type = 'none', is_starbase = TRUE, port_colonists = 500 WHERE sector_id = 1");
+        $me = $this->makePlayer('Starbase Shopper', ['sector' => 1, 'credits' => 50000000,
+            'ship_ore' => 0, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/port'), 'starbase port', ['/port/purchase', '/port/purchase-device', '/port/colonists']);
+        $before = $this->ship($me);
+
+        $r = $this->web('POST', '/port/purchase', ['csrf_token' => $this->csrf('/port'), 'item' => 'fighters', 'amount' => '5']);
+        $this->assertSame('/port', $r['location'], 'equipment: back to the port, not to the sector screen');
+        $r = $this->web('POST', '/port/purchase-device', ['csrf_token' => $this->csrf('/port'), 'device' => 'emergency_warp']);
+        $this->assertSame('/port', $r['location'], 'device: back to the port');
+        $r = $this->web('POST', '/port/colonists', ['csrf_token' => $this->csrf('/port'), 'action' => 'load', 'amount' => '10']);
+        $this->assertSame('/port', $r['location'], 'colonists: back to the port');
+
+        $after = $this->ship($me);
+        $this->assertSame((int)$before['ship_fighters'] + 5, (int)$after['ship_fighters'], 'fighters bought');
+        $this->assertSame((int)$before['dev_emerwarp'] + 1, (int)$after['dev_emerwarp'], 'emergency warp bought');
+        $this->assertSame((int)$before['ship_colonists'] + 10, (int)$after['ship_colonists'], 'colonists loaded');
+        $this->assertTrue((int)$after['credits'] < (int)$before['credits'], 'paid for them');
+        $this->assertNotContains('No port in this sector', $this->web('GET', '/port')['body']);
+    }
+
     public function testNewsIsOpenToVisitors(): void
     {
         $this->db()->execute("INSERT INTO news (headline, newstext, user_id, news_type, source, status)

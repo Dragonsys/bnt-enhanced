@@ -21,6 +21,16 @@
             padding: 20px;
         }
 
+        /* Plain links: a light blue that reads well on the dark panels, the same before and after a visit. :where()
+           keeps these at the lowest weight, so buttons, menus and links given their own colour are unchanged. */
+        a:where(:link, :visited) {
+            color: #5dade2;
+        }
+
+        a:where(:hover, :focus-visible) {
+            color: #aed6f1;
+        }
+
         .container {
             max-width: 1200px;
             margin: 0 auto;

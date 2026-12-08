@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
+
 ### Added
+- **Branches for releases** - work happens on `dev` (`feature/...` branches merge into it), and `main` only gets
+  releases. `docs/VERSIONING.md` now spells out the Semantic Versioning rules: what counts as the public API, and
+  which number goes up for which change.
 - **Release packages** - `php scripts/build_release.php --ref=v2.1.0` builds `bnt-enhanced-<version>.zip` (and its
   `.sha256`) to attach to a release, so server admins download the game instead of cloning the repository. The zip is
   the tagged commit's files in one `bnt-enhanced-<version>/` folder, without the developer-only files (`tests/`), with

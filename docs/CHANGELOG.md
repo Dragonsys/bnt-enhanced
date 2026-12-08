@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Synology Web Station** - its PHP only sees the portal's document root, so with `public/` as the root every page
+  failed ("Failed opening required .../src/autoload.php"). A new `.htaccess` in the project folder serves every
+  request from `public/`, so the project folder can be the document root without exposing `.git`, `config/` or
+  `src/`. `docs/INSTALL.md` has the Synology steps; other servers are unchanged.
+
 ### Changed
 - **Web installer** - the installer now has its own folder, `public/setup/` (it was a `/setup` route in `index.php`).
   It asks for the database connection (unless `DB_*` environment variables give it) and an admin password, tests the

@@ -27,7 +27,8 @@ needs no terminal on the server (shared hosting, a NAS), and the **command line*
   - `curl`, only for the optional LLM NPC worker.
 - **PostgreSQL 12 or newer.**
 - **A web server** that sends every request for a missing file to `public/index.php`. Apache with `mod_rewrite`,
-  nginx, Synology Web Station and PHP's built-in server all work.
+  nginx, Synology Web Station (with its Apache back end; see [step 4](#4-point-the-web-server-at-public)) and PHP's
+  built-in server all work.
 
 There are no third-party PHP packages and Composer is not needed: classes load through `src/autoload.php`.
 
@@ -156,8 +157,22 @@ server {
 }
 ```
 
-**Synology Web Station:** create a virtual host (or a folder under the `web` share) whose document root is the
-`public` folder, with a PHP 8.1+ profile that has the `pdo_pgsql` extension ticked.
+**Synology Web Station** is different: its PHP can only see the portal's document root, which it mounts as
+`/home/php/src`. With `public/` as the document root, PHP can't reach `src/` or `config/`, and every page fails with
+"Failed opening required '/home/php/src/../src/autoload.php'". So:
+
+1. **Copy the whole project**, with `public/` kept as it is, into a folder under the `web` share, e.g. `web/bnt`.
+2. **Create a Web Portal** for it in Web Station:
+   - the document root is the **project folder** (`web/bnt`), not `public`;
+   - the back-end server is **Apache 2.4**, so the `.htaccess` files are read;
+   - the PHP 8.1+ profile has `pdo_pgsql` ticked, and `display_errors` off.
+
+   The project's own `.htaccess` then serves every request from `public/`. Nothing outside it (`.git`, `config/`,
+   `src/`) can be reached: those addresses get the game's 404 page.
+3. **Give the web server Read/Write** on the `web` shared folder (Control Panel -> Shared Folder -> web -> Edit ->
+   Permissions). The installer needs it to write `config/local.php` and to delete `public/setup/`.
+4. **Provide PostgreSQL yourself.** DSM's built-in PostgreSQL is for DSM's own use, so run your own, e.g. a
+   PostgreSQL container in Container Manager, and create the database in it.
 
 **Trying it locally:** PHP's built-in server needs no web server at all:
 
@@ -343,6 +358,7 @@ The optional LLM-driven NPCs have their own setup (an OpenRouter key and a worke
 | "BlackNova Traders is not installed yet" | The database has no tables, and `public/setup/` is gone. Copy that folder back and open `/setup/`, or install from the command line (step 5). |
 | Admin sign-in says no admin password is set | Set one: `/setup/` or `php scripts/set_admin_password.php` (see [Upgrading](#upgrading)). |
 | `could not find driver` | The web server's PHP has no `pdo_pgsql`. Install or enable it and restart PHP-FPM or Apache. |
+| Synology: "Failed opening required '/home/php/src/../src/autoload.php'" | The portal's document root is `public/`, but Web Station's PHP only sees the document root. Make the project folder the document root, with the Apache back end (step 4). |
 | Every page except the front page is 404 | Rewriting is off: enable `mod_rewrite` and `AllowOverride All` (Apache), or add the `try_files` line (nginx). |
 | Apache error 500 | Check Apache's error log. If PHP's `display_errors` is on, turn it off in production. |
 | Sign-in does not stick | PHP cannot write its session folder, e.g. `sudo chmod 1733 /var/lib/php/sessions` (or check `session.save_path`). |

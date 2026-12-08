@@ -16,6 +16,7 @@ Composer, no third-party packages.
 
 ```
 bnt/
+├── .htaccess                # serves public/ when the project folder is the web root (Synology Web Station)
 ├── bin/
 │   ├── scheduler.php        # runs the timed tasks from cron (docs/SCHEDULER.md)
 │   └── npc-agent.php        # the LLM NPC worker, run under systemd (docs/ALIGNMENT_AND_NPCS.md)

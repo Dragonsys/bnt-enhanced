@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [Dragonsys/bnt-enhanced](https://github.com/Dragonsys/bnt-enhanced).
 
-**Last updated:** 2026-12-07, against `main` at `4ae53d1` (after PR #78, the Player Guide at `/help` and public rankings; PR #76 added Synology Web Station support; PR #74 moved the web installer into its own self-deleting folder with no built-in admin password). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `221dd70` (after PR #81, which shows every document in `docs/` on the site; PR #80 added a favicon; PR #78 added the Player Guide at `/help` and public rankings; PR #76 added Synology Web Station support; PR #74 moved the web installer into its own self-deleting folder with no built-in admin password). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -524,7 +524,8 @@ These go beyond the original BlackNova feature set.
 | REST API | `/api/v1/*` for game state, trading, combat, planets, messaging, bounties; built for an iPhone app |
 | Galaxy map and artwork | Interactive map, ship/planet/station art |
 | Mobile layout | Responsive design |
-| In-game Player Guide | `/help` shows `docs/PLAYER_GUIDE.md` in the game style, for visitors and players, replacing the 2000-era `faq.html` and `newplayer.html` (PR #78) |
+| In-game Player Guide | `/help` shows `docs/PLAYER_GUIDE.md` in the game style, for visitors and players, replacing the 2000-era `faq.html` and `newplayer.html` (PR #78); the other documents open at `/help/<name>`, so links between them stay on the site (PR #81) |
+| Favicon | A ringed-planet icon for tabs, bookmarks and phone home screens, drawn by `scripts/make_favicon.php` (PR #80) |
 | Test suite | `php tests/run.php` (unit, database, API, worker, injection) plus `scripts/npc_simulate.php` |
 
 ---

@@ -30,6 +30,17 @@ class MarkdownRendererTest extends TestCase
         $this->assertNotContains('---', $html);
     }
 
+    public function testCodeBlocksRulesAndNestedLists(): void
+    {
+        $md = "```bash\n  php scripts/x.php --flag <arg>\n**not bold**\n```\n\n---\n\n- top\n  - inner one\n    more\n  - inner two\n- next\n\n## Same\n\n## Same\n";
+        $html = (new MarkdownRenderer())->render($md);
+        $this->assertContains("<pre><code>  php scripts/x.php --flag &lt;arg&gt;\n**not bold**</code></pre>", $html);
+        $this->assertContains('<hr>', $html);
+        $this->assertContains('<ul><li>top<ul><li>inner one more</li><li>inner two</li></ul></li><li>next</li></ul>', $html);
+        $this->assertContains('<h2 id="same">Same</h2>', $html);
+        $this->assertContains('<h2 id="same-1">Same</h2>', $html, 'repeated headings get GitHub\'s -1 suffix');
+    }
+
     public function testEverythingIsEscaped(): void
     {
         $html = (new MarkdownRenderer())->render("<script>alert(1)</script> *x* `<b>`\n\n[bad](javascript:alert(1))\n");

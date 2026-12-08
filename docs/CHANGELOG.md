@@ -10,8 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **In-game Player Guide at `/help`** - the front page's "Help" link (and a new Help link in the game menu) gave a 404.
   `/help` now shows `docs/PLAYER_GUIDE.md` in the game's style, for visitors and players alike, with working section
-  links. Links to the other documents go to the source repository. A small, escaping Markdown renderer
-  (`src/Services/MarkdownRenderer.php`) turns the guide into HTML.
+  links. The other documents in `docs/` open on the site too, at `/help/<name>` (`/help/rounds-and-modes` is
+  `docs/ROUNDS_AND_MODES.md`), so links between them stay in the game's style; only links to files outside `docs/`
+  go to the source repository. A small, escaping Markdown renderer (`src/Services/MarkdownRenderer.php`, with code
+  blocks, tables, nested lists and GitHub-style heading anchors) turns them into HTML.
 
 ### Changed
 - **Rankings are public** - "View Rankings" on the front page used to send visitors back to the sign-in screen. The

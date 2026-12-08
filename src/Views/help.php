@@ -1,7 +1,8 @@
 <?php
 /**
- * /help (HelpController): the Player Guide, rendered from docs/PLAYER_GUIDE.md.
+ * /help and /help/<name> (HelpController): the Player Guide or another document from docs/, rendered from Markdown.
  * @var string $guide the rendered HTML
+ * @var bool $isGuide whether this is the Player Guide itself
  * @var ?array $ship the signed-in player's ship, or null for a visitor
  */
 ?>
@@ -14,6 +15,10 @@
     .guide ul, .guide ol { margin: 0 0 15px 25px; }
     .guide table { margin: 10px 0 20px; }
     .guide code { background: rgba(0, 0, 0, 0.35); padding: 1px 5px; border-radius: 4px; }
+    .guide pre { background: rgba(0, 0, 0, 0.35); padding: 12px 15px; border-radius: 6px; overflow-x: auto; margin: 0 0 15px; }
+    .guide pre code { background: none; padding: 0; }
+    .guide hr { border: 0; border-top: 1px solid rgba(52, 152, 219, 0.3); margin: 25px 0; }
+    .guide li > ul, .guide li > ol { margin: 8px 0 0 25px; }
     .guide a { color: #5dade2; }
     .guide-nav { margin-bottom: 20px; }
 </style>
@@ -23,11 +28,12 @@
     <?php else: ?>
         <a href="/" class="btn">&larr; Front page</a>
     <?php endif; ?>
+    <?php if (!$isGuide): ?><a href="/help" class="btn">Player Guide</a><?php endif; ?>
     <a href="/ranking" class="btn">Rankings</a>
 </div>
 <div class="guide">
     <?php if (trim($guide) === ''): ?>
-        <div class="alert alert-error">The Player Guide is missing from this server (docs/PLAYER_GUIDE.md).</div>
+        <div class="alert alert-error"><?= $isGuide ? 'The Player Guide is missing from this server (docs/PLAYER_GUIDE.md).' : 'There is no such document.' ?></div>
     <?php else: ?>
         <?= $guide ?>
     <?php endif; ?>

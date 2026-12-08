@@ -332,6 +332,7 @@ $router->post('/messages/mark-all-read', fn() => $messageController->markAllRead
 
 $router->get('/ranking', fn() => $rankingController->index());
 $router->get('/help', fn() => $helpController->index());
+$router->get('/help/:name', fn($name) => $helpController->show((string)$name));
 $router->get('/ranking/teams', fn() => $rankingController->teams());
 $router->get('/ranking/factions', fn() => $rankingController->factions());
 

@@ -370,6 +370,26 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/help'), 'player help', ['Back to Main', 'href="/help"']);
     }
 
+    public function testTheOtherDocumentsAreShownOnTheSite(): void
+    {
+        $guide = $this->web('GET', '/help')['body'];
+        $this->assertContains('href="/help/rounds-and-modes"', $guide, 'the guide links to the local copy');
+        $this->assertContains('href="/help/rounds-and-modes#smuggling"', $guide);
+        $this->assertNotContains('/blob/main/docs/', $guide, 'no links out to the repository for documents');
+
+        $modes = $this->web('GET', '/help/rounds-and-modes');
+        $this->assertPage($modes, 'rounds and modes', ['<title>', 'id="smuggling"', 'href="/help" class="btn">Player Guide']);
+        $this->assertPage($this->web('GET', '/help/scheduler'), 'a document with code blocks', ['<pre><code>']);
+        foreach (['/help/nope', '/help/Player_Guide', '/help/..%2Fconfig%2Fconfig'] as $bad) {
+            $r = $this->web('GET', $bad);
+            $this->assertSame(404, $r['status'], $bad);
+            $this->assertNotContains('<?php', $r['body'], $bad);
+        }
+        $this->assertSame('PLAYER_GUIDE.md', \BNT\Controllers\HelpController::fileFor('player-guide'));
+        $this->assertNull(\BNT\Controllers\HelpController::fileFor('../config'));
+        $this->assertSame('/help/alignment-and-npcs', \BNT\Controllers\HelpController::pathFor('ALIGNMENT_AND_NPCS.md'));
+    }
+
     public function testPlayingKeepsYouOnline(): void
     {
         $me = $this->makePlayer('Skipper', ['sector' => 5]);

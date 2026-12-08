@@ -13,7 +13,7 @@ use BNT\Core\Database;
  * - Trading: Improves port prices and reduces fees
  * - Combat: Increases damage dealt in combat
  * - Engineering: Reduces ship upgrade costs
- * - Leadership: Provides team bonuses
+ * - Leadership: Improves port prices for teammates in the same sector
  */
 class Skill
 {
@@ -169,6 +169,36 @@ class Skill
         return min(25.0, $skillLevel * 0.25); // 0.25% per level, max 25%
     }
 
+    /** The trading and Leadership bonuses together never improve port prices by more than this percentage. */
+    public const MAX_TRADE_BONUS = 50.0;
+
+    /**
+     * Leadership bonus a ship gets from its team: the highest Leadership of a teammate (not the ship itself) in the
+     * same sector. 0 for a ship with no team.
+     */
+    public function teamLeadershipBonus(array $ship): float
+    {
+        if ((int)($ship['team'] ?? 0) === 0) {
+            return 0.0;
+        }
+        $row = $this->db->fetchOne(
+            'SELECT MAX(skill_leadership) AS best FROM ships
+             WHERE team = :team AND sector = :sector AND ship_id <> :id AND NOT COALESCE(ship_destroyed, FALSE)',
+            ['team' => (int)$ship['team'], 'sector' => (int)$ship['sector'], 'id' => (int)$ship['ship_id']]
+        );
+        return $this->getLeadershipBonus((int)($row['best'] ?? 0));
+    }
+
+    /**
+     * Port price bonus (percentage) for a ship row: its own trading skill plus its team's Leadership bonus, at most
+     * MAX_TRADE_BONUS.
+     */
+    public function tradeBonusFor(array $ship): float
+    {
+        return min(self::MAX_TRADE_BONUS,
+            $this->getTradingBonus((int)($ship['skill_trading'] ?? 0)) + $this->teamLeadershipBonus($ship));
+    }
+
     /**
      * Get skill description and current bonus
      */
@@ -195,7 +225,7 @@ class Skill
             ],
             'leadership' => [
                 'name' => 'Leadership',
-                'description' => 'Provides combat and trading bonuses to team members in same sector',
+                'description' => 'Improves port prices for your team members in the same sector',
                 'bonus' => $this->getLeadershipBonus($level),
                 'bonus_text' => number_format($this->getLeadershipBonus($level), 1) . '% team bonus'
             ]

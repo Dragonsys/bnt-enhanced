@@ -8,6 +8,7 @@ use BNT\Core\Session;
 use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Planet;
+use BNT\Services\TradeService;
 
 class PlanetController
 {
@@ -170,11 +171,9 @@ class PlanetController
 
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
 
-        // Calculate ship capacity
-        $maxHolds = $this->calculateHolds($ship['hull']);
-        $usedHolds = $ship['ship_ore'] + $ship['ship_organics'] +
-                     $ship['ship_goods'] + $ship['ship_energy'] +
-                     $ship['ship_colonists'];
+        // Calculate ship capacity (same rule as port trading and the API: ship type changes cargo space)
+        $maxHolds = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']);
+        $usedHolds = TradeService::usedHolds($ship);
 
         $session = $this->session;
         $title = 'Manage Planet - BlackNova Traders';
@@ -302,10 +301,8 @@ class PlanetController
 
         // Check cargo space for non-credits/fighters
         if (!in_array($resource, ['credits', 'fighters'])) {
-            $maxHolds = $this->calculateHolds($ship['hull']);
-            $usedHolds = $ship['ship_ore'] + $ship['ship_organics'] +
-                         $ship['ship_goods'] + $ship['ship_energy'] +
-                         $ship['ship_colonists'];
+            $maxHolds = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']);
+            $usedHolds = TradeService::usedHolds($ship);
 
             if ($usedHolds + $amount > $maxHolds) {
                 $this->session->set('error', 'Not enough cargo space on ship');
@@ -530,10 +527,5 @@ class PlanetController
         ob_start();
         include __DIR__ . '/../Views/planets.php';
         echo ob_get_clean();
-    }
-
-    private function calculateHolds(int $level): int
-    {
-        return (int)round(pow(1.5, $level) * 100);
     }
 }

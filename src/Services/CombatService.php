@@ -27,6 +27,9 @@ use BNT\Models\Universe;
  */
 class CombatService
 {
+    /** Skill points for destroying a ship (the same as for capturing a planet). */
+    public const KILL_SKILL_POINTS = 3;
+
     public function __construct(
         private Database $db,
         private Ship $shipModel,
@@ -163,10 +166,10 @@ class CombatService
         // Skill and ship-type multipliers on damage dealt
         $total = $combatSkillMultiplier * $shipTypeCombatMultiplier;
         if ($total != 1.0 && $result['defender_damage'] > 0) {
+            // Decide destruction again on the scaled damage, by the same rule as Combat::shipVsShip
+            // (remaining armour points, not the armour upgrade level).
             $result['defender_damage'] = (int)($result['defender_damage'] * $total);
-            if ($result['defender_damage'] >= $target['armor']) {
-                $result['defender_destroyed'] = true;
-            }
+            $result['defender_destroyed'] = $this->combat->destroysShip($target, $result['defender_damage']);
         }
         $defenseMultiplier = ShipType::getDefenseMultiplier($ship['ship_type']);
         if ($defenseMultiplier != 1.0 && $result['attacker_damage'] > 0) {
@@ -214,7 +217,7 @@ class CombatService
             }
             $this->attackLog->logAttack((int)$ship['ship_id'], $ship['character_name'], $targetId,
                 $target['character_name'], 'ship', 'destroyed', $result['defender_damage'], $sectorId);
-            $this->skills->awardSkillPoints((int)$ship['ship_id'], min(5, max(3, (int)floor(($target['rating'] ?? 0) / 20))));
+            $this->skills->awardSkillPoints((int)$ship['ship_id'], self::KILL_SKILL_POINTS);
             $this->alignment->recordShipAttack($attackerProfile, $targetProfile, true, $inFed, $offence);
             $this->events->queue($targetId, 'attacked', ['by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'],
                 'hull_lost_pct' => 100, 'sector' => $sectorId, 'destroyed' => true]);
@@ -284,7 +287,8 @@ class CombatService
             $damage = $result['planet_damage'] ?? 0;
             $captured = true;
         } elseif ($result['success']) {
-            if ($planet['base']) {
+            // Only a defeated planet loses its base; "damaged but defenses hold" keeps it.
+            if ($planet['base'] && !empty($result['base_destroyed'])) {
                 $this->planetModel->update($planetId, ['base' => false]);
             }
             $text = $result['message'];
@@ -302,7 +306,7 @@ class CombatService
             $planet['planet_name'] ?? "Planet {$planetId}", 'planet', $resultType, $damage, $sectorId);
 
         $infamy = 0;
-        if ($captured || ($result['success'] && $planet['base'])) {
+        if ($captured || !empty($result['base_destroyed'])) {
             $infamy = $this->infamy?->raid($ship, $ownerId, $captured) ?? 0;
             if ($infamy > 0) {
                 $text .= " +$infamy Infamy.";

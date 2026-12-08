@@ -236,6 +236,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   FedSpace, starbase confiscation, salvage on kill, Raider smuggling. Off by default (`contraband.enabled`).
   Migration `add_contraband.sql`, `scripts/mark_blackmarkets.php`.
 
+### Fixed (gameplay rules)
+- **Ship kills after the damage multiplier** - when Combat skill or ship type scaled an attack's damage, the kill check
+  compared it with the target's armour *level*, so nearly any hit past the shields destroyed the ship. It now uses the
+  same rule as unscaled combat (`Combat::destroysShip`): the damage must use up the remaining armour points or break
+  through what the armour level can stop.
+- **Planet bases** - an attack that left the planet "damaged but defenses hold" removed its base (and counted as a
+  raid for Infamy). Only a defeated planet loses its base now.
+- **Ship-type turn costs for warp jumps** - Scout 50%, Merchant 120% and Warship 150% now apply to warp jumps,
+  autopilot and trade routes. Turns stay whole numbers; the part of a turn paid for but not used is kept on the ship
+  (`ships.turn_credit`, hundredths of a turn) for the next jump, so a Scout pays 1 turn per 2 jumps, a Merchant 6 per
+  5 and a Warship 3 per 2. Before, every type paid 1 turn a jump. The navigation plot's `turns_per_hop` is now the
+  type's average (0.5, 1.2, 1.5) and `turns_first_hop` is new. Migration `add_turn_credit.sql`.
+- **Leadership skill** - it was shown but did nothing. A teammate's Leadership (0.25% a level, the best one in your
+  sector, not your own) now adds to your Trading bonus at ports, web, API, NPC and trade routes alike; the two
+  together are capped at 50%.
+- **Web planet transfers** - the planet page worked out cargo space without the ship type (a Merchant could load only
+  half its holds, a Scout too much) and ignored contraband. It now uses the same holds as port trading and the API.
+- **Skill points for a kill** - the formula read a `rating` column that does not exist, so it always gave 3. It is now
+  simply 3 (`CombatService::KILL_SKILL_POINTS`), as the player guide says.
+
 ### Changed
 - Fixed: a ship's score raised 2 to the power of its upgrade levels added together, so a ship past about 52 levels in
   all overflowed the `score` column and the round check failed. Each component counts on its own (2^level x 1,000

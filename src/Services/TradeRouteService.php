@@ -83,7 +83,8 @@ class TradeRouteService
              WHERE r.ship_id = :id ORDER BY r.traderoute_id',
             ['id' => (int)$ship['ship_id']]
         );
-        $turnCost = ShipType::getTurnCost((string)$ship['ship_type']);
+        $type = (string)$ship['ship_type'];
+        $credit = (int)($ship['turn_credit'] ?? 0);
         foreach ($rows as &$r) {
             $r['move_type'] = $this->isRealspace($r) ? 'realspace' : 'warp';
             $r['at_endpoint'] = in_array((int)$ship['sector'], [(int)$r['source_sector'], (int)$r['dest_sector']], true);
@@ -98,8 +99,8 @@ class TradeRouteService
             $back = $this->graph->path((int)$r['dest_sector'], (int)$r['source_sector'], $this->maxHops());
             $r['hops_out'] = $out === null ? null : count($out) - 1;
             $r['hops_back'] = $back === null ? null : count($back) - 1;
-            $r['turns_out'] = $r['hops_out'] === null ? null : $r['hops_out'] * $turnCost;
-            $r['turns_back'] = $r['hops_back'] === null ? null : $r['hops_back'] * $turnCost;
+            $r['turns_out'] = $r['hops_out'] === null ? null : ShipType::jumpTurns($type, $r['hops_out'], $credit);
+            $r['turns_back'] = $r['hops_back'] === null ? null : ShipType::jumpTurns($type, $r['hops_back'], $credit);
             $r['at_endpoint'] = in_array((int)$ship['sector'], [(int)$r['source_sector'], (int)$r['dest_sector']], true);
         }
         unset($r);
@@ -389,7 +390,7 @@ class TradeRouteService
             if ($path === null) {
                 return $this->stop($out, 'no_route', "No warp route to sector $there");
             }
-            $need = (count($path) - 1) * ShipType::getTurnCost((string)$ship['ship_type']);
+            $need = ShipType::jumpTurns((string)$ship['ship_type'], count($path) - 1, (int)($ship['turn_credit'] ?? 0));
         }
         if ((int)$ship['turns'] < $need) {
             return $this->stop($out, 'insufficient_turns', "Not enough turns for the trip ($need needed, " . (int)$ship['turns'] . ' left)');

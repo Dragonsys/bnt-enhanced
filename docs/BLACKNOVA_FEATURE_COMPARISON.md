@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [Dragonsys/bnt-enhanced](https://github.com/Dragonsys/bnt-enhanced).
 
-**Last updated:** 2026-12-07, against `main` at `c662d49` (after PR #70, the gameplay rule fixes: kill check, planet bases, ship-type turn costs, Leadership). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-07, against `main` at `e778771` (after PR #72, planet attacks now use the damage multiplier; PR #70 fixed the kill check, planet bases, ship-type turn costs and Leadership). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -156,8 +156,8 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Attack other ships | ✅ | Shared `CombatService` used by web UI, API and NPCs |
 | Beam weapons | ✅ | Damage calculation |
 | Torpedo weapons | ✅ | Consumption tracking |
-| Combat skill multipliers | ✅ | 1% per level |
-| Ship type multipliers | ✅ | Warship gets 150% damage |
+| Combat skill multipliers | ✅ | 1% per level; applies to ship and planet attacks (planet attacks since PR #72) |
+| Ship type multipliers | ✅ | Warship gets 150% damage; applies to ship and planet attacks (planet attacks since PR #72) |
 | Escape mechanics | ✅ | Based on ship stats |
 | Fighter vs fighter combat | ✅ | Automatic resolution |
 | Alignment consequences | ✅ 🆕 | Attacks shift alignment; FedSpace violations make you Wanted |
@@ -170,7 +170,7 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Attack unowned planets | ✅ | Capture mechanics |
 | Attack enemy planets | ✅ | 5 turns required |
 | Planetary base destruction | ✅ | Bases can be destroyed |
-| Planet defense (fighters/torps) | ✅ | Defensive capabilities |
+| Planet defense (fighters/torps) | ✅ | Defensive capabilities; the attacker's damage, scaled by Combat skill and ship type, is compared with the planet's defence and logged (PR #72) |
 | Planet capture | ✅ | Transfer ownership; now generates news |
 
 ### Planet Bombing (Done)

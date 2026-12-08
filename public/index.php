@@ -146,13 +146,22 @@ register_shutdown_function(static function () use ($performanceMetrics, $request
     $performanceMetrics->record($_SERVER['REQUEST_METHOD'] ?? 'GET', Router::$matched, $status, (microtime(true) - $requestStarted) * 1000, memory_get_peak_usage(true));
 });
 
+// The services the timed tasks use (page loads below, and /cron).
+$scheduleServices = compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService', 'winConditions', 'performanceMetrics', 'backupService');
+
+// /cron: the Task Scheduler or cron runs the due tasks over HTTP with a secret key (CronController). Answered before the
+// access checks: it is not a player's request, and maintenance mode pauses it there.
+if ((parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/') === '/cron') {
+    (new \BNT\Controllers\CronController($db, $config, $maintenanceMode, $scheduleServices))->handle();
+}
+
 // Maintenance mode and bans: blocked requests stop here (admin pages always pass).
 (new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth, $ironmanService, $winConditions))->check($_SERVER['REQUEST_URI'] ?? '/');
 
 // Run the game's timed tasks that are due (the same list bin/scheduler.php runs from cron). Paused during maintenance;
 // skipped when cron runs them (see GameSchedule::runOnPageLoad).
 if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $config)) {
-    \BNT\Core\GameSchedule::build($db, $config, compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService', 'winConditions', 'performanceMetrics', 'backupService'))->run();
+    \BNT\Core\GameSchedule::build($db, $config, $scheduleServices)->run();
 }
 \BNT\Services\EventService::$banner = $eventService->active();
 \BNT\Services\AnnouncementService::$banner = $announcementService->active();

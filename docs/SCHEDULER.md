@@ -152,13 +152,51 @@ It reads `config/config.php`, so give the cron job the same `DB_HOST`, `DB_PORT`
 * * * * * cd /var/www/bnt && php bin/scheduler.php --quiet
 ```
 
-**Synology DSM:** Control Panel -> Task Scheduler -> Create -> Scheduled Task -> User-defined script. Run as a user that can read the game's folder; Schedule: daily, every 1 minute; Task Settings -> Run command:
-```
-cd /volume1/web/bnt && DB_NAME=blacknova DB_USER=bnt DB_PASS=secret php bin/scheduler.php --quiet
-```
-(Use the PHP 8.1+ binary your Web Station profile uses if plain `php` is older, for example `/usr/local/bin/php81`.)
+If the web installer saved the settings in `config/local.php`, the cron job reads them from there and needs no variables. That file is readable only by the web server's user (it holds the database password), so run the job as that user or as root.
 
-**Once cron is running**, set `SCHEDULER_ON_PAGE_LOAD=false` in the web server's environment (or `scheduler.run_on_page_load => false` in `config/config.php`) so page loads stop doing the work. As a safety net, page loads take over again whenever the cron runner has not run for `cron_fallback_minutes` (10), so a stopped cron job slows the game down instead of freezing it. Leaving page loads on as well is harmless: whichever comes first runs a due task, and the other skips it.
+**Synology DSM:** the simplest way is [cron with curl](#cron-with-curl-no-command-line-php) below: the tasks then run in Web Station's PHP, so none of the following is needed. To run `bin/scheduler.php` itself: Control Panel -> Task Scheduler -> Create -> Scheduled Task -> User-defined script. User: **root** (another user can't read `config/local.php`: the log shows "Failed opening required .../config/local.php"); Schedule: daily, every 1 minute; Task Settings -> Run command:
+```
+cd /volume1/web/bnt && /usr/local/bin/php83 bin/scheduler.php --quiet
+```
+- **Use the Web Station PHP package's binary** (`/usr/local/bin/php81`, `php82`, `php83`, ...; `ls /usr/local/bin/php*`). Plain `php` is DSM's own PHP, which has no PostgreSQL driver ("could not find driver"). The extensions ticked in a Web Station profile don't apply to the command line; check with `/usr/local/bin/php83 -m | grep -E 'pdo_pgsql|mbstring'`, and if one is missing, add `-d extension=pdo_pgsql.so` (or the full path of the `.so` file) after the binary.
+- **PostgreSQL in a container** (Container Manager): the host name the web site uses, such as `database`, only resolves inside Docker's network, so the task fails with "could not translate host name". Publish the container's port to the NAS (in a Project's YAML, `ports: ["127.0.0.1:5432:5432"]` keeps it off the LAN; `docker ps` shows what is published) and point only the task at it: `cd /volume1/web/bnt && DB_HOST=127.0.0.1 DB_PORT=5432 /usr/local/bin/php83 bin/scheduler.php --quiet`. The other settings still come from `config/local.php`. If PostgreSQL then answers "no pg_hba.conf entry for host \"127.0.0.1\"", add `host  bnt  bnt  127.0.0.1/32  scram-sha-256` to the file `docker exec database psql -U postgres -tAc "SHOW hba_file"` names, and reload with `docker exec database psql -U postgres -c "SELECT pg_reload_conf()"`.
+- Without `config/local.php`, put all the `DB_*` variables before the binary, as in `DB_NAME=blacknova DB_USER=bnt DB_PASS=secret /usr/local/bin/php83 bin/scheduler.php --quiet`.
+- Check it with `--list` in place of `--quiet`: it shows when cron last ran.
+
+**Once cron is running**, turn off the page-load runs so page loads stop doing the work. Either add this to `config/local.php` (inside the `return [ ... ];`, next to `'database'`), which deploys never overwrite:
+```php
+    'scheduler' => ['run_on_page_load' => false],
+```
+or set `SCHEDULER_ON_PAGE_LOAD=false` in the web server's environment (it wins over the file). `cron_fallback_minutes` can go in the same section. As a safety net, page loads take over again whenever the cron runner has not run for `cron_fallback_minutes` (10), so a stopped cron job slows the game down instead of freezing it. Leaving page loads on as well is harmless: whichever comes first runs a due task, and the other skips it.
+
+### Cron with curl (no command-line PHP)
+
+Where running PHP from cron is awkward (Synology, shared hosting, a database the web server reaches but the host's
+command line can't), cron can call the web site instead. `/cron` runs the due tasks in the web server's own PHP, with
+its extensions, `config/local.php` and database access, and counts as a cron run just as `bin/scheduler.php` does.
+
+1. **Pick a secret key** of at least 16 characters, for example from `openssl rand -hex 24` or a password manager.
+   `/cron` is off (404) until one is set.
+2. **Add it to `config/local.php`**, inside the `return [ ... ];` next to `'database'` (or set `CRON_KEY` in the web
+   server's environment):
+   ```php
+       'scheduler' => ['cron_key' => 'paste-the-key-here'],
+   ```
+3. **Call it every minute.** Crontab, or on Synology a Task Scheduler user-defined script (any user, every 1 minute):
+   ```
+   curl -fsS --max-time 290 -H "X-Cron-Key: paste-the-key-here" https://bnt.example.com/cron > /dev/null
+   ```
+   On the server itself you can skip any proxy in front (such as Cloudflare) by calling the web server directly with
+   the site's host name: `curl -fsS --max-time 290 -H "Host: bnt.example.com" -H "X-Cron-Key: ..." http://127.0.0.1/cron > /dev/null`.
+   `-f` makes curl fail when a task fails (status 500), so the task's log or cron mail shows it.
+4. **Check it:** `curl -H "X-Cron-Key: ..." "https://bnt.example.com/cron?list"` shows each task, when it is next due
+   and when the cron runner last ran.
+5. **Then turn off page-load runs** as below, in the same section:
+   `'scheduler' => ['cron_key' => '...', 'run_on_page_load' => false],`.
+
+The answer is plain text: what ran, `Nothing was due.`, or the failures. A wrong or missing key gets 403. The key can
+also be given as `?key=`, but that ends up in web server and proxy logs, so prefer the header. The tasks finish even if
+curl or a proxy stops waiting, and two calls that overlap never run the same task twice.
 
 ## Database Tables
 
@@ -368,6 +406,7 @@ UPDATE scheduler_tasks SET last_run = NOW() - INTERVAL '1 hour' WHERE task_name 
 - Executes in the same context as the web application
 - Logs may contain sensitive data - protect database access
 - Task methods should validate inputs and handle errors gracefully
+- `/cron` is off until a key of 16+ characters is set, and compares it in constant time. Someone with the key can only run tasks that are already due (each still runs at most once per interval), but keep it out of URLs and treat it like a password
 
 ## Performance Optimization
 

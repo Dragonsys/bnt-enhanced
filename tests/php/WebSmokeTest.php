@@ -27,6 +27,7 @@ class WebSmokeTest extends DbTestCase
                 'display_errors' => '1', 'CONTRABAND_ENABLED' => 'true', 'RUMOURS_ENABLED' => 'true', 'NEWS_JOURNALIST_ENABLED' => 'true',
                 'MAIL_DRIVER' => 'log', 'MAIL_LOG_PATH' => self::$mailLog = sys_get_temp_dir() . '/bnt_web_mail_' . bin2hex(random_bytes(4)) . '.txt',
                 'BACKUP_DIR' => self::$backupDir = sys_get_temp_dir() . '/bnt_web_backups_' . bin2hex(random_bytes(4)), 'BACKUP_AUTO_HOURS' => '0',
+                'CRON_KEY' => 'test-cron-key-0123456789',
             ], $root);
         } catch (\Throwable $e) {
             self::$skip = $e->getMessage();
@@ -388,6 +389,32 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame('PLAYER_GUIDE.md', \BNT\Controllers\HelpController::fileFor('player-guide'));
         $this->assertNull(\BNT\Controllers\HelpController::fileFor('../config'));
         $this->assertSame('/help/alignment-and-npcs', \BNT\Controllers\HelpController::pathFor('ALIGNMENT_AND_NPCS.md'));
+    }
+
+    /** GET with extra request headers. @return array{status: int, body: string} */
+    private function webWithHeaders(string $path, array $headers): array
+    {
+        $ch = curl_init('http://127.0.0.1:' . self::$port . $path);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => 60]);
+        $body = (string)curl_exec($ch);
+        return ['status' => (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'body' => $body];
+    }
+
+    public function testCronCanRunTheTasksOverHttpWithItsKey(): void
+    {
+        $this->assertSame(403, $this->webWithHeaders('/cron', [])['status'], 'no key');
+        $this->assertSame(403, $this->webWithHeaders('/cron', ['X-Cron-Key: wrong-key-wrong-key-1'])['status'], 'wrong key');
+        $this->assertNull(\BNT\Core\GameSchedule::cronAge($this->db()), 'not run yet');
+
+        $run = $this->webWithHeaders('/cron', ['X-Cron-Key: test-cron-key-0123456789']);
+        $this->assertSame(200, $run['status'], $run['body']);
+        $this->assertNotContains('failed', $run['body']);
+        $this->assertLessThan(60, (int)\BNT\Core\GameSchedule::cronAge($this->db()), 'counts as a cron run');
+
+        $list = $this->webWithHeaders('/cron?list&key=test-cron-key-0123456789', []);
+        $this->assertSame(200, $list['status']);
+        $this->assertContains('Cron runner: last ran', $list['body']);
+        $this->assertContains('Next due', $list['body']);
     }
 
     public function testTheGameHasAnIcon(): void

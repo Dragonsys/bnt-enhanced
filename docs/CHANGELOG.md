@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Cron with curl: `/cron`** - for hosts where cron can't easily run PHP (Synology: DSM's own `php` has no
+  PostgreSQL driver, `config/local.php` is readable only by the web server, a database in a container isn't reachable
+  from the NAS's command line), cron can call `/cron` with curl instead. The tasks run in the web server's own PHP and
+  count as a cron run. Off until a secret key of 16+ characters is set (`scheduler.cron_key` in `config/local.php`, or
+  `CRON_KEY`), sent in an `X-Cron-Key` header; `?list` shows the tasks. See `docs/SCHEDULER.md`.
+- **Scheduler settings in `config/local.php`** - `'scheduler' => ['run_on_page_load' => false]` (and
+  `cron_fallback_minutes`) can now go in `config/local.php`, which deploys never overwrite; before, the only
+  deploy-safe way was the `SCHEDULER_ON_PAGE_LOAD` environment variable, which still wins. When `config/local.php`
+  exists but can't be read (a cron job running as a user other than the web server's), the error now says so and how
+  to fix it, instead of PHP's "Failed opening required". The Synology steps in `docs/SCHEDULER.md` now run the task as
+  root with the Web Station PHP binary, and cover a database in a container.
 - **Favicon** - the game now has an icon for browser tabs and bookmarks: a ringed blue planet on the game's dark navy,
   in `public/favicon.ico` (16 to 256 px), plus `public/apple-touch-icon.png` for phone home screens.
   `php scripts/make_favicon.php` draws both, so the design can be changed and rebuilt.

@@ -309,6 +309,18 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame('admin', $this->db()->fetchOne('SELECT created_by FROM password_resets WHERE ship_id = :i', ['i' => $id])['created_by']);
     }
 
+    public function testAdminPlayersLeavesOutNpcs(): void
+    {
+        $this->makePlayer('Listed Human', ['sector' => 5]);
+        $this->makePlayer('Hidden Robot', ['sector' => 5, 'is_npc' => 'true']);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $page = $this->web('GET', '/admin/players');
+        $this->assertPage($page, 'players page', ['Listed Human', 'NPCs are listed under']);
+        $this->assertNotContains('Hidden Robot', $page['body'], 'NPCs are not in the players list');
+        $this->assertNotContains('Hidden Robot', $this->web('GET', '/admin/players?search=Robot')['body'], 'nor in a search');
+        $this->assertNotContains('Hidden Robot', $this->web('GET', '/admin')['body'], 'nor in recent activity');
+    }
+
     private function apiJson(string $path, array $body): array
     {
         $ch = curl_init('http://127.0.0.1:' . self::$port . $path);

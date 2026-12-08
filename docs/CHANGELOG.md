@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   blocks, tables, nested lists and GitHub-style heading anchors) turns them into HTML.
 
 ### Changed
+- **NPCs are no longer listed under Admin -> Players** - the Players page, its search, and the dashboard's player counts
+  and recent activity show human players only. NPC ships are managed under Admin -> NPCs.
 - **Rankings are public** - "View Rankings" on the front page used to send visitors back to the sign-in screen. The
   player, team and faction rankings can now be viewed without signing in. Signed-in players still see their own row
   highlighted, their rank card, player search and links to profiles; captain profiles still need a sign-in.

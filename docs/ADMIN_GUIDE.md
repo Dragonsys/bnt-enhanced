@@ -78,7 +78,8 @@ start-up settings are only in `config/config.php` and the environment. The NPCs'
 
 ## Players and teams
 
-**Players** lists every account (banned ones are marked). A player's **Edit** page changes their ship and account,
+**Players** lists every player account (banned ones are marked); NPC ships are left out and are managed under
+**NPCs**, and the dashboard's player counts and recent activity leave them out too. A player's **Edit** page changes their ship and account,
 adjusts their alignment or clears Wanted (with a log), links to the ban form, and **Create reset link** makes a
 password-reset link to send by hand when the server has no email. **Teams** lists and deletes teams.
 

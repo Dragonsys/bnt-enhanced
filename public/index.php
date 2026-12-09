@@ -354,6 +354,7 @@ $router->get('/ranking/factions', fn() => $rankingController->factions());
 $router->get('/upgrades', fn() => $upgradeController->index());
 $router->post('/upgrades/upgrade', fn() => $upgradeController->upgrade());
 $router->post('/upgrades/downgrade', fn() => $upgradeController->downgrade());
+$router->post('/upgrades/refit', fn() => $upgradeController->refit());
 
 $router->get('/player/search', fn() => $playerInfoController->search());
 $router->get('/player/:id', fn($id) => $playerInfoController->show((int)$id));
@@ -496,6 +497,8 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/planet/:id/share', fn($id) => $apiActionController->planetShare((int)$id));
     $router->post('/api/v1/game/planet/:id/gate', fn($id) => $apiActionController->planetGate((int)$id));
     $router->post('/api/v1/game/upgrade/:component', fn($component) => $apiActionController->upgrade($component));
+    $router->get('/api/v1/game/refit', fn() => $apiActionController->refitOptions());
+    $router->post('/api/v1/game/refit', fn() => $apiActionController->refit());
     $router->get('/api/v1/game/messages', fn() => $apiActionController->messagesIndex());
     $router->post('/api/v1/game/messages', fn() => $apiActionController->messagesSend());
     $router->get('/api/v1/game/alignment', fn() => $apiActionController->alignment());

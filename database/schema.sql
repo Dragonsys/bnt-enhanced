@@ -1113,4 +1113,8 @@ ALTER TABLE ships ADD COLUMN IF NOT EXISTS turn_credit SMALLINT NOT NULL DEFAULT
 -- message from their own list; the row goes once both have.
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_sender BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_recipient BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Ship refit (identical to database/migrations/add_ship_refit.sql): when the ship last changed its ship type at a
+-- starbase, for the wait between refits (starbase.refit_cooldown_hours).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS refit_at TIMESTAMP;
 CREATE INDEX IF NOT EXISTS idx_messages_from ON messages(from_id);

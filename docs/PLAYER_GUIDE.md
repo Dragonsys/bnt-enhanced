@@ -64,6 +64,12 @@ last 30 days.
 - Starting credits and turns are for a Standard round. Other modes set a Balanced ship's starting values and scale the
   other types by the same ratio, capped at the round's maximum turns.
 
+**Refit.** You can change your ship type later at any starbase: the **Refit: Change Ship Type** section of the Upgrades
+page lists the other types with their holds and costs. A refit costs 100,000 credits plus 10,000 for every total ship
+level (the sum of your component levels), at the starbase's alignment prices, and can be done once every 24 hours (the
+admin may change these). Your upgrades, cargo and devices stay, but the cargo must fit the new type's holds: a Merchant
+full of ore has to sell some before becoming a Warship. Starting bonuses are not given again.
+
 New players do well with Balanced or Merchant; Warships want a fight; Scouts reward careful play.
 
 ### Upgrades

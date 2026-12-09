@@ -624,6 +624,16 @@ own. `data.upgrade` has `old_level`, `new_level`, `levels` and `cost`. Starbase 
 are refused (`SERVICE_REFUSED`, 403); an unknown component is `INVALID_COMPONENT`; going past level 50 is `MAX_LEVEL`
 (400); too few credits or a level count out of range is `UPGRADE_FAILED` (400).
 
+### GET `/api/v1/game/refit`  ·  POST `/api/v1/game/refit`
+GET lists the ship types this ship can be refitted as: `data.refit` = `{current, current_name, current_holds, used_holds,
+at_starbase, cost, ready_at, options}`, where `options` is keyed by type with `{type, name, description, holds, cost,
+cargo_multiplier, turn_cost_multiplier, combat_multiplier, defense_multiplier, blocked}`; `blocked` is why it cannot be
+bought now, or null. `ready_at` is when the wait between refits ends (null when there is none). POST `{"ship_type":
+"merchant"}` refits the ship and returns `data.refit` = `{from, to, cost, holds}` and the ship. Starbase sectors only
+(`NOT_STARBASE`, 403); Pirates are refused (`SERVICE_REFUSED`, 403); other errors (400): `INVALID_SHIP_TYPE`,
+`SAME_SHIP_TYPE`, `REFIT_COOLDOWN`, `CARGO_TOO_LARGE` (sell or unload first), `INSUFFICIENT_CREDITS`, `REFIT_CHANGED` (the
+ship changed meanwhile; try again).
+
 ### GET `/api/v1/game/messages`  ·  POST `/api/v1/game/messages`
 Read your inbox (`?limit=20`) or send `{"ship_id": 12, "text": "...", "subject": "optional"}`. Players: 30/hour, profanity
 filtered. NPC accounts: 280 characters, 5/hour, recipient must be in sight or have messaged within 24 hours.

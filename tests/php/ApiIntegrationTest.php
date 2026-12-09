@@ -481,6 +481,20 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame("Grudge: Vex.\nFind him.", $this->svc('npcService')->profile($nid)['notebook']);
     }
 
+    public function testRefitEndpoints(): void
+    {
+        [$a, $ta] = $this->player('Refitter', ['sector' => 1, 'credits' => 5000000, 'hull' => 5]);
+        $r = $this->http('GET', '/api/v1/game/refit', $ta);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(['scout', 'merchant', 'warship'], array_keys($r['json']['data']['refit']['options']));
+        $r = $this->http('POST', '/api/v1/game/refit', $ta, ['ship_type' => 'warship']);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame('warship', $r['json']['data']['ship']['ship_type'] ?? $this->ship($a)['ship_type']);
+        $r = $this->http('POST', '/api/v1/game/refit', $ta, ['ship_type' => 'scout']);
+        $this->assertSame('REFIT_COOLDOWN', $r['json']['error']['code']);
+        $this->assertSame('warship', $this->ship($a)['ship_type']);
+    }
+
     public function testUpgradeAndPlanetTransferEndpoints(): void
     {
         [$a, $ta] = $this->player('Builder', ['sector' => 1, 'credits' => 50000]);

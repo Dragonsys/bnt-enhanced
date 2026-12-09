@@ -91,6 +91,9 @@ $config = [
         'warp_editor_price' => 100000,      // Warp editor: one use creates or destroys a warp link
         'beacon_price' => 100,              // Space beacon: one use leaves a message in the current sector
         'genesis_price' => 1000000,         // Genesis torpedo: one use creates a planet in the current sector
+        'refit_price' => 100000,            // Refit to another ship type: base price ...
+        'refit_price_per_level' => 10000,   // ... plus this much per total ship level (sum of all component levels)
+        'refit_cooldown_hours' => 24,       // Hours before a ship can be refitted again (0 = no wait)
     ],
 
     // Security Configuration

@@ -300,6 +300,24 @@ class WebSmokeTest extends DbTestCase
         $this->assertContains('invalid, already used', $this->web('GET', $path)['body']);
     }
 
+    public function testAdminCanEditAPlayersShip(): void
+    {
+        $id = $this->makePlayer('Refit Me', ['sector' => 5, 'hull' => 1]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', "/admin/players/$id/edit"), 'edit page', ['Save Ship', 'Component levels', 'Warp Editor', 'Fuel Scoop']);
+        $csrf = $this->csrf("/admin/players/$id/edit");
+        $r = $this->web('POST', "/admin/players/$id/ship", ['csrf_token' => $csrf, 'hull' => '7', 'ship_name' => 'Rebuilt', 'sector' => '9',
+            'dev_lssd_present' => '1', 'dev_lssd' => '1']);
+        $this->assertSame("/admin/players/$id/edit#ship", $r['location']);
+        $this->assertPage($this->web('GET', "/admin/players/$id/edit"), 'after saving', ['Ship saved (4 fields changed)', 'Rebuilt']);
+        $ship = $this->db()->fetchOne('SELECT hull, sector, dev_lssd FROM ships WHERE ship_id = :i', ['i' => $id]);
+        $this->assertSame([7, 9, true], [(int)$ship['hull'], (int)$ship['sector'], (bool)$ship['dev_lssd']]);
+
+        $this->web('POST', "/admin/players/$id/ship", ['csrf_token' => $csrf, 'hull' => '0', 'ship_ore' => '999999']);
+        $this->assertContains('Ship not saved. Cargo:', $this->web('GET', "/admin/players/$id/edit")['body']);
+        $this->assertSame(7, (int)$this->db()->fetchOne('SELECT hull FROM ships WHERE ship_id = :i', ['i' => $id])['hull']);
+    }
+
     public function testAdminCanIssueAResetLink(): void
     {
         $id = $this->makePlayer('Locked Out', ['sector' => 5]);

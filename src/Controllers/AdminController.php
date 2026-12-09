@@ -10,6 +10,7 @@ use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Planet;
 use BNT\Models\Team;
+use BNT\Services\ShipEditor;
 
 class AdminController
 {
@@ -198,6 +199,7 @@ class AdminController
             exit;
         }
 
+        $shipHints = (new ShipEditor($this->shipModel->getDb(), $this->config))->hints($player);
         $session = $this->session;
         $config = $this->config;
         $title = 'Edit Player - Admin - BlackNova Traders';
@@ -227,8 +229,6 @@ class AdminController
             'email' => trim($_POST['email'] ?? ''),
             'credits' => max(0, (int)($_POST['credits'] ?? 0)),
             'turns' => max(0, (int)($_POST['turns'] ?? 0)),
-            'ship_fighters' => max(0, (int)($_POST['ship_fighters'] ?? 0)),
-            'ship_energy' => max(0, (int)($_POST['ship_energy'] ?? 0)),
             'score' => (int)($_POST['score'] ?? 0),
         ];
 
@@ -236,6 +236,34 @@ class AdminController
         $this->session->set('message', 'Player updated successfully');
 
         header('Location: /admin/players');
+        exit;
+    }
+
+    /**
+     * Save the ship part of the player editor: name, type, sector, component levels, cargo, weapons and devices.
+     * Nothing is saved unless every field is valid and the loads fit the ship at its new levels.
+     */
+    public function updateShip(int $shipId): void
+    {
+        $this->adminAuth->requireAuth();
+        $back = "/admin/players/$shipId/edit";
+
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+            header("Location: $back");
+            exit;
+        }
+
+        $result = (new ShipEditor($this->shipModel->getDb(), $this->config))->apply($shipId, $_POST);
+        $count = count($result['changed']);
+        if (!$result['success']) {
+            $this->session->set('error', 'Ship not saved. ' . implode('. ', $result['errors']) . '.');
+        } elseif ($count === 0) {
+            $this->session->set('message', 'Ship unchanged');
+        } else {
+            $this->session->set('message', sprintf('Ship saved (%d field%s changed)', $count, $count === 1 ? '' : 's'));
+        }
+        header("Location: $back#ship");
         exit;
     }
 

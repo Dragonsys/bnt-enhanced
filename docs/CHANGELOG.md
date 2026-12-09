@@ -41,6 +41,9 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   The front page links to it next to "View Rankings". Signed-in players still get the game menu on it.
 
 ### Fixed
+- **Inline code in the in-game guide on PHP 8.1** - on PHP 8.1 the Help page showed `` `code` `` spans as blank
+  gaps (PHP before 8.2 refuses a regular expression with a NUL byte in it). Found by the new automatic checks, which
+  run the tests on PHP 8.1.
 - **The daily update check now runs on every server** - the `update_check` task was only registered for
   `bin/scheduler.php`, so a server run by webcron or page loads (such as Synology) never checked for a new release;
   only the dashboard's "Check now" did.

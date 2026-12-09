@@ -18,7 +18,7 @@ ob_start();
             <button type="button" data-map-action="fit">Fit galaxy</button>
             <label><input type="checkbox" id="map-all-links"> All links</label>
         </div>
-        <canvas id="galaxy-canvas" tabindex="0" role="img" aria-label="Interactive galaxy map. Drag to pan, use zoom buttons, or select a sector using the search form. Arrow keys pan; plus and minus zoom; Home returns to your sector."></canvas>
+        <canvas id="galaxy-canvas" tabindex="0" role="application" aria-roledescription="galaxy map" aria-label="Interactive galaxy map. Drag to pan, use zoom buttons, or select a sector using the search form. Arrow keys pan; plus and minus zoom; Home returns to your sector."></canvas>
         <div class="map-legend"><span class="legend-current">● Your sector</span><span class="legend-base">◆ Starbase</span><span class="legend-port">● Trading port</span><span>● Empty sector</span></div>
         <noscript><p class="map-noscript">Enable JavaScript for the interactive map. Sector search and linked-sector movement below still work.</p></noscript>
     </div>

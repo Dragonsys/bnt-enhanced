@@ -54,30 +54,30 @@ ob_start();
                 <h3>Sector Information</h3>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Sector ID:</label>
-                    <input type="text" value="<?= (int)$sector['sector_id'] ?>" disabled style="background: rgba(127, 140, 141, 0.2);">
+                    <label for="f-field" style="display: block; margin-bottom: 5px;">Sector ID:</label>
+                    <input id="f-field" type="text" value="<?= (int)$sector['sector_id'] ?>" disabled style="background: rgba(127, 140, 141, 0.2);">
                     <small style="color: #7f8c8d; display: block; margin-top: 5px;">Sector ID cannot be changed</small>
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Sector Name:</label>
-                    <input type="text" name="sector_name" value="<?= htmlspecialchars($sector['sector_name'] ?? '') ?>" style="width: 100%;">
+                    <label for="f-sector-name" style="display: block; margin-bottom: 5px;">Sector Name:</label>
+                    <input id="f-sector-name" type="text" name="sector_name" value="<?= htmlspecialchars($sector['sector_name'] ?? '') ?>" style="width: 100%;">
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Zone ID:</label>
-                    <input type="number" name="zone_id" value="<?= (int)($sector['zone_id'] ?? 1) ?>" min="1" style="width: 100%;">
+                    <label for="f-zone-id" style="display: block; margin-bottom: 5px;">Zone ID:</label>
+                    <input id="f-zone-id" type="number" name="zone_id" value="<?= (int)($sector['zone_id'] ?? 1) ?>" min="1" style="width: 100%;">
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Port Type:</label>
+                    <label for="f-port-type" style="display: block; margin-bottom: 5px;">Port Type:</label>
                     <?php
                     $currentPortType = $sector['port_type'] ?? 'none';
                     if (empty($currentPortType) || $currentPortType === '') {
                         $currentPortType = 'none';
                     }
                     ?>
-                    <select name="port_type" style="width: 100%; padding: 8px;">
+                    <select id="f-port-type" name="port_type" style="width: 100%; padding: 8px;">
                         <option value="none" <?= $currentPortType === 'none' ? 'selected' : '' ?>>None</option>
                         <option value="ore" <?= $currentPortType === 'ore' ? 'selected' : '' ?>>Ore</option>
                         <option value="organics" <?= $currentPortType === 'organics' ? 'selected' : '' ?>>Organics</option>
@@ -103,8 +103,8 @@ ob_start();
                         <input type="checkbox" name="is_blackmarket" value="1" <?= !empty($sector['is_blackmarket']) ? 'checked' : '' ?>>
                         Black Market (<?= htmlspecialchars($config['contraband']['name'] ?? 'Void Relics') ?>)
                     </label>
-                    <label style="display: block; margin: 8px 0 5px;">Contraband stock (max <?= (int)($config['contraband']['stock_limit'] ?? 200) ?>):</label>
-                    <input type="number" name="port_contraband" min="0" max="<?= (int)($config['contraband']['stock_limit'] ?? 200) ?>"
+                    <label for="f-port-contraband" style="display: block; margin: 8px 0 5px;">Contraband stock (max <?= (int)($config['contraband']['stock_limit'] ?? 200) ?>):</label>
+                    <input id="f-port-contraband" type="number" name="port_contraband" min="0" max="<?= (int)($config['contraband']['stock_limit'] ?? 200) ?>"
                            value="<?= (int)($sector['port_contraband'] ?? 0) ?>" style="width: 100%;">
                     <small style="color: #7f8c8d; display: block; margin-top: 5px;">
                         Illegal trade good: each deal costs alignment. Not allowed on starbases or in Federation zones.
@@ -114,8 +114,8 @@ ob_start();
                 <?php endif; ?>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Beacon Message:</label>
-                    <textarea name="beacon" rows="3" style="width: 100%;"><?= htmlspecialchars($sector['beacon'] ?? '') ?></textarea>
+                    <label for="f-beacon" style="display: block; margin-bottom: 5px;">Beacon Message:</label>
+                    <textarea id="f-beacon" name="beacon" rows="3" style="width: 100%;"><?= htmlspecialchars($sector['beacon'] ?? '') ?></textarea>
                     <small style="color: #7f8c8d; display: block; margin-top: 5px;">
                         Beacon message displayed to players entering this sector
                     </small>
@@ -127,28 +127,28 @@ ob_start();
                 <h3>Port Inventory</h3>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Ore:</label>
-                    <input type="number" name="port_ore" value="<?= (int)($sector['port_ore'] ?? 0) ?>" min="0" style="width: 100%;">
+                    <label for="f-port-ore" style="display: block; margin-bottom: 5px;">Ore:</label>
+                    <input id="f-port-ore" type="number" name="port_ore" value="<?= (int)($sector['port_ore'] ?? 0) ?>" min="0" style="width: 100%;">
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Organics:</label>
-                    <input type="number" name="port_organics" value="<?= (int)($sector['port_organics'] ?? 0) ?>" min="0" style="width: 100%;">
+                    <label for="f-port-organics" style="display: block; margin-bottom: 5px;">Organics:</label>
+                    <input id="f-port-organics" type="number" name="port_organics" value="<?= (int)($sector['port_organics'] ?? 0) ?>" min="0" style="width: 100%;">
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Goods:</label>
-                    <input type="number" name="port_goods" value="<?= (int)($sector['port_goods'] ?? 0) ?>" min="0" style="width: 100%;">
+                    <label for="f-port-goods" style="display: block; margin-bottom: 5px;">Goods:</label>
+                    <input id="f-port-goods" type="number" name="port_goods" value="<?= (int)($sector['port_goods'] ?? 0) ?>" min="0" style="width: 100%;">
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Energy:</label>
-                    <input type="number" name="port_energy" value="<?= (int)($sector['port_energy'] ?? 0) ?>" min="0" style="width: 100%;">
+                    <label for="f-port-energy" style="display: block; margin-bottom: 5px;">Energy:</label>
+                    <input id="f-port-energy" type="number" name="port_energy" value="<?= (int)($sector['port_energy'] ?? 0) ?>" min="0" style="width: 100%;">
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Colonists:</label>
-                    <input type="number" name="port_colonists" value="<?= (int)($sector['port_colonists'] ?? 0) ?>" min="0" style="width: 100%;">
+                    <label for="f-port-colonists" style="display: block; margin-bottom: 5px;">Colonists:</label>
+                    <input id="f-port-colonists" type="number" name="port_colonists" value="<?= (int)($sector['port_colonists'] ?? 0) ?>" min="0" style="width: 100%;">
                 </div>
             </div>
             <?php else: ?>
@@ -230,8 +230,8 @@ ob_start();
                 <form action="/admin/universe/sector/<?= (int)$sector['sector_id'] ?>/planet/create" method="post">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <div style="display: flex; gap: 10px; align-items: center;">
-                        <label style="white-space: nowrap;">Planet Name:</label>
-                        <input type="text" name="planet_name" required style="width: 300px;" placeholder="Enter planet name">
+                        <label for="f-planet-name" style="white-space: nowrap;">Planet Name:</label>
+                        <input id="f-planet-name" type="text" name="planet_name" required style="width: 300px;" placeholder="Enter planet name">
                         <button type="submit" class="btn" style="background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;">
                             Create Planet
                         </button>
@@ -247,7 +247,7 @@ ob_start();
         <h3>Sector Statistics</h3>
             <table style="width: 100%;">
                 <tr>
-                    <td><strong>Linked Sectors:</strong></td>
+                    <th scope="row"><strong>Linked Sectors:</strong></th>
                     <td><?= count($linkedSectors) ?></td>
                 </tr>
             </table>
@@ -315,8 +315,8 @@ ob_start();
                 <form action="/admin/universe/sector/<?= (int)$sector['sector_id'] ?>/link/create" method="post">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <div style="display: flex; gap: 10px; align-items: center;">
-                        <label style="white-space: nowrap;">Link to Sector ID:</label>
-                        <input type="number" name="target_sector" min="1" required style="width: 150px;">
+                        <label for="f-target-sector" style="white-space: nowrap;">Link to Sector ID:</label>
+                        <input id="f-target-sector" type="number" name="target_sector" min="1" required style="width: 150px;">
                         <button type="submit" class="btn" style="background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;">
                             Create Link
                         </button>

@@ -164,7 +164,7 @@ class RumourService
 
     private function createSeed(string $type, array $facts): void
     {
-        $state = $this->assignTruth(mt_rand(0, 999999) / 10000);
+        $state = $this->assignTruth(mt_rand(0, 999999) / 10000);   // NOSONAR: game randomness, not security
         $shown = $facts;
         $true = $facts;
         if ($state === 'stale') {
@@ -211,9 +211,9 @@ class RumourService
     public function perturb(string $type, array $facts): array
     {
         $shown = $facts;
-        $mode = mt_rand(1, 2);
+        $mode = mt_rand(1, 2);   // NOSONAR: game randomness, not security
         if ($mode === 1 && isset($facts['sector'])) {
-            $shown['sector'] = $this->walk((int)$facts['sector'], mt_rand(2, 5));
+            $shown['sector'] = $this->walk((int)$facts['sector'], mt_rand(2, 5));   // NOSONAR: game randomness, not security
             return $shown;
         }
         $decoy = $this->decoy($type, $facts);
@@ -221,7 +221,7 @@ class RumourService
             return $decoy;
         }
         if (isset($facts['sector'])) {
-            $shown['sector'] = $this->walk((int)$facts['sector'], mt_rand(2, 5));
+            $shown['sector'] = $this->walk((int)$facts['sector'], mt_rand(2, 5));   // NOSONAR: game randomness, not security
         }
         return $shown;
     }
@@ -448,7 +448,7 @@ class RumourService
                 throw new TradeRefused('A rumour costs ' . number_format($price) . ' credits', 'INSUFFICIENT_CREDITS');
             }
             $truePct = $this->truePercent((bool)$sector['is_starbase'], (int)$sector['zone_id'] === (int)$this->cfg('raider_zone_id', 4), $tier);
-            $seed = $this->pickSeed($shipId, (int)$sector['zone_id'], $this->drawState($truePct, mt_rand(0, 999999) / 10000));
+            $seed = $this->pickSeed($shipId, (int)$sector['zone_id'], $this->drawState($truePct, mt_rand(0, 999999) / 10000));   // NOSONAR: game randomness, not security
             if ($seed === null) {
                 throw new TradeRefused('Nobody has anything new to say. Try again later.', 'NO_RUMOURS');
             }
@@ -542,7 +542,7 @@ class RumourService
             return "sector $sector";
         }
         $size = max(2, (int)$this->cfg('tavern_region_size', 10));
-        $start = max(1, $sector - mt_rand(0, $size - 1));
+        $start = max(1, $sector - mt_rand(0, $size - 1));   // NOSONAR: game randomness, not security
         return "sectors $start to " . ($start + $size - 1);
     }
 

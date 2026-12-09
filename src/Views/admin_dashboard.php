@@ -165,15 +165,15 @@ ob_start();
         <h4 style="color: #3498db;">Game Information</h4>
         <table style="margin-top: 15px;">
             <tr>
-                <td>Game Name:</td>
+                <th scope="row">Game Name:</th>
                 <td><strong><?= htmlspecialchars($config['game']['name']) ?></strong></td>
             </tr>
             <tr>
-                <td>Version:</td>
+                <th scope="row">Version:</th>
                 <td><?= htmlspecialchars($update['current']) ?></td>
             </tr>
             <tr>
-                <td>Latest release:</td>
+                <th scope="row">Latest release:</th>
                 <td>
                     <?php $last = $update['last']; ?>
                     <?php if (!$update['enabled']): ?>
@@ -197,11 +197,11 @@ ob_start();
                 </td>
             </tr>
             <tr>
-                <td>Max Turns:</td>
+                <th scope="row">Max Turns:</th>
                 <td><?= number_format($config['game']['max_turns']) ?></td>
             </tr>
             <tr>
-                <td>Universe Size:</td>
+                <th scope="row">Universe Size:</th>
                 <td><?= number_format($config['game']['sector_max']) ?> sectors</td>
             </tr>
         </table>

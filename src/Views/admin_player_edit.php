@@ -57,31 +57,31 @@ ob_start();
                 <h3>Player Information</h3>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Character Name:</label>
-                    <input type="text"
+                    <label for="f-character-name" style="display: block; margin-bottom: 5px;">Character Name:</label>
+                    <input id="f-character-name" type="text"
                            name="character_name"
                            value="<?= htmlspecialchars($player['character_name']) ?>"
                            required>
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Email:</label>
-                    <input type="email"
+                    <label for="f-email" style="display: block; margin-bottom: 5px;">Email:</label>
+                    <input id="f-email" type="email"
                            name="email"
                            value="<?= htmlspecialchars($player['email']) ?>"
                            required>
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Score:</label>
-                    <input type="number"
+                    <label for="f-score" style="display: block; margin-bottom: 5px;">Score:</label>
+                    <input id="f-score" type="number"
                            name="score"
                            value="<?= (int)$player['score'] ?>">
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Team ID:</label>
-                    <input type="number"
+                    <label for="f-team" style="display: block; margin-bottom: 5px;">Team ID:</label>
+                    <input id="f-team" type="number"
                            name="team"
                            value="<?= (int)$player['team'] ?>"
                            disabled
@@ -96,16 +96,16 @@ ob_start();
                 <h3>Resources</h3>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Credits:</label>
-                    <input type="number"
+                    <label for="f-credits" style="display: block; margin-bottom: 5px;">Credits:</label>
+                    <input id="f-credits" type="number"
                            name="credits"
                            value="<?= (int)$player['credits'] ?>"
                            min="0">
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Turns:</label>
-                    <input type="number"
+                    <label for="f-turns" style="display: block; margin-bottom: 5px;">Turns:</label>
+                    <input id="f-turns" type="number"
                            name="turns"
                            value="<?= (int)$player['turns'] ?>"
                            min="0"
@@ -113,16 +113,16 @@ ob_start();
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Fighters:</label>
-                    <input type="number"
+                    <label for="f-ship-fighters" style="display: block; margin-bottom: 5px;">Fighters:</label>
+                    <input id="f-ship-fighters" type="number"
                            name="ship_fighters"
                            value="<?= (int)$player['ship_fighters'] ?>"
                            min="0">
                 </div>
 
                 <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 5px;">Energy:</label>
-                    <input type="number"
+                    <label for="f-ship-energy" style="display: block; margin-bottom: 5px;">Energy:</label>
+                    <input id="f-ship-energy" type="number"
                            name="ship_energy"
                            value="<?= (int)$player['ship_energy'] ?>"
                            min="0">
@@ -134,15 +134,15 @@ ob_start();
             <h3>Additional Information</h3>
             <table>
                 <tr>
-                    <td><strong>Ship ID:</strong></td>
+                    <th scope="row"><strong>Ship ID:</strong></th>
                     <td><?= (int)$player['ship_id'] ?></td>
                 </tr>
                 <tr>
-                    <td><strong>Current Sector:</strong></td>
+                    <th scope="row"><strong>Current Sector:</strong></th>
                     <td><?= (int)$player['sector'] ?></td>
                 </tr>
                 <tr>
-                    <td><strong>Last Login:</strong></td>
+                    <th scope="row"><strong>Last Login:</strong></th>
                     <td>
                         <?php if ($player['last_login']): ?>
                             <?= date('Y-m-d H:i:s', strtotime($player['last_login'])) ?>
@@ -152,7 +152,7 @@ ob_start();
                     </td>
                 </tr>
                 <tr>
-                    <td><strong>Destroyed:</strong></td>
+                    <th scope="row"><strong>Destroyed:</strong></th>
                     <td>
                         <?php if ($player['ship_destroyed']): ?>
                             <span style="color: #e74c3c;">Yes</span>
@@ -181,7 +181,7 @@ ob_start();
         Creating a new link cancels any earlier one.</p>
     <?php $link = $session->get('reset_link'); if ($link && (int)$link['ship_id'] === (int)$player['ship_id']): $session->remove('reset_link'); ?>
         <p style="margin: 15px 0 5px;"><strong>Link</strong> (shown once, valid <?= (int)$link['minutes'] ?> minutes):</p>
-        <input type="text" readonly value="<?= htmlspecialchars($link['url']) ?>" onclick="this.select()" style="width: 100%;">
+        <input aria-label="Password reset link" type="text" readonly value="<?= htmlspecialchars($link['url']) ?>" onclick="this.select()" style="width: 100%;">
     <?php endif; ?>
     <form action="/admin/players/<?= (int)$player['ship_id'] ?>/reset-link" method="post" style="margin-top: 15px;">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">

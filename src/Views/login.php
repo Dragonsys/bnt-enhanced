@@ -18,13 +18,13 @@ ob_start();
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
 
             <div style="margin-bottom: 15px;">
-                <label>Email:</label>
-                <input type="email" name="email" required>
+                <label for="f-email">Email:</label>
+                <input id="f-email" type="email" name="email" required>
             </div>
 
             <div style="margin-bottom: 20px;">
-                <label>Password:</label>
-                <input type="password" name="password" required>
+                <label for="f-password">Password:</label>
+                <input id="f-password" type="password" name="password" required>
             </div>
 
             <input type="submit" value="Login">
@@ -38,22 +38,22 @@ ob_start();
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
 
             <div style="margin-bottom: 15px;">
-                <label>Email:</label>
-                <input type="email" name="email" required>
+                <label for="f-email-2">Email:</label>
+                <input id="f-email-2" type="email" name="email" required>
             </div>
 
             <div style="margin-bottom: 15px;">
-                <label>Password (min 8 characters):</label>
-                <input type="password" name="password" required minlength="8">
+                <label for="f-password-2">Password (min 8 characters):</label>
+                <input id="f-password-2" type="password" name="password" required minlength="8">
             </div>
 
             <div style="margin-bottom: 15px;">
-                <label>Character Name:</label>
-                <input type="text" name="character_name" required minlength="3" maxlength="50">
+                <label for="f-character-name">Character Name:</label>
+                <input id="f-character-name" type="text" name="character_name" required minlength="3" maxlength="50">
             </div>
 
-            <div style="margin-bottom: 20px;">
-                <label style="display: block; margin-bottom: 10px; color: #3498db; font-weight: bold;">Choose Your Ship Type:</label>
+            <div role="radiogroup" aria-labelledby="ship-type-label" style="margin-bottom: 20px;">
+                <div id="ship-type-label" style="margin-bottom: 10px; color: #3498db; font-weight: bold;">Choose Your Ship Type:</div>
                 <?php
                 $shipTypes = [
                     'scout' => ['name' => 'Scout', 'icon' => '🚀', 'desc' => 'Fast & efficient - 50% cheaper turns, 70% cargo'],

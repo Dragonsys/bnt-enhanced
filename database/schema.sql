@@ -714,7 +714,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'ships' AND column_name = 'protection_state') THEN
     ALTER TABLE ships ADD COLUMN protection_state TEXT NOT NULL DEFAULT 'protected'
         CHECK (protection_state IN ('protected','grace','none'));
-    UPDATE ships SET protection_state = 'none';
+    UPDATE ships SET protection_state = 'none' WHERE protection_state = 'protected';   -- ships from before protection had none
   END IF;
 END $$;
 

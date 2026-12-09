@@ -53,7 +53,7 @@ $search = trim($_GET['search'] ?? '');
 <h3>All Sectors</h3>
 <div style="margin-bottom: 15px;">
     <form method="get" action="/admin/universe" style="display: inline-block;">
-        <input type="text" name="search" placeholder="Search by Sector ID or Name..." 
+        <input aria-label="Search by Sector ID or Name" type="text" name="search" placeholder="Search by Sector ID or Name..." 
                value="<?= htmlspecialchars($search) ?>" 
                style="padding: 8px; width: 300px;">
         <button type="submit" class="btn">Search</button>

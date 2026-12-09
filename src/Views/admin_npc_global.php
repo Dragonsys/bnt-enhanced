@@ -70,13 +70,13 @@ $checks = [
 <form method="POST" action="/admin/npcs/global" class="npc-form" style="margin-bottom: 10px;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
     <input type="hidden" name="action" value="save_worker">
-    <label>OpenRouter API key <?= $worker['keySet'] ? '(leave empty to keep the current one)' : '' ?></label>
-    <input type="password" name="openrouter_api_key" value="" autocomplete="off" placeholder="<?= $worker['keySet'] ? htmlspecialchars($worker['keyHint']) : 'sk-or-...' ?>">
+    <label for="f-openrouter-api-key">OpenRouter API key <?= $worker['keySet'] ? '(leave empty to keep the current one)' : '' ?></label>
+    <input id="f-openrouter-api-key" type="password" name="openrouter_api_key" value="" autocomplete="off" placeholder="<?= $worker['keySet'] ? htmlspecialchars($worker['keyHint']) : 'sk-or-...' ?>">
     <?php if ($worker['keySet']): ?>
         <label style="display:block; margin-top:6px;"><input type="checkbox" name="clear_key" value="1"> Remove the saved key</label>
     <?php endif; ?>
-    <label>Game API address (empty: the address webcron is called on)</label>
-    <input type="text" name="api_base_url" value="<?= htmlspecialchars($worker['apiBaseUrl']) ?>" placeholder="https://your-game.example.com/api/v1">
+    <label for="f-api-base-url">Game API address (empty: the address webcron is called on)</label>
+    <input id="f-api-base-url" type="text" name="api_base_url" value="<?= htmlspecialchars($worker['apiBaseUrl']) ?>" placeholder="https://your-game.example.com/api/v1">
     <p style="margin-top:12px;"><button class="btn" type="submit">Save worker settings</button></p>
 </form>
 <form method="POST" action="/admin/npcs/global" style="margin-bottom: 30px;">
@@ -89,14 +89,14 @@ $checks = [
 <form method="POST" action="/admin/npcs/global" class="npc-form" style="margin-bottom: 30px;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
     <input type="hidden" name="action" value="save">
-    <label>Default OpenRouter model id (routine NPCs)</label>
-    <input type="text" name="default_model" value="<?= htmlspecialchars($settings['default_model']) ?>" placeholder="provider/model-name">
-    <label>Daily budget per NPC (USD)</label>
-    <input type="number" step="0.01" min="0" name="daily_budget_usd" value="<?= htmlspecialchars((string)$settings['daily_budget_usd']) ?>">
-    <label>Global daily budget (USD)</label>
-    <input type="number" step="0.01" min="0" name="global_daily_budget_usd" value="<?= htmlspecialchars((string)$settings['global_daily_budget_usd']) ?>">
-    <label>Regular wake interval (minutes)</label>
-    <input type="number" min="1" name="wake_interval_min" value="<?= (int)$settings['wake_interval_min'] ?>">
+    <label for="f-default-model">Default OpenRouter model id (routine NPCs)</label>
+    <input id="f-default-model" type="text" name="default_model" value="<?= htmlspecialchars($settings['default_model']) ?>" placeholder="provider/model-name">
+    <label for="f-daily-budget-usd">Daily budget per NPC (USD)</label>
+    <input id="f-daily-budget-usd" type="number" step="0.01" min="0" name="daily_budget_usd" value="<?= htmlspecialchars((string)$settings['daily_budget_usd']) ?>">
+    <label for="f-global-daily-budget-usd">Global daily budget (USD)</label>
+    <input id="f-global-daily-budget-usd" type="number" step="0.01" min="0" name="global_daily_budget_usd" value="<?= htmlspecialchars((string)$settings['global_daily_budget_usd']) ?>">
+    <label for="f-wake-interval-min">Regular wake interval (minutes)</label>
+    <input id="f-wake-interval-min" type="number" min="1" name="wake_interval_min" value="<?= (int)$settings['wake_interval_min'] ?>">
     <p style="margin-top:12px;"><button class="btn" type="submit">Save</button></p>
 </form>
 <p style="color:#95a5a6;">Also set a spending limit on the OpenRouter key itself as a backstop.</p>

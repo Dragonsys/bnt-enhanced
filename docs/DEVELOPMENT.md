@@ -199,6 +199,16 @@ choose **With GitHub Actions** as the analysis method (Automatic Analysis must b
 project keys in `sonar-project.properties`, and add the token it gives you as the `SONAR_TOKEN` secret (GitHub ->
 Settings -> Secrets and variables -> Actions).
 
+**Findings that do not apply.** Fix what SonarQube Cloud finds; where a finding is a false alarm, say why next to it:
+`// NOSONAR: <reason>` on the line (for example the game's dice rolls use `mt_rand`, which is not for security and
+can be seeded so `scripts/npc_simulate.php --seed` and the tests replay), or, for a whole folder, an entry under
+`sonar.issue.ignore.multicriteria` in `sonar-project.properties` with its reason. Never edit a migration that has
+been released to change a finding: servers record each migration's checksum.
+
+**Form fields** need a label a screen reader can read: a `<label for="...">` pointing at the field's `id`, the field
+inside its `<label>`, or an `aria-label` when there is no visible label. A field a loop repeats gets a page-unique id
+from `BNT\Core\Html::fieldId('name')`.
+
 None of these files is in the release zip.
 
 ## Contributing

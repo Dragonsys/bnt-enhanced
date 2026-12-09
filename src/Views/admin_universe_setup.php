@@ -177,7 +177,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
     <input type="hidden" name="csrf_token" value="<?= $csrfU ?>">
     <strong>End the round now:</strong> the team with the highest score wins, the Hall of Fame entry is written and the game
     is locked until you start the next round.
-    <input type="password" name="admin_password" placeholder="Admin password" required style="margin-left: 10px; width: 180px;">
+    <input aria-label="Admin password" type="password" name="admin_password" placeholder="Admin password" required style="margin-left: 10px; width: 180px;">
     <button type="submit" class="btn btn-danger">End round</button>
 </form>
 <?php endif; ?>

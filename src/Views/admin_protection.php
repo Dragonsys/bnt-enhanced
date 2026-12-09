@@ -26,7 +26,7 @@ $labels = ['protection.enabled' => 'Newbie protection'];
             <td>
                 <form method="POST" action="/admin/protection/<?= (int)$r['ship_id'] ?>/end" style="display:flex; gap:6px;">
                     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-                    <input type="text" name="reason" placeholder="Reason" required>
+                    <input aria-label="Reason" type="text" name="reason" placeholder="Reason" required>
                     <button class="btn" type="submit">End</button>
                 </form>
             </td>
@@ -38,8 +38,8 @@ $labels = ['protection.enabled' => 'Newbie protection'];
 <h3 style="margin-top:25px;">Grant protection</h3>
 <form method="POST" onsubmit="this.action='/admin/protection/' + this.ship.value + '/grant';" class="npc-form">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <label>Ship id</label><input type="number" name="ship" required>
-    <label>Reason (mandatory, logged)</label><input type="text" name="reason" required>
+    <label for="f-ship">Ship id</label><input id="f-ship" type="number" name="ship" required>
+    <label for="f-reason">Reason (mandatory, logged)</label><input id="f-reason" type="text" name="reason" required>
     <p style="margin-top:10px;"><button class="btn" type="submit">Grant</button></p>
 </form>
 

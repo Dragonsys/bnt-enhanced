@@ -138,7 +138,7 @@ class InstallerTest extends TestCase
 
     public function testUnwritableFolderReturnsTheFileToCreateByHand(): void
     {
-        chmod($this->dir, 0555);
+        chmod($this->dir, 0500);
         if (is_writable($this->dir)) {
             return;   // running as root: permissions are not enforced
         }

@@ -24,7 +24,7 @@ use BNT\Core\Database;
 use BNT\Core\SchedulerTasks;
 use BNT\Core\Services;
 
-$opts = getopt('', ['sectors::', 'days::', 'bots::', 'tick-minutes::', 'seed::', 'keep', 'db::', 'json', 'help']);
+$opts = getopt('', ['sectors::', 'days::', 'bots::', 'tick-minutes::', 'seed::', 'keep', 'db::', 'json', 'help']);   // NOSONAR: '::' marks an optional value, not an IP address
 if (isset($opts['help'])) {
     echo file_get_contents(__FILE__, false, null, 0, 1400) . "\n";
     exit(0);
@@ -44,9 +44,13 @@ $base = $config['database'];
 
 // ------------------------------------------------------------------ scratch database
 $dbName = $opts['db'] ?? 'bnt_sim_' . bin2hex(random_bytes(4));
+if (!preg_match('/^[a-z_][a-z0-9_]{0,62}$/', $dbName)) {   // it goes into CREATE/DROP DATABASE
+    fwrite(STDERR, "--db must be a plain database name (lower-case letters, digits, _)\n");
+    exit(2);
+}
 $dsn = static fn(string $name) => sprintf('pgsql:host=%s;port=%d;dbname=%s', $base['host'], $base['port'], $name);
 $admin = new PDO($dsn('postgres'), $base['username'], $base['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-$admin->exec('CREATE DATABASE ' . $dbName);
+$admin->exec('CREATE DATABASE "' . $dbName . '"');
 $pdo = new PDO($dsn($dbName), $base['username'], $base['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $files = [$root . '/database/schema.sql'];
 // Every migration, in the order Admin -> Database applies them (the Migrator lists files without touching the database).
@@ -322,7 +326,7 @@ if (isset($opts['json'])) {
 // ------------------------------------------------------------------ cleanup
 $ref->setValue(null, null);
 if (!isset($opts['keep'])) {
-    $admin->exec('DROP DATABASE IF EXISTS ' . $dbName);
+    $admin->exec('DROP DATABASE IF EXISTS "' . $dbName . '"');
 }
 @unlink($config['npc']['graph_cache_path']);
 exit(($violations || ($report['scripted_tick_ms']['max'] > 200)) ? 1 : 0);

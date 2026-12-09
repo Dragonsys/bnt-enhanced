@@ -50,7 +50,17 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   answers 404 there, and under the built-in server only runs the installer's own script from a fixed list. Found by
   SonarQube Cloud.
 
+- **No redirect to other sites after retrieving defences** - the Retrieve button sent you to `/` plus a form value,
+  so a crafted value such as `/evil.example` could send a player to another site. It now only returns to the combat
+  or defences page. Found by SonarQube Cloud.
+- **Column names checked before they reach the SQL** - the shared insert and update helpers refuse any column name
+  that is not a plain identifier. Every caller already passed fixed names; this keeps it that way.
+
 ### Fixed
+- **Form fields have labels screen readers can read** - every field on every page is tied to its label, or has a
+  name of its own where it has no visible label ("Ore amount", "Credits to deposit"). Detail tables mark their
+  label column as row headers, the galaxy map is announced as an interactive map, and pages no longer jump the
+  cursor into a field on load (`autofocus`), which confused screen readers. Found by SonarQube Cloud.
 - **Inline code in the in-game guide on PHP 8.1** - on PHP 8.1 the Help page showed `` `code` `` spans as blank
   gaps (PHP before 8.2 refuses a regular expression with a NUL byte in it). Found by the new automatic checks, which
   run the tests on PHP 8.1.

@@ -105,7 +105,7 @@ $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n
                 <?php if ($r['at_endpoint'] && $next !== null): ?>
                     <form method="POST" action="/traderoutes/<?= (int)$r['traderoute_id'] ?>/run" style="display:inline-flex; gap:6px; align-items:center;">
                         <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-                        <select name="times" title="Number of runs">
+                        <select aria-label="Number of runs" name="times" title="Number of runs">
                             <?php for ($n = 1; $n <= $maxRuns; $n++): ?>
                                 <option value="<?= $n ?>"><?= $n ?>×</option>
                             <?php endfor; ?>
@@ -157,7 +157,7 @@ $planetSelect = function (string $name) use ($planets): string {
     <?php if ($realspaceOn): ?>
     <label>by <select name="move_type"><option value="warp">warp</option><option value="realspace">realspace</option></select></label>
     <?php endif; ?>
-    <input type="text" name="name" placeholder="Name (optional)" maxlength="40">
+    <input aria-label="Name (optional)" type="text" name="name" placeholder="Name (optional)" maxlength="40">
     <button type="submit" class="btn">Create route</button>
 </form>
 <?php endif; ?>

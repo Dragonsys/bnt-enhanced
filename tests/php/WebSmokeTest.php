@@ -23,7 +23,7 @@ class WebSmokeTest extends DbTestCase
         try {
             self::$port = HttpServers::start($root . '/public', $root . '/public/router.php', [
                 'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
-                'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x',
+                'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => self::$config['database']['password'],
                 'NPC_GRAPH_CACHE' => sys_get_temp_dir() . '/bnt_web_graph_' . self::$dbName . '.json',
                 'display_errors' => '1', 'CONTRABAND_ENABLED' => 'true', 'RUMOURS_ENABLED' => 'true', 'NEWS_JOURNALIST_ENABLED' => 'true',
                 'MAIL_DRIVER' => 'log', 'MAIL_LOG_PATH' => self::$mailLog = sys_get_temp_dir() . '/bnt_web_mail_' . bin2hex(random_bytes(4)) . '.txt',
@@ -1219,7 +1219,7 @@ class WebSmokeTest extends DbTestCase
         $db = self::$config['database'];
         $form = fn(array $over = []) => array_replace([
             'csrf_token' => $this->csrf('/setup/', $port), 'db_host' => $db['host'], 'db_port' => (string)$db['port'], 'db_name' => $name,
-            'db_user' => $db['username'], 'db_pass' => 'x', 'password' => 'n3w-admin-pw', 'password_confirm' => 'n3w-admin-pw',
+            'db_user' => $db['username'], 'db_pass' => $db['password'], 'password' => 'n3w-admin-pw', 'password_confirm' => 'n3w-admin-pw',
         ], $over);
         try {
             // A new server has no database settings: every page sends it to the installer; the API says so in JSON.
@@ -1293,7 +1293,7 @@ class WebSmokeTest extends DbTestCase
             . "], 'mail' => ['from_name' => 'Kept Section']];\n");
         $port = HttpServers::start($root . '/public', $root . '/public/router.php', [
             'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
-            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x',
+            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => self::$config['database']['password'],
             'ADMIN_PASSWORD_HASH' => null, 'BNT_LOCAL_CONFIG' => $local, 'display_errors' => '1',
         ], $root);
         try {
@@ -1336,7 +1336,7 @@ class WebSmokeTest extends DbTestCase
         // An installed game that relied on the old built-in password: no ADMIN_PASSWORD_HASH and no saved one.
         $port = HttpServers::start($root . '/public', $root . '/public/router.php', [
             'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
-            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x',
+            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => self::$config['database']['password'],
             'ADMIN_PASSWORD_HASH' => null, 'BNT_LOCAL_CONFIG' => $local, 'display_errors' => '1',
         ], $root);
         try {

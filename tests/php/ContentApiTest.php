@@ -19,7 +19,7 @@ class ContentApiTest extends DbTestCase
         try {
             self::$port = HttpServers::start($root . '/public', $root . '/public/router.php', [
                 'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
-                'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x',
+                'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => self::$config['database']['password'],
                 'NPC_GRAPH_CACHE' => sys_get_temp_dir() . '/bnt_content_graph_' . self::$dbName . '.json',
                 'RUMOURS_ENABLED' => 'true', 'NEWS_JOURNALIST_ENABLED' => 'true', 'NEWS_REVIEW_MODE' => 'false',
             ], $root);

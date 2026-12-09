@@ -89,7 +89,7 @@ The update check looks at GitHub's latest **published, non-pre-release** release
 `bnt-enhanced-<version>.zip` is what server admins download from the release page instead of cloning the repository. It holds one folder, `bnt-enhanced-<version>/`, which is the game folder to put on the server:
 
 - **What's in it:** every file of the tagged commit, exactly as committed. Local changes, `config/local.php`, `storage/` and anything else Git ignores can't get in, because the script reads the files from Git, not from the folder.
-- **What's left out:** what is only for developing the game: `tests/`, `.gitignore`, `scripts/build_release.php` and `scripts/release/`.
+- **What's left out:** what is only for developing the game: `tests/`, `.gitignore`, `.github/` (the checks), `phpstan.neon.dist`, `phpstan-baseline.neon`, `sonar-project.properties`, `scripts/build_release.php` and `scripts/release/`.
 - **What's added:** `INSTALL.txt` at the top, with the version filled in (from `scripts/release/INSTALL.txt`). It covers how to check the download, a new install, upgrading and the license.
 
 The `.sha256` file lets anyone check the download with `sha256sum -c bnt-enhanced-<version>.zip.sha256`.

@@ -20,7 +20,7 @@ class ApiIntegrationTest extends DbTestCase
         self::$port = random_int(21000, 29000);
         $env = array_merge($_ENV, getenv(), [
             'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
-            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x',
+            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => self::$config['database']['password'],
             'NPC_GRAPH_CACHE' => sys_get_temp_dir() . '/bnt_http_graph_' . self::$dbName . '.json',
         ]);
         self::$proc = proc_open(

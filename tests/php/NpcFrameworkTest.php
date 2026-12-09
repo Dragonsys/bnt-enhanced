@@ -68,7 +68,7 @@ class NpcFrameworkTest extends DbTestCase
         $file = sys_get_temp_dir() . '/bnt_rotate_' . bin2hex(random_bytes(4)) . '.json';
         $db = self::$config['database'];
         $env = 'DB_HOST=' . escapeshellarg((string)$db['host']) . ' DB_PORT=' . escapeshellarg((string)$db['port'])
-            . ' DB_NAME=' . escapeshellarg(self::$dbName) . ' DB_USER=' . escapeshellarg((string)$db['username']) . ' DB_PASS=x';
+            . ' DB_NAME=' . escapeshellarg(self::$dbName) . ' DB_USER=' . escapeshellarg((string)$db['username']) . ' DB_PASS=' . escapeshellarg((string)$db['password']);
         exec($env . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/scripts/npc_spawn.php')
             . ' --rotate-tokens --token-file=' . escapeshellarg($file) . ' 2>&1', $out, $rc);
         $tokens = json_decode((string)@file_get_contents($file), true) ?: [];

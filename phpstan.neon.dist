@@ -1,0 +1,16 @@
+# Static analysis for the game's PHP (run by .github/workflows/check.yml): phpstan analyse
+# Level 0 catches unknown classes, functions and methods, wrong argument counts and undefined variables. Raise the
+# level as the code is cleaned up; a local phpstan.neon (git-ignored) can override this file.
+parameters:
+    level: 0
+    paths:
+        - src
+        - bin
+        - scripts
+        - public
+        - config
+    excludePaths:
+        - public/assets
+        - src/Views   # templates: their variables come from the controller that includes them
+    bootstrapFiles:
+        - src/autoload.php

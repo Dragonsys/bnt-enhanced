@@ -20,7 +20,8 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   `docs/VERSIONING.md` and `docs/INSTALL.md` explain it.
 - **Automatic checks** - every push to `main` and `dev` and every pull request on GitHub runs `php -l` (PHP 8.1 and
   8.4), JSON and JavaScript checks, PHPStan, the whole test suite against PostgreSQL, and a SonarQube Cloud scan
-  (`.github/workflows/check.yml`, `docs/DEVELOPMENT.md`). None of it is in the release zip.
+  (`.github/workflows/check.yml`, `docs/DEVELOPMENT.md`). Test coverage is not measured, so the scan leaves it out of
+  its quality gate. None of it is in the release zip.
 
 ### Changed
 - **No shell or environment variables needed** - `config/local.php` can now set any setting in `config/config.php`

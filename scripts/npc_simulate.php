@@ -50,7 +50,7 @@ if (!preg_match('/^[a-z_][a-z0-9_]{0,62}$/', $dbName)) {   // it goes into CREAT
 }
 $dsn = static fn(string $name) => sprintf('pgsql:host=%s;port=%d;dbname=%s', $base['host'], $base['port'], $name);
 $admin = new PDO($dsn('postgres'), $base['username'], $base['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-$admin->exec('CREATE DATABASE "' . $dbName . '"');
+$admin->exec('CREATE DATABASE "' . $dbName . '"');   // NOSONAR: $dbName is checked above to be a plain identifier; names cannot be bound
 $pdo = new PDO($dsn($dbName), $base['username'], $base['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $files = [$root . '/database/schema.sql'];
 // Every migration, in the order Admin -> Database applies them (the Migrator lists files without touching the database).
@@ -326,7 +326,7 @@ if (isset($opts['json'])) {
 // ------------------------------------------------------------------ cleanup
 $ref->setValue(null, null);
 if (!isset($opts['keep'])) {
-    $admin->exec('DROP DATABASE IF EXISTS "' . $dbName . '"');
+    $admin->exec('DROP DATABASE IF EXISTS "' . $dbName . '"');   // NOSONAR: $dbName is checked above
 }
 @unlink($config['npc']['graph_cache_path']);
 exit(($violations || ($report['scripted_tick_ms']['max'] > 200)) ? 1 : 0);

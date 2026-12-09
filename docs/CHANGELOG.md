@@ -38,6 +38,27 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   The front page links to it next to "View Rankings". Signed-in players still get the game menu on it.
 
 ### Fixed
+- **The daily update check now runs on every server** - the `update_check` task was only registered for
+  `bin/scheduler.php`, so a server run by webcron or page loads (such as Synology) never checked for a new release;
+  only the dashboard's "Check now" did.
+- **`bin/npc-agent.php` renews the NPC tokens** - while the long-running worker held its lock, the webcron task that
+  renews the tokens stepped aside, and the worker itself never renewed them, so after 30 days every LLM NPC was
+  refused. The worker now issues missing tokens and renews expiring ones when it starts and every hour, and no longer
+  refuses to start without a token file.
+- **The IGB loan limit uses your net worth** - it used the score, which is the square root of net worth, so almost
+  everyone could only borrow 2,500 credits. The limit is now 25% of net worth (the score squared, as in BlackNova
+  Traders), still counted as at least 10,000.
+- **Colonists at a starbase with no trade port** - such a starbase (sector 1) never got colonists back, so loading
+  colonists there failed once its first few were taken. Its colonists now grow back like a port's.
+- **Upgrades only at a starbase** - the Upgrades page bought and sold levels anywhere, while the API and the guides
+  said starbases only. The page now shows the prices everywhere and trades only at a starbase, with its alignment
+  prices.
+- **`GET /api/v1/auth/me` checks bans** - it skipped the account-ban check and the rate limit that every other
+  authenticated call has.
+- **Documentation brought up to date** - the install, scheduler, admin, API, NPC and player guides now match the
+  game: `config/local.php` for every setting, environment variables optional, the webcron LLM worker, the API's
+  missing endpoints and error codes, and the rules for where you can fight. The optional systemd worker files could
+  not work as shipped (a read-only `storage/`, a required environment file, a different token file) and are fixed.
 - **LLM NPCs were refused by the API** - NPC tokens were only accepted from loopback or the server's own
   address, so when the worker's call reached the game through Cloudflare (or the host's loopback did not answer) every
   wake failed with "Invalid or expired API token". The worker now sends a worker key (`X-NPC-Worker-Key`, made once and
@@ -240,7 +261,7 @@ The first release since 2.0.0: everything below, published as the GitHub release
   submit (confiscation and the fine; FedSpace now has `contraband.federation_fine` instead of an automatic Wanted),
   bribe (25% of credits, at least 5,000, alignment -250) or flee (40% + 3% per engine level; Wanted with a Federation
   bounty and alignment -500 if it works, confiscation and double fine if not). Unanswered after 15 minutes counts as
-  submitting; computer players submit at once. FedSpace scans no longer need Alignment & Bounties. Multi-jump travel
+  submitting; NPCs submit at once. FedSpace scans no longer need Alignment & Bounties. Multi-jump travel
   stops at customs. The API scan shows `customs_stop`. Settings under `contraband.customs`; migration
   `add_customs_stops.sql`.
 - **Smuggling: detection** (part 2 of 4) - scans find contraband by chance instead of always: starbase inspectors

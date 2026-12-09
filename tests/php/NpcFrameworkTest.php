@@ -114,6 +114,20 @@ class NpcFrameworkTest extends DbTestCase
         $this->assertTrue($this->svc('apiAuth')->validateToken(json_decode((string)file_get_contents($file), true)[(string)$press]) !== null);
         $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM npc_worker_status')['c'], 'the run checked in');
 
+        // bin/npc-agent.php holds the lock, so this task steps aside: the long-running worker renews the tokens itself,
+        // through its housekeeping (run on its first pass, then hourly).
+        $store = new \BNT\NpcAgent\Store($this->db()->getConnection(), $config['npc']);
+        $worker = \BNT\NpcAgent\AgentFactory::build($config, $store, 'sk-or-test-key', 'http://127.0.0.1:9/api/v1', static function (string $l): void {});
+        $settings->set('llm_enabled', false);   // no wakes, so no API calls
+        $this->db()->execute("UPDATE api_tokens SET expires_at = now() + interval '1 day'");
+        $renewed = 0;
+        $worker->setHousekeeping(static function () use ($task, &$renewed): void {
+            $renewed += $task->renewTokens();
+        });
+        $worker->run(1, 0);
+        $this->assertSame(2, $renewed, 'the long-running worker renews tokens that are about to run out');
+        $settings->set('llm_enabled', true);
+
         // Cron runs (webcron.php, bin/scheduler.php) get the task; page loads never do.
         $services = ['npcTasks' => $this->svc('npcTasks'), 'contentTasks' => $this->svc('contentTasks'), 'eventService' => $this->svc('eventService'),
             'milestoneService' => $this->svc('milestoneService'), 'npcService' => $this->npcs(), 'pressService' => $this->svc('pressService')];

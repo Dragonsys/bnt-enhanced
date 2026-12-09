@@ -144,8 +144,8 @@ $config = [
         'loan_interest' => 0.001,  // added to every outstanding loan each tick
         'transfer_fee' => 0.05,    // paid by the sender on player-to-player transfers, on top of the amount
         'loan_fee' => 0.10,        // one-time origination fee, kept back from a new loan
-        'loan_limit' => 0.25,      // total outstanding loans may not exceed this share of net worth (score)
-        'min_net_worth' => 10000,  // net worth used for the loan limit when a ship's score is lower
+        'loan_limit' => 0.25,      // total outstanding loans may not exceed this share of net worth (the score squared)
+        'min_net_worth' => 10000,  // net worth used for the loan limit when a ship's own is lower
     ],
 
     // Public address used in emailed links (password resets). Set APP_URL in production; when unset the links use the

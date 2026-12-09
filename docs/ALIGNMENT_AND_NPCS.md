@@ -34,7 +34,8 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
 * Only tiers are visible to other players (sector lists, rankings, profiles, combat logs, API). The exact
   number appears only to the owner (`/alignment`, `GET /api/v1/game/alignment`) and in the admin panel.
 * Daily drift (`alignment_drift`, every 24 h): 1% toward zero, minimum step 1, never overshooting.
-  **NPC accounts are exempt** (`alignment.drift_npcs = false`) so that a Police NPC does not slowly stop being police.
+  **NPC accounts are exempt** so that a Police NPC does not slowly stop being police (`'alignment' => ['drift_npcs' =>
+  true]` in `config/local.php` includes them; it is not in `config/config.php`, and defaults to false).
 * Trading: +1 per 10,000 credits traded, capped at +20 per calendar day (remainders carry between trades).
 
 ### Interpretation notes
@@ -52,7 +53,8 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
 ## FedSpace, Wanted, bounties, police
 
 * FedSpace = any sector whose zone has `is_federation = true`. Starbase sectors forbid all combat for everyone,
-  including police. One decision table (`AlignmentRules::combatDecision`) covers ships and planets and is used by
+  including police, except the contested sector of a Citadel Control round (`citadel.sector`), where combat and
+  defences are allowed and which is not FedSpace. One decision table (`AlignmentRules::combatDecision`) covers ships and planets and is used by
   the web UI, REST API and NPCs alike (`CombatService`).
 * Sector defences (mines, fighters) only act in FedSpace against Outlaws/Pirates and only if their owner is
   Neutral or better; Outlaws and Pirates cannot deploy in FedSpace.
@@ -109,8 +111,9 @@ needs no shell and no environment variables; everything is on **Admin -> NPCs ->
    Courier write. Page loads never run it.
 4. **Turn it on:** *Enable LLM control* on the same page. LLM-controlled NPCs can be spawned on **Admin -> NPCs**.
 
-**Tokens** look after themselves: the worker issues an API token for the Courier and each LLM-controlled NPC on its
-first run, and new ones three days before they expire (30 days). *Issue tokens now* replaces them early. They are kept
+**Tokens** look after themselves: the worker (the `llm_worker` task, or `bin/npc-agent.php`, which checks hourly)
+issues an API token for the Courier and each LLM-controlled NPC on its first run, and new ones three days before they
+expire (30 days). *Issue tokens now* replaces them early. They are kept
 in `storage/npc_tokens.json` (mode 0600, outside the web root; `npc.tokens_file`); the database keeps only hashes.
 
 **The game's API address:** the worker calls the game's REST API as each NPC. Left empty, it uses `app_url` + `/api/v1`,
@@ -121,8 +124,8 @@ database, never shown), so they work even when they arrive through a proxy or on
 must come from `npc.worker_ips` (default loopback) or the server's own address. An empty `npc.worker_ips` turns NPC
 tokens off altogether. A refused call says so ("NPC token refused ...") in the wake replay.
 
-**With a shell** you can run the worker as a long-running service instead; it reads the same settings, and while it
-runs, the webcron task leaves the work to it:
+**With a shell** you can run the worker as a long-running service instead; it reads the same settings, issues and
+renews the tokens itself, and while it runs, the webcron task leaves the work to it:
 
 ```bash
 sudo cp docs/systemd/bnt-npc-agent.service /etc/systemd/system/ && sudo systemctl enable --now bnt-npc-agent
@@ -138,12 +141,14 @@ environment variable (`OPENROUTER_API_KEY`, `NPC_TOKENS_FILE`, `NPC_API_BASE_URL
   public REST API as each NPC. The game server never calls an LLM.
 * Wake conditions: regular interval (10 min, needs >= 10 turns), queued events (debounced to one per 5 min), or an
   admin "Wake now". One NPC per loop pass with a 1 s stagger.
-* Per-wake limits: `npc.max_steps` (8), `npc.wake_budget_usd` ($0.25), plus per-NPC and global daily USD caps.
+* Per-wake limits: `npc.max_steps` (8), `npc.wake_budget_usd` ($0.25), plus per-NPC and global daily USD caps (the daily caps are on
+  the admin page; `max_steps` and `wake_budget_usd` go in `config/local.php`).
   OpenRouter's reported `usage.cost` is used; if absent, a conservative `npc.price_per_million` estimate applies.
-* Tools (13, schema-validated before any call): `go_to`, `scan`, `find_trade`, `trade`, `attack_ship`,
+* Tools (14, schema-validated before any call): `go_to`, `scan`, `find_trade`, `trade`, `buy_rumour`, `attack_ship`,
   `deploy_defences`, `land`, `leave`, `planet_transfer`, `buy_upgrade`, `send_message`, `update_notebook`,
   `end_turn`. There is no tool that moves credits to another player, touches the IGB, or manages teams.
-* Prompts live in `config/npc_prompts/` (rules digest, persona, untrusted-data rule, output contract).
+* Prompts live in `config/npc_prompts/` (rules digest, persona, untrusted-data rule, output contract, and the
+  Courier's journalist and rumour prompts).
 * Everything is in `npc_action_log` (observation, every model call with tokens and cost, every tool call with
   arguments and result); admins can replay any wake from the NPC page. Retention: `npc.log_retention_days` (30).
 
@@ -158,7 +163,7 @@ Injection is treated as certain; the controls make it harmless rather than rely 
 | Prompt leak | `send_message` blocked by prompt-fragment filter in the worker and again on the server |
 | Spam via NPC | 280 chars, 5/hour, recipients must be in sight or have messaged within 24 h, profanity filter, all stored |
 | Cost exhaustion | Event wake debounce, per-wake / per-NPC / global caps, kill switch |
-| Key leak | Key only in the worker environment; `.env` untracked and ignored; no token or key is ever logged |
+| Key leak | Key kept in the database (`npc_settings`; write-only on the admin page, which shows only its last 4 characters) or in `config/local.php`; `.env` untracked and ignored; no token or key is ever logged |
 | NPC token misuse | NPC tokens honoured only with the worker key or from `npc.worker_ips` (default loopback), 30-day expiry, `npc_spawn.php --rotate-tokens` |
 
 **Repository history:** `.env` has been removed from the index and is in `.gitignore`. It only ever held default local
@@ -179,7 +184,9 @@ Database tests create a throw-away database per class; they are skipped (not fai
 
 ## Monitoring and operations
 
-* `/admin/npcs`, `/admin/npcs/global` (kill switch, budgets, heartbeat, error rate, alerts), `/admin/players/:id/alignment`.
+* `/admin/npcs` (list, spawn form), `/admin/npcs/:id` (persona, wakes, replay at `/admin/npcs/:id/wakes/:wake`),
+  `/admin/npcs/global` (kill switch, budgets, heartbeat, error rate, alerts, LLM worker settings),
+  `/admin/players/:id/alignment` (with a Clear Wanted button).
 * Alerts (admin page, plus email when `npc.alert_email` is set): stale heartbeat (> 15 min), OpenRouter error rate
   > 20% over an hour, global spend >= 80% of its cap, same-faction attack attempts, an NPC token the API rejects
   (expired, rotated or wrong source IP), and an LLM NPC with no model configured.

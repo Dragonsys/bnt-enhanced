@@ -53,7 +53,7 @@ now** on Admin -> Universe (admin password required). Then:
   reset keeps the Hall of Fame, even "Start a new game".
 - The game is **locked**. Every action is refused: on the web "The round is over", over the API `409 ROUND_OVER`.
   Reading pages still works, and so do signing up, signing in and out, password resets and messages.
-- The timed tasks stop, except `round_check`, `cleanup`, `metrics_prune` and `backup`.
+- The timed tasks stop, except `round_check`, `cleanup`, `metrics_prune`, `backup` and `update_check`.
 
 The lock lasts until the admin starts the next round from Admin -> Universe. Admin pages are never locked.
 

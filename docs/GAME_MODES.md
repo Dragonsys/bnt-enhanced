@@ -2,6 +2,10 @@
 
 Design for letting an admin start a round as one **game mode** on one **map topology**, with any number of **universe modifiers** layered on top. Status: the original design, kept for reference. Most of it has been built, with changes (variants were added; computer players and an Alignment & Bounties modifier were not built): [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md) describes the game as it is. When it was written, nothing was built yet; the existing pieces it reuses are named in each section.
 
+> **The numbers, setting names and mode details below are the draft's, not the game's.** Several changed when they
+> were built (Blitz's target and turn rate, Xenobe Swarm's raider count, Super-Port, the Ironman settings, where
+> topologies and modifiers are configured). For how each mode really plays, read [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md).
+
 ## Decisions so far
 
 | # | Question | Decision |

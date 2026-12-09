@@ -667,11 +667,17 @@ class ApiIntegrationTest extends DbTestCase
         $r = $this->http('GET', '/api/v1/game/main', $tok);
         $this->assertSame(403, $r['status']);
         $this->assertSame('BANNED', $r['json']['error']['code']);
+        $r = $this->http('GET', '/api/v1/auth/me', $tok);
+        $this->assertSame('BANNED', $r['json']['error']['code'], '/auth/me checks bans like every other call');
         $r = $this->http('POST', '/api/v1/auth/login', null, ['email' => $this->ship($id)['email'], 'password' => 'password123']);
         $this->assertSame('BANNED', $r['json']['error']['code']);
         $this->assertContains('Exploiting a bug', $r['json']['error']['message']);
         $this->svc('banService')->lift((int)$this->svc('banService')->active()[0]['id']);
         $this->assertSame(200, $this->http('GET', '/api/v1/game/main', $tok)['status']);
+        $me = $this->http('GET', '/api/v1/auth/me', $tok);
+        $this->assertSame($id, (int)$me['json']['data']['ship']['ship_id']);
+        $this->assertFalse(isset($me['json']['data']['ship']['password_hash']));
+        $this->assertTrue(isset($me['headers']['x-ratelimit-limit']) || !self::$config['api']['rate_limit_enabled'], 'and is rate limited');
 
         (new \BNT\Services\MaintenanceMode($this->db(), self::$config))->enable('Back shortly.', '20:00');
         $r = $this->http('GET', '/api/v1/game/main', $tok);

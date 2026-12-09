@@ -108,7 +108,8 @@ The NPC factions, the optional LLM worker, the Galactic Courier, rumours and new
 [ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md). In short: **NPCs** lists every NPC with its actions and the LLM's
 decisions; **NPC Controls** holds the global switches, budgets and alerts, and the LLM worker's OpenRouter key, API address
 and token status (with **Issue tokens now**); **NPCs** also has a **Spawn NPCs** form; **News** and **Rumours** are where the
-Courier's articles and rumour lines wait for review when review mode is on; **Protection** overrides newbie
+Courier's articles and rumour lines wait for review when review mode is on (rumour lines can be ticked and approved or
+retired together, or approved all at once with **Approve all pending**); **Protection** overrides newbie
 protection for a player; **Events** controls galactic events (config `events.*`).
 
 ## Server performance

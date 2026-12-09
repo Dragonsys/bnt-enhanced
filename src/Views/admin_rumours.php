@@ -29,11 +29,29 @@ $bought = array_sum(array_map('intval', $split)) ?: 0;
     <?php endforeach; ?>
     </tbody>
 </table>
+<?php $pendingIds = array_map(fn($l) => (int)$l['id'], array_filter($lines, fn($l) => !$l['approved'])); $pendingCount = count($pendingIds); ?>
+<?php if ($lines): ?>
+<form id="bulk-lines" method="POST" action="/admin/rumours/lines/bulk" style="margin-bottom: 10px;">
+    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+    <button class="btn" type="submit" name="action" value="approve">Approve selected</button>
+    <button class="btn" type="submit" name="action" value="retire"
+            onclick="return confirm('Retire the selected lines? Retired lines are never used again.');">Retire selected</button>
+    <?php if ($pendingCount): ?>
+    <input type="hidden" name="pending_ids" value="<?= implode(',', $pendingIds) ?>">
+    <button class="btn" type="submit" name="action" value="approve_all"
+            onclick="return confirm('Approve <?= $pendingCount === 1 ? 'the pending line' : 'all ' . $pendingCount . ' pending lines' ?> shown below?');">Approve all pending (<?= $pendingCount ?>)</button>
+    <?php endif; ?>
+</form>
+<?php endif; ?>
 <table>
-    <thead><tr><th>Type</th><th>Line</th><th>Uses</th><th>Status</th><th></th></tr></thead>
+    <thead><tr>
+        <th><input type="checkbox" id="bulk-lines-all" aria-label="Select every line"></th>
+        <th>Type</th><th>Line</th><th>Uses</th><th>Status</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($lines as $l): ?>
         <tr>
+            <td><input type="checkbox" form="bulk-lines" name="ids[]" value="<?= (int)$l['id'] ?>" class="bulk-line"
+                       aria-label="Select: <?= htmlspecialchars(mb_strimwidth($l['template'], 0, 60, '...')) ?>"></td>
             <td><?= htmlspecialchars($l['type']) ?></td>
             <td><?= htmlspecialchars($l['template']) ?></td>
             <td><?= (int)$l['uses'] ?></td>
@@ -52,6 +70,14 @@ $bought = array_sum(array_map('intval', $split)) ?: 0;
     <?php endforeach; ?>
     </tbody>
 </table>
+<script>
+(function () {
+    var all = document.getElementById('bulk-lines-all');
+    if (!all) { return; }
+    var boxes = document.querySelectorAll('.bulk-line');
+    all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); });
+})();
+</script>
 
 <h3 style="margin-top:25px;">Seed inspector</h3>
 <p style="color:#95a5a6;">What buyers are told next to what was actually true, and who bought each.</p>

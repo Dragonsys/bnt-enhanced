@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
 
+### Added
+- **Approve rumour lines in bulk** - Admin -> Rumours has a checkbox on every flavour line (and one in the header to tick
+  them all) with **Approve selected** and **Retire selected**, plus **Approve all pending (N)**. That button approves only the
+  pending lines the page showed, so a line the Courier submits while you read is not approved unseen. Retired lines cannot be
+  approved back, and retiring asks first.
+
 ## [2.2.0] - 2026-12-08
 
 ### Added

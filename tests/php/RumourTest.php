@@ -286,6 +286,34 @@ class RumourTest extends DbTestCase
         $this->assertTrue(preg_match('/\d/', preg_replace('/sector \d+/', '', $second['rumour']['text'])) === 0, 'no digit outside the filled slot');
     }
 
+    public function testLinesCanBeApprovedAndRetiredInBulk(): void
+    {
+        $ids = [];
+        foreach ([['rich_world', false, false], ['rich_world', false, false], ['fat_cargo', false, false], ['fat_cargo', true, false], ['fat_cargo', false, true]] as $i => [$type, $approved, $retired]) {
+            $this->db()->query('INSERT INTO rumour_lines (type, template, approved, retired) VALUES (:t, :x, :a, :r)',
+                ['t' => $type, 'x' => "Line $i at {{sector}}", 'a' => $approved ? 't' : 'f', 'r' => $retired ? 't' : 'f']);
+            $ids[] = (int)$this->db()->lastInsertId();
+        }
+        [$p1, $p2, $p3, $ok, $gone] = $ids;
+        $state = fn(int $id) => $this->db()->fetchOne('SELECT approved, retired FROM rumour_lines WHERE id = :id', ['id' => $id]);
+
+        $this->assertSame(2, $this->r()->reviewLines('approve', [$p1, (string)$p2, $ok, $gone, 0, -3, 'x', $p1]),
+            'only pending lines count; junk, duplicates, approved and retired lines are skipped');
+        $this->assertTrue((bool)$state($p1)['approved']);
+        $this->assertTrue((bool)$state($p2)['approved']);
+        $this->assertFalse((bool)$state($p3)['approved'], 'an unticked line stays pending');
+        $this->assertFalse((bool)$state($gone)['approved'], 'a retired line cannot be approved back');
+
+        $this->assertSame(2, $this->r()->reviewLines('retire', [$p3, $ok, $gone]), 'an already retired line is not counted');
+        $this->assertSame(['approved' => false, 'retired' => true], array_map('boolval', $state($ok)), 'retiring also withdraws approval');
+        $this->assertSame(0, $this->r()->reviewLines('delete', [$p1]), 'unknown actions do nothing');
+        $this->assertSame(0, $this->r()->reviewLines('approve', []));
+        $this->assertSame(0, $this->r()->reviewLines('approve', ['']), 'an empty pending list approves nothing');
+        $pool = $this->r()->poolStatus();
+        $this->assertSame(2, $pool['rich_world']['approved']);
+        $this->assertSame(0, $pool['fat_cargo']['approved'] + $pool['fat_cargo']['pending']);
+    }
+
     public function testDisabledSwitchMeansNoRumours(): void
     {
         self::$config['rumours']['enabled'] = false;

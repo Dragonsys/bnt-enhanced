@@ -288,7 +288,7 @@ and rumours (`RUMOURS_ENABLED`) are off by default and can also be switched from
 
 * Six types (fat cargo, soft target, price spike, Wanted sighting, Raider nest, rich world). Each purchase draws a truth state (60 true / 25 stale / 15 false;
   the informant moves 15 points towards true) from a real game fact and perturbs it for stale/false ones. Wording comes from the approved `rumour_lines` pool
-  (LLM-written, validated, approved on `/admin/rumours`) with template fallbacks. Protected players never appear in rumours.
+  (LLM-written, validated, approved on `/admin/rumours`, one by one or in bulk) with template fallbacks. Protected players never appear in rumours.
 * Prices: 1,000 (tavern, names a region of ten sectors) and 10,000 (informant, exact sector), 1 turn, three per port per day, seeds expire after 6-24 h.
   Players can see their rumour log (and, afterwards, whether each was true) on the status page.
 

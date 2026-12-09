@@ -624,7 +624,19 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('The Courier cannot write stories yet', $this->web('GET', '/admin/news')['body'], 'no warning once the worker can write');
         (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('llm_enabled', false);
         (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('openrouter_api_key', '');
-        $this->assertPage($this->web('GET', '/admin/rumours'), 'admin rumours');
+        // Rumour lines can be approved in bulk: ticked ones, or every pending line the page showed.
+        foreach (['A rich world sits at {{sector}}.', 'Soil is gold at {{sector}}.', 'Settlers whisper of {{sector}}.'] as $text) {
+            $this->db()->query("INSERT INTO rumour_lines (type, template) VALUES ('rich_world', :x)", ['x' => $text]);
+        }
+        $lineIds = array_map('intval', array_column($this->db()->fetchAll("SELECT id FROM rumour_lines WHERE type = 'rich_world' ORDER BY id"), 'id'));
+        $this->assertPage($this->web('GET', '/admin/rumours'), 'admin rumours', ['Approve selected', 'Approve all pending (3)', 'name="pending_ids" value="' . implode(',', $lineIds) . '"']);
+        $r = $this->web('POST', '/admin/rumours/lines/bulk', ['csrf_token' => $this->csrf('/admin/rumours'), 'action' => 'approve', 'ids' => [$lineIds[0]]]);
+        $this->assertSame('/admin/rumours', $r['location']);
+        $this->db()->query("INSERT INTO rumour_lines (type, template) VALUES ('rich_world', 'Arrived after the page was read: {{sector}}.')");
+        $this->web('POST', '/admin/rumours/lines/bulk', ['csrf_token' => $this->csrf('/admin/rumours'), 'action' => 'approve_all', 'pending_ids' => implode(',', array_slice($lineIds, 1))]);
+        $this->assertSame(3, (int)$this->db()->fetchOne("SELECT COUNT(*) AS n FROM rumour_lines WHERE type = 'rich_world' AND approved")['n'], 'ticked line plus the pending lines shown');
+        $this->assertSame(1, (int)$this->db()->fetchOne("SELECT COUNT(*) AS n FROM rumour_lines WHERE type = 'rich_world' AND NOT approved")['n'], 'a line submitted meanwhile is not approved unseen');
+        $this->assertPage($this->web('GET', '/admin/rumours'), 'admin rumours', ['Approve all pending (1)']);
         $this->assertPage($this->web('GET', '/admin/protection'), 'admin protection');
         $r = $this->web('POST', "/admin/protection/$me/grant", ['csrf_token' => $this->csrf('/admin/protection'), 'reason' => 'support ticket']);
         $this->assertSame('protected', $this->ship($me)['protection_state'], 'admin can re-grant protection');

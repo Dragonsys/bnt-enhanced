@@ -110,6 +110,29 @@ class ContentAdminController
         exit;
     }
 
+    /** Approve or retire the ticked lines, or approve every pending line, in one go. */
+    public function bulkLineAction(): void
+    {
+        $this->adminAuth->requireAuth();
+        $this->csrf('/admin/rumours');
+        $action = (string)($_POST['action'] ?? '');
+        if ($action === 'approve_all') {
+            // only the pending lines the page showed, so a line submitted meanwhile is not approved unseen
+            $n = $this->rumours->reviewLines('approve', explode(',', (string)($_POST['pending_ids'] ?? '')));
+            $this->session->set('message', "Approved $n pending line" . ($n === 1 ? '' : 's'));
+        } elseif (in_array($action, ['approve', 'retire'], true)) {
+            $ids = is_array($_POST['ids'] ?? null) ? $_POST['ids'] : [];
+            if (!$ids) {
+                $this->session->set('error', 'Tick at least one line first');
+            } else {
+                $n = $this->rumours->reviewLines($action, $ids);
+                $this->session->set('message', ($action === 'approve' ? 'Approved ' : 'Retired ') . $n . ' line' . ($n === 1 ? '' : 's'));
+            }
+        }
+        header('Location: /admin/rumours');
+        exit;
+    }
+
     public function toggle(): void
     {
         $this->adminAuth->requireAuth();

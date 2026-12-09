@@ -633,6 +633,27 @@ class RumourService
         return ['accepted' => $accepted, 'rejected' => $rejected];
     }
 
+    /**
+     * Approve or retire many flavour lines at once (Admin -> Rumours). Approving only touches pending lines and retiring
+     * only lines still in the pool, so a stale form cannot bring a retired line back.
+     * @param array<int|string> $ids the lines to change (at most 1,000)
+     * @return int how many lines changed
+     */
+    public function reviewLines(string $action, array $ids): int
+    {
+        if (!in_array($action, ['approve', 'retire'], true)) {
+            return 0;
+        }
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0))), 0, 1000);
+        if (!$ids) {
+            return 0;
+        }
+        $sql = $action === 'approve'
+            ? 'UPDATE rumour_lines SET approved = TRUE WHERE NOT approved AND NOT retired AND id = ANY(CAST(:ids AS BIGINT[]))'
+            : 'UPDATE rumour_lines SET retired = TRUE, approved = FALSE WHERE NOT retired AND id = ANY(CAST(:ids AS BIGINT[]))';
+        return $this->db->query($sql, ['ids' => '{' . implode(',', $ids) . '}'])->rowCount();
+    }
+
     private function fail(string $error, string $code): array
     {
         return ['success' => false, 'error' => $error, 'code' => $code];

@@ -396,6 +396,7 @@ $router->post('/admin/players/:id/clear-wanted', fn($id) => $npcAdminController-
 $router->get('/admin/news', fn() => $contentAdminController->newsQueue());
 $router->post('/admin/news/:id/:action', fn($id, $action) => $contentAdminController->newsAction((int)$id, $action));
 $router->get('/admin/rumours', fn() => $contentAdminController->rumours());
+$router->post('/admin/rumours/lines/bulk', fn() => $contentAdminController->bulkLineAction());
 $router->post('/admin/rumours/lines/:id/:action', fn($id, $action) => $contentAdminController->lineAction((int)$id, $action));
 $router->post('/admin/content/toggle', fn() => $contentAdminController->toggle());
 $router->get('/admin/protection', fn() => $contentAdminController->protection());

@@ -14,6 +14,16 @@ Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
   them all) with **Approve selected** and **Retire selected**, plus **Approve all pending (N)**. That button approves only the
   pending lines the page showed, so a line the Courier submits while you read is not approved unseen. Retired lines cannot be
   approved back, and retiring asks first.
+- **Buy and sell several upgrade levels at once** - each component on the Upgrades page has a level box next to
+  **Upgrade** and **Downgrade**, like the amount box for commodities (up to 100 levels per order). Each level costs what it
+  would on its own, the order is all or nothing ("you can afford N" when it is too much), every fifth level reached still
+  earns a skill point, and the card shows how many levels you can afford. The API takes the same as
+  `POST /api/v1/game/upgrade/:component` with `{"levels": N}`.
+
+### Fixed
+- **Upgrade prices on the Upgrades page** - the page showed list prices, while buying took off the Engineering discount
+  and applied the starbase's alignment prices; it now shows what you will actually pay. Two clicks at once can no longer
+  both spend the same credits on an upgrade or sell the same level twice.
 
 ## [2.2.0] - 2026-12-08
 

@@ -267,15 +267,31 @@ class TradeService
     // ------------------------------------------------------------ starbase
 
     /**
-     * Buy exactly one upgrade level. Starbase sector only (API path); web keeps its own page.
+     * What this ship pays for upgrade levels: [engineering discount in percent, starbase alignment price factor].
+     * The Upgrades page shows prices with the same terms the purchase uses.
+     * @return array{0: float, 1: float}
      */
+    public function upgradePriceTerms(array $ship, bool $atStarbase = true): array
+    {
+        $skills = $this->skills->getSkills((int)$ship['ship_id']);
+        $discount = (float)$this->skills->getEngineeringDiscount($skills['engineering']);
+        $factor = ($atStarbase || $this->sectors->isStarbase((int)$ship['sector'])) && $this->alignment->enabled()
+            ? $this->alignment->rules()->starbasePriceFactor((int)$ship['alignment'])
+            : 1.0;
+        return [$discount, (float)$factor];
+    }
+
     /** Upgrades, fighters, devices and the like are only sold at a starbase. */
     public function isAtStarbase(array $ship): bool
     {
         return $this->sectors->isStarbase((int)$ship['sector']);
     }
 
-    public function buyUpgrade(array $ship, string $component, bool $requireStarbase = true): array
+    /**
+     * Buy one or more upgrade levels of a component (all or nothing), at a starbase, with the engineering discount and the
+     * starbase's alignment prices. Used by the Upgrades page and the API.
+     */
+    public function buyUpgrade(array $ship, string $component, bool $requireStarbase = true, int $levels = 1): array
     {
         if ($requireStarbase && !$this->sectors->isStarbase((int)$ship['sector'])) {
             return $this->fail('Upgrades can only be purchased at a starbase', 'NOT_STARBASE');
@@ -286,19 +302,16 @@ class TradeService
         if (!Upgrade::isValidComponent($component)) {
             return $this->fail('Invalid component', 'INVALID_COMPONENT');
         }
-        $skills = $this->skills->getSkills((int)$ship['ship_id']);
-        $discount = $this->skills->getEngineeringDiscount($skills['engineering']);
-        // Alignment price modifier is folded into the percentage discount (negative = surcharge).
-        $factor = $requireStarbase || $this->sectors->isStarbase((int)$ship['sector'])
-            ? ($this->alignment->enabled() ? $this->alignment->rules()->starbasePriceFactor((int)$ship['alignment']) : 1.0)
-            : 1.0;
+        [$discount, $factor] = $this->upgradePriceTerms($ship, $requireStarbase);
         $upgrade = new Upgrade($this->db);
-        $result = $upgrade->upgradeComponent((int)$ship['ship_id'], $component, $this->config, $discount, $factor);
+        $result = $upgrade->upgradeComponent((int)$ship['ship_id'], $component, $this->config, $discount, $factor, $levels);
         if (!$result['success']) {
             return $this->fail($result['error'] ?? 'Upgrade failed', 'UPGRADE_FAILED') + ['details' => $result];
         }
-        if (($result['new_level'] % 5) === 0) {
-            $this->skills->awardSkillPoints((int)$ship['ship_id'], 1);
+        // One skill point for every fifth level reached, however many levels one order buys.
+        $points = intdiv((int)$result['new_level'], 5) - intdiv((int)$result['old_level'], 5);
+        if ($points > 0) {
+            $this->skills->awardSkillPoints((int)$ship['ship_id'], $points);
         }
         return ['success' => true, 'message' => sprintf('%s upgraded from level %d to %d for %s credits',
             $result['component'], $result['old_level'], $result['new_level'], number_format($result['cost'])), 'result' => $result];

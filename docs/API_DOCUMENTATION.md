@@ -618,9 +618,11 @@ then use it as a trade route end. Returns `{shared, team_id}`. Errors: `PLANET_N
 `NOT_IN_TEAM` (403).
 
 ### POST `/api/v1/game/upgrade/:component`
-Buy one upgrade level (`hull`, `engines`, `power`, `computer`, `sensors`, `beams`, `torp_launchers`, `shields`, `armor`,
-`cloak`). Starbase sectors only (`NOT_STARBASE`, 403); Pirates are refused (`SERVICE_REFUSED`, 403); an unknown
-component is `INVALID_COMPONENT`.
+Buy upgrade levels (`hull`, `engines`, `power`, `computer`, `sensors`, `beams`, `torp_launchers`, `shields`, `armor`,
+`cloak`): one by default, or `{"levels": N}` for 1-100 in one all-or-nothing order, each level priced as if bought on its
+own. `data.upgrade` has `old_level`, `new_level`, `levels` and `cost`. Starbase sectors only (`NOT_STARBASE`, 403); Pirates
+are refused (`SERVICE_REFUSED`, 403); an unknown component is `INVALID_COMPONENT`; too few credits or a level count out
+of range is `UPGRADE_FAILED` (400).
 
 ### GET `/api/v1/game/messages`  ·  POST `/api/v1/game/messages`
 Read your inbox (`?limit=20`) or send `{"ship_id": 12, "text": "...", "subject": "optional"}`. Players: 30/hour, profanity

@@ -138,11 +138,12 @@ class ApiActionController extends ApiBaseController
         $this->respond((new \BNT\Models\Planet($this->db))->setShared($planetId, (int)$ship['ship_id'], $this->flag('shared')));
     }
 
-    /** POST /game/upgrade/:component */
+    /** POST /game/upgrade/:component  {levels?} (1-100, default 1) */
     public function upgrade(string $component): void
     {
         $ship = $this->requireAuth();
-        $result = $this->trade->buyUpgrade($ship, $component, true);
+        $levels = $this->body()['levels'] ?? 1;
+        $result = $this->trade->buyUpgrade($ship, $component, true, is_numeric($levels) ? (int)$levels : 0);
         if ($result['success']) {
             $result['data'] = ['upgrade' => $result['result'], 'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id']))];
         }

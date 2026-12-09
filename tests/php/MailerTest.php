@@ -95,6 +95,18 @@ class MailerTest extends TestCase
         $this->assertFalse($this->smtp(['port' => 1])->send('pilot@example.com', 's', 'b'));
     }
 
+    public function testEncryptionIsTls12OrNewerAndAPlainServerIsRefused(): void
+    {
+        $m = \BNT\Services\Mailer::TLS_METHODS;
+        $this->assertSame(STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT, $m & STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT, 'TLS 1.2 allowed');
+        $this->assertSame(STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT, $m & STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT, 'TLS 1.3 allowed');
+        // Every *_CLIENT constant also has bit 1 (client) set, so compare only the version bits.
+        $old = (STREAM_CRYPTO_METHOD_TLSv1_0_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_1_CLIENT) & ~1;
+        $this->assertSame(0, $m & $old, 'TLS 1.0 and 1.1 refused');
+        // The mock server has no STARTTLS: asking for TLS must fail rather than fall back to plain text.
+        $this->assertFalse($this->smtp(['encryption' => 'tls'])->send('pilot@example.com', 's', 'b'));
+    }
+
     public function testLogAndNoneDrivers(): void
     {
         $log = sys_get_temp_dir() . '/bnt_maillog_' . bin2hex(random_bytes(4)) . '.txt';

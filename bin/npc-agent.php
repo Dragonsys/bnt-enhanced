@@ -16,7 +16,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../src/autoload.php';
 
+use BNT\Core\Database;
+use BNT\Core\Services;
 use BNT\NpcAgent\AgentFactory;
+use BNT\NpcAgent\LlmWorkerTask;
 use BNT\NpcAgent\Store;
 
 $opts = getopt('', ['once', 'max-loops::', 'poll::', 'help']);
@@ -27,7 +30,12 @@ if (isset($opts['help'])) {
 
 $config = require __DIR__ . '/../config/config.php';
 $npc = $config['npc'];
-$store = new Store(Store::connect($config['database']), $npc);
+$db = new Database($config);
+$store = new Store($db->getConnection(), $npc);
+$services = Services::create($config, $db);
+// Issues the API tokens the first time and renews them before they run out, like the webcron llm_worker task (which
+// steps aside while this worker holds the lock).
+$tokens = new LlmWorkerTask($db, $config, $services['npcService'], $services['pressService']);
 
 $apiKey = AgentFactory::apiKey($store, $npc);
 if ($apiKey === '') {
@@ -35,11 +43,7 @@ if ($apiKey === '') {
     exit(2);
 }
 $tokensFile = (string)$npc['tokens_file'];
-if (!is_readable($tokensFile)) {
-    fwrite(STDERR, "No token file at $tokensFile: use Issue tokens on Admin -> NPCs -> Global.\n");
-    exit(2);
-}
-if ((fileperms($tokensFile) & 0077) !== 0) {
+if (is_file($tokensFile) && (fileperms($tokensFile) & 0077) !== 0) {
     fwrite(STDERR, "Warning: $tokensFile is readable by other users; chmod 600 it.\n");
 }
 
@@ -60,6 +64,13 @@ $worker = AgentFactory::build(
         fwrite(STDOUT, $line . "\n"); // stdout for journald
     }
 );
+
+$worker->setHousekeeping(static function () use ($tokens): void {
+    $issued = $tokens->renewTokens();
+    if ($issued > 0) {
+        fwrite(STDOUT, date('c') . " issued $issued NPC API token" . ($issued === 1 ? '' : 's') . "\n");
+    }
+}, 3600);
 
 if (function_exists('pcntl_async_signals')) {
     pcntl_async_signals(true);

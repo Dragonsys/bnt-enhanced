@@ -24,7 +24,8 @@ needs no terminal on the server (shared hosting, a NAS), and the **command line*
   - `mbstring`;
   - `zlib`, for backups;
   - `openssl`, for SMTP over TLS;
-  - `curl`, only for the optional LLM NPC worker.
+  - `curl`, only for the optional LLM NPCs (in the web server's PHP, which runs the LLM worker from webcron, and in
+    the command-line PHP if you run `bin/` scripts).
 - **PostgreSQL 12 or newer.**
 - **A web server** that sends every request for a missing file to `public/index.php`. Apache with `mod_rewrite`,
   nginx, Synology Web Station (with its Apache back end; see [step 4](#4-point-the-web-server-at-public)) and PHP's
@@ -90,10 +91,14 @@ return [
 ];
 ```
 
-Many game settings can also be changed on **Admin -> Settings**, which wins over both.
+`config/local.php` can set any setting in `config/config.php`, using the same keys; never edit `config/config.php`
+itself, because upgrades replace it. Many game settings can also be changed on **Admin -> Settings**. The order, from
+weakest to strongest: `config/config.php`'s defaults, `config/local.php`, an environment variable (when set and not
+empty), Admin -> Settings.
 
-**Environment variables** can give the same settings instead, and they take precedence over `config/local.php`. The
-game does **not** read a `.env` file by itself. `.env.example` lists every variable with a comment.
+**Environment variables** are optional: nothing needs one, but they can give the same settings, and they take
+precedence over `config/local.php`. The game does **not** read a `.env` file by itself. `.env.example` lists the
+common ones with a comment; `config/config.php` shows every one next to its setting.
 
 | Variable | Default | What it is |
 |----------|---------|------------|
@@ -106,8 +111,9 @@ game does **not** read a `.env` file by itself. `.env.example` lists every varia
 | `BACKUP_DIR`, `BACKUP_AUTO_HOURS` | `storage/backups`, `24` | Where backups go and how often one is made automatically (`0` = never) |
 | `MAIL_*` | email off | See [Outgoing email](#outgoing-email) |
 
-There is no built-in admin password. To set one or change it from a terminal, run this. It asks for the password
-twice and saves its hash in `config/local.php`:
+There is no built-in admin password: the installer asks for one. Change it on **Admin -> Settings -> Admin password**,
+which saves its hash in `config/local.php`. With a terminal you can also set or reset it with this, which asks for the
+password twice:
 
 ```bash
 php scripts/set_admin_password.php
@@ -170,6 +176,7 @@ server {
     }
 
     location ~ \.php$ {
+        try_files $uri /index.php?$query_string;   # /webcron.php has no file of its own: index.php answers it
         fastcgi_pass unix:/var/run/php/php8.2-fpm.sock;   # your PHP-FPM socket
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         include fastcgi_params;
@@ -201,7 +208,7 @@ php -S localhost:8000 -t public public/router.php
 ```
 
 **Permissions.** The web server's user must be able to read the whole folder. It must be able to write `storage/`
-(backups; created on first use) and PHP's session folder.
+(backups, and the LLM worker's token and lock files; created on first use) and PHP's session folder.
 
 ## 5. Install the database schema
 
@@ -293,7 +300,8 @@ cannot be undone. From the command line the same is `--reset=keep_players` or `-
 ## 7. Run the scheduler from cron
 
 Turns, production, interest, NPCs, events, round endings and backups run as timed tasks. Out of the box they run
-when someone loads a page. That works, but a quiet galaxy stands still. Run them every minute from cron instead:
+when someone loads a page (all but the LLM worker, which needs cron or webcron). That works, but a quiet galaxy stands
+still. Run them every minute from cron instead:
 
 ```cron
 * * * * * cd /var/www/blacknova && php bin/scheduler.php --quiet
@@ -317,7 +325,15 @@ types) and start in sector 1. The admin panel is at `/admin`.
 Email is only used for **password reset** links. Each link lasts 60 minutes. An account gets at most 3 emails an hour,
 and one address may ask 5 times a minute (`password_reset.*`). Without email, an admin can make a reset link instead: Admin -> Players -> Edit -> **Create reset link**.
 
-Settings (environment or `config/config.php`). Until `MAIL_DRIVER` is set, no email is sent:
+Settings go in `config/local.php`:
+
+```php
+'app_url' => 'https://bnt.example.com',
+'mail' => ['driver' => 'smtp', 'host' => 'smtp.example.com', 'port' => 587, 'encryption' => 'tls',
+           'username' => '...', 'password' => '...', 'from' => 'noreply@bnt.example.com'],
+```
+
+or in environment variables. Until the driver is set, no email is sent:
 
 ```
 APP_URL=https://bnt.example.com           # used in the emailed links: always set it in production
@@ -365,15 +381,17 @@ Read [CHANGELOG.md](CHANGELOG.md) for what changed. Moving from the original PHP
 - **Database password:** use a strong one, and give the database user only its own database.
 - **Settings file private:** `config/local.php` holds the database password. Let only the web server's user read it
   (the installer makes it `0640`). Keep `config/` out of the web root, as it is by default.
-- **HTTPS and email links:** serve the game over HTTPS, and set `APP_URL` to the https address.
-- **AGPL:** set `SOURCE_URL` to the code you actually run.
-- **Scheduler:** run it from cron (step 7).
+- **HTTPS and email links:** serve the game over HTTPS, and set `app_url` in `config/local.php` (or `APP_URL`) to the
+  https address.
+- **AGPL:** set `game.source_url` in `config/local.php` (or `SOURCE_URL`) to the code you actually run.
+- **Scheduler:** run it from cron or webcron (step 7).
 - **Backups:** keep the automatic backups on (every 24 hours, the newest 7 kept), and copy them off the server.
 - **Speed:** turn on OPcache. Admin -> Performance shows whether it is on.
 - **Secrets:** never commit `.env`, `config/local.php`, real passwords or API keys.
 
-The optional LLM-driven NPCs have their own setup (an OpenRouter key and a worker service); see
-[ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md).
+The optional LLM-driven NPCs need an OpenRouter API key, entered on Admin -> NPC Controls, and cron or webcron: the
+`llm_worker` task wakes them and issues their API tokens by itself, so no shell or service is needed; see
+[ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md#the-llm-worker).
 
 ## Troubleshooting
 
@@ -387,5 +405,5 @@ The optional LLM-driven NPCs have their own setup (an OpenRouter key and a worke
 | Every page except the front page is 404 | Rewriting is off: enable `mod_rewrite` and `AllowOverride All` (Apache), or add the `try_files` line (nginx). |
 | Apache error 500 | Check Apache's error log. If PHP's `display_errors` is on, turn it off in production. |
 | Sign-in does not stick | PHP cannot write its session folder, e.g. `sudo chmod 1733 /var/lib/php/sessions` (or check `session.save_path`). |
-| Backups fail: "not writable" | Let the web server's user write to `storage/backups`, or set `BACKUP_DIR` to a folder it can write. |
+| Backups fail: "not writable" | Let the web server's user write to `storage/backups`, or set `backup.dir` in `config/local.php` (or `BACKUP_DIR`) to a folder it can write. |
 | The galaxy does not move overnight | The scheduler only runs on page loads; set up cron (step 7). `php bin/scheduler.php --list` shows when each task last ran. |

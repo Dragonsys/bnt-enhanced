@@ -417,6 +417,30 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('No port in this sector', $this->web('GET', '/port')['body']);
     }
 
+    public function testUpgradesAreBoughtAndSoldOnlyAtAStarbase(): void
+    {
+        // Like the API: the Upgrades page used to sell levels anywhere.
+        $this->db()->execute('UPDATE universe SET is_starbase = TRUE WHERE sector_id = 1');
+        $this->db()->execute('UPDATE universe SET is_starbase = FALSE WHERE sector_id = 5');
+        $me = $this->makePlayer('Refitter', ['sector' => 5, 'credits' => 50000000, 'engines' => 3]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/upgrades'), 'upgrades away from a starbase', ['Upgrades are bought and sold at a starbase']);
+        $this->web('POST', '/upgrades/upgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'hull']);
+        $this->web('POST', '/upgrades/downgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'engines']);
+        $ship = $this->ship($me);
+        $this->assertSame(0, (int)$ship['hull'], 'no upgrade away from a starbase');
+        $this->assertSame(3, (int)$ship['engines'], 'no downgrade away from a starbase');
+
+        $this->db()->execute('UPDATE ships SET sector = 1 WHERE ship_id = :id', ['id' => $me]);
+        $page = $this->web('GET', '/upgrades');
+        $this->assertNotContains('Upgrades are bought and sold at a starbase', $page['body']);
+        $this->web('POST', '/upgrades/upgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'hull']);
+        $this->web('POST', '/upgrades/downgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'engines']);
+        $ship = $this->ship($me);
+        $this->assertSame(1, (int)$ship['hull'], 'upgraded at the starbase');
+        $this->assertSame(2, (int)$ship['engines'], 'sold back at the starbase');
+    }
+
     public function testMainReturnsToThePortOrPlanetYouAreAt(): void
     {
         $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");
@@ -529,7 +553,9 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(200, $web['status'], $web['body']);
         $this->assertContains('Nothing was due.', $web['body'], 'the run a moment ago already did everything');
         // Webcron also runs the LLM worker (page loads never do).
-        $this->assertContains('llm_worker', $this->webWithHeaders('/webcron.php?list&key=test-cron-key-0123456789', [])['body']);
+        $list = $this->webWithHeaders('/webcron.php?list&key=test-cron-key-0123456789', [])['body'];
+        $this->assertContains('llm_worker', $list);
+        $this->assertContains('update_check', $list, 'webcron runs the daily update check too');
         $this->assertSame(1, (int)$this->db()->fetchOne("SELECT COUNT(*) AS c FROM scheduler_tasks WHERE task_name = 'llm_worker'")['c']);
     }
 

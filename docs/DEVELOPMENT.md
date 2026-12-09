@@ -18,17 +18,19 @@ Composer, no third-party packages.
 bnt/
 ├── .htaccess                # serves public/ when the project folder is the web root (Synology Web Station)
 ├── bin/
-│   ├── scheduler.php        # runs the timed tasks from cron (docs/SCHEDULER.md)
-│   └── npc-agent.php        # the LLM NPC worker, run under systemd (docs/ALIGNMENT_AND_NPCS.md)
+│   ├── scheduler.php        # runs the timed tasks from cron (docs/SCHEDULER.md); webcron does the same over HTTP
+│   └── npc-agent.php        # optional long-running LLM worker for servers with a shell; normally the
+│                            #   llm_worker task does the work (docs/ALIGNMENT_AND_NPCS.md)
 ├── config/
-│   ├── config.php           # every setting and its default, read from environment variables
-│   ├── local.php            # this server's database and admin password, written by the installer; not in git
+│   ├── config.php           # every setting and its default; optional environment variables override them
+│   ├── local.php            # this server's overrides of any config.php setting (the installer writes the
+│   │                        #   database and admin password); not in git
 │   ├── game_modes.php       # game-mode and variant presets
 │   └── npc_prompts/         # the LLM prompts (rules, persona, journalist, rumours, ...)
 ├── database/
 │   ├── schema.sql           # the complete schema for a new database
 │   └── migrations/          # upgrades for existing databases, applied from Admin -> Database
-├── docs/                    # these documents; systemd/ holds the NPC worker's service files
+├── docs/                    # these documents; systemd/ holds an optional service file for bin/npc-agent.php
 ├── public/                  # the web root
 │   ├── index.php            # entry point: wiring, access checks and every route
 │   ├── router.php           # for PHP's built-in server
@@ -36,7 +38,8 @@ bnt/
 │   ├── .htaccess            # Apache rewriting
 │   └── assets/              # art, CSS and JavaScript
 ├── scripts/                 # command-line tools: init_db.sh, create_universe.php, backup.php,
-│                            #   npc_spawn.php, npc_simulate.php and one-off repair/migration scripts
+│                            #   build_release.php, set_admin_password.php, npc_spawn.php, npc_simulate.php
+│                            #   and one-off repair/migration scripts
 ├── src/
 │   ├── autoload.php         # PSR-4 autoloader for the BNT\ namespace
 │   ├── Core/                # Router, Session, Database, the service container (Services), the scheduler and
@@ -45,9 +48,10 @@ bnt/
 │   ├── Models/              # table access: Ship, Planet, Universe, ShipType, Skill, Upgrade, ...
 │   ├── Services/            # the game rules: trade, combat, movement, rounds and win conditions, NPCs,
 │   │                        #   alignment, events, backups, mail, migrations and ~60 more
-│   ├── NpcAgent/            # the LLM worker: API client, OpenRouter client, tools, prompts
+│   ├── NpcAgent/            # the LLM worker: the llm_worker task (LlmWorkerTask), AgentFactory, API client,
+│   │                        #   OpenRouter client, tools, prompts
 │   └── Views/               # PHP templates
-├── storage/                 # created at run time (backups); not in git
+├── storage/                 # created at run time (backups, the LLM worker's npc_tokens.json and lock); not in git
 └── tests/
     ├── run.php              # the test runner
     ├── php/                 # *Test.php test classes, TestCase and DbTestCase
@@ -64,10 +68,11 @@ bnt/
 2. `Services::create($config, $db)` (`src/Core/Services.php`) applies the Admin -> Settings changes and the round's
    game-mode settings over the config and builds every model and service; `extract()` turns them into variables;
 3. registers a shutdown function that records the request's time for Admin -> Performance;
-4. `AccessGate` refuses requests from banned players, during maintenance, from knocked-out Ironman players and once
+4. answers `/cron` and `/webcron.php` (`CronController`) before the access checks;
+5. `AccessGate` refuses requests from banned players, during maintenance, from knocked-out Ironman players and once
    the round is over;
-5. runs any scheduler tasks that are due (unless cron does that);
-6. builds the controllers from the services, registers every route and dispatches the request.
+6. runs any scheduler tasks that are due (unless cron does that);
+7. builds the controllers from the services, registers every route and dispatches the request.
 
 Most game rules live in `src/Services`, shared by the web pages, the API, the NPCs and the scheduler, so a rule is
 written once. Controllers check the input, call a service and render a view or JSON.

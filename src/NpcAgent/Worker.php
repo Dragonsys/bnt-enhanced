@@ -42,10 +42,34 @@ class Worker
     }
 
     /** Run until stopped. @param int|null $maxLoops stop after N loop passes (tests, cron mode) */
+    /** @var callable|null */
+    private $housekeeping = null;
+    private int $housekeepingEvery = 3600;
+    private int $housekeepingAt = 0;
+
+    /**
+     * Something for run() to do now and then between wakes, such as renewing the NPC tokens (bin/npc-agent.php).
+     * It runs on the first pass, then every $everySeconds; an exception from it is logged, never fatal.
+     */
+    public function setHousekeeping(callable $fn, int $everySeconds = 3600): void
+    {
+        $this->housekeeping = $fn;
+        $this->housekeepingEvery = max(60, $everySeconds);
+        $this->housekeepingAt = 0;
+    }
+
     public function run(?int $maxLoops = null, int $pollSeconds = 5): void
     {
         $loops = 0;
         while (!$this->stop) {
+            if ($this->housekeeping !== null && time() >= $this->housekeepingAt) {
+                $this->housekeepingAt = time() + $this->housekeepingEvery;
+                try {
+                    ($this->housekeeping)();
+                } catch (\Throwable $e) {
+                    ($this->log)('housekeeping error: ' . $e->getMessage());
+                }
+            }
             $woke = $this->loopOnce();
             $loops++;
             if ($maxLoops !== null && $loops >= $maxLoops) {

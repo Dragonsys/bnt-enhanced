@@ -148,7 +148,7 @@ register_shutdown_function(static function () use ($performanceMetrics, $request
 
 // The services the timed tasks use (page loads below, and /cron).
 $scheduleServices = compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService', 'winConditions', 'performanceMetrics', 'backupService',
-    'npcService', 'pressService');   // the last two: webcron's llm_worker task
+    'npcService', 'pressService', 'updateCheck');   // npcService, pressService: webcron's llm_worker task
 
 // /cron (also /webcron.php): the Task Scheduler or cron runs the due tasks over HTTP with a secret key (CronController).
 // Answered before the access checks: it is not a player's request, and maintenance mode pauses it there.
@@ -211,6 +211,7 @@ $apiMiddleware->setBans($banService);
 // Initialize API controllers
 $apiAuthController = new ApiAuthController($shipModel, $apiAuth, $session, $config);
 $apiAuthController->setBans($banService);
+$apiAuthController->setMiddleware($apiMiddleware);
 $apiAuthController->setFactions($asymmetricFactions);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
     $movementService, $alignmentService, $tradeService, $deviceService);

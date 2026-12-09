@@ -81,35 +81,38 @@ class IBankTest extends DbTestCase
         // A config without the block still works, on the defaults; bad values are clamped.
         $this->assertSame(IBank::DEFAULTS['transfer_fee'], IBank::settings([])['transfer_fee']);
         $this->assertSame(0.0, IBank::settings(['ibank' => ['loan_fee' => -1]])['loan_fee']);
-        $this->assertSame(10000, IBank::netWorth(500));
-        $this->assertSame(250000, IBank::netWorth(250000));
+        // The score is the square root of net worth, so the loan limit works from its square.
+        $this->assertSame(10000, IBank::netWorth(50));
+        $this->assertSame(250000, IBank::netWorth(500));
+        $this->assertSame(10000, IBank::netWorth(0));
         $this->assertSame(2500, IBank::calculateLoanLimit(10000, 0.25));
     }
 
     public function testLoansStayWithinTheLimitIncludingWhatIsAlreadyOwed(): void
     {
-        $me = $this->makePlayer('Borrower', ['score' => 400000]);
+        // A score of 400 is a net worth of 160,000 (the score is its square root).
+        $me = $this->makePlayer('Borrower', ['score' => 400]);
         $this->setAccount($me, 0, 0);
         $bank = new IBank($this->db());
-        // 25% of 400,000 = 100,000.
-        $r = $bank->takeLoan($me, 100001, 0.10, 0.25);
-        $this->assertFalse($r['success']);
-        $this->assertContains('100,000', $r['error']);
-
-        $r = $bank->takeLoan($me, 60000, 0.10, 0.25);
-        $this->assertTrue($r['success'], $r['error'] ?? '');
-        $this->assertSame(['balance' => 54000, 'loan' => 60000], array_map('intval', $this->account($me)), '10% fee kept back');
-
-        // Only 40,000 of the limit is left.
+        // 25% of 160,000 = 40,000.
         $r = $bank->takeLoan($me, 40001, 0.10, 0.25);
+        $this->assertFalse($r['success']);
+        $this->assertContains('40,000', $r['error']);
+
+        $r = $bank->takeLoan($me, 24000, 0.10, 0.25);
+        $this->assertTrue($r['success'], $r['error'] ?? '');
+        $this->assertSame(['balance' => 21600, 'loan' => 24000], array_map('intval', $this->account($me)), '10% fee kept back');
+
+        // Only 16,000 of the limit is left.
+        $r = $bank->takeLoan($me, 16001, 0.10, 0.25);
         $this->assertFalse($r['success'], 'a second loan cannot go past the limit');
-        $this->assertContains('40,000 still available', $r['error']);
-        $this->assertTrue($bank->takeLoan($me, 40000, 0.10, 0.25)['success']);
+        $this->assertContains('16,000 still available', $r['error']);
+        $this->assertTrue($bank->takeLoan($me, 16000, 0.10, 0.25)['success']);
         $this->assertFalse($bank->takeLoan($me, 1, 0.10, 0.25)['success'], 'the limit is used up');
 
         // Repaying frees the limit again.
-        $this->assertTrue($bank->repayLoan($me, 30000)['success']);
-        $this->assertTrue($bank->takeLoan($me, 30000, 0.10, 0.25)['success']);
+        $this->assertTrue($bank->repayLoan($me, 12000)['success']);
+        $this->assertTrue($bank->takeLoan($me, 12000, 0.10, 0.25)['success']);
 
         // A low score still gets the minimum net worth.
         $poor = $this->makePlayer('Poor', ['score' => 0]);
@@ -198,7 +201,7 @@ class IBankTest extends DbTestCase
         $r = $this->web('POST', '/login', ['csrf_token' => $this->csrf('/'), 'email' => $email, 'password' => 'password123']);
         $this->assertSame('/main', $r['location'], 'login');
         // The page refreshes nothing itself, so fix the score it reads.
-        $this->db()->execute('UPDATE ships SET score = 200000 WHERE ship_id = :id', ['id' => $me]);
+        $this->db()->execute('UPDATE ships SET score = 1000 WHERE ship_id = :id', ['id' => $me]);   // net worth 1,000,000
         $this->setAccount($me, 0, 0);
 
         $s = IBank::settings(self::$config);
@@ -210,11 +213,11 @@ class IBankTest extends DbTestCase
             'Transfer fee: <strong>' . $pct($s['transfer_fee']) . '%</strong>',
             'Loan origination fee: <strong>' . $pct($s['loan_fee']) . '%</strong>',
             'Maximum loan: <strong>' . $pct($s['loan_limit']) . '%</strong>',
-            number_format(IBank::calculateLoanLimit(200000, $s['loan_limit'])) . ' CR',
+            number_format(IBank::calculateLoanLimit(1000000, $s['loan_limit'])) . ' CR',
         ]);
         $this->assertNotContains('<strong>0%</strong>', $page['body'], 'no blank rates');
 
-        $limit = IBank::calculateLoanLimit(200000, $s['loan_limit']);
+        $limit = IBank::calculateLoanLimit(1000000, $s['loan_limit']);
         $this->web('POST', '/ibank/loan', ['csrf_token' => $this->csrf('/ibank'), 'amount' => (string)($limit + 1)]);
         $this->assertSame(0, (int)$this->account($me)['loan'], 'a loan over the limit is refused');
         $this->web('POST', '/ibank/loan', ['csrf_token' => $this->csrf('/ibank'), 'amount' => (string)$limit]);

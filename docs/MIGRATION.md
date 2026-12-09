@@ -136,15 +136,19 @@ $db_type = "mysql";
 
 **New:**
 ```php
-// config/config.php
+// config/local.php (written by the web installer; config/config.php holds the defaults)
 return [
     'database' => [
-        'driver' => 'pgsql',
-        'host' => getenv('DB_HOST') ?: 'localhost',
-        // ... structured configuration
-    ]
+        'host' => 'localhost',
+        'port' => 5432,
+        'database' => 'blacknova',
+        'username' => 'bnt',
+        'password' => '...',
+    ],
 ];
 ```
+
+Environment variables (`DB_HOST` and so on) can still override these, but none is needed.
 
 ## Session Management
 
@@ -239,24 +243,20 @@ $shipModel->update($shipId, [
 playerlog($sid, LOG_ATTACK_WIN, "You won!");
 ```
 
-**New:**
+**New:** the services write the `logs` table themselves with a prepared statement, for example in
+`CombatService`:
 ```php
-// Similar, but with model:
-$logModel->create([
-    'ship_id' => $shipId,
-    'log_type' => LogType::ATTACK_WIN,
-    'log_data' => 'You won!',
-]);
+$this->db->execute(
+    'INSERT INTO logs (ship_id, log_type, log_data, logged_at) VALUES (:ship_id, 100, :log_data, NOW())',
+    ['ship_id' => $shipId, 'log_data' => $message]
+);
 ```
 
 ## What's Not Migrated
 
-Most core features from the original game have been successfully migrated and modernized. The following advanced features are not yet implemented:
-
-1. **Trade Routes** - Automated trading routes
-2. **Genesis Torpedoes** - Planet creation and terraforming
-3. **Special Devices** - Beacons, warp editors, emergency warp devices
-News and the scheduler are implemented. Planetary economy includes food, population growth/starvation, tax income, and capped interest. See [SCHEDULER.md](SCHEDULER.md) for configuration and the upgrade migration.
+The original game's features have all been migrated, including trade routes, Genesis torpedoes and the special
+devices (beacons, warp editors, emergency warp). [BLACKNOVA_FEATURE_COMPARISON.md](BLACKNOVA_FEATURE_COMPARISON.md)
+lists each feature's status. News and the scheduler are implemented. Planetary economy includes food, population growth/starvation, tax income, and capped interest. See [SCHEDULER.md](SCHEDULER.md) for configuration and the upgrade migration.
 
 All other major features including combat, planets, teams, banking, messaging, and rankings have been fully implemented with modern security and architecture.
 

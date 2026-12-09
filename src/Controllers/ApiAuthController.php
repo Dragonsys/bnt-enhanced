@@ -20,6 +20,13 @@ class ApiAuthController
     ) {}
 
     private ?\BNT\Services\BanService $bans = null;
+    private ?\BNT\Core\ApiMiddleware $middleware = null;
+
+    /** /auth/me goes through the same checks as every other authenticated call: account bans and the rate limit. */
+    public function setMiddleware(\BNT\Core\ApiMiddleware $middleware): void
+    {
+        $this->middleware = $middleware;
+    }
 
     /** Asymmetric Factions: a new captain is put on a side. */
     private ?\BNT\Services\AsymmetricFactions $factions = null;
@@ -213,6 +220,15 @@ class ApiAuthController
      */
     public function me(): void
     {
+        if ($this->middleware !== null) {
+            $ship = $this->middleware->requireAuth();
+            if (!$ship) {
+                return;
+            }
+            unset($ship['password_hash']);
+            ApiResponse::success(['ship' => $ship]);
+        }
+
         $token = $this->apiAuth->getTokenFromRequest();
         
         if (!$token) {

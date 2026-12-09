@@ -1,3 +1,5 @@
+# Optional. Without a shell, the llm_worker task (cron or webcron) does the same work; while this service holds
+# storage/npc-agent.lock, that task steps aside.
 [Unit]
 Description=BlackNova Traders LLM NPC worker
 After=network-online.target postgresql.service
@@ -7,13 +9,14 @@ Wants=network-online.target
 Type=simple
 User=www-data
 WorkingDirectory=/var/www/bnt
-EnvironmentFile=/etc/bnt/npc-agent.env
+EnvironmentFile=-/etc/bnt/npc-agent.env
 ExecStart=/usr/bin/php /var/www/bnt/bin/npc-agent.php
 Restart=always
 RestartSec=5
 # Logs go to journald: journalctl -u bnt-npc-agent -f
 NoNewPrivileges=true
 ProtectSystem=strict
+ReadWritePaths=/var/www/bnt/storage
 ProtectHome=true
 PrivateTmp=true
 

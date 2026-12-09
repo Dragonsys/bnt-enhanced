@@ -269,6 +269,12 @@ class TradeService
     /**
      * Buy exactly one upgrade level. Starbase sector only (API path); web keeps its own page.
      */
+    /** Upgrades, fighters, devices and the like are only sold at a starbase. */
+    public function isAtStarbase(array $ship): bool
+    {
+        return $this->sectors->isStarbase((int)$ship['sector']);
+    }
+
     public function buyUpgrade(array $ship, string $component, bool $requireStarbase = true): array
     {
         if ($requireStarbase && !$this->sectors->isStarbase((int)$ship['sector'])) {

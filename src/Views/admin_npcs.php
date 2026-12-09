@@ -36,17 +36,17 @@ include __DIR__ . '/admin_npc_nav.php';
     <a href="/admin/npcs/global">LLM control and the worker</a> are on, and on scripted behaviour until then).</p>
 <form method="POST" action="/admin/npcs/spawn" class="npc-form" style="margin-bottom: 25px; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
-    <div><label>Faction</label>
-        <select name="faction">
+    <div><label for="f-faction">Faction</label>
+        <select id="f-faction" name="faction">
             <?php foreach ($factions as $key => $f): if ($key === 'press') continue; ?>
                 <option value="<?= htmlspecialchars($key) ?>"><?= htmlspecialchars($f['label']) ?></option>
             <?php endforeach; ?>
         </select></div>
-    <div><label>How many</label><input type="number" name="count" value="1" min="1" max="10" style="width:70px;"></div>
-    <div><label>Controller</label>
-        <select name="controller"><option value="scripted">Scripted</option><option value="llm">LLM</option></select></div>
-    <div><label>Model (LLM, optional)</label><input type="text" name="model" placeholder="default model" style="width:200px;"></div>
-    <div><label>Name (one NPC, optional)</label><input type="text" name="name" maxlength="30" placeholder="random" style="width:150px;"></div>
+    <div><label for="f-count">How many</label><input id="f-count" type="number" name="count" value="1" min="1" max="10" style="width:70px;"></div>
+    <div><label for="f-controller">Controller</label>
+        <select id="f-controller" name="controller"><option value="scripted">Scripted</option><option value="llm">LLM</option></select></div>
+    <div><label for="f-model">Model (LLM, optional)</label><input id="f-model" type="text" name="model" placeholder="default model" style="width:200px;"></div>
+    <div><label for="f-name">Name (one NPC, optional)</label><input id="f-name" type="text" name="name" maxlength="30" placeholder="random" style="width:150px;"></div>
     <div><button class="btn" type="submit">Spawn</button></div>
 </form>
 

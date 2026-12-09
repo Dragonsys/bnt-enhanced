@@ -38,7 +38,7 @@ PGPASSWORD="$DB_PASS" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAM
 echo "Recording migrations as applied..."
 for f in "$(dirname "$0")"/../database/migrations/*.sql; do
     name=$(basename "$f" .sql)
-    sum=$(tr -d '\r' < "$f" | sha1sum | cut -d' ' -f1)
+    sum=$(tr -d '\r' < "$f" | sha1sum | cut -d' ' -f1)   # NOSONAR: a change detector, as in Migrator::checksum()
     PGPASSWORD="$DB_PASS" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -q \
         -c "INSERT INTO schema_migrations (name, checksum) VALUES ('$name', '$sum') ON CONFLICT (name) DO NOTHING"
 done

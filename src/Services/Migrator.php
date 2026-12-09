@@ -60,7 +60,8 @@ class Migrator
     /** sha1 of a file with line endings normalised, so Windows and Linux checkouts agree. */
     public static function checksum(string $path): string
     {
-        return sha1(str_replace("\r\n", "\n", (string)file_get_contents($path)));
+        // A change detector for our own files, not a security check; schema_migrations stores these 40-character values.
+        return sha1(str_replace("\r\n", "\n", (string)file_get_contents($path)));   // NOSONAR
     }
 
     // ------------------------------------------------------------------ state

@@ -129,13 +129,13 @@ ob_start();
     <div style="display: flex; gap: 20px; flex-wrap: wrap;">
         <form action="/teams/treasury/deposit" method="post" style="display: flex; gap: 8px;">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
-            <input type="number" name="amount" min="1" max="<?= (int)$ship['credits'] ?>" placeholder="Amount" required style="width: 160px;">
+            <input aria-label="Credits to deposit" type="number" name="amount" min="1" max="<?= (int)$ship['credits'] ?>" placeholder="Amount" required style="width: 160px;">
             <button type="submit" class="btn">Deposit</button>
         </form>
         <?php if ($allowance > 0): ?>
         <form action="/teams/treasury/withdraw" method="post" style="display: flex; gap: 8px;">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
-            <input type="number" name="amount" min="1" max="<?= $allowance ?>" placeholder="Amount" required style="width: 160px;">
+            <input aria-label="Credits to withdraw" type="number" name="amount" min="1" max="<?= $allowance ?>" placeholder="Amount" required style="width: 160px;">
             <button type="submit" class="btn">Withdraw</button>
         </form>
         <?php endif; ?>
@@ -193,7 +193,7 @@ ob_start();
 <div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; margin-bottom: 20px;">
     <form action="/teams/<?= (int)$team['team_id'] ?>/messages" method="post">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
-        <textarea name="message" rows="3" placeholder="Send a message to your team..." required maxlength="1000" style="margin-bottom: 10px;"></textarea>
+        <textarea aria-label="Send a message to your team" name="message" rows="3" placeholder="Send a message to your team..." required maxlength="1000" style="margin-bottom: 10px;"></textarea>
         <button type="submit" class="btn">Post Message</button>
     </form>
 </div>
@@ -224,7 +224,7 @@ ob_start();
     <form action="/teams/<?= (int)$team['team_id'] ?>/invite" method="post" style="margin-bottom: 30px;">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
         <div style="display: flex; gap: 10px;">
-            <input type="text" name="player_name" placeholder="Player name" required style="flex: 1;">
+            <input aria-label="Player name" type="text" name="player_name" placeholder="Player name" required style="flex: 1;">
             <button type="submit" class="btn">Send Invitation</button>
         </div>
     </form>
@@ -254,12 +254,12 @@ ob_start();
     <form action="/teams/<?= (int)$team['team_id'] ?>/update" method="post" style="margin-bottom: 30px;">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
         <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px;">Description (public):</label>
-            <textarea name="description" rows="3"><?= htmlspecialchars($team['description']) ?></textarea>
+            <label for="f-description" style="display: block; margin-bottom: 5px;">Description (public):</label>
+            <textarea id="f-description" name="description" rows="3"><?= htmlspecialchars($team['description']) ?></textarea>
         </div>
         <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px;">Team Notes (members only):</label>
-            <textarea name="team_desc" rows="3"><?= htmlspecialchars($team['notes'] ?? '') ?></textarea>
+            <label for="f-team-desc" style="display: block; margin-bottom: 5px;">Team Notes (members only):</label>
+            <textarea id="f-team-desc" name="team_desc" rows="3"><?= htmlspecialchars($team['notes'] ?? '') ?></textarea>
         </div>
         <button type="submit" class="btn">Update Settings</button>
     </form>

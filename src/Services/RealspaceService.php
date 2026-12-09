@@ -272,7 +272,7 @@ class RealspaceService
 
     private function rand(): float
     {
-        return mt_rand() / mt_getrandmax();
+        return mt_rand() / mt_getrandmax();   // NOSONAR: game randomness, not security
     }
 
     // ------------------------------------------------------------------ quotes

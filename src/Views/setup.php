@@ -103,7 +103,7 @@ ob_start();
     <form method="POST" action="/setup/" autocomplete="off">
         <input type="hidden" name="csrf_token" value="<?= $e($session->getCsrfToken()) ?>">
         <label for="current_password">Old admin password</label>
-        <input type="password" id="current_password" name="current_password" required autofocus>
+        <input type="password" id="current_password" name="current_password" required>
         <label for="password">New admin password</label>
         <input type="password" id="password" name="password" required minlength="<?= (int)($config['security']['password_min_length'] ?? 8) ?>" autocomplete="new-password">
         <label for="password_confirm">New admin password again</label>

@@ -27,17 +27,17 @@ $target = function (array $b): string {
 <h3>Ban a player or address</h3>
 <form method="POST" action="/admin/bans" class="npc-form" style="margin-bottom: 25px;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <label>Player (name or ship id)</label>
-    <input type="text" name="player" value="<?= htmlspecialchars((string)($prefill['character_name'] ?? '')) ?>" placeholder="leave empty for an IP-only ban">
-    <label>IP address or range (optional)</label>
-    <input type="text" name="ip" placeholder="203.0.113.7 or 203.0.113.0/24">
+    <label for="f-player">Player (name or ship id)</label>
+    <input id="f-player" type="text" name="player" value="<?= htmlspecialchars((string)($prefill['character_name'] ?? '')) ?>" placeholder="leave empty for an IP-only ban">
+    <label for="f-ip">IP address or range (optional)</label>
+    <input id="f-ip" type="text" name="ip" placeholder="203.0.113.7 or 203.0.113.0/24">
     <?php if (!empty($prefill['signup_ip'])): ?>
         <div style="color:#95a5a6; font-size: 13px; margin-top: 4px;">Sign-up address of <?= htmlspecialchars($prefill['character_name']) ?>: <code><?= htmlspecialchars($prefill['signup_ip']) ?></code></div>
     <?php endif; ?>
-    <label>Reason (shown to the player)</label>
-    <input type="text" name="reason" maxlength="500" required>
-    <label>Length</label>
-    <select name="duration">
+    <label for="f-reason">Reason (shown to the player)</label>
+    <input id="f-reason" type="text" name="reason" maxlength="500" required>
+    <label for="f-duration">Length</label>
+    <select id="f-duration" name="duration">
         <?php foreach ($durations as $value => $label): ?>
             <option value="<?= htmlspecialchars((string)$value) ?>"<?= (string)$value === '72' ? ' selected' : '' ?>><?= htmlspecialchars($label) ?></option>
         <?php endforeach; ?>
@@ -58,7 +58,7 @@ $target = function (array $b): string {
             <td>
                 <form method="POST" action="/admin/bans/<?= (int)$b['id'] ?>/lift" style="display:flex; gap:6px;">
                     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-                    <input type="text" name="note" placeholder="note (optional)" style="width: 140px;">
+                    <input aria-label="note (optional)" type="text" name="note" placeholder="note (optional)" style="width: 140px;">
                     <button class="btn" type="submit" style="padding: 4px 10px;">Lift</button>
                 </form>
             </td>

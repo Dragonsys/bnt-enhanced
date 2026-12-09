@@ -48,7 +48,7 @@ $editors = (int)($ship['dev_warpedit'] ?? 0);
 <?php else: ?>
 <form method="POST" action="/devices/beacon" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 25px; align-items:center;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <input type="text" name="text" required maxlength="<?= $beaconMax ?>" placeholder="Beacon message (up to <?= $beaconMax ?> characters)" style="flex: 1; min-width: 260px;">
+    <input aria-label="Space Beacon text" type="text" name="text" required maxlength="<?= $beaconMax ?>" placeholder="Beacon message (up to <?= $beaconMax ?> characters)" style="flex: 1; min-width: 260px;">
     <button type="submit" class="btn">Place beacon in sector <?= $here ?></button>
 </form>
 <?php endif; ?>
@@ -68,7 +68,7 @@ $editors = (int)($ship['dev_warpedit'] ?? 0);
 </p>
 <form method="POST" action="/devices/warp-edit" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 25px; align-items:center;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <select name="action">
+    <select aria-label="Warp Editor action" name="action">
         <option value="create">Create a link</option>
         <option value="destroy">Destroy a link</option>
     </select>
@@ -88,7 +88,7 @@ $editors = (int)($ship['dev_warpedit'] ?? 0);
 <?php else: ?>
 <form method="POST" action="/devices/genesis" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 25px; align-items:center;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <input type="text" name="name" required maxlength="<?= $planetNameMax ?>" placeholder="New planet name" style="min-width: 220px;">
+    <input aria-label="New planet name" type="text" name="name" required maxlength="<?= $planetNameMax ?>" placeholder="New planet name" style="min-width: 220px;">
     <button type="submit" class="btn" onclick="return confirm('Launch a genesis torpedo in sector <?= $here ?>?');">Launch genesis torpedo</button>
 </form>
 <?php endif; ?>

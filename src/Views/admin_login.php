@@ -64,7 +64,6 @@ ob_start();
                    id="password"
                    name="password"
                    required
-                   autofocus
                    placeholder="Enter admin password">
         </div>
 

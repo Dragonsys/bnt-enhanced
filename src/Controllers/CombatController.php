@@ -268,8 +268,7 @@ class CombatController
         // Check if player is in the same sector
         if ($defense['sector_id'] != $ship['sector']) {
             $this->session->set('error', 'You must be in the same sector to retrieve defenses');
-            $returnTo = $_POST['return_to'] ?? 'defenses';
-            header('Location: /' . $returnTo);
+            header('Location: ' . self::returnPage());
             exit;
         }
 
@@ -287,8 +286,13 @@ class CombatController
 
         $typeName = $defense['defence_type'] === 'F' ? 'fighters' : 'mines';
         $this->session->set('message', "Retrieved {$defense['quantity']} $typeName");
-        $returnTo = $_POST['return_to'] ?? 'defenses';
-        header('Location: /' . $returnTo);
+        header('Location: ' . self::returnPage());
         exit;
+    }
+
+    /** Where to go back to after retrieving defences: only pages of this game, never an address from the form. */
+    private static function returnPage(): string
+    {
+        return ['combat' => '/combat', 'defenses' => '/defenses'][$_POST['return_to'] ?? ''] ?? '/defenses';
     }
 }

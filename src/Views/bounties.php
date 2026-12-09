@@ -78,8 +78,8 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, Y', strtotime($t))) :
 </p>
 <form method="POST" action="/bounties" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 30px; align-items: center;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <input type="text" name="target" placeholder="Captain name" required maxlength="50" value="<?= htmlspecialchars($prefill) ?>">
-    <input type="number" name="amount" placeholder="Amount" min="<?= $min ?>" required>
+    <input aria-label="Captain name" type="text" name="target" placeholder="Captain name" required maxlength="50" value="<?= htmlspecialchars($prefill) ?>">
+    <input aria-label="Bounty in credits" type="number" name="amount" placeholder="Amount" min="<?= $min ?>" required>
     <label><input type="checkbox" name="anonymous" value="1"> Anonymous<?= $feePct > 0 ? " (+{$feePct}%)" : '' ?></label>
     <button type="submit" class="btn" onclick="return confirm('Place this bounty? The credits leave your IGB account now<?= $days > 0 ? ($refund > 0 ? " and only {$refund}% comes back if it expires" : ' and do not come back if it expires') : ' and are not refundable' ?>.');">Place bounty</button>
 </form>

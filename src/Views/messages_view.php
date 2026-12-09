@@ -23,9 +23,9 @@ ob_start();
     <div style="border-bottom: 1px solid rgba(52, 152, 219, 0.3); padding-bottom: 20px; margin-bottom: 20px;">
         <table style="width: 100%; border: none; margin: 0;">
             <tr>
-                <td style="width: 100px; border: none; color: #7f8c8d; padding: 5px 10px 5px 0;">
+                <th scope="row" style="width: 100px; border: none; color: #7f8c8d; padding: 5px 10px 5px 0;">
                     <strong>From:</strong>
-                </td>
+                </th>
                 <td style="border: none; padding: 5px 0;">
                     <a href="/messages/compose?to=<?= urlencode($message['sender_name']) ?>" style="color: #3498db;">
                         <?= htmlspecialchars($message['sender_name']) ?>
@@ -33,25 +33,25 @@ ob_start();
                 </td>
             </tr>
             <tr>
-                <td style="border: none; color: #7f8c8d; padding: 5px 10px 5px 0;">
+                <th scope="row" style="border: none; color: #7f8c8d; padding: 5px 10px 5px 0;">
                     <strong>To:</strong>
-                </td>
+                </th>
                 <td style="border: none; padding: 5px 0;">
                     <?= htmlspecialchars($message['recipient_name']) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; color: #7f8c8d; padding: 5px 10px 5px 0;">
+                <th scope="row" style="border: none; color: #7f8c8d; padding: 5px 10px 5px 0;">
                     <strong>Date:</strong>
-                </td>
+                </th>
                 <td style="border: none; padding: 5px 0;">
                     <?= date('l, F j, Y \a\t g:i A', strtotime($message['sent_date'])) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; color: #7f8c8d; padding: 5px 10px 5px 0;">
+                <th scope="row" style="border: none; color: #7f8c8d; padding: 5px 10px 5px 0;">
                     <strong>Subject:</strong>
-                </td>
+                </th>
                 <td style="border: none; padding: 5px 0;">
                     <span style="font-size: 18px; color: #e0e0e0;">
                         <?= htmlspecialchars($message['subject']) ?>

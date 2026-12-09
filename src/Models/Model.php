@@ -36,7 +36,7 @@ abstract class Model
 
     public function create(array $data): int
     {
-        $columns = array_keys($data);
+        $columns = self::columns($data);
         $placeholders = array_map(fn($col) => ":$col", $columns);
 
         $sql = sprintf(
@@ -54,7 +54,7 @@ abstract class Model
 
     public function update(int $id, array $data): bool
     {
-        $sets = array_map(fn($col) => "$col = :$col", array_keys($data));
+        $sets = array_map(fn($col) => "$col = :$col", self::columns($data));
         $data['id'] = $id;
 
         $sql = sprintf(
@@ -76,5 +76,23 @@ abstract class Model
     public function getDb(): Database
     {
         return $this->db;
+    }
+
+    /**
+     * The column names of a row to write. They go into the SQL itself (the values are bound), so each must be a plain
+     * identifier: the callers pass fixed keys, and this makes sure no request data can ever become a column name.
+     *
+     * @return list<string>
+     */
+    private static function columns(array $data): array
+    {
+        $columns = [];
+        foreach (array_keys($data) as $col) {
+            if (!is_string($col) || !preg_match('/^[a-z_][a-z0-9_]{0,62}$/', $col)) {
+                throw new \InvalidArgumentException('Not a column name: ' . var_export($col, true));
+            }
+            $columns[] = $col;
+        }
+        return $columns;
     }
 }

@@ -28,10 +28,10 @@ $csrf = htmlspecialchars($session->getCsrfToken());
     <form method="POST" action="/admin/maintenance" class="npc-form">
         <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
         <input type="hidden" name="enabled" value="1">
-        <label>Message for players</label>
-        <textarea name="message" rows="3" maxlength="500" placeholder="<?= htmlspecialchars($state['message']) ?>"></textarea>
-        <label>Expected back (optional, free text)</label>
-        <input type="text" name="until" maxlength="100" placeholder="e.g. 18:00 UTC, or about an hour">
+        <label for="f-message">Message for players</label>
+        <textarea id="f-message" name="message" rows="3" maxlength="500" placeholder="<?= htmlspecialchars($state['message']) ?>"></textarea>
+        <label for="f-until">Expected back (optional, free text)</label>
+        <input id="f-until" type="text" name="until" maxlength="100" placeholder="e.g. 18:00 UTC, or about an hour">
         <div style="margin-top: 12px;">
             <button class="btn" type="submit" style="background: rgba(231, 76, 60, 0.3); border-color: #e74c3c;"
                     onclick="return confirm('Lock players out now?');">Turn on maintenance mode</button>

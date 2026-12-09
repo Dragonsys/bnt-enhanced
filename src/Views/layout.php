@@ -123,6 +123,13 @@
             color: #3498db;
         }
 
+        /* Row headers (the label column of a two-column details table) look like ordinary cells. */
+        th[scope="row"] {
+            background: none;
+            color: inherit;
+            font-weight: normal;
+        }
+
         tr:hover {
             background: rgba(52, 152, 219, 0.1);
         }

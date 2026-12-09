@@ -50,6 +50,7 @@ class MessageController
         $messages = $this->messageModel->getInbox((int)$ship['ship_id'], $perPage, $offset);
         $stats = $this->messageModel->getStatistics((int)$ship['ship_id']);
 
+        $session = $this->session;
         $data = compact('ship', 'messages', 'stats', 'page', 'session');
 
         ob_start();
@@ -71,6 +72,7 @@ class MessageController
         $messages = $this->messageModel->getSent((int)$ship['ship_id'], $perPage, $offset);
         $stats = $this->messageModel->getStatistics((int)$ship['ship_id']);
 
+        $session = $this->session;
         $data = compact('ship', 'messages', 'stats', 'page', 'session');
 
         ob_start();
@@ -98,6 +100,7 @@ class MessageController
 
         $stats = $this->messageModel->getStatistics((int)$ship['ship_id']);
 
+        $session = $this->session;
         $data = compact('ship', 'stats', 'recipientName', 'originalMessage', 'session');
 
         ob_start();
@@ -214,6 +217,7 @@ class MessageController
         $stats = $this->messageModel->getStatistics((int)$ship['ship_id']);
         $isRecipient = $message['recipient_id'] == $ship['ship_id'];
 
+        $session = $this->session;
         $data = compact('ship', 'message', 'stats', 'isRecipient', 'session');
 
         ob_start();

@@ -37,7 +37,7 @@ jobs:
         if: matrix.php == '8.4'
         run: |
           git ls-files -z '*.js' | xargs -0 -n1 node --check
-          node --test tests/
+          node --test tests/*.test.js
 
   phpstan:
     name: PHPStan

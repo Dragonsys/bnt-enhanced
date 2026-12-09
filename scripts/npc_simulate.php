@@ -284,7 +284,7 @@ $endCredits = (int)$db->fetchOne('SELECT COALESCE(SUM(credits), 0) AS c FROM shi
 $npcCredits = $db->fetchAll("SELECT p.faction, COUNT(*) AS n, COALESCE(SUM(s.credits), 0) AS credits FROM npc_profiles p JOIN ships s ON s.ship_id = p.ship_id GROUP BY p.faction ORDER BY p.faction");
 $deaths = $db->fetchAll("SELECT p.faction, COUNT(*) AS n FROM attack_logs a JOIN npc_profiles p ON p.ship_id = a.defender_id WHERE a.result = 'destroyed' GROUP BY p.faction");
 $report = [
-    'sectors' => $sectors, 'game_days' => $days, 'ticks' => $ticks, 'npcs' => $npcCount, 'bots' => $botCount,
+    'sectors' => $sectors, 'game_days' => $days, 'ticks' => $ticks, 'npcs' => $npcCount, 'bot_count' => $botCount,
     'scripted_tick_ms' => ['avg' => round(array_sum($tickMs) / max(1, count($tickMs)), 1), 'p95' => round($pct($tickMs, 0.95), 1),
         'p99' => round($pct($tickMs, 0.99), 1), 'max' => round(end($tickMs) ?: 0, 1), 'limit' => 200],
     'avg_npcs_per_tick' => round(array_sum($tickNpcs) / max(1, count($tickNpcs)), 1),

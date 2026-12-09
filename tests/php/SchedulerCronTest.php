@@ -58,6 +58,12 @@ final class SchedulerCronTest extends DbTestCase
         }
         $this->assertSame(0.0003, self::$config['ibank']['interest'], 'default deposit rate');
         $this->assertSame(100030, (int)self::$db->fetchOne('SELECT balance FROM ibank_accounts WHERE ship_id = :id', ['id' => $id])['balance'], 'bank interest 0.03%');
+        // random_events may have sent a meteor swarm into the only defended sector, so check the decay on its own
+        self::$db->execute("UPDATE sector_defence SET quantity = 100 WHERE ship_id = :id AND defence_type = 'F'", ['id' => $id]);
+        if ((int)self::$db->fetchOne("SELECT COUNT(*) AS n FROM sector_defence WHERE ship_id = :id AND defence_type = 'F'", ['id' => $id])['n'] === 0) {
+            self::$db->execute("INSERT INTO sector_defence (ship_id, sector_id, defence_type, quantity) VALUES (:id, 6, 'F', 100)", ['id' => $id]);
+        }
+        $this->assertSame('success', $scheduler->forceRun('fighter_degradation')['status']);
         $this->assertSame(99, (int)self::$db->fetchOne("SELECT quantity FROM sector_defence WHERE ship_id = :id AND defence_type = 'F'", ['id' => $id])['quantity'], 'fighters decay 1%');
     }
 

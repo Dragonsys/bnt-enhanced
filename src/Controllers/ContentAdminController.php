@@ -42,7 +42,8 @@ class ContentAdminController
             'pending' => $pending,
             'recent' => $this->db->fetchAll("SELECT news_id, headline, date, status, news_type FROM news WHERE source = 'journalist' ORDER BY date DESC LIMIT 25"),
             'candidates' => $this->db->fetchAll("SELECT id, score, status, kind, fact_sheet, created_at FROM news_candidates ORDER BY created_at DESC LIMIT 15"),
-            'switches' => $this->switches(['news.journalist_enabled', 'news.review_mode']),
+            'switches' => ($switches = $this->switches(['news.journalist_enabled', 'news.review_mode'])),
+            'writerProblems' => $switches['news.journalist_enabled'] ? $this->writerProblems() : [],
             'storiesToday' => $this->news->storiesToday(),
             'title' => 'News queue - Admin',
         ]);
@@ -161,6 +162,36 @@ class ContentAdminController
     // ------------------------------------------------------------------ helpers
 
     /** @return array<string,bool> */
+    /**
+     * Why the Courier's stories would not be written: the journalist only scores events and asks for interviews; the
+     * prose comes from the LLM worker (webcron's llm_worker task, or bin/npc-agent.php), which needs LLM control on, an
+     * OpenRouter key, to be running, and an API token for the Courier. An empty list means nothing is in the way.
+     */
+    private function writerProblems(): array
+    {
+        $settings = new \BNT\Services\NpcSettings($this->db, $this->config);
+        $control = new \BNT\Services\NpcControl($this->db, $settings, $this->config);
+        $problems = [];
+        if (!$settings->llmEnabled()) {
+            $problems[] = 'LLM control is off: turn it on under NPCs -> Global.';
+        }
+        if (\BNT\NpcAgent\AgentFactory::apiKey(new \BNT\NpcAgent\Store($this->db->getConnection(), $this->config['npc']), $this->config['npc']) === '') {
+            $problems[] = 'There is no OpenRouter API key: add one under NPCs -> Global.';
+        }
+        if (!$control->workerAlive()) {
+            $age = $control->heartbeatAgeMinutes();
+            $problems[] = 'The LLM worker ' . ($age === null ? 'has never checked in' : 'last checked in ' . number_format($age) . ' minutes ago')
+                . ': have webcron.php called every minute (NPCs -> Global shows the address), or run bin/npc-agent.php.';
+        }
+        if (!\BNT\Services\NpcTokenFile::courierHasToken($this->db)) {
+            $problems[] = 'The Courier has no valid API token yet: the worker issues it on its first run, or use Issue tokens under NPCs -> Global.';
+        }
+        if ($problems) {
+            $problems[] = 'Until then no stories are written, but players involved in big events are still sent interview questions.';
+        }
+        return $problems;
+    }
+
     private function switches(array $keys): array
     {
         $out = [];

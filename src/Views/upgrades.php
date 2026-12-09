@@ -27,8 +27,13 @@
     </p>
 </div>
 
+<?php if (!$atStarbase): ?>
+<div class="alert alert-error" style="margin-bottom: 20px;">Upgrades are bought and sold at a starbase, such as sector 1. You can check the prices here.</div>
+<?php endif; ?>
+
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 30px;">
     <?php foreach ($upgradeInfo as $info): ?>
+    <?php $canUp = $info['can_afford'] && $atStarbase; $canDown = $info['current_level'] > 0 && $atStarbase; ?>
     <div style="background: rgba(15, 76, 117, 0.3); padding: 20px; border-radius: 8px; border: 1px solid rgba(52, 152, 219, 0.3);">
         <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 15px;">
             <div>
@@ -64,9 +69,9 @@
                 <input type="hidden" name="component" value="<?= htmlspecialchars($info['key']) ?>">
                 <button
                     type="submit"
-                    style="width: 100%; padding: 10px; background: <?= $info['can_afford'] ? 'rgba(46, 204, 113, 0.3)' : 'rgba(127, 140, 141, 0.3)' ?>; color: <?= $info['can_afford'] ? '#2ecc71' : '#7f8c8d' ?>; border: 1px solid <?= $info['can_afford'] ? '#2ecc71' : '#7f8c8d' ?>; border-radius: 5px; cursor: <?= $info['can_afford'] ? 'pointer' : 'not-allowed' ?>; font-weight: bold; transition: all 0.3s;"
-                    <?= !$info['can_afford'] ? 'disabled' : '' ?>
-                    <?= $info['can_afford'] ? 'onmouseover="this.style.background=\'rgba(46, 204, 113, 0.5)\'" onmouseout="this.style.background=\'rgba(46, 204, 113, 0.3)\'"' : '' ?>
+                    style="width: 100%; padding: 10px; background: <?= $canUp ? 'rgba(46, 204, 113, 0.3)' : 'rgba(127, 140, 141, 0.3)' ?>; color: <?= $canUp ? '#2ecc71' : '#7f8c8d' ?>; border: 1px solid <?= $canUp ? '#2ecc71' : '#7f8c8d' ?>; border-radius: 5px; cursor: <?= $canUp ? 'pointer' : 'not-allowed' ?>; font-weight: bold; transition: all 0.3s;"
+                    <?= !$canUp ? 'disabled' : '' ?>
+                    <?= $canUp ? 'onmouseover="this.style.background=\'rgba(46, 204, 113, 0.5)\'" onmouseout="this.style.background=\'rgba(46, 204, 113, 0.3)\'"' : '' ?>
                 >
                     ↑ Upgrade
                 </button>
@@ -78,9 +83,9 @@
                 <input type="hidden" name="component" value="<?= htmlspecialchars($info['key']) ?>">
                 <button
                     type="submit"
-                    style="width: 100%; padding: 10px; background: <?= $info['current_level'] > 0 ? 'rgba(230, 126, 34, 0.3)' : 'rgba(127, 140, 141, 0.3)' ?>; color: <?= $info['current_level'] > 0 ? '#e67e22' : '#7f8c8d' ?>; border: 1px solid <?= $info['current_level'] > 0 ? '#e67e22' : '#7f8c8d' ?>; border-radius: 5px; cursor: <?= $info['current_level'] > 0 ? 'pointer' : 'not-allowed' ?>; font-weight: bold; transition: all 0.3s;"
-                    <?= $info['current_level'] <= 0 ? 'disabled' : '' ?>
-                    <?= $info['current_level'] > 0 ? 'onmouseover="this.style.background=\'rgba(230, 126, 34, 0.5)\'" onmouseout="this.style.background=\'rgba(230, 126, 34, 0.3)\'"' : '' ?>
+                    style="width: 100%; padding: 10px; background: <?= $canDown ? 'rgba(230, 126, 34, 0.3)' : 'rgba(127, 140, 141, 0.3)' ?>; color: <?= $canDown ? '#e67e22' : '#7f8c8d' ?>; border: 1px solid <?= $canDown ? '#e67e22' : '#7f8c8d' ?>; border-radius: 5px; cursor: <?= $canDown ? 'pointer' : 'not-allowed' ?>; font-weight: bold; transition: all 0.3s;"
+                    <?= !$canDown ? 'disabled' : '' ?>
+                    <?= $canDown ? 'onmouseover="this.style.background=\'rgba(230, 126, 34, 0.5)\'" onmouseout="this.style.background=\'rgba(230, 126, 34, 0.3)\'"' : '' ?>
                     onclick="return confirm('Downgrade <?= htmlspecialchars($info['name']) ?>? You will receive 50% refund.');"
                 >
                     ↓ Downgrade

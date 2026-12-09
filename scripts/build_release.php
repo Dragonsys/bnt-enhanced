@@ -25,7 +25,8 @@ declare(strict_types=1);
 
 const PACKAGE = 'bnt-enhanced';
 /** Paths left out of the package: a path equal to one of these, or under one ending in "/". */
-const LEAVE_OUT = ['tests/', '.gitignore', 'scripts/build_release.php', 'scripts/release/'];
+const LEAVE_OUT = ['tests/', '.gitignore', '.github/', 'phpstan.neon.dist', 'phpstan-baseline.neon', 'sonar-project.properties',
+    'scripts/build_release.php', 'scripts/release/'];
 
 $root = dirname(__DIR__);
 

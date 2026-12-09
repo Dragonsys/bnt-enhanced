@@ -36,6 +36,7 @@ $csrf = htmlspecialchars($session->getCsrfToken());
     <?php foreach (array_keys($groups) as $group): ?>
         <a href="#<?= htmlspecialchars(rawurlencode($group)) ?>"><?= htmlspecialchars($group) ?></a>
     <?php endforeach; ?>
+    <a href="#admin-password">Admin password</a>
     <span class="settings-changed"><?= count($overrides) ?> changed from the defaults</span>
 </p>
 
@@ -87,6 +88,31 @@ $csrf = htmlspecialchars($session->getCsrfToken());
         <button class="btn" type="submit" style="margin-top: 10px;">Save <?= htmlspecialchars(strtolower($group)) ?></button>
     </form>
 <?php endforeach; ?>
+
+<div class="settings-group" id="admin-password">
+    <h3>Admin password</h3>
+    <?php if (\BNT\Controllers\AdminToolsController::passwordFromEnvironment()): ?>
+        <p class="settings-default">This server sets the admin password with the <code>ADMIN_PASSWORD_HASH</code> environment variable,
+            which wins over anything saved here, so change it there.</p>
+    <?php else: ?>
+        <p class="settings-default" style="margin-bottom: 10px;">Saved in <code>config/local.php</code>. You stay signed in;
+            the new password is needed from the next sign-in.</p>
+        <form method="POST" action="/admin/settings/password" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+            <table>
+                <tr><th scope="row"><label for="pw-current">Current password</label></th>
+                    <td><input type="password" id="pw-current" name="current_password" required autocomplete="current-password"></td></tr>
+                <tr><th scope="row"><label for="pw-new">New password</label></th>
+                    <td><input type="password" id="pw-new" name="new_password" required autocomplete="new-password"
+                               minlength="<?= (int)($config['security']['password_min_length'] ?? 8) ?>" maxlength="<?= (int)($config['security']['password_max_length'] ?? 72) ?>">
+                        <span class="settings-default"><?= (int)($config['security']['password_min_length'] ?? 8) ?> to <?= (int)($config['security']['password_max_length'] ?? 72) ?> characters</span></td></tr>
+                <tr><th scope="row"><label for="pw-confirm">New password again</label></th>
+                    <td><input type="password" id="pw-confirm" name="confirm_password" required autocomplete="new-password"></td></tr>
+            </table>
+            <button class="btn" type="submit" style="margin-top: 10px;">Change admin password</button>
+        </form>
+    <?php endif; ?>
+</div>
 
 <?php
 $content = ob_get_clean();

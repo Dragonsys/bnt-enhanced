@@ -147,7 +147,8 @@ register_shutdown_function(static function () use ($performanceMetrics, $request
 });
 
 // The services the timed tasks use (page loads below, and /cron).
-$scheduleServices = compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService', 'winConditions', 'performanceMetrics', 'backupService');
+$scheduleServices = compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService', 'winConditions', 'performanceMetrics', 'backupService',
+    'npcService', 'pressService', 'updateCheck');   // npcService, pressService: webcron's llm_worker task
 
 // /cron (also /webcron.php): the Task Scheduler or cron runs the due tasks over HTTP with a secret key (CronController).
 // Answered before the access checks: it is not a player's request, and maintenance mode pauses it there.
@@ -191,7 +192,7 @@ $deviceController = new DeviceController($shipModel, $universeModel, $deviceServ
 $combatController = new CombatController($shipModel, $universeModel, $planetModel, $combatModel, $attackLogModel, $skillModel, $session, $config, $combatService, $alignmentService);
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
 $teamController = new TeamController($shipModel, $teamModel, $session, $config, $teamTreasuryService);
-$messageController = new MessageController($shipModel, $messageModel, $session, $config);
+$messageController = new MessageController($shipModel, $messageModel, $session, $messagingService, $config);
 $rankingController = new RankingController($rankingModel, $shipModel, $session, $config, $alignmentService);
 $helpController = new \BNT\Controllers\HelpController($session, $shipModel, $config);
 $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillModel, $session, $config, $tradeService);
@@ -210,6 +211,7 @@ $apiMiddleware->setBans($banService);
 // Initialize API controllers
 $apiAuthController = new ApiAuthController($shipModel, $apiAuth, $session, $config);
 $apiAuthController->setBans($banService);
+$apiAuthController->setMiddleware($apiMiddleware);
 $apiAuthController->setFactions($asymmetricFactions);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
     $movementService, $alignmentService, $tradeService, $deviceService);
@@ -274,6 +276,7 @@ $router->post('/port/colonists', fn() => $portController->colonists());
 $router->post('/port/purchase', fn() => $portController->purchase());
 $router->post('/port/purchase-device', fn() => $portController->purchaseDevice());
 $router->post('/port/fine', fn() => $portController->payFine());
+$router->post('/port/exit', fn() => $portController->exitPort());
 
 $router->get('/traderoutes', fn() => $tradeRouteController->index());
 $router->post('/traderoutes', fn() => $tradeRouteController->create());
@@ -402,6 +405,7 @@ $router->post('/admin/protection/:id/:action', fn($id, $action) => $contentAdmin
 $router->get('/admin/npcs', fn() => $npcAdminController->index());
 $router->get('/admin/npcs/global', fn() => $npcAdminController->global());
 $router->post('/admin/npcs/global', fn() => $npcAdminController->updateGlobal());
+$router->post('/admin/npcs/spawn', fn() => $npcAdminController->spawn());
 $router->get('/admin/npcs/:id', fn($id) => $npcAdminController->show((int)$id));
 $router->post('/admin/npcs/:id/update', fn($id) => $npcAdminController->update((int)$id));
 $router->post('/admin/npcs/:id/wake', fn($id) => $npcAdminController->wake((int)$id));
@@ -417,6 +421,7 @@ $router->post('/admin/maintenance', fn() => $adminToolsController->setMaintenanc
 $router->get('/admin/settings', fn() => $adminToolsController->settings());
 $router->post('/admin/settings', fn() => $adminToolsController->saveSettings());
 $router->post('/admin/settings/reset', fn() => $adminToolsController->resetSetting());
+$router->post('/admin/settings/password', fn() => $adminToolsController->changePassword());
 $router->get('/admin/logs', fn() => $adminController->logs());
 $router->get('/admin/statistics', fn() => $adminController->statistics());
 $router->get('/admin/database', fn() => $databaseAdminController->index());

@@ -22,18 +22,18 @@ $a = (int)$target['alignment'];
 <h3>Adjust alignment</h3>
 <form method="POST" action="/admin/players/<?= $id ?>/alignment" class="npc-form" style="margin-bottom: 25px;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <label>Change (positive or negative)</label>
-    <input type="number" name="delta" required>
-    <label>Reason (mandatory, written to the alignment log)</label>
-    <input type="text" name="reason" required maxlength="200">
+    <label for="f-delta">Change (positive or negative)</label>
+    <input id="f-delta" type="number" name="delta" required>
+    <label for="f-reason">Reason (mandatory, written to the alignment log)</label>
+    <input id="f-reason" type="text" name="reason" required maxlength="200">
     <p style="margin-top:12px;"><button class="btn" type="submit">Apply</button></p>
 </form>
 
 <h3>Clear Wanted</h3>
 <form method="POST" action="/admin/players/<?= $id ?>/clear-wanted" class="npc-form" style="margin-bottom: 25px;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <label>Reason (mandatory)</label>
-    <input type="text" name="reason" required maxlength="200">
+    <label for="f-reason-2">Reason (mandatory)</label>
+    <input id="f-reason-2" type="text" name="reason" required maxlength="200">
     <p style="margin-top:12px;"><button class="btn" type="submit">Clear Wanted status</button></p>
 </form>
 

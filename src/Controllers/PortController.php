@@ -15,6 +15,9 @@ use BNT\Services\TradeService;
 
 class PortController
 {
+    /** Session key: the sector whose port the player is docked at. Main brings them back here until they exit. */
+    public const DOCKED_KEY = 'docked_port';
+
     public function __construct(
         private Ship $shipModel,
         private Universe $universeModel,
@@ -47,6 +50,15 @@ class PortController
         return $ship;
     }
 
+    /**
+     * Whether the sector has a port to deal with: a trade port, or a starbase (which always has one, even where
+     * port_type is 'none', as in Sector 1). Every port action uses this, so the page and its forms agree.
+     */
+    private function hasPort(?array $sector): bool
+    {
+        return $sector !== null && ($sector['port_type'] !== 'none' || !empty($sector['is_starbase']));
+    }
+
     public function show(): void
     {
         $ship = $this->requireAuth();
@@ -61,14 +73,13 @@ class PortController
 
         $sector = $this->universeModel->getSector((int)$ship['sector']);
 
-        // Check if this is a starbase (starbases always have port access, even if port_type is 'none')
-        $isStarbase = $this->universeModel->isStarbase((int)$ship['sector']);
-        
-        if (!$sector || ($sector['port_type'] === 'none' && !$isStarbase)) {
+        if (!$this->hasPort($sector)) {
+            $this->session->remove(self::DOCKED_KEY);   // or Main would send the player straight back here
             $this->session->set('error', 'No port in this sector');
             header('Location: /main');
             exit;
         }
+        $this->session->set(self::DOCKED_KEY, (int)$ship['sector']);
 
         $portType = $sector['port_type'];
         $tradingConfig = $this->config['trading'];
@@ -312,7 +323,7 @@ class PortController
         }
 
         $sector = $this->universeModel->getSector((int)$ship['sector']);
-        if (!$sector || $sector['port_type'] === 'none') {
+        if (!$this->hasPort($sector)) {
             $this->session->set('error', 'No port in this sector');
             header('Location: /main');
             exit;
@@ -425,7 +436,7 @@ class PortController
         }
 
         $sector = $this->universeModel->getSector((int)$ship['sector']);
-        if (!$sector || $sector['port_type'] === 'none') {
+        if (!$this->hasPort($sector)) {
             $this->session->set('error', 'No port in this sector');
             header('Location: /main');
             exit;
@@ -519,7 +530,7 @@ class PortController
         }
 
         $sector = $this->universeModel->getSector((int)$ship['sector']);
-        if (!$sector || $sector['port_type'] === 'none') {
+        if (!$this->hasPort($sector)) {
             $this->session->set('error', 'No port in this sector');
             header('Location: /main');
             exit;
@@ -531,6 +542,20 @@ class PortController
             : ['success' => false, 'error' => 'Devices are not available'];
         $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
         header('Location: /port');
+        exit;
+    }
+
+    /** "Exit Port": undock, back to the sector screen. */
+    public function exitPort(): void
+    {
+        $this->requireAuth();
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /port');
+            exit;
+        }
+        $this->session->remove(self::DOCKED_KEY);
+        header('Location: /main');
         exit;
     }
 

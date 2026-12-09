@@ -3,13 +3,12 @@
 <div style="margin-bottom: 30px;">
     <form action="/player/search" method="get">
         <div style="display: flex; gap: 10px; align-items: center;">
-            <input
+            <input aria-label="Player name"
                 type="text"
                 name="q"
                 value="<?= htmlspecialchars($searchQuery) ?>"
                 placeholder="Enter player name..."
                 style="flex: 1; max-width: 500px;"
-                autofocus
             >
             <button type="submit" class="btn" style="margin: 0;">
                 🔍 Search

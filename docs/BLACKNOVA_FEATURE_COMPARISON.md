@@ -2,7 +2,7 @@
 
 This document compares the features of the original [BlackNova Traders](https://github.com/photogabble/blacknova) with the current BNT (BlackNova Traders) implementation at [Dragonsys/bnt-enhanced](https://github.com/Dragonsys/bnt-enhanced).
 
-**Last updated:** 2026-12-08, against `main` at `37b60fe` (after PR #93, which builds release zips: `scripts/build_release.php`, attached to release 2.1.0; release **2.1.0** is PR #92; PR #91 set the version in one place, `src/Version.php`, shown in the footer, and added a daily check for new GitHub releases; PR #89 leaves NPC ships out of Admin -> Players; PR #87 shows each scheduled task's latest result in Admin -> Performance; PR #85 added cron with curl at `/webcron.php?key=...`; PR #83 added scheduler settings in `config/local.php` and cron with curl; PR #81 shows every document in `docs/` on the site; PR #80 added a favicon; PR #78 added the Player Guide at `/help` and public rankings; PR #76 added Synology Web Station support; PR #74 moved the web installer into its own self-deleting folder with no built-in admin password). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
+**Last updated:** 2026-12-08, against `dev` at `9fa68be` (2.2.0, ready for release; PR #125 sets the version, PR #127 gives the last two admin tables row headers; PR #123 fixes the rest of the SonarQube Cloud findings: every form field has a label screen readers can read, detail tables have row headers, no autofocus, retrieving defences can no longer redirect to another site, and column names are checked before they reach the SQL; PR #121 fixes the two most serious SonarQube Cloud findings: `public/router.php` does nothing outside PHP's built-in server, and encrypted SMTP uses TLS 1.2 or newer with the certificate checked; PR #119 leaves test coverage, which is not measured, out of the SonarQube Cloud quality gate; PR #117 fixes the web Messages pages, which failed on every page: the model now reads the real `messages` columns, web sends follow the API's limits and filters, and sender and recipient each delete from their own list (migration `add_message_deletes.sql`); PR #115 adds automatic checks on GitHub: lint on PHP 8.1 and 8.4, PHPStan, the test suite against PostgreSQL, and SonarQube Cloud, and fixes what they found: inline code in the guide on PHP 8.1, tests that needed a passwordless database; PR #113 fixes six bugs found by a docs audit: the daily update check now runs from webcron and page loads, `bin/npc-agent.php` renews the NPC tokens, the IGB loan limit uses net worth, a starbase with no trade port regrows colonists, the Upgrades page trades only at a starbase, and `/api/v1/auth/me` checks bans; it also brings every doc up to date; PR #111 lets LLM NPCs through the API when their calls arrive through a proxy such as Cloudflare: the worker sends a worker key, and a refused NPC call says why; PR #109 removes every need for a shell or environment variables: `config/local.php` can set any setting, the LLM worker runs from webcron with its key, tokens and API address on Admin -> NPCs -> Global, NPCs can be spawned on Admin -> NPCs, and the admin password can be changed on Admin -> Settings; PR #107 makes `npc_spawn.php --rotate-tokens` issue the Courier's API token and has Admin -> News list what stops the Journalist's stories being written; PR #105 indents the bullet lists in the port page Trade Formula box and Admin -> Performance; PR #103 leaves the footer's version as plain text, with "Source code" as its one source link; PR #101 makes Main return you to the port you are docked at or the planet you are landed on; PR #99 fixes buying equipment, devices and colonists at a starbase with no trade port, such as Sector 1; PR #97 opens the Galactic News to visitors, like the rankings; PR #95 makes links in page text a readable light blue; PR #93 builds release zips: `scripts/build_release.php`, attached to release 2.1.0; release **2.1.0** is PR #92; PR #91 set the version in one place, `src/Version.php`, shown in the footer, and added a daily check for new GitHub releases; PR #89 leaves NPC ships out of Admin -> Players; PR #87 shows each scheduled task's latest result in Admin -> Performance; PR #85 added cron with curl at `/webcron.php?key=...`; PR #83 added scheduler settings in `config/local.php` and cron with curl; PR #81 shows every document in `docs/` on the site; PR #80 added a favicon; PR #78 added the Player Guide at `/help` and public rankings; PR #76 added Synology Web Station support; PR #74 moved the web installer into its own self-deleting folder with no built-in admin password). The first version of this document (2025-12-02) was written against `5a25ffa`; the statuses below have been re-checked against the code since then.
 
 ## Status Legend
 - ✅ **Fully Implemented** - Feature is complete and functional
@@ -142,7 +142,7 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 |---------|--------|-------|
 | Deposit/withdraw credits | ✅ | Full banking system (the page redirected every logged-in player until PR #37) |
 | Player-to-player transfers | ✅ | `ibank.transfer_fee` (5%), paid by the sender (PR #37) |
-| Loan system | ✅ | `ibank.loan_fee` (10%) kept back from a new loan; everything owed is capped at `ibank.loan_limit` (25%) of net worth (at least `min_net_worth`); `ibank.loan_interest` (0.1%) added to the loan each tick (never charged before PR #37) |
+| Loan system | ✅ | `ibank.loan_fee` (10%) kept back from a new loan; everything owed is capped at `ibank.loan_limit` (25%) of net worth, the score squared as in BlackNova (at least `min_net_worth`; it used the score itself until PR #113); `ibank.loan_interest` (0.1%) added to the loan each tick (never charged before PR #37) |
 | Interest on balances | ✅ | `ibank.interest`, 0.03% per tick, missed ticks compound (PR #37; the task failed on every run until PR #36) |
 | Net worth calculation | ✅ | Total assets |
 
@@ -194,6 +194,7 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Claim ownership | ✅ | Transfer resources |
 | Planet transfers | ✅ 🆕 | `PlanetTransferService`, also over the API |
 | Planet information display | ✅ | Detailed stats |
+| Landing and docking | ✅ 🆕 | While landed on a planet or docked at a port, Main brings you back there until you press Leave Planet or Exit Port; Main no longer launches a landed ship, which kept its cover from attack (PR #101) |
 
 ### Planetary Production
 | Feature | Status | Notes |
@@ -242,7 +243,7 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Exponential cost scaling | ✅ | Gets expensive |
 | Engineering skill discount | ✅ | Up to 40% |
 | Upgrade/downgrade | ✅ | Refunds on downgrade |
-| Upgrades at starbases | ✅ 🆕 | Upgrades and fighters/torpedoes sold at starbases |
+| Upgrades at starbases | ✅ 🆕 | Upgrades and fighters/torpedoes sold at starbases, including a starbase with no trade port, such as Sector 1 (fixed in PR #99), whose colonists now grow back (PR #113). The web Upgrades page trades only at a starbase, like the API (PR #113) |
 
 ### Special Devices (Done)
 | Feature | Status | Notes |
@@ -293,11 +294,11 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 ### Player Messaging
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Send private messages | ✅ | Player to player (also via API) |
+| Send private messages | ✅ | Player to player, on the web and via the API, with the same rules: profanity filter, no destroyed ships, `api.player_message_limit_per_hour` (30) per hour (PR #117 fixed the web pages, which all failed before) |
 | Inbox/sent folders | ✅ | Message organization |
 | Read/unread tracking | ✅ | Status tracking |
 | Reply to messages | ✅ | Full functionality |
-| Delete messages | ✅ | Soft delete |
+| Delete messages | ✅ | Each side deletes from its own list; the message is removed once both have (PR #117) |
 | Message length limits | ✅ | 5000 chars max |
 | Pagination | ✅ | 25 per page |
 
@@ -358,13 +359,14 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Planet capture news | ✅ 🆕 | Scored and written up by the journalist |
 | Bounty and Wanted news | ✅ 🆕 | `bounty_claimed`, `wanted_set` |
 | Rank change news | ✅ 🆕 | From the rankings |
-| NPC journalist (Galactic Courier) | ✅ 🆕 | Newsworthiness scoring, interviews, digests; the LLM only writes prose around game-supplied facts. Off by default |
+| NPC journalist (Galactic Courier) | ✅ 🆕 | Newsworthiness scoring, interviews, digests; the LLM only writes prose around game-supplied facts. Off by default. The worker issues the Courier's token itself (PR #109; `npc_spawn.php --rotate-tokens` too, PR #107), and Admin -> News says what is missing while stories cannot be written (PR #107). Without an LLM the Courier still sends notices and template news is still published |
 | Admin review / retractions | ✅ 🆕 | `/admin/news`, review mode toggle |
 | NPC attack news | ✅ 🆕 | Combat news covers NPC raiders and police (the Xenobe role) |
 | Trade milestone news | ✅ 🆕 | `milestone_news` task (every 30 min): lifetime trade of 1M / 10M / 100M / 1B credits, counted in `ships.trade_volume` (PR #27) |
 | Team achievement news | ✅ 🆕 | Team members, combined score, planets, trade and kills (PR #27) |
 | Player milestone news | ✅ 🆕 | Score, planets owned, ships destroyed and turns used, alongside rank changes; listed on player profiles. Each level is reported once, only the highest of a jump, and a server's first scan is silent (PR #27) |
 | News filters | ✅ 🆕 | Combat, Milestones, Events and Federation filters on the news page and `GET /api/v1/game/news?type=` (PR #27) |
+| Public news | ✅ 🆕 | `/news` can be read without signing in, like the rankings, and the front page links to it; published stories only, with the same filters (PR #97) |
 
 ---
 
@@ -386,13 +388,13 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Police dispatch | ✅ 🆕 | `police_dispatch` |
 | Rumour seeds | ✅ 🆕 | Hourly |
 | Cleanup tasks | ✅ | Every 60 minutes (fixed in PR #36: it failed on every run) |
-| No external cron needed | ✅ | Runs on page load (the LLM worker is a separate process) |
-| Cron runner | ✅ 🆕 | `bin/scheduler.php` every minute (`--list`, `--task=NAME`, `--quiet`); `SCHEDULER_ON_PAGE_LOAD=false` stops page loads doing the work, and they take over again if cron is silent for `cron_fallback_minutes` (10). Set-up for crontab and Synology in `docs/SCHEDULER.md` (PR #36). Where cron can't easily run PHP (Synology), it can call the public URL with curl and a secret key (`curl -fsS -o /dev/null "https://.../webcron.php?key=..."`, also `/cron` with an `X-Cron-Key` header), and the tasks run in the web server's own PHP (PRs #83 and #85); the key and `run_on_page_load` can go in `config/local.php`, which deploys never overwrite (PR #83) |
+| No external cron needed | ✅ | Runs on page load. The LLM worker needs a cron or webcron call (or a long-running `bin/npc-agent.php`), never page loads (PR #109) |
+| Cron runner | ✅ 🆕 | `bin/scheduler.php` every minute (`--list`, `--task=NAME`, `--quiet`); `SCHEDULER_ON_PAGE_LOAD=false` stops page loads doing the work, and they take over again if cron is silent for `cron_fallback_minutes` (10). Set-up for crontab and Synology in `docs/SCHEDULER.md` (PR #36). Where cron can't easily run PHP (Synology), it can call the public URL with curl and a secret key (`curl -fsS -o /dev/null "https://.../webcron.php?key=..."`, also `/cron` with an `X-Cron-Key` header), and the tasks run in the web server's own PHP (PRs #83 and #85); the key and `run_on_page_load` can go in `config/local.php`, which deploys never overwrite (PR #83). Cron runs (webcron and `bin/scheduler.php`) also run the `llm_worker` task (PR #109) |
 
 ### NPCs & Scheduled Events
 | Feature | Status | Notes |
 |---------|--------|-------|
-| NPC enemy ships (Xenobe) | ✅ 🆕 | Replaced by NPC factions: traders, raiders, police, free captains, with respawn cooldowns. Optional LLM-driven NPCs via `bin/npc-agent.php` with budgets and a kill switch. See `docs/ALIGNMENT_AND_NPCS.md` |
+| NPC enemy ships (Xenobe) | ✅ 🆕 | Replaced by NPC factions: traders, raiders, police, free captains, with respawn cooldowns. Optional LLM-driven NPCs with budgets and a kill switch, run by webcron's `llm_worker` task or `bin/npc-agent.php`; the OpenRouter key and API address are set on Admin -> NPCs -> Global, the worker issues and renews the NPC tokens itself (`bin/npc-agent.php` too since PR #113), and Admin -> NPCs can spawn NPCs, LLM ones included (PR #109). NPC tokens are accepted only with the worker's key or from `npc.worker_ips`, so the worker also works behind Cloudflare or on a shared host (PR #111). See `docs/ALIGNMENT_AND_NPCS.md` |
 | Federation police | ✅ 🆕 | Police NPCs hunt Wanted ships |
 | Rumours | ✅ 🆕 | Buy tips at ports; true, stale or false by design. Off by default |
 | Random events | ✅ 🆕 | Hourly `random_events` task (25% chance): space plague, plasma storm, meteor swarm, colonist boom, port windfall. Harmful ones spare newbie-protected players; owners get a Courier message (PR #26) |
@@ -425,7 +427,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | View game statistics | ✅ | Dashboard |
 | System logs | ✅ | Event tracking |
 | Universe creation and reset | ✅ 🆕 | Create the universe on a fresh install and reset it from Admin -> Universe, no terminal needed: keep the players (new map, everyone to sector 1) or start a new game; the reset asks for the admin password and a typed `RESET` (PR #32). The old Regenerate button was broken. `scripts/create_universe.php` shares the code and gained `--reset` |
-| Database install and migrations | ✅ 🆕 | No terminal needed: the web installer (`public/setup/`, PR #74) asks for the database connection and an admin password, loads `schema.sql` into an empty database, saves the settings in the git-ignored `config/local.php` (environment variables still win), signs the admin in and deletes its own folder (refused once any table exists; until then every page redirects there and the API answers `503 NOT_INSTALLED`). There is no built-in admin password; `scripts/set_admin_password.php` changes it from a terminal. It also runs on Synology Web Station, whose PHP only sees the document root: a `.htaccess` in the project folder serves `public/` from it, keeping `.git`, `config/` and `src/` unreachable (PR #76). Admin -> Database lists the migrations as applied or pending and applies them, all or one at a time, each in its own transaction, stopping at the first failure; the dashboard reminds the admin when any are pending. Applied migrations are recorded in `schema_migrations` (PR #34) |
+| Database install and migrations | ✅ 🆕 | No terminal needed: the web installer (`public/setup/`, PR #74) asks for the database connection and an admin password, loads `schema.sql` into an empty database, saves the settings in the git-ignored `config/local.php` (environment variables still win), signs the admin in and deletes its own folder (refused once any table exists; until then every page redirects there and the API answers `503 NOT_INSTALLED`). There is no built-in admin password; Admin -> Settings changes it (PR #109), as `scripts/set_admin_password.php` does from a terminal. `config/local.php` can set any setting in `config/config.php`, so no setting needs an environment variable (PR #109). It also runs on Synology Web Station, whose PHP only sees the document root: a `.htaccess` in the project folder serves `public/` from it, keeping `.git`, `config/` and `src/` unreachable (PR #76). Admin -> Database lists the migrations as applied or pending and applies them, all or one at a time, each in its own transaction, stopping at the first failure; the dashboard reminds the admin when any are pending. Applied migrations are recorded in `schema_migrations` (PR #34) |
 | Sector editor | ✅ 🆕 | Name, zone, port type and stock, beacon, starbase, black market, links, unowned planets |
 | NPC management | ✅ 🆕 | NPC list, per-NPC pages, wake replay, global controls and alerts |
 | Content moderation | ✅ 🆕 | News review, rumour line approval, protection overrides |
@@ -524,9 +526,12 @@ These go beyond the original BlackNova feature set.
 | REST API | `/api/v1/*` for game state, trading, combat, planets, messaging, bounties; built for an iPhone app |
 | Galaxy map and artwork | Interactive map, ship/planet/station art |
 | Mobile layout | Responsive design |
+| Screen-reader friendly forms | Every form field is tied to its label or has a name of its own, detail tables mark their label column as row headers (PR #127 adds the NPC worker and admin password tables), the galaxy map is announced as an interactive map, and pages do not jump the cursor into a field (PR #123) |
+| Readable links | Links in page text are a light blue that reads well on the dark panels, the same before and after a visit (PR #95) |
 | In-game Player Guide | `/help` shows `docs/PLAYER_GUIDE.md` in the game style, for visitors and players, replacing the 2000-era `faq.html` and `newplayer.html` (PR #78); the other documents open at `/help/<name>`, so links between them stay on the site (PR #81) |
 | Favicon | A ringed-planet icon for tabs, bookmarks and phone home screens, drawn by `scripts/make_favicon.php` (PR #80) |
 | Test suite | `php tests/run.php` (unit, database, API, worker, injection) plus `scripts/npc_simulate.php` |
+| Automatic checks | Every push to `main` and `dev` and every pull request on GitHub runs `php -l` (PHP 8.1 and 8.4), JSON and JavaScript checks, PHPStan, the whole test suite against PostgreSQL 16 and a SonarQube Cloud scan with a quality gate (PR #115); test coverage is not measured, so it is left out of the gate (PR #119) |
 
 ---
 
@@ -537,6 +542,9 @@ These go beyond the original BlackNova feature set.
 |---------|--------|-------|
 | Password hashing (bcrypt) | ✅ | Secure passwords |
 | SQL injection prevention | ✅ | PDO prepared statements |
+| Mail encryption | ✅ 🆕 | SMTP over STARTTLS or `ssl://` with TLS 1.2 or 1.3 only and the server's certificate checked (PR #121) |
+| No open redirects | ✅ 🆕 | Retrieving defences only returns to the combat or defences page, never to an address from the form (PR #123) |
+| Development router locked down | ✅ 🆕 | `public/router.php` answers 404 outside PHP's built-in server and runs only the installer's script from a fixed list (PR #121) |
 | XSS protection | ✅ | Output escaping |
 | CSRF protection | ✅ | Token validation |
 | Session management | ✅ | Secure sessions |

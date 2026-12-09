@@ -48,7 +48,7 @@ ob_start();
     <form method="POST" action="/port/trade" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
         <input type="hidden" name="commodity" value="contraband">
-        <input type="number" name="amount" min="1" placeholder="Amount" required>
+        <input aria-label="Black market units" type="number" name="amount" min="1" placeholder="Amount" required>
         <button class="btn" name="action" value="buy" onclick="return confirm('This will cost alignment. Continue?');">Buy</button>
         <button class="btn" name="action" value="sell" onclick="return confirm('This will cost alignment. Continue?');">Sell</button>
     </form>
@@ -69,7 +69,7 @@ ob_start();
         Customs pays <strong><?= number_format($dropOff['credits']) ?></strong> credits for all of it<?= $dropOff['alignment'] ? ' and raises your alignment by ' . (int)$dropOff['alignment'] : '' ?>.
         <form method="POST" action="/customs/dropoff" style="display:inline-flex; gap:8px; margin-left: 10px;">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
-            <input type="number" name="amount" min="1" max="<?= (int)$dropOff['units'] ?>" placeholder="All" style="width: 90px;">
+            <input aria-label="Units to hand over (blank for all)" type="number" name="amount" min="1" max="<?= (int)$dropOff['units'] ?>" placeholder="All" style="width: 90px;">
             <button type="submit" class="btn">Hand in</button>
         </form>
     <?php endif; ?>
@@ -152,7 +152,7 @@ ob_start();
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="action" value="buy">
                     <input type="hidden" name="commodity" value="<?= htmlspecialchars($commodity) ?>">
-                    <input type="number" name="amount" min="1" max="10000" value="100" style="width: 80px; display: inline-block;">
+                    <input aria-label="Units of <?= htmlspecialchars($commodity) ?> to buy" type="number" name="amount" min="1" max="10000" value="100" style="width: 80px; display: inline-block;">
                     <button type="submit" class="btn">Buy</button>
                 </form>
                 <?php endif; ?>
@@ -162,7 +162,7 @@ ob_start();
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="action" value="sell">
                     <input type="hidden" name="commodity" value="<?= htmlspecialchars($commodity) ?>">
-                    <input type="number" name="amount" min="1" max="<?= (int)$ship["ship_$commodity"] ?>" value="<?= (int)$ship["ship_$commodity"] ?>" style="width: 80px; display: inline-block;">
+                    <input aria-label="Units of <?= htmlspecialchars($commodity) ?> to sell" type="number" name="amount" min="1" max="<?= (int)$ship["ship_$commodity"] ?>" value="<?= (int)$ship["ship_$commodity"] ?>" style="width: 80px; display: inline-block;">
                     <button type="submit" class="btn">Sell</button>
                 </form>
                 <?php endif; ?>
@@ -193,9 +193,9 @@ ob_start();
             <form action="/port/colonists" method="post" style="display: inline-block;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <input type="hidden" name="action" value="load">
-                <label style="display: block; margin-bottom: 5px; color: #2ecc71;">Load Colonists from Port</label>
+                <label for="f-amount" style="display: block; margin-bottom: 5px; color: #2ecc71;">Load Colonists from Port</label>
                 <div style="display: flex; gap: 10px; align-items: center;">
-                    <input type="number" name="amount" min="1" max="<?= min(10000, (int)($sector['port_colonists'] ?? 0)) ?>" value="100" style="width: 100px; display: inline-block;">
+                    <input id="f-amount" type="number" name="amount" min="1" max="<?= min(10000, (int)($sector['port_colonists'] ?? 0)) ?>" value="100" style="width: 100px; display: inline-block;">
                     <button type="submit" class="btn" style="background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;">Load</button>
                 </div>
             </form>
@@ -205,9 +205,9 @@ ob_start();
             <form action="/port/colonists" method="post" style="display: inline-block;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <input type="hidden" name="action" value="unload">
-                <label style="display: block; margin-bottom: 5px; color: #3498db;">Unload Colonists to Port</label>
+                <label for="f-amount-2" style="display: block; margin-bottom: 5px; color: #3498db;">Unload Colonists to Port</label>
                 <div style="display: flex; gap: 10px; align-items: center;">
-                    <input type="number" name="amount" min="1" max="<?= (int)$ship['ship_colonists'] ?>" value="<?= min(100, (int)$ship['ship_colonists']) ?>" style="width: 100px; display: inline-block;">
+                    <input id="f-amount-2" type="number" name="amount" min="1" max="<?= (int)$ship['ship_colonists'] ?>" value="<?= min(100, (int)$ship['ship_colonists']) ?>" style="width: 100px; display: inline-block;">
                     <button type="submit" class="btn">Unload</button>
                 </div>
             </form>
@@ -245,7 +245,7 @@ ob_start();
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="item" value="fighters">
                     <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px;">
-                        <input type="number" name="amount" min="1" max="1000" value="10" style="width: 100px;">
+                        <input aria-label="Fighters amount" type="number" name="amount" min="1" max="1000" value="10" style="width: 100px;">
                         <button type="submit" class="btn">Buy Fighters</button>
                     </div>
                 </form>
@@ -261,7 +261,7 @@ ob_start();
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="item" value="torpedoes">
                     <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px;">
-                        <input type="number" name="amount" min="1" max="1000" value="10" style="width: 100px;">
+                        <input aria-label="Torpedoes amount" type="number" name="amount" min="1" max="1000" value="10" style="width: 100px;">
                         <button type="submit" class="btn">Buy Torpedoes</button>
                     </div>
                 </form>
@@ -310,7 +310,7 @@ ob_start();
     <div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; margin-top: 15px;">
         <h4>Trade Formula</h4>
         <p>Prices fluctuate based on port inventory. Buy low, sell high!</p>
-        <ul>
+        <ul style="margin: 8px 0 0 20px;">
             <li>Port sells expensive when stock is low</li>
             <li>Port buys cheap when stock is high</li>
             <li>Find profitable trade routes between ports</li>
@@ -319,7 +319,10 @@ ob_start();
 </div>
 
 <div style="margin-top: 30px;">
-    <a href="/main" class="btn">Exit Port</a>
+    <form action="/port/exit" method="post" style="display: inline;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <button type="submit" class="btn">Exit Port</button>
+    </form>
 </div>
 
 <?php

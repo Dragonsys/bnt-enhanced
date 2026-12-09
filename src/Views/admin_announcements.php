@@ -16,14 +16,14 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, g:i A', strtotime($t)
 <h3>New announcement</h3>
 <form method="POST" action="/admin/announcements" class="npc-form" style="margin-bottom: 25px;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <label>Message</label>
-    <textarea name="message" rows="3" maxlength="<?= $maxLength ?>" required></textarea>
-    <label>Level</label>
-    <select name="level">
+    <label for="f-message">Message</label>
+    <textarea id="f-message" name="message" rows="3" maxlength="<?= $maxLength ?>" required></textarea>
+    <label for="f-level">Level</label>
+    <select id="f-level" name="level">
         <?php foreach ($levels as $value => $label): ?><option value="<?= $value ?>"><?= $label ?></option><?php endforeach; ?>
     </select>
-    <label>Show for</label>
-    <select name="hours">
+    <label for="f-hours">Show for</label>
+    <select id="f-hours" name="hours">
         <option value="0">Until I end it</option>
         <option value="1">1 hour</option>
         <option value="6">6 hours</option>

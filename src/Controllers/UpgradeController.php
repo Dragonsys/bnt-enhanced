@@ -54,6 +54,7 @@ class UpgradeController
         // Render view
         $this->render('upgrades', [
             'ship' => $ship,
+            'atStarbase' => $this->tradeService === null || $this->tradeService->isAtStarbase($ship),
             'upgradeInfo' => $upgradeInfo,
             'totalLevel' => $totalLevel,
             'session' => $this->session,
@@ -96,9 +97,9 @@ class UpgradeController
             exit;
         }
 
-        // The web page works anywhere (as before); the TradeService applies starbase alignment rules where they apply.
+        // Upgrades are sold at starbases, as in the API, with the starbase's alignment prices.
         $ship = $this->shipModel->find($playerId);
-        $outcome = $this->tradeService->buyUpgrade($ship, $component, false);
+        $outcome = $this->tradeService->buyUpgrade($ship, $component, true);
         $result = $outcome['success'] ? $outcome['result'] : ($outcome['details'] ?? ['success' => false, 'error' => $outcome['error']]);
         $result['success'] = $outcome['success'];
 
@@ -153,7 +154,13 @@ class UpgradeController
             exit;
         }
 
-        // Attempt downgrade
+        // Selling a level back also happens at a starbase.
+        $ship = $this->shipModel->find($playerId);
+        if ($ship && $this->tradeService !== null && !$this->tradeService->isAtStarbase($ship)) {
+            $this->session->set('error', 'Upgrades can only be sold back at a starbase');
+            header('Location: /upgrades');
+            exit;
+        }
         $result = $this->upgradeModel->downgradeComponent($playerId, $component, $this->config);
 
         if ($result['success']) {

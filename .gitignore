@@ -8,3 +8,4 @@ storage/
 config/local.php
 config/local.php.*.tmp
 dist/
+phpstan.neon

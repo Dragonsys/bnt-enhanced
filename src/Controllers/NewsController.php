@@ -12,16 +12,15 @@ class NewsController
 {
     public function __construct(private News $news, private Ship $ships, private Session $session) {}
 
+    /**
+     * Galactic News is public, like the rankings: it lists published stories only, and nothing on it depends on who
+     * is reading. A signed-in player also gets the game menu; a visitor gets links to the front page instead.
+     */
     public function index(): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /');
-            exit;
-        }
-        $ship = $this->ships->find($this->session->getUserId());
-        if (!$ship) {
-            header('Location: /');
-            exit;
+        $ship = null;
+        if ($this->session->isLoggedIn() && ($id = $this->session->getUserId())) {
+            $ship = $this->ships->find($id) ?: null;
         }
         $source = in_array($_GET['source'] ?? '', ['journalist', 'system'], true) ? $_GET['source'] : null;
         $category = isset(News::CATEGORIES[$_GET['type'] ?? '']) ? $_GET['type'] : null;

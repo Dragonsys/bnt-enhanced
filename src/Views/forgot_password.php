@@ -23,8 +23,8 @@ ob_start();
         <form action="/forgot-password" method="post">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
             <div style="margin-bottom: 20px;">
-                <label>Email:</label>
-                <input type="email" name="email" required autofocus>
+                <label for="f-email">Email:</label>
+                <input id="f-email" type="email" name="email" required>
             </div>
             <input type="submit" value="Send reset link">
         </form>

@@ -52,7 +52,7 @@ ob_start();
 
 <div style="margin-bottom: 20px;">
     <form action="/admin/players" method="get" style="display: flex; gap: 10px;">
-        <input type="text"
+        <input aria-label="Search by name or email" type="text"
                name="search"
                value="<?= htmlspecialchars($search) ?>"
                placeholder="Search by name or email..."

@@ -48,7 +48,9 @@ You need PHP 8.1+ with `pdo_pgsql` and `mbstring`, PostgreSQL 12+, and a web ser
 2. Open the game in a browser: it sends you to the installer at **`/setup/`**. It asks for the database details and an
    admin password, installs the database, and then deletes itself.
 3. In **Admin -> Universe**, create the universe and pick the game mode.
-4. Run `bin/scheduler.php` from cron every minute, and sign up on the front page.
+4. Run the timed tasks every minute: have cron or a task scheduler call `/webcron.php?key=...` with curl, or run
+   `bin/scheduler.php` if you have a shell (see [docs/SCHEDULER.md](docs/SCHEDULER.md)). Without either, page loads
+   run them, but the optional LLM NPCs need one of the two. Then sign up on the front page.
 
 The full instructions, including the command-line way, web server examples, email, upgrades and troubleshooting,
 are in **[docs/INSTALL.md](docs/INSTALL.md)**.
@@ -107,5 +109,5 @@ Affero GNU Public License by its original authors; their later version,
 authors and the contributors to this version.
 
 **Running a public server:** the AGPL requires that players who use a modified version over the network can get its
-source code. Every page footer links to it: set `SOURCE_URL` (config `game.source_url`) to the public repository of
-the code you actually run, including your changes. It defaults to https://github.com/Dragonsys/bnt-enhanced.
+source code. Every page footer links to it: set `game.source_url` in `config/local.php` (or the `SOURCE_URL`
+environment variable) to the public repository of the code you actually run, including your changes. It defaults to https://github.com/Dragonsys/bnt-enhanced.

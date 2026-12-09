@@ -152,7 +152,26 @@ class GameController
             $this->shipModel->markActive((int)$ship['ship_id']);
         }
 
-        // If on planet, leave it automatically when accessing main
+        // Main takes a player who is landed on a planet, or docked at a port, back there: they leave with "Leave
+        // Planet" or "Exit Port". Opening Main used to launch the ship from the planet, which also gave up the
+        // landed ship's cover from attack.
+        if ($ship['on_planet']) {
+            $landed = $ship['planet_id'] ? $this->planetModel->find((int)$ship['planet_id']) : null;
+            if ($landed && (int)$landed['sector_id'] === (int)$ship['sector']) {
+                header('Location: /planet/' . (int)$landed['planet_id']);
+                exit;
+            }
+        }
+        $docked = $this->session->get(PortController::DOCKED_KEY);
+        if ($docked !== null) {
+            if ((int)$docked === (int)$ship['sector']) {
+                header('Location: /port');
+                exit;
+            }
+            $this->session->remove(PortController::DOCKED_KEY);   // moved on since: no longer docked
+        }
+
+        // Marked as landed on a planet that is gone or in another sector: clear it
         if ($ship['on_planet']) {
             // Use raw SQL with boolean literal to avoid PDO binding issues
             $this->shipModel->getDb()->execute(
@@ -375,6 +394,7 @@ class GameController
             'UPDATE ships SET on_planet = TRUE, planet_id = :planet_id WHERE ship_id = :id',
             ['planet_id' => $planetId, 'id' => (int)$ship['ship_id']]
         );
+        $this->session->remove(PortController::DOCKED_KEY);   // landing undocks: leaving the planet goes to the sector
 
         header('Location: /planet/' . $planetId);
         exit;

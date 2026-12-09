@@ -311,7 +311,7 @@ class UniverseGenerator
                 $needed = (int)ceil($ports * $starbasePct / 100) - $starbases;
                 if ($needed > 0) {
                     $chance = min(1.0, $needed / max(1, ($numSectors - $i) / 4));
-                    $isStarbase = (mt_rand() / mt_getrandmax()) < $chance;
+                    $isStarbase = (mt_rand() / mt_getrandmax()) < $chance;   // NOSONAR: game randomness, not security
                 }
             }
             $starbases += ($isStarbase && $i > 1) ? 1 : 0;

@@ -59,7 +59,9 @@ class ApiAuth
             ['hash' => $tokenHash]
         );
         
+        $this->lastFailure = null;
         if (!$tokenData) {
+            $this->lastFailure = 'unknown';
             return null;
         }
         
@@ -73,11 +75,13 @@ class ApiAuth
         $ship = $this->shipModel->find((int)$tokenData['ship_id']);
         
         if (!$ship || $ship['ship_destroyed']) {
+            $this->lastFailure = 'destroyed';
             return null;
         }
 
         // NPC tokens are only honoured from the worker's source addresses.
         if (!empty($ship['is_npc']) && !$this->npcSourceAllowed()) {
+            $this->lastFailure = 'npc_source';
             return null;
         }
 
@@ -89,14 +93,27 @@ class ApiAuth
         return $ship;
     }
     
-    /** Config allow-list check for NPC tokens (default: loopback only). */
+    /**
+     * May an NPC token be used from here? Yes when the call carries the worker key (X-NPC-Worker-Key, kept in
+     * npc_settings and sent by the game's own LLM worker), which works through proxies such as Cloudflare and on shared
+     * hosts; or when it comes from npc.worker_ips (default loopback) or the server's own address. An empty
+     * npc.worker_ips turns NPC tokens off altogether.
+     */
     private function npcSourceAllowed(): bool
     {
         $allowed = $this->allowedNpcIps ?? ['127.0.0.1', '::1'];
         if ($allowed === []) {
             return false;
         }
-        return in_array($_SERVER['REMOTE_ADDR'] ?? '', $allowed, true);
+        $given = (string)($_SERVER['HTTP_X_NPC_WORKER_KEY'] ?? '');
+        if (strlen($given) >= 32) {
+            $key = (string)(($this->db->fetchOne("SELECT value FROM npc_settings WHERE key = 'worker_key'") ?: [])['value'] ?? '');
+            if (strlen($key) >= 32 && hash_equals($key, $given)) {
+                return true;
+            }
+        }
+        $from = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        return in_array($from, $allowed, true) || ($from !== '' && $from === (string)($_SERVER['SERVER_ADDR'] ?? ''));
     }
 
     public function setNpcWorkerIps(array $ips): void
@@ -105,6 +122,13 @@ class ApiAuth
     }
 
     private ?array $allowedNpcIps = null;
+    private ?string $lastFailure = null;
+
+    /** Why the last validateToken() call refused: unknown, destroyed or npc_source (null when it passed). */
+    public function lastFailure(): ?string
+    {
+        return $this->lastFailure;
+    }
     private ?string $currentTokenHash = null;
 
     /** Hash of the token that authenticated this request (rate-limit bucket key). */

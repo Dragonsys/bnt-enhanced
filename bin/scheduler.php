@@ -8,7 +8,8 @@ declare(strict_types=1);
  * moving when nobody is visiting. Run it every minute; each task still only runs when its interval has passed, and
  * two overlapping runs never run the same task twice (the scheduler locks each task's row).
  *
- * Reads config/config.php like the web pages do, so set the same DB_* environment variables the web server has.
+ * Reads config/config.php (and config/local.php) like the web pages do. Unlike page loads, it also runs the LLM worker
+ * (the llm_worker task) when LLM control is on, as webcron.php does.
  *
  * Usage: php bin/scheduler.php [--list] [--task=NAME] [--quiet]
  *   (no option)   run every task that is due
@@ -44,7 +45,7 @@ try {
         exit(2);
     }
     $services = Services::create($config, $db);
-    $scheduler = GameSchedule::build($db, $config, $services);
+    $scheduler = GameSchedule::build($db, $config, $services, true);
 } catch (\Throwable $e) {
     fwrite(STDERR, 'Cannot start the scheduler: ' . $e->getMessage() . "\n");
     exit(2);

@@ -102,61 +102,61 @@
         <h3 style="color: #3498db; margin: 0 0 15px 0;">Ship Components</h3>
         <table style="width: 100%; margin: 0;">
             <tr>
-                <td style="border: none; padding: 5px 0; color: #95a5a6;">🛡️ Hull</td>
+                <th scope="row" style="border: none; padding: 5px 0; color: #95a5a6;">🛡️ Hull</th>
                 <td style="border: none; padding: 5px 0; text-align: right; color: #3498db; font-weight: bold;">
                     Level <?= number_format((int)$targetPlayer['hull']) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 5px 0; color: #95a5a6;">⚡ Engines</td>
+                <th scope="row" style="border: none; padding: 5px 0; color: #95a5a6;">⚡ Engines</th>
                 <td style="border: none; padding: 5px 0; text-align: right; color: #3498db; font-weight: bold;">
                     Level <?= number_format((int)$targetPlayer['engines']) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 5px 0; color: #95a5a6;">🔋 Power</td>
+                <th scope="row" style="border: none; padding: 5px 0; color: #95a5a6;">🔋 Power</th>
                 <td style="border: none; padding: 5px 0; text-align: right; color: #3498db; font-weight: bold;">
                     Level <?= number_format((int)$targetPlayer['power']) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 5px 0; color: #95a5a6;">💻 Computer</td>
+                <th scope="row" style="border: none; padding: 5px 0; color: #95a5a6;">💻 Computer</th>
                 <td style="border: none; padding: 5px 0; text-align: right; color: #3498db; font-weight: bold;">
                     Level <?= number_format((int)$targetPlayer['computer']) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 5px 0; color: #95a5a6;">📡 Sensors</td>
+                <th scope="row" style="border: none; padding: 5px 0; color: #95a5a6;">📡 Sensors</th>
                 <td style="border: none; padding: 5px 0; text-align: right; color: #3498db; font-weight: bold;">
                     Level <?= number_format((int)$targetPlayer['sensors']) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 5px 0; color: #95a5a6;">⚔️ Beams</td>
+                <th scope="row" style="border: none; padding: 5px 0; color: #95a5a6;">⚔️ Beams</th>
                 <td style="border: none; padding: 5px 0; text-align: right; color: #3498db; font-weight: bold;">
                     Level <?= number_format((int)$targetPlayer['beams']) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 5px 0; color: #95a5a6;">🚀 Torpedoes</td>
+                <th scope="row" style="border: none; padding: 5px 0; color: #95a5a6;">🚀 Torpedoes</th>
                 <td style="border: none; padding: 5px 0; text-align: right; color: #3498db; font-weight: bold;">
                     Level <?= number_format((int)$targetPlayer['torp_launchers']) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 5px 0; color: #95a5a6;">🛡️ Shields</td>
+                <th scope="row" style="border: none; padding: 5px 0; color: #95a5a6;">🛡️ Shields</th>
                 <td style="border: none; padding: 5px 0; text-align: right; color: #3498db; font-weight: bold;">
                     Level <?= number_format((int)$targetPlayer['shields']) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 5px 0; color: #95a5a6;">🔰 Armor</td>
+                <th scope="row" style="border: none; padding: 5px 0; color: #95a5a6;">🔰 Armor</th>
                 <td style="border: none; padding: 5px 0; text-align: right; color: #3498db; font-weight: bold;">
                     Level <?= number_format((int)$targetPlayer['armor']) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 5px 0; color: #95a5a6;">👻 Cloak</td>
+                <th scope="row" style="border: none; padding: 5px 0; color: #95a5a6;">👻 Cloak</th>
                 <td style="border: none; padding: 5px 0; text-align: right; color: #3498db; font-weight: bold;">
                     Level <?= number_format((int)$targetPlayer['cloak']) ?>
                 </td>
@@ -169,39 +169,39 @@
         <h3 style="color: #3498db; margin: 0 0 15px 0;">Statistics</h3>
         <table style="width: 100%; margin: 0;">
             <tr>
-                <td style="border: none; padding: 8px 0; color: #95a5a6;">Turns Used</td>
+                <th scope="row" style="border: none; padding: 8px 0; color: #95a5a6;">Turns Used</th>
                 <td style="border: none; padding: 8px 0; text-align: right; color: #e0e0e0;">
                     <?= number_format((int)$targetPlayer['turns_used']) ?>
                 </td>
             </tr>
             <?php if ($efficiency > 0): ?>
             <tr>
-                <td style="border: none; padding: 8px 0; color: #95a5a6;">Efficiency</td>
+                <th scope="row" style="border: none; padding: 8px 0; color: #95a5a6;">Efficiency</th>
                 <td style="border: none; padding: 8px 0; text-align: right; color: #3498db; font-weight: bold;">
                     <?= number_format($efficiency) ?>
                 </td>
             </tr>
             <?php endif; ?>
             <tr>
-                <td style="border: none; padding: 8px 0; color: #95a5a6;">Planets Owned</td>
+                <th scope="row" style="border: none; padding: 8px 0; color: #95a5a6;">Planets Owned</th>
                 <td style="border: none; padding: 8px 0; text-align: right; color: #e67e22;">
                     <?= number_format($planetCount) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 8px 0; color: #95a5a6;">Account Age</td>
+                <th scope="row" style="border: none; padding: 8px 0; color: #95a5a6;">Account Age</th>
                 <td style="border: none; padding: 8px 0; text-align: right; color: #e0e0e0;">
                     <?= number_format($activitySummary['days_active']) ?> days
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 8px 0; color: #95a5a6;">Last Login</td>
+                <th scope="row" style="border: none; padding: 8px 0; color: #95a5a6;">Last Login</th>
                 <td style="border: none; padding: 8px 0; text-align: right; color: #e0e0e0; font-size: 12px;">
                     <?= date('M j, Y g:i A', strtotime($targetPlayer['last_login'])) ?>
                 </td>
             </tr>
             <tr>
-                <td style="border: none; padding: 8px 0; color: #95a5a6;">Joined</td>
+                <th scope="row" style="border: none; padding: 8px 0; color: #95a5a6;">Joined</th>
                 <td style="border: none; padding: 8px 0; text-align: right; color: #e0e0e0; font-size: 12px;">
                     <?= date('M j, Y', strtotime($targetPlayer['created_at'])) ?>
                 </td>

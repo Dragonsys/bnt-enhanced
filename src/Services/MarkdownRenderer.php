@@ -188,6 +188,7 @@ class MarkdownRenderer
         }, $text) ?? $text;
         $text = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $text) ?? $text;
         $text = preg_replace('/(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])/', '<em>$1</em>', $text) ?? $text;
-        return preg_replace_callback("/\x00(\d+)\x00/", fn($m) => $codes[(int)$m[1]], $text) ?? $text;
+        // Single quotes, so PCRE reads \x00 itself: PHP 8.1 rejects a pattern that contains a raw NUL byte.
+        return preg_replace_callback('/\x00(\d+)\x00/', fn($m) => $codes[(int)$m[1]], $text) ?? $text;
     }
 }

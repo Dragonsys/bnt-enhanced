@@ -5,11 +5,11 @@
 The game's version is set in one place, [`src/Version.php`](../src/Version.php):
 
 ```php
-public const CURRENT = '2.1.0';
+public const CURRENT = '2.2.0-dev';
 ```
 
 Everything else reads it from there:
-- the footer on every page ("BlackNova Traders 2.1.0", linked to the source code);
+- the footer on every page ("BlackNova Traders 2.2.0-dev", next to its "Source code" link);
 - Admin -> Dashboard;
 - backups (`game_version` in a backup's header);
 - the update check;
@@ -19,25 +19,59 @@ Because the file is part of the repository, any copy of the code says which vers
 
 ## Version numbers
 
-`MAJOR.MINOR.PATCH` ([Semantic Versioning](https://semver.org/)):
+Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): `MAJOR.MINOR.PATCH`.
 
-| Part | Goes up when | Example |
-|------|--------------|---------|
-| MAJOR | An upgrade needs more than copying the files and applying the migrations | 2.0.0 -> 3.0.0 |
-| MINOR | New features | 2.0.0 -> 2.1.0 |
-| PATCH | Fixes only | 2.1.0 -> 2.1.1 |
+### The public API
 
-Two suffixes are allowed:
-- `-dev` is for work in progress between releases. After releasing 2.1.0, set it to `2.2.0-dev`, so a copy of `main` never claims to be a release.
-- `-rc.N` is for a test build (`2.2.0-rc.1`).
+SemVer counts changes against a declared public API. For BlackNova Traders that is what a server admin, a player's app
+or an NPC agent relies on:
 
-Order: `2.1.0-dev` < `2.1.0-rc.1` < `2.1.0-rc.2` < `2.1.0`.
+- **The JSON API** (`/api/v1/...`): endpoints, request fields and response fields ([API_DOCUMENTATION.md](API_DOCUMENTATION.md));
+- **Configuration:** `config/local.php`'s format, environment variables, and the settings on Admin -> Settings;
+- **The upgrade path:** copy the new files over the old ones, keep `config/local.php`, apply the migrations (Admin -> Database);
+- **Saved data:** the database (through its migrations) and backup files (Admin -> Backups);
+- **Command-line tools:** the arguments of `bin/` and `scripts/`, and URLs other systems call (`/webcron.php?key=`, `/cron`).
+
+Game rules and balance (prices, damage, turn costs) are not part of the API. Changing them is a feature (MINOR), or a fix (PATCH) when it corrects a bug.
+
+### Which number goes up
+
+| Part | Goes up when a release has... | Examples |
+|------|--------------------------------|----------|
+| MAJOR | at least one change that breaks the public API | an API field removed or renamed; a setting or environment variable removed or renamed; an upgrade that needs more than files + migrations; old backups no longer restore; a new PHP or PostgreSQL minimum |
+| MINOR | new features, and nothing breaking | a new page, game feature, API endpoint or field, setting, scheduled task, script, or additive migration; a balance change; deprecating something (it keeps working) |
+| PATCH | only fixes | a bug fix, a security fix, a documentation correction, a speed-up that changes nothing else |
+
+When MAJOR goes up, MINOR and PATCH go back to 0 (2.4.1 -> 3.0.0); when MINOR goes up, PATCH goes back to 0 (2.1.3 -> 2.2.0).
+
+Each entry in the CHANGELOG's `[Unreleased]` section sits under a heading that says which kind it is:
+- **Removed**, or anything else that breaks the public API: MAJOR;
+- **Added**, **Changed** or **Deprecated**: MINOR (unless they break something);
+- **Fixed** or **Security**: PATCH.
+
+The highest kind among the entries decides the next release.
+
+### Pre-release versions
+
+Between releases the version carries a `-dev` suffix: `2.2.0-dev`. It is the release the work is heading for, so a copy of `dev` never claims to be a release. A test build for others to try is `-rc.N` (`2.2.0-rc.1`). Precedence, as SemVer defines it: `2.2.0-dev` < `2.2.0-rc.1` < `2.2.0-rc.2` < `2.2.0`.
+
+The `-dev` number follows the changes. It starts at the next MINOR after a release (after 2.1.0: `2.2.0-dev`). It moves up as soon as a change merged into `dev` needs more: to `3.0.0-dev` when something breaking is merged. A release that turns out to have only fixes is released as the next PATCH instead (2.1.1), not 2.2.0.
+
+## Branches
+
+| Branch | What it is |
+|--------|------------|
+| `main` | Released code only. Each merge into it is a release, tagged `vX.Y.Z`. |
+| `dev` | Work toward the next release. Its `src/Version.php` says `X.Y.Z-dev`. |
+| `feature/...`, `fix/...`, `docs/...` | One change each. Branch from `dev`, pull request into `dev`. |
+
+A fix that can't wait for the next release (a security fix, for example) can branch from `main` as `hotfix/...`. It is released as the next PATCH, then merged into `dev` too.
 
 ## Making a release
 
-1. **Pick the number.** Move the `[Unreleased]` entries in [CHANGELOG.md](CHANGELOG.md) under a new heading, `## [2.1.0] - YYYY-MM-DD`.
-2. **Set it.** Change `CURRENT` in `src/Version.php` to `2.1.0`.
-3. **Test and merge.** Run the tests, then merge this to `main` as a normal pull request.
+1. **Pick the number.** The highest kind of change in the CHANGELOG's `[Unreleased]` section decides it (see [which number goes up](#which-number-goes-up)). Move those entries under a new heading, `## [2.1.0] - YYYY-MM-DD`, and leave `[Unreleased]` empty above it.
+2. **Set it.** On `dev`, change `CURRENT` in `src/Version.php` from `2.1.0-dev` to `2.1.0`.
+3. **Test and merge.** Run the tests. Open a pull request from `dev` into `main`, titled `Release 2.1.0`, and merge it.
 4. **Tag it.** Tag the merge commit `v2.1.0` and push the tag (`git tag v2.1.0 && git push origin v2.1.0`).
 5. **Build the package.** Run `php scripts/build_release.php --ref=v2.1.0`. It writes `dist/bnt-enhanced-2.1.0.zip` and `dist/bnt-enhanced-2.1.0.zip.sha256` (see [the release package](#the-release-package)).
 6. **Publish it.** On GitHub, open **Releases -> Draft a new release** and choose the tag `v2.1.0`:
@@ -46,7 +80,7 @@ Order: `2.1.0-dev` < `2.1.0-rc.1` < `2.1.0-rc.2` < `2.1.0`.
    - **Attach** the two files from `dist/`.
    - Leave **Set as a pre-release** unticked for a full release; tick it for an `-rc.N` build, so the update check ignores it.
    - Publish.
-7. **Start the next version.** Set `CURRENT` to `2.2.0-dev` on `main`.
+7. **Start the next version.** Delete the `dev` branch, then create it again from `main`. Its first commit sets `CURRENT` to the next MINOR with `-dev` (`2.2.0-dev`).
 
 The update check looks at GitHub's latest **published, non-pre-release** release. A tag on its own, a draft or a pre-release does not count.
 
@@ -55,7 +89,7 @@ The update check looks at GitHub's latest **published, non-pre-release** release
 `bnt-enhanced-<version>.zip` is what server admins download from the release page instead of cloning the repository. It holds one folder, `bnt-enhanced-<version>/`, which is the game folder to put on the server:
 
 - **What's in it:** every file of the tagged commit, exactly as committed. Local changes, `config/local.php`, `storage/` and anything else Git ignores can't get in, because the script reads the files from Git, not from the folder.
-- **What's left out:** what is only for developing the game: `tests/`, `.gitignore`, `scripts/build_release.php` and `scripts/release/`.
+- **What's left out:** what is only for developing the game: `tests/`, `.gitignore`, `.github/` (the checks), `phpstan.neon.dist`, `phpstan-baseline.neon`, `sonar-project.properties`, `scripts/build_release.php` and `scripts/release/`.
 - **What's added:** `INSTALL.txt` at the top, with the version filled in (from `scripts/release/INSTALL.txt`). It covers how to check the download, a new install, upgrading and the license.
 
 The `.sha256` file lets anyone check the download with `sha256sum -c bnt-enhanced-<version>.zip.sha256`.

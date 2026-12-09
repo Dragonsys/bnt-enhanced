@@ -98,14 +98,21 @@ ob_start();
 <?php endif; ?>
 
 <div style="margin-top: 30px;">
-    <a href="/main" class="btn">Back to Main</a>
+    <?php if (!$isOnPlanet): ?><a href="/main" class="btn">Back to Main</a><?php endif; ?>
 
     <?php if ($planet['owner'] == 0): ?>
     <!-- Unclaimed Planet -->
+    <?php if ($isOnPlanet): ?>
+    <form action="/leave" method="post" style="display: inline;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <button type="submit" class="btn" style="background: rgba(52, 152, 219, 0.3); border-color: #3498db;">Leave Planet</button>
+    </form>
+    <?php else: ?>
     <form action="/land/<?= (int)$planet['planet_id'] ?>" method="post" style="display: inline;">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
         <button type="submit" class="btn">Land on Planet</button>
     </form>
+    <?php endif; ?>
     <?php if ($ship['ship_colonists'] >= 100): ?>
     <form action="/planet/colonize/<?= (int)$planet['planet_id'] ?>" method="post" style="display: inline;"
           onsubmit="return confirm('Colonize this planet? This will transfer 100 colonists to claim it.');">
@@ -135,7 +142,7 @@ ob_start();
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <input type="hidden" name="direction" value="to_planet">
                 <input type="hidden" name="resource_type" value="colonists">
-                <input type="number" name="amount" min="1" max="<?= (int)$ship['ship_colonists'] ?>" value="100" style="width: 80px; display: inline-block;">
+                <input aria-label="Colonists to drop off" type="number" name="amount" min="1" max="<?= (int)$ship['ship_colonists'] ?>" value="100" style="width: 80px; display: inline-block;">
                 <button type="submit" class="btn" style="padding: 5px 10px;">Drop Off</button>
             </form>
             <?php endif; ?>
@@ -144,7 +151,7 @@ ob_start();
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <input type="hidden" name="direction" value="to_ship">
                 <input type="hidden" name="resource_type" value="colonists">
-                <input type="number" name="amount" min="1" max="<?= (int)$planet['colonists'] ?>" value="100" style="width: 80px; display: inline-block;">
+                <input aria-label="Colonists to pick up" type="number" name="amount" min="1" max="<?= (int)$planet['colonists'] ?>" value="100" style="width: 80px; display: inline-block;">
                 <button type="submit" class="btn" style="padding: 5px 10px;">Pick Up</button>
             </form>
             <?php endif; ?>

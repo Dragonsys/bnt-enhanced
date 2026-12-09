@@ -36,10 +36,14 @@ class IBank
         return $s;
     }
 
-    /** Net worth used for loans: the ship's score, but never less than the configured floor. */
+    /**
+     * Net worth used for loans, never less than the configured floor. The score is the square root of the ship's net
+     * worth (Ship::calculateScore), so its square is the net worth, as in BlackNova Traders (score * score * limit).
+     */
     public static function netWorth(int $score, int $minNetWorth = self::DEFAULTS['min_net_worth']): int
     {
-        return max($minNetWorth, $score);
+        $score = max(0, $score);
+        return max($minNetWorth, $score > 3037000499 ? PHP_INT_MAX : $score * $score);
     }
 
     public function setProtection(\BNT\Services\ProtectionService $protection): void
@@ -277,7 +281,7 @@ class IBank
             return ['success' => false, 'error' => 'Account not found'];
         }
 
-        // Net worth is the ship's score (credits, cargo, upgrades and devices), with a floor for new players.
+        // Net worth comes from the ship's score (credits, cargo, upgrades, devices, planets), with a floor for new players.
         $ship = $this->db->fetchOne(
             'SELECT credits, score FROM ships WHERE ship_id = :ship_id',
             ['ship_id' => $shipId]

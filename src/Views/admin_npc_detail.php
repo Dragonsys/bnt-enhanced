@@ -26,21 +26,21 @@ $id = (int)$npc['ship_id'];
 <h3>Persona &amp; control</h3>
 <form method="POST" action="/admin/npcs/<?= $id ?>/update" class="npc-form" style="margin-bottom:20px;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <label>Controller</label>
-    <select name="controller">
+    <label for="f-controller">Controller</label>
+    <select id="f-controller" name="controller">
         <option value="scripted" <?= $npc['controller'] === 'scripted' ? 'selected' : '' ?>>Scripted</option>
         <option value="llm" <?= $npc['controller'] === 'llm' ? 'selected' : '' ?>>LLM (scripted fallback always available)</option>
     </select>
-    <label>Model (OpenRouter id; blank = default<?= $defaultModel !== '' ? ': ' . htmlspecialchars($defaultModel) : '' ?>)</label>
-    <input type="text" name="model" value="<?= htmlspecialchars((string)$npc['model']) ?>">
-    <label>Fallback models (comma separated)</label>
-    <input type="text" name="fallback_models" value="<?= htmlspecialchars(implode(', ', $persona['fallback_models'] ?? [])) ?>">
-    <label>Temperament</label>
-    <input type="text" name="temperament" value="<?= htmlspecialchars((string)($persona['temperament'] ?? '')) ?>">
-    <label>Speech style</label>
-    <input type="text" name="speech_style" value="<?= htmlspecialchars((string)($persona['speech_style'] ?? '')) ?>">
-    <label>Goals (one per line)</label>
-    <textarea name="goals" rows="4"><?= htmlspecialchars(implode("\n", $persona['goals'] ?? [])) ?></textarea>
+    <label for="f-model">Model (OpenRouter id; blank = default<?= $defaultModel !== '' ? ': ' . htmlspecialchars($defaultModel) : '' ?>)</label>
+    <input id="f-model" type="text" name="model" value="<?= htmlspecialchars((string)$npc['model']) ?>">
+    <label for="f-fallback-models">Fallback models (comma separated)</label>
+    <input id="f-fallback-models" type="text" name="fallback_models" value="<?= htmlspecialchars(implode(', ', $persona['fallback_models'] ?? [])) ?>">
+    <label for="f-temperament">Temperament</label>
+    <input id="f-temperament" type="text" name="temperament" value="<?= htmlspecialchars((string)($persona['temperament'] ?? '')) ?>">
+    <label for="f-speech-style">Speech style</label>
+    <input id="f-speech-style" type="text" name="speech_style" value="<?= htmlspecialchars((string)($persona['speech_style'] ?? '')) ?>">
+    <label for="f-goals">Goals (one per line)</label>
+    <textarea id="f-goals" name="goals" rows="4"><?= htmlspecialchars(implode("\n", $persona['goals'] ?? [])) ?></textarea>
     <p style="margin-top:12px;"><button class="btn" type="submit">Save</button></p>
 </form>
 

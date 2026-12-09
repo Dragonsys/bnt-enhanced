@@ -24,13 +24,17 @@ in. Numbers are the defaults; an admin can change many of them (Admin -> Setting
 Sign up on the front page with an email address, a password and a captain's name, and pick one of four ship types
 (below; the type cannot be changed later). You start in **sector 1**, a Federation starbase where nobody can attack
 you. New captains are also covered by **newbie protection** until they have played for a while or grown past a
-quarter of a typical active player's score; it can be given up early on the Status page.
+quarter of a typical active player's score; it can be given up early on the Status page, and it ends at once if you
+attack anyone or deploy sector defences.
 
 The menu at the top of every page leads to everything below. **Main** shows your sector: its port, planets, ships,
-links, the round and anything happening near you. **Status** shows your ship, cargo, devices and settings.
+links, the round and anything happening near you. While you are docked at a port or landed on a planet, **Main** takes
+you back there instead: press **Exit Port** or **Leave Planet** to return to the sector (moving away also undocks you).
+**Status** shows your ship, cargo, devices and settings.
 
-Turns are the game's clock: moving, scanning and fighting cost them (trading at a port does not), and new ones arrive every two minutes up
-to a maximum you can bank.
+Turns are the game's clock: moving, long-range scans and fighting cost them (trading at a port and the ordinary scan
+do not), and new ones arrive every two minutes up to a maximum you can bank, as long as you have signed in within the
+last 30 days.
 
 ## Your ship
 
@@ -67,7 +71,7 @@ New players do well with Balanced or Merchant; Warships want a fight; Scouts rew
 At a starbase (Upgrades in the menu) you can raise ten components: **hull** (cargo holds), **engines** (realspace speed
 and escape), **power** (energy capacity), **computer**, **sensors** (long-range scan reach and seeing through cloaks),
 **beams**, **torpedo launchers**, **shields**, **armour** and **cloak**. Each level costs 1.5 times the last
-(1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half what it cost.
+(1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half its list price.
 
 At a starbase you can also buy fighters and torpedoes, and devices.
 
@@ -76,7 +80,7 @@ At a starbase you can also buy fighters and torpedoes, and devices.
 Bought at a starbase, used under **Devices** or automatically:
 
 - **Escape pod**: if your ship is destroyed, a basic ship is rebuilt in sector 1 at your next login (other devices are
-  lost with the ship).
+  lost with the ship). Without one, a destroyed ship is gone and you have to sign up again.
 - **Emergency warp drive**: fires when you are attacked and throws you to a random sector.
 - **Mine deflector**: absorbs a minefield hit (hull 8 or more).
 - **Fuel scoop**: gathers energy into free holds on every jump (not on trade-route runs), and 1 energy per light-year
@@ -158,13 +162,13 @@ Prices follow the port's stock: a well-stocked product is cheap, a product the p
 restock over time. On the Concentric Rings map, sector 1 is a **Super-Port** that sells all four, always full, and
 buys nothing. Your Trading skill improves every price.
 
-**Colonists, fighters and torpedoes.** Any port loads colonists into your holds (for your planets) and unloads them;
-starbases sell fighters and torpedoes.
+**Colonists, fighters and torpedoes.** Any port or starbase loads colonists into your holds (for your planets) and
+unloads them; starbases sell fighters and torpedoes.
 
 **Starbases** are ports in protected sectors that also sell upgrades and devices. Prices depend on your alignment.
 
-**Rumours.** At a port you can listen to tavern talk or pay an informant (1 turn each, a few a day) for a tip about
-the galaxy. Tips are true, stale or false by design.
+**Rumours.** When the server has rumours on, at a port you can listen to tavern talk (1 turn and 1,000 credits) or pay
+an informant (1 turn and 10,000 credits; prices vary by zone), up to 3 a port each day, for a tip about the galaxy. Tips are true, stale or false by design.
 
 **Contraband.** In Smuggling rounds, black markets buy and sell Void Relics for big profits, at the risk of customs;
 see [Smuggling](ROUNDS_AND_MODES.md#smuggling).
@@ -184,9 +188,11 @@ make a profit.
 
 ## The Intergalactic Bank
 
-**IGB** in the menu. Deposit credits for safe keeping (they earn interest and cannot be lost with your ship), withdraw
+**IGB** in the menu. Deposit credits for safe keeping (they earn interest and cannot be lost with your ship, though a Sudden Death
+restart empties the account), withdraw
 them, transfer them to another player (5% fee, paid by the sender) and take loans (a 10% fee kept back, interest
-added every two minutes). Your total debt may not exceed 25% of your net worth (at least 10,000 credits).
+added every two minutes). Your total debt may not exceed 25% of your net worth (counted as at least 10,000 credits, so anyone can borrow
+2,500).
 
 ## Planets
 
@@ -221,8 +227,10 @@ damages its base or harms your ship: it softens a planet before a real attack.
 **Sector defences** (Defenses in the menu). Deploy mines and fighters in a sector to hit anyone who enters; sector
 defences fight each other too. You can see and retrieve your deployments from the same page.
 
-**Where you can fight.** Not in Federation space or at starbases, not against teammates, and not against captains
-under newbie protection. Attacks shift your alignment, and attacking in protected space makes you Wanted.
+**Where you can fight.** Never at starbases (except the contested sector of a Citadel Control round), never against
+teammates, captains under newbie protection or ships landed on a planet. In Federation space only Outlaws and Pirates
+can be attacked (Federation Police may attack Wanted ships), and a captain who is not law-abiding becomes Wanted for
+it; with the alignment rules off, Federation space protects nobody. Attacks shift your alignment.
 
 **Attack logs** (Logs in the menu): every attack you made and received, with the outcome (success, failure,
 destroyed or escaped), damage, sector and time, and totals.
@@ -234,7 +242,7 @@ the innocent or smuggling lowers it, hunting outlaws raises it. It decides how f
 starbases charge you, and whether Federation Police NPCs hunt you. Breaking the law in Federation space makes you
 **Wanted**; paying the fine at a starbase clears it. Full rules: [ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md).
 
-**Bounties** (`/bounties`). The public board lists every captain with an open bounty, the Federation's and players'
+**Bounties** (`/bounties`, for signed-in players). The board lists every captain with an open bounty, the Federation's and players'
 shares, who placed them, and where a Wanted captain was last seen (within 48 hours). Place a bounty there or from a
 profile, paid from your IGB balance, at least 10,000 credits; "Anonymous" hides your name from everyone for a 10% fee.
 Player bounties expire after 30 days with half paid back; Federation bounties last while the target is Wanted. The
@@ -251,18 +259,19 @@ members'.
 ## Messages, news and events
 
 **Messages**: private messages to any captain, with inbox and sent folders. Opening a message marks it read; "mark all
-read" clears the rest. Deleting removes it from your view only.
+read" clears the rest. Deleting removes it from your view only. A message is up to 5,000 characters, passes the
+profanity filter, and you can send 30 an hour (the admin can change that).
 
-**News**: the Galactic News reports combat, captures, bounties, milestones (big trades, score, planets, kills, team
-achievements), events and Federation reports, with filters. The **Galactic Courier**, an NPC journalist, may ask to
-interview you; you can opt out on the Status page.
+**News** (`/news`, open to everyone, signed in or not): the Galactic News reports combat, captures, bounties, milestones (big trades, score, planets, kills, team
+achievements), events and Federation reports, with filters. When the server has it on, the **Galactic Courier**, an NPC journalist,
+may ask to interview you; you can opt out on the Status page.
 
 **Events** (`/events`): each hour may bring a local event (a space plague, a plasma storm, a meteor swarm, a colonist
 boom or a port windfall); now and then a galaxy-wide event runs for 12-48 hours (a trade boom, a turn surge, a harvest
 season or a Federation amnesty). Active events show as a banner on every page.
 
 **NPCs.** The galaxy is shared with NPC factions (Merchant Guild traders, Federation Police, Xenobe Raiders and Free
-Captains) who follow the same rules as players.
+Captains) who follow mostly the same rules as players (they repair at their home base, and very rich ones are taxed).
 
 ## Rankings and profiles
 
@@ -283,7 +292,7 @@ the game is locked until the next round starts. Each mode, map layout and modifi
 ## Strategy tips
 
 1. **Start by trading** to build capital; a route between two ports that buy each other's products pays every trip.
-2. **Bank your credits**: credits in the IGB earn interest and are not lost with your ship.
+2. **Bank your credits**: credits in the IGB earn interest and are not lost with your ship (except in Sudden Death).
 3. **Upgrade hull for cargo** when trading, **engines** for realspace and escaping, **shields and armour** before
    fighting.
 4. **Scan before you jump** into unknown sectors, and read your attack logs to find who is hunting you.

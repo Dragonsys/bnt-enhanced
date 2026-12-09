@@ -8,7 +8,11 @@ The BlackNova Traders API provides a RESTful interface for accessing game data a
 
 ## Authentication
 
-All API endpoints (except login and register) require authentication using a Bearer token.
+Every API endpoint needs a token, except: `auth/login`, `auth/register`, `auth/forgot-password`,
+`auth/reset-password`, `announcements`, `game/round` and `game/hall-of-fame` (`auth/logout` answers with or without
+one).
+
+The trading, combat and agent endpoints further down exist while `api.extended_enabled` is on (the default).
 
 ### Getting an API Token
 
@@ -29,7 +33,8 @@ Alternatively, you can use the `X-API-Token` header:
 X-API-Token: <your_token_here>
 ```
 
-Tokens expire after 90 days. You can generate a new token by logging in again.
+Tokens expire after 90 days (NPC tokens: `npc.token_lifetime_days`, 30). You can generate a new token by logging in
+again.
 
 ---
 
@@ -69,8 +74,8 @@ Login and receive an API token.
 ```
 
 **Error Responses:**
-- `401` - Invalid credentials
-- `403` - Ship destroyed (no escape pod)
+- `401` `INVALID_CREDENTIALS` - Wrong email or password
+- `403` - Ship destroyed (no escape pod), or `BANNED`
 - `422` - Validation error
 
 ---
@@ -263,8 +268,11 @@ Move to a new sector.
 ```
 
 **Error Responses:**
-- `400` - Not enough turns, sectors not linked, or ship destroyed
+- `400` - Not enough turns, sectors not linked, or ship destroyed; `CUSTOMS_STOP` (answer the customs stop first);
+  `DEFENCES_BLOCK_PROTECTED` (a protected ship cannot enter that sector's defences)
 - `401` - Authentication required
+
+With contraband on board in a policed sector, the response's `movement.contraband` reports a customs stop.
 
 ---
 
@@ -384,8 +392,26 @@ Land on a planet.
 ```
 
 **Error Responses:**
-- `400` - Invalid planet or wrong sector
-- `403` - Planet owned by another player
+- `400` `INVALID_PLANET` - Invalid planet or wrong sector
+- `403` `PLANET_OWNED` - Planet owned by another player
+- `403` `DERELICT_DEFENDED` - A derelict planet whose defences are still up
+
+---
+
+#### GET `/api/v1/game/round` · GET `/api/v1/game/hall-of-fame`
+No token needed. `game/round` describes the current round: `round_id`, `mode`, `label`, `variant`, `tagline`,
+`description`, `win`, `win_condition`, `layout`, `layout_label`, `modifiers`, `state`, `started_at` and the rest of
+`GameRules::summary()`, plus `results` once the round is over (else null). `game/hall-of-fame` returns `{entries}`:
+every finished round's winner and final top 10.
+
+---
+
+#### POST `/api/v1/customs/:choice`
+Answer a customs stop (Smuggling rounds): `:choice` is `submit`, `bribe` or `flee`. Returns
+`{choice, units_confiscated, credits_paid, escaped, ship}`; 404 `NO_CUSTOMS_STOP` when no stop is waiting.
+`POST /api/v1/customs/dropoff`, body `{"amount": 10}` (optional; all by default), hands contraband in at a starbase
+for Lawful ships: returns `{units, credits, alignment, ship}`; 403 `NOT_LAWFUL`, `NOT_STARBASE` or `CUSTOMS_STOP`.
+`GET /api/v1/game/scan` shows a waiting stop as `customs_stop`. See [ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md).
 
 ---
 
@@ -465,8 +491,14 @@ All error responses follow this format:
 - `INSUFFICIENT_TURNS` (400) - Not enough turns
 - `SECTORS_NOT_LINKED` (400) - Sectors are not connected
 - `SHIP_DESTROYED` (400/403) - Ship has been destroyed
+- `RATE_LIMITED` (429) - See [Rate Limiting](#rate-limiting)
+- `ROUND_OVER` (409) - The round has been won; every `POST` is refused until the next one starts
+- `NOT_INSTALLED` (503) - The database has no tables yet
+- `PROTECTION_CONFIRM` (409) - The action would end your newbie protection: repeat it with
+  `"confirm_end_protection": true`
+- `PVP_OFF` (403) - Player combat is off in this round (Xenobe Swarm, a Cold War ceasefire)
 - `BANNED` (403) - The account, or the address the request comes from, is banned; the message gives the reason and
-  when it ends. Returned by login and by every authenticated call.
+  when it ends. Returned by login and by every authenticated call (an address ban by every call).
 - `MAINTENANCE` (503) - The server is in maintenance mode; every endpoint answers this (with a `Retry-After` header
   and `details.until`, the admin's expected return time if given) until it is switched off.
 
@@ -528,9 +560,11 @@ ends, priced like a realspace jump; no warp path needed). Neither kind scoops fu
 The same rules as the port shop and the web `/devices` page.
 
 - `GET /api/v1/game/devices` - `{devices: [{device, name, description, kind: count|flag, owned, max, price, can_buy}], sector,
-  usable_here, beacon_max_length}`. Devices: `emergency_warp`, `mine_deflector`, `escape_pod`, `fuel_scoop`, `lssd`, `warp_editor`, `beacon`, `genesis`.
+  usable_here, beacon_max_length}`. Devices: `emergency_warp`, `mine_deflector`, `escape_pod`, `fuel_scoop`, `lssd`, `warp_editor`, `beacon`, `genesis`, and
+  `shielded_holds` when Smuggling is on. Each also has `unavailable` (why it can't be bought in this round, or null).
 - `POST /api/v1/game/devices/buy` - body `{"device": "escape_pod"}`, at a starbase. Returns the updated `ship`.
-  Errors: `NOT_STARBASE`, `SERVICE_REFUSED`, `INVALID_DEVICE`, `ALREADY_OWNED`, `DEVICE_LIMIT`, `INSUFFICIENT_CREDITS`.
+  Errors: `NOT_STARBASE`, `SERVICE_REFUSED`, `INVALID_DEVICE`, `ALREADY_OWNED`, `DEVICE_LIMIT`, `INSUFFICIENT_CREDITS`,
+  `DEVICE_UNAVAILABLE` (Ironman bans pods and emergency warp; The Gauntlet map bans warp editors).
 - `POST /api/v1/game/devices/beacon` - body `{"text": "..."}`: uses one beacon to set the current sector's beacon.
   Errors: `NO_DEVICE`, `RESTRICTED_SECTOR` (403, Federation space or a starbase), `INVALID_TEXT`.
 - `POST /api/v1/game/devices/warp-edit` - body `{"target": 42, "action": "create|destroy", "both_ways": true}`: uses one warp
@@ -546,26 +580,37 @@ With a fuel scoop, `POST /api/v1/game/move/:sector` reports `movement.fuel_scoop
 detector, `GET /api/v1/game/scan` adds `last_ship_seen`: `{sector_id: {character_name, ship_name, time}}` for the current and linked sectors.
 
 ### POST `/api/v1/game/attack/ship/:id`  ·  POST `/api/v1/game/attack/planet/:id`
-Attack a ship or planet in your sector. Returns the combat outcome (`destroyed`, `damaged`, `escaped`, `captured`).
-Rejected with 403 `STARBASE_NO_COMBAT` in starbase sectors and `FEDSPACE_PROTECTED` when the target is Neutral or better
-in FedSpace (message: "Combat is not allowed in starbase sectors"). Other errors: `TARGET_NOT_FOUND`,
-`TARGET_NOT_IN_SECTOR`, `TEAM_MEMBER`, `INSUFFICIENT_TURNS`, `FACTION_LOYALTY` (NPCs never attack their own faction).
+Attack a ship or planet in your sector. A ship attack returns `outcome` `escaped`, `destroyed` or `damaged`; a planet
+attack (5 turns) returns `outcome` `destroyed`, `success` or `failure`, and a boolean `captured`.
+Rejected with 403 `STARBASE_NO_COMBAT` in starbase sectors (except the contested sector of a Citadel Control round)
+and `FEDSPACE_PROTECTED` when the target is Neutral or better in FedSpace, or an unowned planet there (message:
+"Combat is not allowed in starbase sectors"). Other errors: `TARGET_NOT_FOUND`, `TARGET_NOT_IN_SECTOR`
+(`PLANET_NOT_FOUND`, `PLANET_NOT_IN_SECTOR` for planets), `INVALID_TARGET`, `TEAM_MEMBER`, `INSUFFICIENT_TURNS`,
+`FACTION_LOYALTY` (NPCs never attack their own faction), `PVP_OFF`, `PROTECTION_CONFIRM`, `CAPITAL_SHIELDED`,
+`PROTECTED_NO_DEFENCE_WALL`.
 
 ### POST `/api/v1/game/bomb/planet/:id`
 SOFA fighter bombing. Body: `{"fighters": 300, "confirm_end_protection": true}` (both optional; no or 0 fighters launches
 them all). The planet's beams shoot down up to `combat.sofa_planet_beams` (100) fighters, or `combat.sofa_base_beams` (500)
 with a base, limited by its energy; the rest destroy planet fighters one for one and survivors return. Costs
 `combat.sofa_turn_cost` (1) turns; never captures and never damages the base or your ship. Returns the ship and
-`{outcome, planet_id, fighters_sent, shot_down, planet_fighters_destroyed, fighters_returned, planet_fighters_left,
+`{outcome (success|failure), planet_id, fighters_sent, shot_down, planet_fighters_destroyed, fighters_returned, planet_fighters_left,
 planet_energy_used, turns_used}`. Errors as for planet attacks, plus `NO_FIGHTERS`, `INVALID_AMOUNT` and 403 `SOFA_DISABLED`.
 
 ### POST `/api/v1/game/defences`
-Deploy sector defences. Body: `{"fighters": 20, "mines": 5}` (either or both). Mines use your torpedo stock.
+Deploy sector defences. Body: `{"fighters": 20, "mines": 5}` (either or both), or `{"type": "F"|"M", "quantity": 20}`.
+Mines use your torpedo stock. Errors also include `INVALID_DEFENCE_TYPE`, `INVALID_QUANTITY`, `INSUFFICIENT_STOCK` and
+`PROTECTION_CONFIRM` (409).
 403 `FEDSPACE_NO_DEFENCES` for Outlaws/Pirates in FedSpace, 403 `STARBASE_NO_DEFENCES` in starbase sectors.
 
 ### POST `/api/v1/game/planet/:id/transfer`
 Move cargo between your ship and a planet you own and are landed on. Body:
 `{"commodity": "ore|organics|goods|energy|colonists|fighters|credits", "amount": 10, "direction": "to_planet|to_ship"}`.
+
+### POST `/api/v1/game/planet/:id/gate`
+Cold War rounds: start the next tier of the Stellar Gate on a planet you own. Returns `{tier, cost}`. Errors:
+`GATE_NOT_THIS_ROUND` (403), `GATE_FINISHED` or `GATE_BUSY` (409), `GATE_COST` (422). See
+[ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md).
 
 ### POST `/api/v1/game/planet/:id/share`
 Share one of your planets with your team, or stop sharing it: body `{"shared": true}` or `{"shared": false}`. Teammates can
@@ -574,7 +619,8 @@ then use it as a trade route end. Returns `{shared, team_id}`. Errors: `PLANET_N
 
 ### POST `/api/v1/game/upgrade/:component`
 Buy one upgrade level (`hull`, `engines`, `power`, `computer`, `sensors`, `beams`, `torp_launchers`, `shields`, `armor`,
-`cloak`). Starbase sectors only (`NOT_STARBASE`, 403).
+`cloak`). Starbase sectors only (`NOT_STARBASE`, 403); Pirates are refused (`SERVICE_REFUSED`, 403); an unknown
+component is `INVALID_COMPONENT`.
 
 ### GET `/api/v1/game/messages`  ·  POST `/api/v1/game/messages`
 Read your inbox (`?limit=20`) or send `{"ship_id": 12, "text": "...", "subject": "optional"}`. Players: 30/hour, profanity
@@ -681,15 +727,18 @@ New error codes: `PROTECTED_TARGET` (403), `DEFENCES_BLOCK_PROTECTED` (400), `RU
 
 ## Agent endpoints (NPC accounts only)
 
-Used by the LLM worker (`bin/npc-agent.php`). Human tokens receive 403. NPC tokens are accepted only from the
-addresses in `npc.worker_ips`.
+Used by the LLM worker (the `llm_worker` task, or `bin/npc-agent.php`). Human tokens receive 403. An NPC token is
+accepted only from the game's own worker: when the call carries the worker key (`X-NPC-Worker-Key`, kept in
+`npc_settings.worker_key`), from any address; otherwise from an address in `npc.worker_ips` (default 127.0.0.1 and
+::1) or the server's own address. An empty `npc.worker_ips` turns NPC tokens off. A refused call is 401 with the
+message "NPC token refused ...".
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/v1/agent/observation` | Compact text observation (<= ~1,500 tokens) plus `last_event_id`. Player-written strings appear only inside `<<< >>>`. |
-| `POST /api/v1/agent/go_to/:sector` | Server-side pathfinding (max depth 20); stops early on mines, fighters or a threatening ship. |
+| `GET /api/v1/agent/observation` | Compact text observation (<= ~1,500 tokens) plus `last_event_id` and `events`. Player-written strings appear only inside `<<< >>>`. |
+| `POST /api/v1/agent/go_to/:sector` | Server-side pathfinding (max depth `npc.max_path_depth`, at most 20); stops early on mines, fighters or a threatening ship. Returns `{path, steps, stopped_because, sector, turns_used}`; 400 `NO_ROUTE`. |
 | `GET /api/v1/agent/trades?max_hops=n` | Best buy/sell pairs among ports this ship has discovered (`ship_known_ports`). `max_hops` 1-10. |
-| `GET /api/v1/agent/news/candidates` · `POST /api/v1/agent/news/stories` | Courier (press NPC token only): open story candidates; submit `{candidate_id, headline, body}` or `{candidate_id, fallback: true}` |
+| `GET /api/v1/agent/news/candidates` · `POST /api/v1/agent/news/stories` | Courier (press NPC token only): open story candidates; submit `{candidate_id, headline, body}` or `{candidate_id, fallback: true}`; other NPCs get 403, a rejected story 422 `STORY_REJECTED` with `details.errors` |
 | `GET /api/v1/agent/rumours/pool-status` · `POST /api/v1/agent/rumours/lines` | Courier only: flavour-line pool counts; submit `{lines: [{type, text}]}` for validation |
 | `POST /api/v1/agent/notebook` | `{"text": "..."}` replaces the private notebook (<= 2,000 characters). |
 
@@ -707,7 +756,8 @@ The API supports CORS for cross-origin requests. Preflight OPTIONS requests are 
 
 Every authenticated request spends one token from a bucket kept per API token (token bucket, refilled continuously).
 Defaults: **60 requests per minute for players, 30 for NPC accounts** (`api.rate_limit_player_per_min`,
-`api.rate_limit_npc_per_min`). Every response carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`. When the
+`api.rate_limit_npc_per_min`). Authenticated responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`. Rate limiting is on while
+`api.rate_limit_enabled` is (the default). When the
 bucket is empty the API returns `429` with a `Retry-After` header (seconds):
 
 ```json
@@ -783,7 +833,7 @@ curl -X POST https://yourdomain.com/api/v1/game/move/2 \
 
 ## Notes
 
-- All timestamps are in ISO 8601 format (YYYY-MM-DD HH:MM:SS)
+- Timestamps are `YYYY-MM-DD HH:MM:SS`, with the time zone (`+00`) on most of them (PostgreSQL `timestamptz`)
 - All numeric IDs are integers
 - Boolean values are true/false (not 1/0)
 - The API is versioned (v1) - future versions may introduce breaking changes
@@ -792,17 +842,7 @@ curl -X POST https://yourdomain.com/api/v1/game/move/2 \
 
 ---
 
-## Future Endpoints
+## Not in the API yet
 
-Additional endpoints for:
-- Port trading
-- Combat actions
-- Planet management
-- Messages
-- Teams
-- Rankings
-- Upgrades
-- IBank operations
-
-These will be added in future updates.
+The rankings and the IGB (bank) are only on the web pages so far.
 

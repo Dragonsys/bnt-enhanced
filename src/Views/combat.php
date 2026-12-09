@@ -225,8 +225,8 @@ ob_start();
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <?= $protHidden ?>
                 <input type="hidden" name="defense_type" value="F">
-                <label>Quantity:</label>
-                <input type="number" name="quantity" min="1" max="<?= (int)$ship['ship_fighters'] ?>" value="10">
+                <label for="f-quantity">Quantity:</label>
+                <input id="f-quantity" type="number" name="quantity" min="1" max="<?= (int)$ship['ship_fighters'] ?>" value="10">
                 <br><br>
                 <button type="submit" class="btn">Deploy Fighters</button>
             </form>
@@ -244,8 +244,8 @@ ob_start();
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <?= $protHidden ?>
                 <input type="hidden" name="defense_type" value="M">
-                <label>Quantity:</label>
-                <input type="number" name="quantity" min="1" max="<?= (int)$ship['torps'] ?>" value="5">
+                <label for="f-quantity-2">Quantity:</label>
+                <input id="f-quantity-2" type="number" name="quantity" min="1" max="<?= (int)$ship['torps'] ?>" value="5">
                 <br><br>
                 <button type="submit" class="btn">Deploy Mines</button>
             </form>

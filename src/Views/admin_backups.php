@@ -30,15 +30,15 @@ $kinds = ['manual' => 'By hand', 'auto' => 'Automatic', 'before-restore' => 'Bef
     <form method="POST" action="/admin/backups" class="npc-form" style="flex: 1; min-width: 280px;">
         <h3>Make a backup now</h3>
         <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <label>Note (optional)</label>
-        <input type="text" name="note" maxlength="200" placeholder="e.g. before the round 4 reset">
+        <label for="f-note">Note (optional)</label>
+        <input id="f-note" type="text" name="note" maxlength="200" placeholder="e.g. before the round 4 reset">
         <div style="margin-top: 12px;"><button class="btn" type="submit" <?= $dirError !== null ? 'disabled' : '' ?>>Back up the game</button></div>
     </form>
     <form method="POST" action="/admin/backups/upload" enctype="multipart/form-data" class="npc-form" style="flex: 1; min-width: 280px;">
         <h3>Upload a backup</h3>
         <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <label>A <code>.bnt.gz</code> file downloaded from this page (largest this server accepts: <?= htmlspecialchars($uploadLimit) ?>)</label>
-        <input type="file" name="backup" accept=".gz,application/gzip">
+        <label for="f-backup">A <code>.bnt.gz</code> file downloaded from this page (largest this server accepts: <?= htmlspecialchars($uploadLimit) ?>)</label>
+        <input id="f-backup" type="file" name="backup" accept=".gz,application/gzip">
         <div style="margin-top: 12px;"><button class="btn" type="submit" <?= $dirError !== null ? 'disabled' : '' ?>>Upload</button></div>
     </form>
 </div>
@@ -72,7 +72,7 @@ $kinds = ['manual' => 'By hand', 'auto' => 'Automatic', 'before-restore' => 'Bef
                         <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
                         <p style="margin: 0 0 6px;">This replaces the whole game with this backup. The game as it is now is backed up first.
                             Type <strong><?= htmlspecialchars($confirmWord) ?></strong> to confirm.</p>
-                        <input type="text" name="confirm" autocomplete="off" required pattern="<?= htmlspecialchars($confirmWord) ?>">
+                        <input aria-label="Type the confirmation word" type="text" name="confirm" autocomplete="off" required pattern="<?= htmlspecialchars($confirmWord) ?>">
                         <div style="margin-top: 8px;"><button class="btn" type="submit" style="background: rgba(231, 76, 60, 0.3); border-color: #e74c3c;">Restore</button></div>
                     </form>
                 </details>

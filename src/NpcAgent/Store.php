@@ -68,6 +68,38 @@ class Store
         return $row ? (int)$row['ship_id'] : null;
     }
 
+    /**
+     * The secret the worker sends with every API call (X-NPC-Worker-Key), created the first time it is needed. It lives
+     * only in the database, so knowing it proves the caller is this server's own worker. See ApiAuth::npcSourceAllowed().
+     */
+    public function workerKey(): string
+    {
+        $key = (string)($this->pdo->query("SELECT value FROM npc_settings WHERE key = 'worker_key'")->fetchColumn() ?: '');
+        if (strlen($key) >= 32) {
+            return $key;
+        }
+        $this->pdo->prepare(
+            "INSERT INTO npc_settings (key, value, updated_at) VALUES ('worker_key', :v, now()) ON CONFLICT (key) DO NOTHING"
+        )->execute(['v' => bin2hex(random_bytes(32))]);
+        return (string)$this->pdo->query("SELECT value FROM npc_settings WHERE key = 'worker_key'")->fetchColumn();
+    }
+
+    /** Unix time a recurring job of the worker last ran (npc_settings 'last_run.<job>'), 0 if never. */
+    public function lastRun(string $job): int
+    {
+        $st = $this->pdo->prepare('SELECT value FROM npc_settings WHERE key = :k');
+        $st->execute(['k' => 'last_run.' . $job]);
+        return (int)($st->fetchColumn() ?: 0);
+    }
+
+    public function markRun(string $job): void
+    {
+        $this->pdo->prepare(
+            'INSERT INTO npc_settings (key, value, updated_at) VALUES (:k, :v, now())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()'
+        )->execute(['k' => 'last_run.' . $job, 'v' => (string)time()]);
+    }
+
     public function heartbeat(): void
     {
         $this->pdo->exec('INSERT INTO npc_worker_status (id, heartbeat_at) VALUES (1, now())

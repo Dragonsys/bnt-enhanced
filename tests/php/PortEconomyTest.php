@@ -62,6 +62,16 @@ class PortEconomyTest extends DbTestCase
         $this->assertTrue(abs($this->stock(5, 'ore') - $limit * pow(1 - $rate, 50)) < $limit * 0.001, 'while imports decay by it');
     }
 
+    public function testAStarbaseWithNoTradePortGrowsColonists(): void
+    {
+        // Sector 1 is a starbase with no trade port: colonists can be loaded there, so they must come back.
+        $this->db()->execute("UPDATE universe SET port_type = 'none', is_starbase = TRUE, port_colonists = 0, port_ore = 0 WHERE sector_id = 1");
+        $this->tasks()->portProduction();
+        $row = $this->db()->fetchOne('SELECT port_colonists, port_ore FROM universe WHERE sector_id = 1');
+        $this->assertTrue((int)$row['port_colonists'] > 0, 'colonists grow back at a starbase with no trade port');
+        $this->assertSame(0, (int)$row['port_ore'], 'but it trades no commodities');
+    }
+
     public function testPortsConsumeTheirImports(): void
     {
         $this->port(5, 'goods', 10000, 10000, 0, 10000);   // goods port: imports ore, organics, energy

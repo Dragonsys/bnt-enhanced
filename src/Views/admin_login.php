@@ -64,7 +64,6 @@ ob_start();
                    id="password"
                    name="password"
                    required
-                   autofocus
                    placeholder="Enter admin password">
         </div>
 
@@ -81,7 +80,7 @@ ob_start();
 
     <div class="alert alert-warning" style="margin-top: 30px;">
         <strong>⚠️ Security Notice:</strong> Admin access provides full control over the game.
-        Keep the admin password private; change it with <code>php scripts/set_admin_password.php</code>.
+        Keep the admin password private; change it on Admin -&gt; Settings once you are signed in.
     </div>
 </div>
 

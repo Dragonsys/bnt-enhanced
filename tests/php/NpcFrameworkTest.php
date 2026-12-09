@@ -38,11 +38,103 @@ class NpcFrameworkTest extends DbTestCase
         $this->assertTrue($this->svc('apiAuth')->validateToken($token['token']) !== null);
         $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
         $this->assertSame(null, $this->svc('apiAuth')->validateToken($token['token']), 'accepted only from the worker\'s source IP');
+        // ...or with the worker key, from anywhere (a call that came through Cloudflare, or on a shared host).
+        $key = (new \BNT\NpcAgent\Store($this->db()->getConnection(), self::$config['npc']))->workerKey();
+        $this->assertSame(64, strlen($key));
+        $this->assertSame($key, (new \BNT\NpcAgent\Store($this->db()->getConnection(), self::$config['npc']))->workerKey(), 'made once, then kept');
+        $_SERVER['HTTP_X_NPC_WORKER_KEY'] = str_repeat('0', 64);
+        $this->assertSame(null, $this->svc('apiAuth')->validateToken($token['token']), 'a wrong key does not help');
+        $this->assertSame('npc_source', $this->svc('apiAuth')->lastFailure(), 'the refusal says why');
+        $_SERVER['HTTP_X_NPC_WORKER_KEY'] = $key;
+        $this->assertTrue($this->svc('apiAuth')->validateToken($token['token']) !== null, 'the right key lets the worker in from any address');
+        $this->svc('apiAuth')->setNpcWorkerIps([]);
+        $this->assertSame(null, $this->svc('apiAuth')->validateToken($token['token']), 'an empty npc.worker_ips still turns NPC tokens off');
+        $this->svc('apiAuth')->setNpcWorkerIps(self::$config['npc']['worker_ips']);
+        unset($_SERVER['HTTP_X_NPC_WORKER_KEY']);
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
         // Re-issuing revokes the previous token.
         $again = $this->npcs()->issueToken($n['ship_id']);
         $this->assertSame(null, $this->svc('apiAuth')->validateToken($token['token']));
         $this->assertTrue($this->svc('apiAuth')->validateToken($again['token']) !== null);
+    }
+
+    public function testRotateTokensCreatesTheCourierAndIssuesItsToken(): void
+    {
+        // The content worker writes the Courier's stories with the Courier's own token, so --rotate-tokens
+        // must cover it even though the Courier is a scripted NPC, and create it if the game has none yet.
+        $llm = $this->npcs()->spawn('free', ['sector' => 5, 'controller' => 'llm']);
+        $scripted = $this->npcs()->spawn('guild', ['sector' => 6]);
+        $this->assertSame(null, $this->svc('pressService')->reporterId(false), 'no Courier yet');
+        $file = sys_get_temp_dir() . '/bnt_rotate_' . bin2hex(random_bytes(4)) . '.json';
+        $db = self::$config['database'];
+        $env = 'DB_HOST=' . escapeshellarg((string)$db['host']) . ' DB_PORT=' . escapeshellarg((string)$db['port'])
+            . ' DB_NAME=' . escapeshellarg(self::$dbName) . ' DB_USER=' . escapeshellarg((string)$db['username']) . ' DB_PASS=' . escapeshellarg((string)$db['password']);
+        exec($env . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/scripts/npc_spawn.php')
+            . ' --rotate-tokens --token-file=' . escapeshellarg($file) . ' 2>&1', $out, $rc);
+        $tokens = json_decode((string)@file_get_contents($file), true) ?: [];
+        @unlink($file);
+        $this->assertSame(0, $rc, implode("\n", $out));
+        $press = $this->svc('pressService')->reporterId(false);
+        $this->assertTrue($press !== null, 'the Courier was created');
+        $this->assertSame([(string)$llm['ship_id'], (string)$press], array_map('strval', array_keys($tokens)), 'LLM NPCs and the Courier, not scripted NPCs');
+        $this->assertFalse(isset($tokens[(string)$scripted['ship_id']]));
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        $this->assertTrue($this->svc('apiAuth')->validateToken($tokens[(string)$press]) !== null, 'the Courier token works');
+    }
+
+    public function testTheWebcronWorkerTaskNeedsNoShellOrEnvironment(): void
+    {
+        $file = sys_get_temp_dir() . '/bnt_llmtask_' . bin2hex(random_bytes(4)) . '/npc_tokens.json';
+        $config = self::$config;
+        $config['npc']['tokens_file'] = $file;
+        $config['npc']['lock_file'] = dirname($file) . '.lock';
+        $config['npc']['openrouter_api_key'] = '';
+        $task = new \BNT\NpcAgent\LlmWorkerTask($this->db(), $config, $this->npcs(), $this->svc('pressService'));
+        $settings = new \BNT\Services\NpcSettings($this->db(), $config);
+
+        $this->assertSame('LLM control is off', $task->run());
+        $settings->set('llm_enabled', true);
+        $this->assertContains('No OpenRouter API key', $task->run());
+        // The key set on Admin -> NPCs -> Global (npc_settings) is enough.
+        $settings->set('openrouter_api_key', 'sk-or-test-key');
+        $llm = $this->npcs()->spawn('free', ['sector' => 5, 'controller' => 'llm']);
+        $this->db()->execute("UPDATE ships SET turns = 0 WHERE ship_id = :id", ['id' => $llm['ship_id']]);   // nothing to wake for
+        $out = $task->run();
+        $this->assertContains('issued 2 tokens', $out, $out);
+        $tokens = json_decode((string)file_get_contents($file), true);
+        $press = $this->svc('pressService')->reporterId(false);
+        $this->assertSame([(string)$llm['ship_id'], (string)$press], array_map('strval', array_keys($tokens)), 'the LLM NPC and the Courier');
+        $this->assertSame(0600, fileperms($file) & 0777, 'readable by the web server only');
+        $this->assertTrue(\BNT\Services\NpcTokenFile::courierHasToken($this->db()));
+        $this->assertSame(0, $task->renewTokens(), 'nothing to renew while the tokens are fresh');
+        // A token about to run out is renewed by the task itself.
+        $this->db()->execute("UPDATE api_tokens SET expires_at = now() + interval '1 day'");
+        $this->assertSame(2, $task->renewTokens());
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        $this->assertTrue($this->svc('apiAuth')->validateToken(json_decode((string)file_get_contents($file), true)[(string)$press]) !== null);
+        $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM npc_worker_status')['c'], 'the run checked in');
+
+        // bin/npc-agent.php holds the lock, so this task steps aside: the long-running worker renews the tokens itself,
+        // through its housekeeping (run on its first pass, then hourly).
+        $store = new \BNT\NpcAgent\Store($this->db()->getConnection(), $config['npc']);
+        $worker = \BNT\NpcAgent\AgentFactory::build($config, $store, 'sk-or-test-key', 'http://127.0.0.1:9/api/v1', static function (string $l): void {});
+        $settings->set('llm_enabled', false);   // no wakes, so no API calls
+        $this->db()->execute("UPDATE api_tokens SET expires_at = now() + interval '1 day'");
+        $renewed = 0;
+        $worker->setHousekeeping(static function () use ($task, &$renewed): void {
+            $renewed += $task->renewTokens();
+        });
+        $worker->run(1, 0);
+        $this->assertSame(2, $renewed, 'the long-running worker renews tokens that are about to run out');
+        $settings->set('llm_enabled', true);
+
+        // Cron runs (webcron.php, bin/scheduler.php) get the task; page loads never do.
+        $services = ['npcTasks' => $this->svc('npcTasks'), 'contentTasks' => $this->svc('contentTasks'), 'eventService' => $this->svc('eventService'),
+            'milestoneService' => $this->svc('milestoneService'), 'npcService' => $this->npcs(), 'pressService' => $this->svc('pressService')];
+        $this->assertTrue(isset(\BNT\Core\GameSchedule::build($this->db(), $config, $services, true)->getStatus()['llm_worker']));
+        $this->assertFalse(isset(\BNT\Core\GameSchedule::build($this->db(), $config, $services)->getStatus()['llm_worker']));
+        @unlink($file);
+        @rmdir(dirname($file));
     }
 
     public function testFactionDefaultsAndPirateRaidersStartWanted(): void

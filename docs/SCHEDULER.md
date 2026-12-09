@@ -4,13 +4,13 @@ The scheduler system manages automated game tasks that run periodically to keep 
 
 ## Overview
 
-The scheduler is **integrated into the web application** and runs automatically on every page load. It checks which tasks are due and executes them, so it needs no external cron setup. On a quiet server, where nobody may visit for hours, run it from cron instead with `bin/scheduler.php` so the galaxy keeps moving on its own: see [Running from cron](#running-from-cron).
+The scheduler is **integrated into the web application**. Out of the box it runs on page loads: it checks which tasks are due and executes them, so a basic game needs no cron setup. On a quiet server, where nobody may visit for hours, run it every minute from cron instead, either by calling `/webcron.php?key=...` with curl (no shell or command-line PHP needed; see [cron with curl](#cron-with-curl-no-command-line-php)) or with `bin/scheduler.php` (see [Running from cron](#running-from-cron)). The optional LLM NPCs need one of the two: their `llm_worker` task never runs on a page load.
 
 ### How It Works
 
-1. **Automatic Execution**: The scheduler runs on every page load via `public/index.php`, and/or every minute from cron via `bin/scheduler.php`
+1. **Automatic Execution**: The scheduler runs on page loads via `public/index.php` (unless `scheduler.run_on_page_load` is off), and/or every minute from cron via `/webcron.php` or `bin/scheduler.php`
 2. **Smart Timing**: It tracks last run times in the database and only executes tasks when their interval has elapsed
-3. **Non-Blocking**: Tasks run quickly and don't delay page rendering
+3. **Mostly quick**: Due tasks run before the page is drawn; most take milliseconds, but a slow one (such as an automatic backup) delays the page that runs it, which is one more reason to use cron
 4. **Error Resilient**: If one task fails, others continue to run
 
 ### Architecture
@@ -36,8 +36,8 @@ Page Load → Initialize Scheduler → Check Each Task:
 The scheduler handles the following tasks:
 
 ### Turn Generation
-- **Interval**: Every 2 minutes (configurable in `config.php`)
-- **Function**: Adds new turns to all active players
+- **Interval**: Every 2 minutes
+- **Function**: Adds `scheduler.turns` turns per cycle (2 by default; Admin -> Settings) to every player who signed in within the last 30 days
 - **Details**: Players receive turns up to the maximum limit (2500 by default)
 - **Method**: `SchedulerTasks::generateTurns()`
 - **Missed Cycles**: Automatically accounts for periods of inactivity
@@ -75,7 +75,7 @@ The scheduler handles the following tasks:
 - **Interval**: Every 15 minutes
 - **Function**: Creates news from recent combat events
 - **Details**: Publishes ship destructions and planet captures from structured attack logs. Processes up to 500 unpublished events per run, including events older than one interval. Keeps the latest 100 articles. Publication markers prevent replay after retention; event names and outcomes are public, but locations, cargo, and combat details remain private.
-- **Player feed**: `/news`, linked from the game navigation.
+- **Player feed**: `/news`, linked from the game navigation and the front page; open to visitors too, like the rankings.
 - **Method**: `SchedulerTasks::generateNews()`
 
 ### Fighter Degradation
@@ -95,8 +95,20 @@ The scheduler handles the following tasks:
 | `news_candidates` | 30 min | Scores recent events into Courier story candidates, creates interview requests, daily digest |
 | `rumour_seeds` | 60 min | Expires old rumour seeds and tops up seeds per type |
 | `alignment_drift` | 24 h | Applies drift, expires Wanted, renews Pirate Wanted, prunes `npc_action_log` / old events / rate buckets |
+| `llm_worker` | 1 min | **Cron runs only** (webcron.php, `bin/scheduler.php`), never page loads: with LLM control on and an OpenRouter key set, wakes LLM-controlled NPCs and lets the Courier write for up to `npc.webcron_seconds` (40 s), and issues or renews their API tokens. Skipped while a long-running `bin/npc-agent.php` holds its lock. Webcron works out the game's API address from the address it was called on; from `bin/scheduler.php` set `app_url` (or the API address on Admin -> NPC Controls), or it uses `http://localhost:8000/api/v1` |
 
-LLM calls never run inside the scheduler; see `docs/ALIGNMENT_AND_NPCS.md`.
+Page loads never call an LLM; see `docs/ALIGNMENT_AND_NPCS.md`.
+
+### Other game tasks
+
+| Task | Interval | Work |
+| --- | --- | --- |
+| `tow_large_ships` | 2 min | Tows ships with a hull above `starbase.max_hull_level` (5) out of sector 1 (not in Citadel Control rounds) |
+| `random_events` | 60 min | Random events (see [PLAYER_GUIDE.md](PLAYER_GUIDE.md)) |
+| `milestone_news` | 30 min | News for lifetime trade milestones |
+| `round_check` | 1 min | Checks the round's win condition ([ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md)) |
+
+Once a round is over, every task except `round_check`, `cleanup`, `metrics_prune`, `backup` and `update_check` is held until the next round starts.
 
 ### Cleanup
 - **Interval**: Every 60 minutes
@@ -120,22 +132,20 @@ LLM calls never run inside the scheduler; see `docs/ALIGNMENT_AND_NPCS.md`.
 - **Method**: `UpdateCheck::run()`
 ## Configuration
 
-Edit `config/config.php` to adjust scheduler intervals:
+Set these in `config/local.php` (never edit `config/config.php`, which upgrades replace):
 
 ```php
 'scheduler' => [
-    'ticks' => 6,      // Base interval in minutes (not currently used)
-    'turns' => 2,      // Turn generation interval
-    'ports' => 2,      // Port production interval
-    'planets' => 2,    // Planet production interval
-    'igb' => 2,        // IGB interest interval
-    'ranking' => 30,   // Rankings update interval
-    'news' => 15,      // News generation interval
-    'degrade' => 6,   // Fighter degradation interval
-    'run_on_page_load' => true,     // false once cron runs bin/scheduler.php (env SCHEDULER_ON_PAGE_LOAD)
+    'turns' => 2,                   // turns added per 2-minute cycle (also on Admin -> Settings)
+    'planets' => 2,                 // planet production interval, in minutes
+    'news' => 15,                   // news generation interval, in minutes
+    'run_on_page_load' => true,     // false once cron runs the tasks (env SCHEDULER_ON_PAGE_LOAD)
     'cron_fallback_minutes' => 10,  // with page loads off, they still run tasks if cron is silent this long (0 = never)
+    'cron_key' => '',               // turns on /cron and /webcron.php: at least 16 characters (env CRON_KEY)
 ],
 ```
+
+The other intervals are fixed: turns, ports, IGB interest and towing every 2 minutes, fighter degradation every 6, rankings every 30. (`ticks`, `ports`, `igb`, `ranking` and `degrade` in `config/config.php` are left over from the original game and not read.)
 
 ## Running from cron
 
@@ -150,7 +160,7 @@ php bin/scheduler.php --quiet         # print errors only (for cron mail)
 
 Exit status: 0 ok, 1 a task failed (the error is on stderr and in `scheduler_log`), 2 cannot run (no database connection, database not installed yet, unknown task). During maintenance mode it does nothing, as page loads do.
 
-It reads `config/config.php`, so give the cron job the same `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS` environment variables the web server has (or none, if the web server uses the defaults).
+It reads `config/config.php` and `config/local.php`, like the web server. Environment variables are only needed if the web server gets its settings from them: then give the cron job the same `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS`.
 
 **crontab (Linux):**
 ```
@@ -307,7 +317,7 @@ FROM scheduler_tasks;
 4. Check individual task methods in `SchedulerTasks.php` for issues
 
 ### Performance Issues
-- Tasks run on every page load, but only execute when due (very efficient)
+- Page loads (when they run tasks) only execute the tasks that are due; with cron in place, turn page loads off (`run_on_page_load`)
 - Monitor `duration_ms` in `scheduler_log` to identify slow tasks
 - Adjust intervals to reduce frequency if needed
 - Optimize individual task queries in `SchedulerTasks.php`
@@ -352,12 +362,12 @@ The scheduler intelligently handles periods of inactivity (e.g., server downtime
 
 ## Benefits of This Approach
 
-1. **No Cron Required**: Runs automatically on page loads (cron is optional, for quiet servers)
+1. **No Cron Required** for a basic game: runs on page loads (cron or webcron is recommended, and the LLM NPCs need it)
 2. **Self-Regulating**: Only executes tasks when due
 3. **Efficient**: Minimal overhead when tasks aren't due
 4. **Resilient**: Errors in one task don't stop others
 5. **Observable**: Full logging of all executions
-6. **Simple**: No external dependencies or setup required
+6. **Simple**: No external dependencies; cron, where used, is one line
 7. **Inactivity-Aware**: Automatically accounts for missed cycles during downtime
 
 ## Development
@@ -406,7 +416,7 @@ Since tasks run automatically, you can test them by:
 ```sql
 UPDATE scheduler_tasks SET last_run = NOW() - INTERVAL '1 hour' WHERE task_name = 'my_task';
 ```
-2. Loading any page - the task will execute
+2. Loading a page (when page loads run tasks), calling `/webcron.php?key=...`, or running `php bin/scheduler.php --task=my_task`
 3. Check the `scheduler_log` table for results
 
 ## Security

@@ -18,17 +18,19 @@ Composer, no third-party packages.
 bnt/
 ├── .htaccess                # serves public/ when the project folder is the web root (Synology Web Station)
 ├── bin/
-│   ├── scheduler.php        # runs the timed tasks from cron (docs/SCHEDULER.md)
-│   └── npc-agent.php        # the LLM NPC worker, run under systemd (docs/ALIGNMENT_AND_NPCS.md)
+│   ├── scheduler.php        # runs the timed tasks from cron (docs/SCHEDULER.md); webcron does the same over HTTP
+│   └── npc-agent.php        # optional long-running LLM worker for servers with a shell; normally the
+│                            #   llm_worker task does the work (docs/ALIGNMENT_AND_NPCS.md)
 ├── config/
-│   ├── config.php           # every setting and its default, read from environment variables
-│   ├── local.php            # this server's database and admin password, written by the installer; not in git
+│   ├── config.php           # every setting and its default; optional environment variables override them
+│   ├── local.php            # this server's overrides of any config.php setting (the installer writes the
+│   │                        #   database and admin password); not in git
 │   ├── game_modes.php       # game-mode and variant presets
 │   └── npc_prompts/         # the LLM prompts (rules, persona, journalist, rumours, ...)
 ├── database/
 │   ├── schema.sql           # the complete schema for a new database
 │   └── migrations/          # upgrades for existing databases, applied from Admin -> Database
-├── docs/                    # these documents; systemd/ holds the NPC worker's service files
+├── docs/                    # these documents; systemd/ holds an optional service file for bin/npc-agent.php
 ├── public/                  # the web root
 │   ├── index.php            # entry point: wiring, access checks and every route
 │   ├── router.php           # for PHP's built-in server
@@ -36,7 +38,8 @@ bnt/
 │   ├── .htaccess            # Apache rewriting
 │   └── assets/              # art, CSS and JavaScript
 ├── scripts/                 # command-line tools: init_db.sh, create_universe.php, backup.php,
-│                            #   npc_spawn.php, npc_simulate.php and one-off repair/migration scripts
+│                            #   build_release.php, set_admin_password.php, npc_spawn.php, npc_simulate.php
+│                            #   and one-off repair/migration scripts
 ├── src/
 │   ├── autoload.php         # PSR-4 autoloader for the BNT\ namespace
 │   ├── Core/                # Router, Session, Database, the service container (Services), the scheduler and
@@ -45,9 +48,10 @@ bnt/
 │   ├── Models/              # table access: Ship, Planet, Universe, ShipType, Skill, Upgrade, ...
 │   ├── Services/            # the game rules: trade, combat, movement, rounds and win conditions, NPCs,
 │   │                        #   alignment, events, backups, mail, migrations and ~60 more
-│   ├── NpcAgent/            # the LLM worker: API client, OpenRouter client, tools, prompts
+│   ├── NpcAgent/            # the LLM worker: the llm_worker task (LlmWorkerTask), AgentFactory, API client,
+│   │                        #   OpenRouter client, tools, prompts
 │   └── Views/               # PHP templates
-├── storage/                 # created at run time (backups); not in git
+├── storage/                 # created at run time (backups, the LLM worker's npc_tokens.json and lock); not in git
 └── tests/
     ├── run.php              # the test runner
     ├── php/                 # *Test.php test classes, TestCase and DbTestCase
@@ -64,10 +68,11 @@ bnt/
 2. `Services::create($config, $db)` (`src/Core/Services.php`) applies the Admin -> Settings changes and the round's
    game-mode settings over the config and builds every model and service; `extract()` turns them into variables;
 3. registers a shutdown function that records the request's time for Admin -> Performance;
-4. `AccessGate` refuses requests from banned players, during maintenance, from knocked-out Ironman players and once
+4. answers `/cron` and `/webcron.php` (`CronController`) before the access checks;
+5. `AccessGate` refuses requests from banned players, during maintenance, from knocked-out Ironman players and once
    the round is over;
-5. runs any scheduler tasks that are due (unless cron does that);
-6. builds the controllers from the services, registers every route and dispatches the request.
+6. runs any scheduler tasks that are due (unless cron does that);
+7. builds the controllers from the services, registers every route and dispatches the request.
 
 Most game rules live in `src/Services`, shared by the web pages, the API, the NPCs and the scheduler, so a rule is
 written once. Controllers check the input, call a service and render a view or JSON.
@@ -178,13 +183,42 @@ tests do). `BNT_LOCAL_CONFIG=/path/to/file.php` makes the game read and write a 
 
 `php scripts/npc_simulate.php` runs the NPCs for seven game days on a 1,000-sector galaxy to check their behaviour.
 
+## Continuous integration
+
+On GitHub, `.github/workflows/check.yml` runs on every push to `main` and `dev` and on every pull request:
+
+| Job | What it checks |
+|-----|----------------|
+| **Lint** | `php -l` on every PHP file with PHP 8.1 (the oldest supported) and 8.4; every JSON file with `jq`; the JavaScript with `node --check` and `node --test tests/` |
+| **PHPStan** | Static analysis at level 0 (`phpstan.neon.dist`): unknown classes, functions and methods, wrong argument counts, undefined variables. Run it locally with `phpstan analyse` |
+| **Tests** | `php tests/run.php` on PHP 8.1 against PostgreSQL 16; fails if the database tests were skipped |
+| **SonarQube Cloud** | Bugs, security hotspots, code smells and duplication, with a quality gate on new code. Test coverage is not measured, so `sonar.coverage.exclusions` leaves every file out of the coverage condition. Runs once the `SONAR_TOKEN` repository secret is set (`sonar-project.properties`); skipped until then |
+
+To set up SonarQube Cloud for a fork: sign in at [sonarcloud.io](https://sonarcloud.io) with GitHub, import the repository,
+choose **With GitHub Actions** as the analysis method (Automatic Analysis must be off), put its organization and
+project keys in `sonar-project.properties`, and add the token it gives you as the `SONAR_TOKEN` secret (GitHub ->
+Settings -> Secrets and variables -> Actions).
+
+**Findings that do not apply.** Fix what SonarQube Cloud finds; where a finding is a false alarm, say why next to it:
+`// NOSONAR: <reason>` on the line (for example the game's dice rolls use `mt_rand`, which is not for security and
+can be seeded so `scripts/npc_simulate.php --seed` and the tests replay), or, for a whole folder, an entry under
+`sonar.issue.ignore.multicriteria` in `sonar-project.properties` with its reason. Never edit a migration that has
+been released to change a finding: servers record each migration's checksum.
+
+**Form fields** need a label a screen reader can read: a `<label for="...">` pointing at the field's `id`, the field
+inside its `<label>`, or an `aria-label` when there is no visible label. A field a loop repeats gets a page-unique id
+from `BNT\Core\Html::fieldId('name')`.
+
+None of these files is in the release zip.
+
 ## Contributing
 
-1. Fork the repository and create a branch.
+1. Fork the repository and create a branch from `dev` (not `main`, which only gets releases; see [VERSIONING.md](VERSIONING.md#branches)).
 2. Follow PSR-12, with `declare(strict_types=1)` and type declarations on every method.
 3. Add tests for new rules, and a migration plus `schema.sql` change for database changes.
 4. Update the docs: [PLAYER_GUIDE.md](PLAYER_GUIDE.md), [ADMIN_GUIDE.md](ADMIN_GUIDE.md),
-   [API_DOCUMENTATION.md](API_DOCUMENTATION.md) and [CHANGELOG.md](CHANGELOG.md) as needed.
-5. Run `php tests/run.php` and open a pull request.
+   [API_DOCUMENTATION.md](API_DOCUMENTATION.md) and [CHANGELOG.md](CHANGELOG.md) as needed. Put the CHANGELOG entry
+   under the heading that matches the change (Added, Changed, Fixed, Removed...): it decides the next version.
+5. Run `php tests/run.php` and open a pull request into `dev`; the checks above must pass.
 
 The code is AGPL-3.0-or-later; contributions are accepted under the same licence.

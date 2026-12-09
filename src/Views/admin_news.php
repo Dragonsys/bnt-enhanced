@@ -11,6 +11,14 @@ $labels = ['news.journalist_enabled' => 'Journalist', 'news.review_mode' => 'Rev
 <?php foreach ($switches as $switchKey => $switchOn): $switchLabel = $labels[$switchKey]; include __DIR__ . '/admin_switch.php'; endforeach; ?>
     <span style="color:#95a5a6;">Stories today: <?= (int)$storiesToday ?> of <?= (int)($config['news']['max_stories_per_day'] ?? 6) ?></span>
 </p>
+<?php if (!empty($writerProblems)): ?>
+<div class="alert alert-error" style="margin-bottom: 15px;">
+    <strong>The Courier cannot write stories yet</strong> (docs/ALIGNMENT_AND_NPCS.md, "The LLM worker"):
+    <ul style="margin: 8px 0 0 20px;">
+        <?php foreach ($writerProblems as $problem): ?><li><?= htmlspecialchars($problem) ?></li><?php endforeach; ?>
+    </ul>
+</div>
+<?php endif; ?>
 
 <h3>Pending review (<?= count($pending) ?>)</h3>
 <?php if (!$pending): ?>
@@ -20,10 +28,10 @@ $labels = ['news.journalist_enabled' => 'Journalist', 'news.review_mode' => 'Rev
 <div style="border: 1px solid #3282b8; border-radius: 8px; padding: 14px; margin-bottom: 18px;">
     <form method="POST" action="/admin/news/<?= (int)$p['news_id'] ?>/edit" class="npc-form">
         <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <label>Headline (<?= (int)$p['candidate_id'] ? 'candidate #' . (int)$p['candidate_id'] . ', score ' . htmlspecialchars((string)$p['score']) : 'digest' ?>)</label>
-        <input type="text" name="headline" value="<?= htmlspecialchars($p['headline']) ?>" maxlength="200">
-        <label>Story</label>
-        <textarea name="body" rows="5"><?= htmlspecialchars($p['newstext']) ?></textarea>
+        <label for="<?= $fieldId = \BNT\Core\Html::fieldId('headline') ?>">Headline (<?= (int)$p['candidate_id'] ? 'candidate #' . (int)$p['candidate_id'] . ', score ' . htmlspecialchars((string)$p['score']) : 'digest' ?>)</label>
+        <input id="<?= $fieldId ?>" type="text" name="headline" value="<?= htmlspecialchars($p['headline']) ?>" maxlength="200">
+        <label for="<?= $fieldId = \BNT\Core\Html::fieldId('body') ?>">Story</label>
+        <textarea id="<?= $fieldId ?>" name="body" rows="5"><?= htmlspecialchars($p['newstext']) ?></textarea>
         <p style="margin-top:8px;">
             <button class="btn" type="submit">Approve with these edits</button>
         </p>
@@ -34,7 +42,7 @@ $labels = ['news.journalist_enabled' => 'Journalist', 'news.review_mode' => 'Rev
     </form>
     <form method="POST" action="/admin/news/<?= (int)$p['news_id'] ?>/reject" style="display:inline; margin-left:10px;">
         <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <input type="text" name="reason" placeholder="Reason (logged)" required>
+        <input aria-label="Reason (logged)" type="text" name="reason" placeholder="Reason (logged)" required>
         <button class="btn" type="submit" style="background: rgba(231,76,60,.3);">Reject</button>
     </form>
     <details style="margin-top:10px;"><summary>Fact sheet and validator result</summary>
@@ -58,7 +66,7 @@ $labels = ['news.journalist_enabled' => 'Journalist', 'news.review_mode' => 'Rev
                 <?php if ($r['status'] === 'published' && $r['news_type'] !== 'retraction'): ?>
                 <form method="POST" action="/admin/news/<?= (int)$r['news_id'] ?>/retract" style="display:flex; gap:6px;">
                     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-                    <input type="text" name="reason" placeholder="Reason" required>
+                    <input aria-label="Reason" type="text" name="reason" placeholder="Reason" required>
                     <button class="btn" type="submit">Retract</button>
                 </form>
                 <?php endif; ?>

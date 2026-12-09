@@ -84,7 +84,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_planet">
                         <input type="hidden" name="resource_type" value="colonists">
-                        <input type="number" name="amount" min="0" max="<?= (int)$ship['ship_colonists'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Colonists amount" type="number" name="amount" min="0" max="<?= (int)$ship['ship_colonists'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -98,7 +98,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_planet">
                         <input type="hidden" name="resource_type" value="fighters">
-                        <input type="number" name="amount" min="0" max="<?= (int)$ship['ship_fighters'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Fighters amount" type="number" name="amount" min="0" max="<?= (int)$ship['ship_fighters'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -112,7 +112,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_planet">
                         <input type="hidden" name="resource_type" value="ore">
-                        <input type="number" name="amount" min="0" max="<?= (int)$ship['ship_ore'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Ore amount" type="number" name="amount" min="0" max="<?= (int)$ship['ship_ore'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -126,7 +126,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_planet">
                         <input type="hidden" name="resource_type" value="organics">
-                        <input type="number" name="amount" min="0" max="<?= (int)$ship['ship_organics'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Organics amount" type="number" name="amount" min="0" max="<?= (int)$ship['ship_organics'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -140,7 +140,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_planet">
                         <input type="hidden" name="resource_type" value="goods">
-                        <input type="number" name="amount" min="0" max="<?= (int)$ship['ship_goods'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Goods amount" type="number" name="amount" min="0" max="<?= (int)$ship['ship_goods'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -154,7 +154,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_planet">
                         <input type="hidden" name="resource_type" value="energy">
-                        <input type="number" name="amount" min="0" max="<?= (int)$ship['ship_energy'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Energy amount" type="number" name="amount" min="0" max="<?= (int)$ship['ship_energy'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -168,7 +168,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_planet">
                         <input type="hidden" name="resource_type" value="credits">
-                        <input type="number" name="amount" min="0" max="<?= (int)$ship['credits'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Credits amount" type="number" name="amount" min="0" max="<?= (int)$ship['credits'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -195,7 +195,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_ship">
                         <input type="hidden" name="resource_type" value="colonists">
-                        <input type="number" name="amount" min="0" max="<?= (int)$planet['colonists'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Colonists amount" type="number" name="amount" min="0" max="<?= (int)$planet['colonists'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -209,7 +209,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_ship">
                         <input type="hidden" name="resource_type" value="fighters">
-                        <input type="number" name="amount" min="0" max="<?= (int)$planet['fighters'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Fighters amount" type="number" name="amount" min="0" max="<?= (int)$planet['fighters'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -223,7 +223,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_ship">
                         <input type="hidden" name="resource_type" value="ore">
-                        <input type="number" name="amount" min="0" max="<?= (int)$planet['ore'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Ore amount" type="number" name="amount" min="0" max="<?= (int)$planet['ore'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -237,7 +237,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_ship">
                         <input type="hidden" name="resource_type" value="organics">
-                        <input type="number" name="amount" min="0" max="<?= (int)$planet['organics'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Organics amount" type="number" name="amount" min="0" max="<?= (int)$planet['organics'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -251,7 +251,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_ship">
                         <input type="hidden" name="resource_type" value="goods">
-                        <input type="number" name="amount" min="0" max="<?= (int)$planet['goods'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Goods amount" type="number" name="amount" min="0" max="<?= (int)$planet['goods'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -265,7 +265,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_ship">
                         <input type="hidden" name="resource_type" value="energy">
-                        <input type="number" name="amount" min="0" max="<?= (int)$planet['energy'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Energy amount" type="number" name="amount" min="0" max="<?= (int)$planet['energy'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -279,7 +279,7 @@ Deliver organics or increase organic production.</div>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                         <input type="hidden" name="direction" value="to_ship">
                         <input type="hidden" name="resource_type" value="credits">
-                        <input type="number" name="amount" min="0" max="<?= (int)$planet['credits'] ?>" value="0" style="width: 100px;">
+                        <input aria-label="Credits amount" type="number" name="amount" min="0" max="<?= (int)$planet['credits'] ?>" value="0" style="width: 100px;">
                         <button type="submit" class="btn" style="padding: 5px 10px; margin-left: 5px;">Transfer</button>
                     </form>
                 </td>
@@ -309,32 +309,32 @@ Deliver organics or increase organic production.</div>
             <tr>
                 <td>Ore</td>
                 <td><?= number_format($planet['prod_ore'], 1) ?>%</td>
-                <td><input type="number" name="prod_ore" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_ore'], 1) ?>" style="width: 100px;" class="prod-input"></td>
+                <td><input aria-label="Ore production (%)" type="number" name="prod_ore" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_ore'], 1) ?>" style="width: 100px;" class="prod-input"></td>
             </tr>
             <tr>
                 <td>Organics</td>
                 <td><?= number_format($planet['prod_organics'], 1) ?>%</td>
-                <td><input type="number" name="prod_organics" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_organics'], 1) ?>" style="width: 100px;" class="prod-input"></td>
+                <td><input aria-label="Organics production (%)" type="number" name="prod_organics" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_organics'], 1) ?>" style="width: 100px;" class="prod-input"></td>
             </tr>
             <tr>
                 <td>Goods</td>
                 <td><?= number_format($planet['prod_goods'], 1) ?>%</td>
-                <td><input type="number" name="prod_goods" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_goods'], 1) ?>" style="width: 100px;" class="prod-input"></td>
+                <td><input aria-label="Goods production (%)" type="number" name="prod_goods" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_goods'], 1) ?>" style="width: 100px;" class="prod-input"></td>
             </tr>
             <tr>
                 <td>Energy</td>
                 <td><?= number_format($planet['prod_energy'], 1) ?>%</td>
-                <td><input type="number" name="prod_energy" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_energy'], 1) ?>" style="width: 100px;" class="prod-input"></td>
+                <td><input aria-label="Energy production (%)" type="number" name="prod_energy" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_energy'], 1) ?>" style="width: 100px;" class="prod-input"></td>
             </tr>
             <tr>
                 <td>Fighters</td>
                 <td><?= number_format($planet['prod_fighters'], 1) ?>%</td>
-                <td><input type="number" name="prod_fighters" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_fighters'], 1) ?>" style="width: 100px;" class="prod-input"></td>
+                <td><input aria-label="Fighters production (%)" type="number" name="prod_fighters" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_fighters'], 1) ?>" style="width: 100px;" class="prod-input"></td>
             </tr>
             <tr>
                 <td>Torpedoes</td>
                 <td><?= number_format($planet['prod_torp'], 1) ?>%</td>
-                <td><input type="number" name="prod_torp" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_torp'], 1) ?>" style="width: 100px;" class="prod-input"></td>
+                <td><input aria-label="Torpedoes production (%)" type="number" name="prod_torp" min="0" max="100" step="0.1" value="<?= number_format($planet['prod_torp'], 1) ?>" style="width: 100px;" class="prod-input"></td>
             </tr>
         </table>
 

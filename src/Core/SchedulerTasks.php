@@ -86,7 +86,8 @@ class SchedulerTasks
     }
 
     /**
-     * Port production - generate and consume commodities at ports
+     * Port production - generate and consume commodities at ports. A starbase with no trade port (such as sector 1)
+     * trades no commodities, but it does load and unload colonists, so its colonists grow back here too.
      * Implements regeneration (asymptotic growth) for export commodities
      * Implements consumption (decay) for import commodities
      */
@@ -95,7 +96,7 @@ class SchedulerTasks
         $ports = $this->db->fetchAll(
             "SELECT sector_id, port_type, port_ore, port_organics, port_goods, port_energy, port_colonists, ring_tier 
              FROM universe 
-             WHERE port_type IS NOT NULL AND port_type != 'none' AND port_type != 'special'"
+             WHERE (port_type IS NOT NULL AND port_type != 'none' AND port_type != 'special') OR is_starbase"
         );
 
         // Black-market contraband stock recovers slowly toward its cap

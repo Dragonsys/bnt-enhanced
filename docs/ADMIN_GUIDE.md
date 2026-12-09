@@ -15,9 +15,10 @@ in [INSTALL.md](INSTALL.md); the timed tasks are in [SCHEDULER.md](SCHEDULER.md)
 
 ## The admin panel
 
-Sign in at **`/admin/login`** with the admin password chosen in the web installer. To change it, run
-`php scripts/set_admin_password.php`, or set `ADMIN_PASSWORD_HASH` (see
-[INSTALL.md](INSTALL.md#3-set-the-configuration)). Admin pages are never blocked by bans, maintenance mode or a
+Sign in at **`/admin/login`** with the admin password chosen in the web installer. To change it, use **Admin ->
+Settings -> Admin password** (it asks for the current one and saves the new one in `config/local.php`). With a shell,
+`php scripts/set_admin_password.php` does the same; a server that sets `ADMIN_PASSWORD_HASH` (see
+[INSTALL.md](INSTALL.md#3-set-the-configuration)) changes it there. Admin pages are never blocked by bans, maintenance mode or a
 finished round, and a signed-in admin can still play to check the game.
 
 | Page | What it is for |
@@ -25,7 +26,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Dashboard** (`/admin`) | Game statistics and reminders (no universe yet, migrations pending, a newer release on GitHub) |
 | **Players**, **Teams** | Browse, edit and delete accounts and teams |
 | **Universe** | Create or reset the universe, the round, end the round, edit sectors |
-| **NPCs**, **NPC Controls** | The NPC factions and the LLM worker |
+| **NPCs**, **NPC Controls** | The NPC list, with a form to spawn NPCs; the global switches, budgets, alerts and the LLM worker's settings (OpenRouter key, API address, tokens) |
 | **News**, **Rumours**, **Protection** | Review the Courier's news and rumour lines; newbie-protection overrides |
 | **Events** | Galactic events: on/off, start or end one |
 | **Bans**, **Announcements**, **Maintenance** | Running a live server (below) |
@@ -59,21 +60,23 @@ The same is possible from a terminal with `scripts/create_universe.php`
 
 ## Settings and configuration
 
-Settings come from four places, each overriding the one before:
+Settings come from these places, each overriding the one before:
 
-1. `config/config.php`: every default, read from environment variables where there is one
-   ([INSTALL.md](INSTALL.md#3-set-the-configuration));
-2. `config/game_modes.php`: each game mode's preset;
-3. **Admin -> Settings** (`/admin/settings`): about 70 gameplay settings in 12 groups (features, new players, turns,
+1. `config/config.php`: every default (never edit it: upgrades replace it);
+2. `config/local.php`: this server's settings, any key of `config/config.php`, written by the installer and kept by
+   upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
+3. environment variables, optional, which win over `config/local.php` when set;
+4. `config/game_modes.php`: each game mode's preset;
+5. **Admin -> Settings** (`/admin/settings`): about 70 gameplay settings in 12 groups (features, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
-4. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
+6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
    round starts.
 
 A change on Admin -> Settings is stored in the database (`npc_settings`, key `section.name`) and applied over
 `config/config.php`; setting a value back to its default, or pressing **reset**, removes it. The list lives in
 `src/Services/GameSettings.php`. NPC settings are on Admin -> NPC Controls. Database, mail, universe size and other
-start-up settings are only in `config/config.php` and the environment. The NPCs' LLM prompts are in
+start-up settings go in `config/local.php` (or environment variables). The NPCs' LLM prompts are in
 `config/npc_prompts/`.
 
 ## Players and teams
@@ -103,7 +106,8 @@ call fails with `MAINTENANCE`. Admin pages keep working and scheduled tasks paus
 
 The NPC factions, the optional LLM worker, the Galactic Courier, rumours and newbie protection have their own guide:
 [ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md). In short: **NPCs** lists every NPC with its actions and the LLM's
-decisions; **NPC Controls** holds the global switches, budgets and alerts; **News** and **Rumours** are where the
+decisions; **NPC Controls** holds the global switches, budgets and alerts, and the LLM worker's OpenRouter key, API address
+and token status (with **Issue tokens now**); **NPCs** also has a **Spawn NPCs** form; **News** and **Rumours** are where the
 Courier's articles and rumour lines wait for review when review mode is on; **Protection** overrides newbie
 protection for a player; **Events** controls galactic events (config `events.*`).
 
@@ -120,8 +124,8 @@ pattern, e.g. `/admin/players/:id/edit`; `(none)` for a URL no route matched). T
 - PostgreSQL's size, connections, cache hits, transactions, deadlocks and largest tables;
 - PHP's version, memory and OPcache, the machine's load and free disk space.
 
-Totals and the scheduler's log are kept for `metrics.keep_days` (14; the `metrics_prune` task). `METRICS_ENABLED=false`
-stops the timing. Existing servers apply `add_request_metrics.sql` first.
+Totals and the scheduler's log are kept for `metrics.keep_days` (14; the `metrics_prune` task). `'metrics' => ['enabled' => false]`
+in `config/local.php` (or `METRICS_ENABLED=false`) stops the timing. Existing servers apply `add_request_metrics.sql` first.
 
 ## Backups
 

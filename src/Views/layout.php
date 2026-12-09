@@ -21,6 +21,16 @@
             padding: 20px;
         }
 
+        /* Plain links: a light blue that reads well on the dark panels, the same before and after a visit. :where()
+           keeps these at the lowest weight, so buttons, menus and links given their own colour are unchanged. */
+        a:where(:link, :visited) {
+            color: #5dade2;
+        }
+
+        a:where(:hover, :focus-visible) {
+            color: #aed6f1;
+        }
+
         .container {
             max-width: 1200px;
             margin: 0 auto;
@@ -111,6 +121,13 @@
         th {
             background: rgba(52, 152, 219, 0.2);
             color: #3498db;
+        }
+
+        /* Row headers (the label column of a two-column details table) look like ordinary cells. */
+        th[scope="row"] {
+            background: none;
+            color: inherit;
+            font-weight: normal;
         }
 
         tr:hover {
@@ -478,8 +495,8 @@
 
         <footer>
             <?php $sourceUrl = $config['game']['source_url'] ?? (getenv('SOURCE_URL') ?: 'https://github.com/Dragonsys/bnt-enhanced'); ?>
-            <?php /* The name and version (src/Version.php) link to the source code: AGPL-3.0 section 13. */ ?>
-            <a href="<?= htmlspecialchars((string)$sourceUrl) ?>" rel="noopener" title="Source code" style="color: #7f8c8d;"><?= htmlspecialchars(\BNT\Version::display()) ?></a>
+            <?php /* The name and version (src/Version.php); "Source code" offers the source: AGPL-3.0 section 13. */ ?>
+            <?= htmlspecialchars(\BNT\Version::display()) ?>
             | A Modernized &amp; Enhanced Edition | &copy; <?= date('Y') ?>
             | <a href="<?= htmlspecialchars((string)$sourceUrl) ?>" rel="noopener" style="color: #7f8c8d;">Source code</a> (AGPL-3.0)
             <?php if (isset($session)): ?>

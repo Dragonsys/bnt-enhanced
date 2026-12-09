@@ -16,12 +16,12 @@ ob_start();
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <input type="hidden" name="token" value="<?= htmlspecialchars($token) ?>">
                 <div style="margin-bottom: 15px;">
-                    <label>New password (min 8 characters):</label>
-                    <input type="password" name="password" required minlength="8" maxlength="72" autofocus autocomplete="new-password">
+                    <label for="f-password">New password (min 8 characters):</label>
+                    <input id="f-password" type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password">
                 </div>
                 <div style="margin-bottom: 20px;">
-                    <label>Repeat the new password:</label>
-                    <input type="password" name="password_confirm" required minlength="8" maxlength="72" autocomplete="new-password">
+                    <label for="f-password-confirm">Repeat the new password:</label>
+                    <input id="f-password-confirm" type="password" name="password_confirm" required minlength="8" maxlength="72" autocomplete="new-password">
                 </div>
                 <input type="submit" value="Change password">
             </form>

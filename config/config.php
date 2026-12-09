@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
-// This server's own settings (database connection, admin password hash), written by the web installer at /setup/ or
-// scripts/set_admin_password.php into config/local.php (git-ignored). Environment variables, when set, win over it.
-// A 'scheduler' section added by hand (for example ['run_on_page_load' => false]) survives later saves.
+// This server's own settings go in config/local.php (git-ignored, so upgrades never overwrite it). The web installer at
+// /setup/ writes the database connection and admin password hash there, but it can set ANY setting in this file: it
+// returns an array shaped like this one, and only the keys it names change, for example
+//     return ['mail' => ['driver' => 'smtp', 'host' => 'mail.example.com'], 'npc' => ['worker_ips' => ['203.0.113.5']]];
+// Lists (such as worker_ips) are replaced whole. Sections added by hand survive later saves by the installer.
+// Order of precedence: this file's defaults < config/local.php < an environment variable, when one is set and not empty
+// < Admin -> Settings (stored in the database, for the settings that page shows). No setting needs an environment variable.
 $localConfigPath = getenv('BNT_LOCAL_CONFIG') ?: __DIR__ . '/local.php';
 if (is_file($localConfigPath) && !is_readable($localConfigPath)) {
     // The installer saves it readable by the web server's user only (it holds the database password).
@@ -17,18 +21,28 @@ $local = is_array($local) ? $local : [];
 $localDb = is_array($local['database'] ?? null) ? $local['database'] : [];
 $localScheduler = is_array($local['scheduler'] ?? null) ? $local['scheduler'] : [];
 
+// getenv() that remembers which settings an environment variable set, so config/local.php does not override those.
+$bntEnvPaths = [];
+$env = static function (string $name, string $path) use (&$bntEnvPaths): string|false {
+    $value = getenv($name);
+    if ($value !== false && $value !== '') {
+        $bntEnvPaths[$path] = true;
+    }
+    return $value;
+};
+
 // The game's version is set in one place, src/Version.php (docs/VERSIONING.md).
 require_once dirname(__DIR__) . '/src/Version.php';
 
-return [
+$config = [
     // Database Configuration
     'database' => [
         'driver' => 'pgsql',
-        'host' => getenv('DB_HOST') ?: ($localDb['host'] ?? 'localhost'),
-        'port' => (int)(getenv('DB_PORT') ?: ($localDb['port'] ?? 5432)),
-        'database' => getenv('DB_NAME') ?: ($localDb['database'] ?? 'blacknova'),
-        'username' => getenv('DB_USER') ?: ($localDb['username'] ?? 'bnt'),
-        'password' => getenv('DB_PASS') ?: ($localDb['password'] ?? 'bnt'),
+        'host' => $env('DB_HOST', 'database.host') ?: ($localDb['host'] ?? 'localhost'),
+        'port' => (int)($env('DB_PORT', 'database.port') ?: ($localDb['port'] ?? 5432)),
+        'database' => $env('DB_NAME', 'database.database') ?: ($localDb['database'] ?? 'blacknova'),
+        'username' => $env('DB_USER', 'database.username') ?: ($localDb['username'] ?? 'bnt'),
+        'password' => $env('DB_PASS', 'database.password') ?: ($localDb['password'] ?? 'bnt'),
         // True once the connection has been set, by environment variables or by the installer (config/local.php).
         'configured' => getenv('DB_NAME') !== false || getenv('DB_HOST') !== false || $localDb !== [],
         'charset' => 'utf8',
@@ -45,7 +59,7 @@ return [
         'version' => \BNT\Version::CURRENT,   // set in src/Version.php, not here
         // AGPL-3.0-or-later: every page footer links here so players can get the source of the code this server runs.
         // Point it at your own public repository if you run a modified version.
-        'source_url' => getenv('SOURCE_URL') ?: 'https://github.com/Dragonsys/bnt-enhanced',
+        'source_url' => $env('SOURCE_URL', 'game.source_url') ?: 'https://github.com/Dragonsys/bnt-enhanced',
         'max_turns' => 2500,
         'start_turns' => 1200,
         'start_credits' => 1000,
@@ -87,7 +101,7 @@ return [
         // bcrypt hash of the admin password: chosen in the web installer (/setup/) or with scripts/set_admin_password.php
         // and saved in config/local.php, or given as ADMIN_PASSWORD_HASH. There is no default: admin sign-in stays off
         // until one is set.
-        'admin_password' => getenv('ADMIN_PASSWORD_HASH') ?: (string)($local['security']['admin_password'] ?? ''),
+        'admin_password' => $env('ADMIN_PASSWORD_HASH', 'security.admin_password') ?: (string)($local['security']['admin_password'] ?? ''),
     ],
 
     // Scheduler Configuration
@@ -102,13 +116,13 @@ return [
         'degrade' => 6, // Fighter degradation
         // Page loads run the due tasks. Turn this off once bin/scheduler.php runs from cron: SCHEDULER_ON_PAGE_LOAD=false,
         // or 'scheduler' => ['run_on_page_load' => false] in config/local.php (the environment variable wins).
-        'run_on_page_load' => filter_var(getenv('SCHEDULER_ON_PAGE_LOAD') !== false ? getenv('SCHEDULER_ON_PAGE_LOAD')
+        'run_on_page_load' => filter_var($env('SCHEDULER_ON_PAGE_LOAD', 'scheduler.run_on_page_load') !== false ? $env('SCHEDULER_ON_PAGE_LOAD', 'scheduler.run_on_page_load')
             : var_export($localScheduler['run_on_page_load'] ?? true, true), FILTER_VALIDATE_BOOLEAN),
         // With page loads off, they still run the tasks while the cron runner has been silent this long (0 = never).
         'cron_fallback_minutes' => (int)($localScheduler['cron_fallback_minutes'] ?? 10),
         // Turns on /cron (the due tasks over HTTP, for a cron job that calls curl): at least 16 characters, sent in an
         // X-Cron-Key header. Empty = /cron is off. CRON_KEY wins over config/local.php.
-        'cron_key' => (string)(getenv('CRON_KEY') ?: ($localScheduler['cron_key'] ?? '')),
+        'cron_key' => (string)($env('CRON_KEY', 'scheduler.cron_key') ?: ($localScheduler['cron_key'] ?? '')),
     ],
 
     // Per planet-production cycle. These are configurable modern defaults.
@@ -130,25 +144,25 @@ return [
         'loan_interest' => 0.001,  // added to every outstanding loan each tick
         'transfer_fee' => 0.05,    // paid by the sender on player-to-player transfers, on top of the amount
         'loan_fee' => 0.10,        // one-time origination fee, kept back from a new loan
-        'loan_limit' => 0.25,      // total outstanding loans may not exceed this share of net worth (score)
-        'min_net_worth' => 10000,  // net worth used for the loan limit when a ship's score is lower
+        'loan_limit' => 0.25,      // total outstanding loans may not exceed this share of net worth (the score squared)
+        'min_net_worth' => 10000,  // net worth used for the loan limit when a ship's own is lower
     ],
 
     // Public address used in emailed links (password resets). Set APP_URL in production; when unset the links use the
     // address the request came in on, which is only as trustworthy as the Host header.
-    'app_url' => rtrim((string)(getenv('APP_URL') ?: ''), '/'),
+    'app_url' => rtrim((string)($env('APP_URL', 'app_url') ?: ''), '/'),
 
     // Outgoing email. driver: smtp | mail (PHP mail()) | log (append to log_path, for development) | none.
     'mail' => [
-        'driver' => getenv('MAIL_DRIVER') ?: 'none',
-        'host' => getenv('MAIL_HOST') ?: 'localhost',
-        'port' => (int)(getenv('MAIL_PORT') ?: 587),
-        'encryption' => getenv('MAIL_ENCRYPTION') ?: 'tls',     // tls (STARTTLS), ssl (implicit TLS) or none
-        'username' => getenv('MAIL_USERNAME') ?: '',
-        'password' => getenv('MAIL_PASSWORD') ?: '',
-        'from' => getenv('MAIL_FROM') ?: 'noreply@localhost',
-        'from_name' => getenv('MAIL_FROM_NAME') ?: 'BlackNova Traders',
-        'log_path' => getenv('MAIL_LOG_PATH') ?: sys_get_temp_dir() . '/bnt_mail.log',
+        'driver' => $env('MAIL_DRIVER', 'mail.driver') ?: 'none',
+        'host' => $env('MAIL_HOST', 'mail.host') ?: 'localhost',
+        'port' => (int)($env('MAIL_PORT', 'mail.port') ?: 587),
+        'encryption' => $env('MAIL_ENCRYPTION', 'mail.encryption') ?: 'tls',     // tls (STARTTLS), ssl (implicit TLS) or none
+        'username' => $env('MAIL_USERNAME', 'mail.username') ?: '',
+        'password' => $env('MAIL_PASSWORD', 'mail.password') ?: '',
+        'from' => $env('MAIL_FROM', 'mail.from') ?: 'noreply@localhost',
+        'from_name' => $env('MAIL_FROM_NAME', 'mail.from_name') ?: 'BlackNova Traders',
+        'log_path' => $env('MAIL_LOG_PATH', 'mail.log_path') ?: sys_get_temp_dir() . '/bnt_mail.log',
         'timeout' => 10,
     ],
 
@@ -161,7 +175,7 @@ return [
 
     // Alignment & Federation enforcement. All thresholds/percentages are starting values.
     'alignment' => [
-        'enabled' => filter_var(getenv('ALIGNMENT_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var($env('ALIGNMENT_ENABLED', 'alignment.enabled') ?: 'true', FILTER_VALIDATE_BOOLEAN),
         'min' => -10000,
         'max' => 10000,
         // Attacking a ship whose score is under this fraction of the attacker's doubles the attacker's alignment penalties.
@@ -190,8 +204,8 @@ return [
         ],
         'trade_credits_per_point' => 10000,
         'trade_daily_cap' => 20,
-        'drift_pct_per_day' => (int)(getenv('ALIGNMENT_DRIFT_PCT') ?: 1),
-        'wanted_days' => (int)(getenv('ALIGNMENT_WANTED_DAYS') ?: 7),
+        'drift_pct_per_day' => (int)($env('ALIGNMENT_DRIFT_PCT', 'alignment.drift_pct_per_day') ?: 1),
+        'wanted_days' => (int)($env('ALIGNMENT_WANTED_DAYS', 'alignment.wanted_days') ?: 7),
         'fine_restore_to' => -99,
         'fine_credits_per_point' => 100,   // fine = points below 0 * this (min fine_minimum)
         'fine_minimum' => 10000,
@@ -207,18 +221,18 @@ return [
 
     // NPC framework and LLM agent interface
     'npc' => [
-        'enabled' => filter_var(getenv('NPC_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
-        'llm_enabled' => filter_var(getenv('NPC_LLM_ENABLED') ?: 'false', FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var($env('NPC_ENABLED', 'npc.enabled') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'llm_enabled' => filter_var($env('NPC_LLM_ENABLED', 'npc.llm_enabled') ?: 'false', FILTER_VALIDATE_BOOLEAN),
         'wake_interval_min' => 10,
         'min_turns_to_wake' => 10,
         'max_steps' => 8,
         'event_debounce_min' => 5,
-        'daily_budget_usd' => (float)(getenv('NPC_DAILY_BUDGET_USD') ?: 1.00),
-        'wake_budget_usd' => (float)(getenv('NPC_WAKE_BUDGET_USD') ?: 0.25),
+        'daily_budget_usd' => (float)($env('NPC_DAILY_BUDGET_USD', 'npc.daily_budget_usd') ?: 1.00),
+        'wake_budget_usd' => (float)($env('NPC_WAKE_BUDGET_USD', 'npc.wake_budget_usd') ?: 0.25),
         // Used only when OpenRouter does not report a cost: deliberately conservative USD per million tokens.
         'price_per_million' => ['input' => 3.0, 'output' => 15.0],
-        'global_daily_budget_usd' => (float)(getenv('NPC_GLOBAL_DAILY_BUDGET_USD') ?: 10.00),
-        'default_model' => getenv('NPC_DEFAULT_MODEL') ?: '',   // OpenRouter model id; set by admin
+        'global_daily_budget_usd' => (float)($env('NPC_GLOBAL_DAILY_BUDGET_USD', 'npc.global_daily_budget_usd') ?: 10.00),
+        'default_model' => $env('NPC_DEFAULT_MODEL', 'npc.default_model') ?: '',   // OpenRouter model id; set by admin
         'default_fallback_models' => [],
         'show_in_rankings' => false,
         'log_retention_days' => 30,
@@ -236,17 +250,26 @@ return [
         'scripted_tick_max_ms' => 200,
         'scripted_tick_margin_ms' => 10,   // don't start an action with less than this left in the budget
         'graph_cache_seconds' => 600,
-        'graph_cache_path' => getenv('NPC_GRAPH_CACHE') ?: sys_get_temp_dir() . '/bnt_sector_graph.json',
+        'graph_cache_path' => $env('NPC_GRAPH_CACHE', 'npc.graph_cache_path') ?: sys_get_temp_dir() . '/bnt_sector_graph.json',
         'max_path_depth' => 20,
         'message_limit_per_hour' => 5,
         'message_max_chars' => 280,
         'notebook_max_chars' => 2000,
         // NPC API tokens are only accepted from these addresses.
-        'worker_ips' => array_filter(array_map('trim', explode(',', getenv('NPC_WORKER_IPS') ?: '127.0.0.1,::1'))),
+        'worker_ips' => array_filter(array_map('trim', explode(',', $env('NPC_WORKER_IPS', 'npc.worker_ips') ?: '127.0.0.1,::1'))),
         'token_lifetime_days' => 30,
-        'alert_email' => getenv('NPC_ALERT_EMAIL') ?: '',
-        'openrouter_url' => 'https://openrouter.ai/api/v1/chat/completions',
-        'api_base_url' => getenv('NPC_API_BASE_URL') ?: 'http://localhost:8000/api/v1',
+        'alert_email' => $env('NPC_ALERT_EMAIL', 'npc.alert_email') ?: '',
+        // The LLM worker (bin/npc-agent.php, or the llm_worker task that webcron runs). The API key and the game's API
+        // address are normally set on Admin -> NPCs -> Global (stored in the database, which wins over these).
+        'openrouter_url' => $env('OPENROUTER_URL', 'npc.openrouter_url') ?: 'https://openrouter.ai/api/v1/chat/completions',
+        'openrouter_api_key' => $env('OPENROUTER_API_KEY', 'npc.openrouter_api_key') ?: '',
+        // Empty: app_url + /api/v1, or else the address webcron was called on.
+        'api_base_url' => $env('NPC_API_BASE_URL', 'npc.api_base_url') ?: '',
+        // NPC API tokens (ship_id => token), written by Admin -> NPCs -> Global -> Issue tokens. Outside the web root.
+        'tokens_file' => $env('NPC_TOKENS_FILE', 'npc.tokens_file') ?: dirname(__DIR__) . '/storage/npc_tokens.json',
+        'lock_file' => $env('NPC_LOCK_FILE', 'npc.lock_file') ?: dirname(__DIR__) . '/storage/npc-agent.lock',
+        // How long one webcron run of the llm_worker task may keep waking NPCs (seconds).
+        'webcron_seconds' => 40,
         'prompt_dir' => __DIR__ . '/npc_prompts',
         // faction => template. count_per_1000 scales with universe size.
         'factions' => [
@@ -272,8 +295,8 @@ return [
     // API behaviour
     'api' => [
         // Phase 2 switches: the extended game endpoints (trade/attack/defences/...) and rate limiting.
-        'extended_enabled' => filter_var(getenv('API_EXTENDED_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
-        'rate_limit_enabled' => filter_var(getenv('API_RATE_LIMIT_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'extended_enabled' => filter_var($env('API_EXTENDED_ENABLED', 'api.extended_enabled') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'rate_limit_enabled' => filter_var($env('API_RATE_LIMIT_ENABLED', 'api.rate_limit_enabled') ?: 'true', FILTER_VALIDATE_BOOLEAN),
         // Token bucket per API token: requests per minute.
         'rate_limit_player_per_min' => 60,
         'rate_limit_npc_per_min' => 30,
@@ -282,7 +305,7 @@ return [
 
     // Newbie protection: a starting shield for new ships (existing ships are veterans).
     'protection' => [
-        'enabled' => filter_var(getenv('PROTECTION_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var($env('PROTECTION_ENABLED', 'protection.enabled') ?: 'true', FILTER_VALIDATE_BOOLEAN),
         'score_fraction' => 0.25,        // exit at this fraction of the active players' score...
         'score_percentile' => 50,        // ...taken at this percentile (50 = median); raise/lower it on skewed servers
         'score_floor' => 10000,          // never less than this
@@ -299,8 +322,8 @@ return [
 
     // NPC journalist (Galactic News stories written by an LLM around facts the game supplies)
     'news' => [
-        'journalist_enabled' => filter_var(getenv('NEWS_JOURNALIST_ENABLED') ?: 'false', FILTER_VALIDATE_BOOLEAN),
-        'review_mode' => filter_var(getenv('NEWS_REVIEW_MODE') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'journalist_enabled' => filter_var($env('NEWS_JOURNALIST_ENABLED', 'news.journalist_enabled') ?: 'false', FILTER_VALIDATE_BOOLEAN),
+        'review_mode' => filter_var($env('NEWS_REVIEW_MODE', 'news.review_mode') ?: 'true', FILTER_VALIDATE_BOOLEAN),
         'min_score' => 20,
         'interview_score' => 50,
         'max_stories_per_day' => 6,
@@ -319,7 +342,7 @@ return [
 
     // Generated rumours bought at ports
     'rumours' => [
-        'enabled' => filter_var(getenv('RUMOURS_ENABLED') ?: 'false', FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var($env('RUMOURS_ENABLED', 'rumours.enabled') ?: 'false', FILTER_VALIDATE_BOOLEAN),
         'truth_split' => ['true' => 60, 'stale' => 25, 'false' => 15],
         'informant_bonus' => 15,         // percentage points moved from false/stale to true for the paid informant
         'starbase_true_pct' => 75,
@@ -347,7 +370,7 @@ return [
     // Contraband ("Void Relics"): rare, very valuable, illegal. The Smuggling universe modifier switches it per round;
     // 'enabled' is the default for scripts/create_universe.php and for universes built before the modifier existed.
     'contraband' => [
-        'enabled' => filter_var(getenv('CONTRABAND_ENABLED') ?: 'false', FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var($env('CONTRABAND_ENABLED', 'contraband.enabled') ?: 'false', FILTER_VALIDATE_BOOLEAN),
         'name' => 'Void Relics',
         'base_price' => 1000,            // credits per unit (about 40x goods)
         'price_swing' => 0.5,            // price rises up to +50% as a market's stock runs low
@@ -423,7 +446,7 @@ return [
     // Turns = ceil(distance / speed), speed = base_speed * engine_factor ^ engines (light-years per turn), times the
     // ship type's turn cost and cost_multiplier; at least 1. Sector 1 sits at the centre of a galaxy galaxy_radius across.
     'realspace' => [
-        'enabled' => filter_var(getenv('REALSPACE_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var($env('REALSPACE_ENABLED', 'realspace.enabled') ?: 'true', FILTER_VALIDATE_BOOLEAN),
         'galaxy_radius' => 1000,          // light-years from sector 1 to the edge
         'base_speed' => 10,               // light-years per turn with engines at level 0
         'engine_factor' => 1.2,           // each engine level multiplies the speed by this
@@ -498,7 +521,7 @@ return [
 
     // Admin -> Performance: every page and API request adds its time to an hourly total per route (request_metrics).
     'metrics' => [
-        'enabled' => filter_var(getenv('METRICS_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var($env('METRICS_ENABLED', 'metrics.enabled') ?: 'true', FILTER_VALIDATE_BOOLEAN),
         'keep_days' => 14,           // hourly totals (and the scheduler's run log) older than this are deleted by the cleanup task
         'slow_ms' => 1000,           // a request slower than this counts as slow
     ],
@@ -506,8 +529,8 @@ return [
     // Admin -> Backups (and scripts/backup.php): the whole game database as one gzipped file. Keep the folder outside
     // the web root (public/); the web server needs to be able to write to it.
     'backup' => [
-        'dir' => getenv('BACKUP_DIR') ?: dirname(__DIR__) . '/storage/backups',
-        'auto_hours' => (int)(is_numeric(getenv('BACKUP_AUTO_HOURS')) ? getenv('BACKUP_AUTO_HOURS') : 24),   // hours between the scheduler's automatic backups (0 = off)
+        'dir' => $env('BACKUP_DIR', 'backup.dir') ?: dirname(__DIR__) . '/storage/backups',
+        'auto_hours' => (int)(is_numeric($env('BACKUP_AUTO_HOURS', 'backup.auto_hours')) ? $env('BACKUP_AUTO_HOURS', 'backup.auto_hours') : 24),   // hours between the scheduler's automatic backups (0 = off)
         'keep' => 7,                 // automatic backups kept (the oldest beyond this are deleted); manual ones are never deleted
     ],
 
@@ -515,8 +538,8 @@ return [
     // on Admin -> Dashboard when it is newer than this server. Nothing is downloaded. The repository is "owner/name";
     // left empty, it is the one game.source_url points at. Switch it off here or in Admin -> Settings.
     'update_check' => [
-        'enabled' => filter_var(getenv('UPDATE_CHECK') === false ? 'true' : getenv('UPDATE_CHECK'), FILTER_VALIDATE_BOOLEAN),
-        'repository' => getenv('UPDATE_CHECK_REPOSITORY') ?: '',
+        'enabled' => filter_var($env('UPDATE_CHECK', 'update_check.enabled') === false ? 'true' : $env('UPDATE_CHECK', 'update_check.enabled'), FILTER_VALIDATE_BOOLEAN),
+        'repository' => $env('UPDATE_CHECK_REPOSITORY', 'update_check.repository') ?: '',
     ],
 
     // Teams. The treasury is a shared balance members pay into from their ship's credits; the founder withdraws
@@ -536,7 +559,7 @@ return [
 
     // Random and server-wide events (EventService, hourly random_events task). Admins can also start them.
     'events' => [
-        'enabled' => filter_var(getenv('EVENTS_ENABLED') ?: 'true', FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var($env('EVENTS_ENABLED', 'events.enabled') ?: 'true', FILTER_VALIDATE_BOOLEAN),
         'random_chance_pct' => 25,      // chance each hour that a random local event happens somewhere
         'global_chance_pct' => 4,       // chance each hour that a server-wide event starts (when none is running)
         'global_hours' => [12, 48],     // length of a server-wide event, picked at random
@@ -601,3 +624,25 @@ return [
         ],
     ],
 ];
+
+// config/local.php may set any key above. Associative arrays merge key by key; lists and plain values are replaced.
+$bntMerge = static function (array $base, array $over) use (&$bntMerge): array {
+    foreach ($over as $key => $value) {
+        $base[$key] = is_array($value) && is_array($base[$key] ?? null) && !array_is_list($value) && !array_is_list($base[$key])
+            ? $bntMerge($base[$key], $value) : $value;
+    }
+    return $base;
+};
+$merged = $bntMerge($config, $local);
+// ...except settings an environment variable set: those keep the environment's value.
+foreach (array_keys($bntEnvPaths) as $path) {
+    $from = $config;
+    $to = &$merged;
+    foreach (explode('.', $path) as $part) {
+        $from = $from[$part];
+        $to = &$to[$part];
+    }
+    $to = $from;
+    unset($to);
+}
+return $merged;

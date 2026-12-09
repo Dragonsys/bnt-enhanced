@@ -11,6 +11,7 @@ class WebSmokeTest extends DbTestCase
     private static string $mailLog = '';
     private static string $jar = '';
     private static string $backupDir = '';
+    private static string $tokensFile = '';
 
     public static function setUpBeforeClass(): void
     {
@@ -22,12 +23,14 @@ class WebSmokeTest extends DbTestCase
         try {
             self::$port = HttpServers::start($root . '/public', $root . '/public/router.php', [
                 'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
-                'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x',
+                'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => self::$config['database']['password'],
                 'NPC_GRAPH_CACHE' => sys_get_temp_dir() . '/bnt_web_graph_' . self::$dbName . '.json',
                 'display_errors' => '1', 'CONTRABAND_ENABLED' => 'true', 'RUMOURS_ENABLED' => 'true', 'NEWS_JOURNALIST_ENABLED' => 'true',
                 'MAIL_DRIVER' => 'log', 'MAIL_LOG_PATH' => self::$mailLog = sys_get_temp_dir() . '/bnt_web_mail_' . bin2hex(random_bytes(4)) . '.txt',
                 'BACKUP_DIR' => self::$backupDir = sys_get_temp_dir() . '/bnt_web_backups_' . bin2hex(random_bytes(4)), 'BACKUP_AUTO_HOURS' => '0',
                 'CRON_KEY' => 'test-cron-key-0123456789',
+                'NPC_TOKENS_FILE' => self::$tokensFile = sys_get_temp_dir() . '/bnt_web_tokens_' . bin2hex(random_bytes(4)) . '/npc_tokens.json',
+                'NPC_LOCK_FILE' => sys_get_temp_dir() . '/bnt_web_npc_' . bin2hex(random_bytes(4)) . '.lock',
                 'UPDATE_CHECK' => 'false',   // never ask GitHub from the tests
             ], $root);
         } catch (\Throwable $e) {
@@ -358,7 +361,10 @@ class WebSmokeTest extends DbTestCase
         // AGPL-3.0 section 13: players of a network server must be offered the source.
         $link = 'href="https://github.com/Dragonsys/bnt-enhanced" rel="noopener"';
         $this->assertPage($this->web('GET', '/'), 'login page', [$link, 'Source code</a> (AGPL-3.0)',
-            '>' . \BNT\Version::display() . '</a>', 'A Modernized &amp; Enhanced Edition']);
+            \BNT\Version::display(), 'A Modernized &amp; Enhanced Edition']);
+        $front = $this->web('GET', '/')['body'];
+        $this->assertNotContains(\BNT\Version::display() . '</a>', $front, 'the version text is not a link');
+        $this->assertSame(1, substr_count($front, $link), 'one source link, at "Source code"');
         $this->login($this->makePlayer('Reader'));
         $this->assertPage($this->web('GET', '/main'), 'main page', [$link]);
         $this->assertContains($link, $this->web('GET', '/admin/login')['body'], 'admin login (its "Security Notice:" text rules out assertPage)');
@@ -384,6 +390,116 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($mine, 'player rankings', ['Your Rank', '/player/search', 'rgba(52, 152, 219, 0.2)']);
         $this->assertNotContains('Sign in or sign up', $mine['body']);
         $this->assertPage($this->web('GET', '/help'), 'player help', ['Back to Main', 'href="/help"']);
+    }
+
+    public function testAStarbaseWithoutATradePortSellsEquipmentDevicesAndColonists(): void
+    {
+        // Sector 1's starbase has no trade port (port_type 'none'); these forms used to answer "No port in this sector".
+        $this->db()->execute("UPDATE universe SET port_type = 'none', is_starbase = TRUE, port_colonists = 500 WHERE sector_id = 1");
+        $me = $this->makePlayer('Starbase Shopper', ['sector' => 1, 'credits' => 50000000,
+            'ship_ore' => 0, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/port'), 'starbase port', ['/port/purchase', '/port/purchase-device', '/port/colonists']);
+        $before = $this->ship($me);
+
+        $r = $this->web('POST', '/port/purchase', ['csrf_token' => $this->csrf('/port'), 'item' => 'fighters', 'amount' => '5']);
+        $this->assertSame('/port', $r['location'], 'equipment: back to the port, not to the sector screen');
+        $r = $this->web('POST', '/port/purchase-device', ['csrf_token' => $this->csrf('/port'), 'device' => 'emergency_warp']);
+        $this->assertSame('/port', $r['location'], 'device: back to the port');
+        $r = $this->web('POST', '/port/colonists', ['csrf_token' => $this->csrf('/port'), 'action' => 'load', 'amount' => '10']);
+        $this->assertSame('/port', $r['location'], 'colonists: back to the port');
+
+        $after = $this->ship($me);
+        $this->assertSame((int)$before['ship_fighters'] + 5, (int)$after['ship_fighters'], 'fighters bought');
+        $this->assertSame((int)$before['dev_emerwarp'] + 1, (int)$after['dev_emerwarp'], 'emergency warp bought');
+        $this->assertSame((int)$before['ship_colonists'] + 10, (int)$after['ship_colonists'], 'colonists loaded');
+        $this->assertTrue((int)$after['credits'] < (int)$before['credits'], 'paid for them');
+        $this->assertNotContains('No port in this sector', $this->web('GET', '/port')['body']);
+    }
+
+    public function testUpgradesAreBoughtAndSoldOnlyAtAStarbase(): void
+    {
+        // Like the API: the Upgrades page used to sell levels anywhere.
+        $this->db()->execute('UPDATE universe SET is_starbase = TRUE WHERE sector_id = 1');
+        $this->db()->execute('UPDATE universe SET is_starbase = FALSE WHERE sector_id = 5');
+        $me = $this->makePlayer('Refitter', ['sector' => 5, 'credits' => 50000000, 'engines' => 3]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/upgrades'), 'upgrades away from a starbase', ['Upgrades are bought and sold at a starbase']);
+        $this->web('POST', '/upgrades/upgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'hull']);
+        $this->web('POST', '/upgrades/downgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'engines']);
+        $ship = $this->ship($me);
+        $this->assertSame(0, (int)$ship['hull'], 'no upgrade away from a starbase');
+        $this->assertSame(3, (int)$ship['engines'], 'no downgrade away from a starbase');
+
+        $this->db()->execute('UPDATE ships SET sector = 1 WHERE ship_id = :id', ['id' => $me]);
+        $page = $this->web('GET', '/upgrades');
+        $this->assertNotContains('Upgrades are bought and sold at a starbase', $page['body']);
+        $this->web('POST', '/upgrades/upgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'hull']);
+        $this->web('POST', '/upgrades/downgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'engines']);
+        $ship = $this->ship($me);
+        $this->assertSame(1, (int)$ship['hull'], 'upgraded at the starbase');
+        $this->assertSame(2, (int)$ship['engines'], 'sold back at the starbase');
+    }
+
+    public function testMainReturnsToThePortOrPlanetYouAreAt(): void
+    {
+        $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");
+        $me = $this->makePlayer('Homebody', ['sector' => 5]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner) VALUES ('Hearth', 5, :o)", ['o' => $me]);
+        $mine = (int)$this->db()->fetchOne('SELECT MAX(planet_id) AS id FROM planets')['id'];
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner) VALUES ('Wild', 5, NULL)");
+        $wild = (int)$this->db()->fetchOne('SELECT MAX(planet_id) AS id FROM planets')['id'];
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/main'), 'main before docking', ['Enter Port']);
+
+        // Docked at the port: Main brings you back until you exit.
+        $this->assertPage($this->web('GET', '/port'), 'port', ['/port/exit']);
+        $this->assertSame('/port', $this->web('GET', '/main')['location'], 'Main returns to the port');
+        $this->assertSame('/main', $this->web('POST', '/port/exit', ['csrf_token' => $this->csrf('/port')])['location']);
+        $this->assertPage($this->web('GET', '/main'), 'main after exiting the port', ['Enter Port']);
+
+        // Docked, then moved away: Main is the sector screen again.
+        $this->web('GET', '/port');
+        $this->db()->execute('UPDATE ships SET sector = 6 WHERE ship_id = :id', ['id' => $me]);
+        $this->assertSame(200, $this->web('GET', '/main')['status'], 'moved on: no longer docked');
+        $this->db()->execute('UPDATE ships SET sector = 5 WHERE ship_id = :id', ['id' => $me]);
+        $this->assertSame(200, $this->web('GET', '/main')['status'], 'and coming back does not dock you again');
+
+        // Landed on your planet: Main brings you back, and no longer launches you.
+        $this->web('GET', '/port');
+        $this->assertSame("/planet/$mine", $this->web('POST', "/land/$mine", ['csrf_token' => $this->csrf("/planet/$mine")])['location']);
+        $this->assertSame("/planet/$mine", $this->web('GET', '/main')['location'], 'Main returns to the planet');
+        $this->assertTrue((bool)$this->ship($me)['on_planet'], 'still landed after Main');
+        $page = $this->web('GET', "/planet/$mine");
+        $this->assertPage($page, 'landed planet', ['Leave Planet']);
+        $this->assertNotContains('Back to Main', $page['body'], 'no button that would only come back here');
+        $this->assertSame('/main', $this->web('POST', '/leave', ['csrf_token' => $this->csrf("/planet/$mine")])['location']);
+        $this->assertPage($this->web('GET', '/main'), 'main after leaving: landing undocked you', ['Enter Port']);
+        $this->assertFalse((bool)$this->ship($me)['on_planet']);
+
+        // An unowned planet you landed on offers Leave Planet too.
+        $this->web('POST', "/land/$wild", ['csrf_token' => $this->csrf("/planet/$wild")]);
+        $this->assertSame("/planet/$wild", $this->web('GET', '/main')['location']);
+        $this->assertPage($this->web('GET', "/planet/$wild"), 'landed unowned planet', ['action="/leave"']);
+    }
+
+    public function testNewsIsOpenToVisitors(): void
+    {
+        $this->db()->execute("INSERT INTO news (headline, newstext, user_id, news_type, source, status)
+            VALUES ('Public wire story', 'x', NULL, 'ship_destroyed', 'system', 'published'),
+                   ('Held back story', 'y', NULL, 'ship_destroyed', 'system', 'pending_review')");
+        $this->assertContains('href="/news"', $this->web('GET', '/')['body'], 'the front page links to the news');
+
+        $news = $this->web('GET', '/news');
+        $this->assertPage($news, 'guest news', ['Galactic News', 'Public wire story', 'Sign in or sign up', 'Front page']);
+        $this->assertNotContains('Held back story', $news['body'], 'only published stories');
+        $this->assertNotContains('href="/main"', $news['body'], 'guests get no game menu');
+        $this->assertPage($this->web('GET', '/news?type=combat'), 'guest news filter', ['Public wire story']);
+
+        $this->login($this->makePlayer('News Reader'));
+        $mine = $this->web('GET', '/news');
+        $this->assertPage($mine, 'player news', ['Public wire story', 'href="/main"', 'Back to Main']);
+        $this->assertNotContains('Sign in or sign up', $mine['body']);
     }
 
     public function testTheOtherDocumentsAreShownOnTheSite(): void
@@ -436,6 +552,11 @@ class WebSmokeTest extends DbTestCase
         $web = $this->webWithHeaders('/webcron.php?key=test-cron-key-0123456789', []);
         $this->assertSame(200, $web['status'], $web['body']);
         $this->assertContains('Nothing was due.', $web['body'], 'the run a moment ago already did everything');
+        // Webcron also runs the LLM worker (page loads never do).
+        $list = $this->webWithHeaders('/webcron.php?list&key=test-cron-key-0123456789', [])['body'];
+        $this->assertContains('llm_worker', $list);
+        $this->assertContains('update_check', $list, 'webcron runs the daily update check too');
+        $this->assertSame(1, (int)$this->db()->fetchOne("SELECT COUNT(*) AS c FROM scheduler_tasks WHERE task_name = 'llm_worker'")['c']);
     }
 
     public function testTheGameHasAnIcon(): void
@@ -493,7 +614,16 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('Give up protection', $this->web('GET', '/status')['body']);
 
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
-        $this->assertPage($this->web('GET', '/admin/news'), 'admin news');
+        // The Journalist is on, but nothing can write its stories yet: Admin -> News says what is missing.
+        $this->assertPage($this->web('GET', '/admin/news'), 'admin news', ['The Courier cannot write stories yet', 'LLM control is off',
+            'has never checked in', 'There is no OpenRouter API key', 'The Courier has no valid API token']);
+        (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('llm_enabled', true);
+        (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('openrouter_api_key', 'sk-or-test-key');
+        $this->db()->execute('INSERT INTO npc_worker_status (id, heartbeat_at) VALUES (1, now()) ON CONFLICT (id) DO UPDATE SET heartbeat_at = now()');
+        $this->svc('npcService')->issueToken($press);
+        $this->assertNotContains('The Courier cannot write stories yet', $this->web('GET', '/admin/news')['body'], 'no warning once the worker can write');
+        (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('llm_enabled', false);
+        (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('openrouter_api_key', '');
         $this->assertPage($this->web('GET', '/admin/rumours'), 'admin rumours');
         $this->assertPage($this->web('GET', '/admin/protection'), 'admin protection');
         $r = $this->web('POST', "/admin/protection/$me/grant", ['csrf_token' => $this->csrf('/admin/protection'), 'reason' => 'support ticket']);
@@ -524,7 +654,8 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($detail, 'npc detail', ['Persona', 'Wake now', 'Notebook', 'Scouted', 'Replay']);
         $this->assertPage($this->web('GET', "/admin/npcs/$id/wakes/$wake"), 'replay', ['TURN BUDGET: 99 turns', 'go_to', 'Scouted']);
         $global = $this->web('GET', '/admin/npcs/global');
-        $this->assertPage($global, 'global', ['Worker heartbeat', 'Enable LLM control', 'OpenRouter error rate']);
+        $this->assertPage($global, 'global', ['Worker heartbeat', 'Enable LLM control', 'OpenRouter error rate', 'LLM worker',
+            'Not set: add it below', '/webcron.php?key=', 'Issue tokens now']);
 
         // Edit persona/model, switch controller, wake now, toggle the LLM switch.
         $csrf = $this->csrf('/admin/npcs/' . $id);
@@ -547,6 +678,35 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame('m/n', $this->freshSettings()->get('default_model'));
         $this->assertSame(0.5, $this->freshSettings()->get('daily_budget_usd'));
         $this->assertSame(15, $this->freshSettings()->get('wake_interval_min'));
+
+        // The worker needs no shell or environment: its key and API address are set here, and tokens issued here.
+        $this->web('POST', '/admin/npcs/global', ['csrf_token' => $csrfG, 'action' => 'save_worker', 'openrouter_api_key' => 'sk-or-v1-abcdef123456',
+            'api_base_url' => 'https://game.example.com/api/v1/']);
+        $this->assertSame('sk-or-v1-abcdef123456', $this->freshSettings()->get('openrouter_api_key'));
+        $this->assertSame('https://game.example.com/api/v1', $this->freshSettings()->get('api_base_url'));
+        $global = $this->web('GET', '/admin/npcs/global')['body'];
+        $this->assertContains('Set (…3456)', $global);
+        $this->assertNotContains('abcdef', $global, 'the saved key is never shown');
+        $this->web('POST', '/admin/npcs/global', ['csrf_token' => $csrfG, 'action' => 'save_worker', 'openrouter_api_key' => '', 'api_base_url' => '']);
+        $this->assertSame('sk-or-v1-abcdef123456', $this->freshSettings()->get('openrouter_api_key'), 'an empty field keeps the key');
+        $this->web('POST', '/admin/npcs/global', ['csrf_token' => $csrfG, 'action' => 'save_worker', 'api_base_url' => 'ftp://nope']);
+        $this->assertSame('', $this->freshSettings()->get('api_base_url'), 'a bad address is refused');
+        $this->web('POST', '/admin/npcs/global', ['csrf_token' => $csrfG, 'action' => 'issue_tokens']);
+        $tokens = json_decode((string)@file_get_contents(self::$tokensFile), true) ?: [];
+        $this->assertTrue(isset($tokens[(string)$id], $tokens[(string)$this->svc('pressService')->reporterId(false)]), 'the LLM NPC and the Courier got tokens');
+        $this->web('POST', '/admin/npcs/global', ['csrf_token' => $csrfG, 'action' => 'save_worker', 'clear_key' => '1']);
+        $this->assertSame('', $this->freshSettings()->get('openrouter_api_key'));
+
+        // Spawning NPCs from the admin pages, an LLM one with its token.
+        $this->web('POST', '/admin/npcs/spawn', ['csrf_token' => $this->csrf('/admin/npcs'), 'faction' => 'free', 'count' => '1', 'controller' => 'llm', 'name' => 'Vesh Arno']);
+        $new = $this->db()->fetchOne("SELECT s.ship_id, p.controller FROM ships s JOIN npc_profiles p ON p.ship_id = s.ship_id WHERE s.character_name LIKE '%Vesh Arno'");
+        $this->assertSame('llm', $new['controller'] ?? null);
+        $this->assertTrue(isset((json_decode((string)file_get_contents(self::$tokensFile), true) ?: [])[(string)$new['ship_id']]), 'its token is in the file');
+        $before = (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM npc_profiles')['c'];
+        $this->web('POST', '/admin/npcs/spawn', ['csrf_token' => $this->csrf('/admin/npcs'), 'faction' => 'press', 'count' => '1']);
+        $this->web('POST', '/admin/npcs/spawn', ['csrf_token' => $this->csrf('/admin/npcs'), 'faction' => 'guild', 'count' => '3']);
+        $this->assertSame($before + 3, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM npc_profiles')['c'], 'no second Courier; three Guild traders');
+        @unlink(self::$tokensFile);
 
         // Alignment tools: view, adjust (reason mandatory), clear Wanted.
         $this->svc('alignmentService')->apply($player, -300, 'bad');
@@ -580,6 +740,85 @@ class WebSmokeTest extends DbTestCase
         $r = $this->web('GET', '/admin/npcs');
         $this->assertTrue($r['status'] === 302 || str_contains($r['location'] ?? '', 'login') || str_contains($r['body'], 'Admin Login'), 'admin pages require admin auth');
     }
+    public function testPlayerMailPages(): void
+    {
+        $alice = $this->makePlayer('Mail Alice');
+        $bob = $this->makePlayer('Mail Bob');
+        $this->login($alice);
+        $this->assertPage($this->web('GET', '/messages'), 'empty inbox', ['Messages - Inbox', 'Your inbox is empty']);
+        $this->assertPage($this->web('GET', '/messages/sent'), 'empty sent', ["You haven't sent any messages yet"]);
+        $this->assertPage($this->web('GET', '/messages/compose?to=Mail+Bob'), 'compose', ['Compose Message', 'value="Mail Bob"']);
+
+        $csrf = $this->csrf('/messages/compose');
+        $r = $this->web('POST', '/messages/send', ['csrf_token' => $csrf, 'recipient' => 'Mail Bob', 'subject' => 'Ore prices', 'body' => "Sector 7 buys ore.\nCome quick."]);
+        $this->assertSame('/messages/sent', $r['location'], 'send redirects to Sent');
+        $row = $this->db()->fetchOne('SELECT * FROM messages WHERE from_id = :a', ['a' => $alice]);
+        $this->assertSame($bob, (int)$row['to_id']);
+        $this->assertSame('Ore prices', $row['subject']);
+        $this->assertFalse((bool)$row['read']);
+        $id = (int)$row['message_id'];
+        $this->assertPage($this->web('GET', '/messages/sent'), 'sent list', ['Message sent to Mail Bob', 'Ore prices', 'Mail Bob', "/messages/view/$id"]);
+        $this->assertPage($this->web('GET', "/messages/view/$id"), 'sender view', ['Ore prices', 'Sector 7 buys ore.', 'Back to Sent']);
+        $this->assertFalse((bool)$this->db()->fetchOne('SELECT read FROM messages WHERE message_id = :id', ['id' => $id])['read'], 'the sender reading does not mark it read');
+
+        // Errors: unknown player, yourself, empty body.
+        foreach ([['Nobody Here', 'x', 'Player not found'], ['Mail Alice', 'x', 'cannot send a message to yourself'], ['Mail Bob', '  ', 'body is required']] as [$to, $body, $err]) {
+            $r = $this->web('POST', '/messages/send', ['csrf_token' => $csrf, 'recipient' => $to, 'subject' => 'Hi', 'body' => $body]);
+            $this->assertSame('/messages/compose?to=' . urlencode($to), $r['location'], "$err redirect");
+            $this->assertPage($this->web('GET', $r['location']), "compose after: $err", [$err]);
+        }
+        $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages')['c'], 'nothing else was sent');
+
+        // Bob reads, replies, marks all read and deletes.
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->login($bob);
+        $this->assertPage($this->web('GET', '/messages'), 'inbox', ['1 unread', 'Mail Alice', 'Ore prices', 'Mark All Read']);
+        $this->assertPage($this->web('GET', "/messages/view/$id"), 'recipient view', ['Sector 7 buys ore.', 'Reply', 'Back to Inbox']);
+        $this->assertTrue((bool)$this->db()->fetchOne('SELECT read FROM messages WHERE message_id = :id', ['id' => $id])['read'], 'viewing marks it read');
+        $this->assertPage($this->web('GET', "/messages/compose?reply=$id"), 'reply form', ['Replying to:', 'value="Mail Alice"', 'Re: Ore prices', '--- Original Message ---']);
+        $csrf = $this->csrf('/messages');
+        $this->web('POST', '/messages/send', ['csrf_token' => $csrf, 'recipient' => 'Mail Alice', 'subject' => 'Re: Ore prices', 'body' => 'On my way.']);
+        $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:a, :b, :s, :m), (:a, :b, :s2, :m)',
+            ['a' => $alice, 'b' => $bob, 's' => 'Second', 's2' => 'Third', 'm' => 'more']);
+        $this->assertPage($this->web('GET', '/messages'), 'inbox with unread', ['2 unread']);
+        $r = $this->web('POST', '/messages/mark-all-read', ['csrf_token' => $csrf]);
+        $this->assertSame('/messages', $r['location']);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages WHERE to_id = :b AND NOT read', ['b' => $bob])['c'], 'all read');
+        $this->assertPage($this->web('GET', '/messages'), 'inbox after mark all', ['All messages marked as read', '0 unread']);
+
+        $r = $this->web('POST', "/messages/$id/delete", ['csrf_token' => $csrf, 'return_to' => 'inbox']);
+        $this->assertSame('/messages', $r['location'], 'delete returns to the inbox');
+        $inbox = $this->web('GET', '/messages');
+        $this->assertPage($inbox, 'inbox after delete', ['Message deleted', 'Second']);
+        $this->assertNotContains('Ore prices', $inbox['body']);
+        $this->assertSame('/messages', $this->web('GET', "/messages/view/$id")['location'], 'a deleted message cannot be opened');
+        $this->assertTrue((bool)$this->db()->fetchOne('SELECT deleted_by_recipient FROM messages WHERE message_id = :id', ['id' => $id])['deleted_by_recipient']);
+        $r = $this->web('POST', '/messages/' . $id . '/delete', ['csrf_token' => $csrf, 'return_to' => '../admin']);
+        $this->assertSame('/messages', $r['location'], 'return_to cannot point elsewhere');
+
+        // Alice still has it in Sent; when she deletes it too, the row goes.
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->login($alice);
+        $this->assertPage($this->web('GET', '/messages'), 'alice inbox', ['Re: Ore prices', 'Mail Bob']);
+        $this->assertPage($this->web('GET', '/messages/sent'), 'alice sent', ['Ore prices']);
+        $r = $this->web('POST', "/messages/$id/delete", ['csrf_token' => $this->csrf('/messages/sent'), 'return_to' => 'sent']);
+        $this->assertSame('/messages/sent', $r['location']);
+        $this->assertNull($this->db()->fetchOne('SELECT 1 AS x FROM messages WHERE message_id = :id', ['id' => $id]), 'deleted by both: gone');
+
+        // The API's hourly limit applies to the web too.
+        $limit = (int)self::$config['api']['player_message_limit_per_hour'];
+        for ($i = 0; $i < $limit; $i++) {
+            $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:a, :b, :s, :m)', ['a' => $alice, 'b' => $bob, 's' => "Spam $i", 'm' => 'x']);
+        }
+        $r = $this->web('POST', '/messages/send', ['csrf_token' => $this->csrf('/messages/compose'), 'recipient' => 'Mail Bob', 'subject' => 'One more', 'body' => 'x']);
+        $this->assertPage($this->web('GET', $r['location']), 'rate limited', ["Message limit reached ($limit per hour)"]);
+        $this->assertNull($this->db()->fetchOne("SELECT 1 AS x FROM messages WHERE subject = 'One more'"), 'not sent');
+
+        // Signed out: back to the front page.
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->assertSame('/', $this->web('GET', '/messages')['location']);
+    }
+
     public function testTeamPagesAndTreasury(): void
     {
         $founder = $this->makePlayer('Guild Boss', ['credits' => 200000]);
@@ -1059,7 +1298,7 @@ class WebSmokeTest extends DbTestCase
         $db = self::$config['database'];
         $form = fn(array $over = []) => array_replace([
             'csrf_token' => $this->csrf('/setup/', $port), 'db_host' => $db['host'], 'db_port' => (string)$db['port'], 'db_name' => $name,
-            'db_user' => $db['username'], 'db_pass' => 'x', 'password' => 'n3w-admin-pw', 'password_confirm' => 'n3w-admin-pw',
+            'db_user' => $db['username'], 'db_pass' => $db['password'], 'password' => 'n3w-admin-pw', 'password_confirm' => 'n3w-admin-pw',
         ], $over);
         try {
             // A new server has no database settings: every page sends it to the installer; the API says so in JSON.
@@ -1117,6 +1356,58 @@ class WebSmokeTest extends DbTestCase
         }
     }
 
+    public function testAdminCanChangeThePasswordOnTheWeb(): void
+    {
+        // The main test server sets ADMIN_PASSWORD_HASH, which the form refuses to fight.
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin/settings'), 'settings, env password', ['ADMIN_PASSWORD_HASH', 'change it there']);
+        $r = $this->web('POST', '/admin/settings/password', ['csrf_token' => $this->csrf('/admin/settings'), 'current_password' => 'secret',
+            'new_password' => 'another-pw-1', 'confirm_password' => 'another-pw-1']);
+        $this->assertContains('only be changed there', $this->web('GET', '/admin/settings')['body']);
+
+        // A server whose password is in config/local.php, as the installer leaves it.
+        $root = dirname(__DIR__, 2);
+        $local = sys_get_temp_dir() . '/bnt_local_' . bin2hex(random_bytes(4)) . '.php';
+        file_put_contents($local, "<?php\nreturn ['security' => ['admin_password' => " . var_export(password_hash('old-admin-pw', PASSWORD_DEFAULT), true)
+            . "], 'mail' => ['from_name' => 'Kept Section']];\n");
+        $port = HttpServers::start($root . '/public', $root . '/public/router.php', [
+            'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
+            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => self::$config['database']['password'],
+            'ADMIN_PASSWORD_HASH' => null, 'BNT_LOCAL_CONFIG' => $local, 'display_errors' => '1',
+        ], $root);
+        try {
+            $this->web('GET', '/admin/logout', [], $port);
+            $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login', $port), 'password' => 'old-admin-pw'], $port);
+            $this->assertPage($this->web('GET', '/admin/settings', [], $port), 'settings', ['Admin password', 'Change admin password']);
+            $post = fn(array $f) => $this->web('POST', '/admin/settings/password', $f + ['csrf_token' => $this->csrf('/admin/settings', $port)], $port);
+            $post(['current_password' => 'wrong-pw', 'new_password' => 'new-admin-pw', 'confirm_password' => 'new-admin-pw']);
+            $this->assertContains('current admin password is wrong', $this->web('GET', '/admin/settings', [], $port)['body']);
+            $post(['current_password' => 'old-admin-pw', 'new_password' => 'short', 'confirm_password' => 'short']);
+            $this->assertContains('must be 8 to', $this->web('GET', '/admin/settings', [], $port)['body']);
+            $post(['current_password' => 'old-admin-pw', 'new_password' => 'new-admin-pw', 'confirm_password' => 'new-admin-px']);
+            $this->assertContains('do not match', $this->web('GET', '/admin/settings', [], $port)['body']);
+            $this->assertTrue(password_verify('old-admin-pw', (require $local)['security']['admin_password']), 'nothing changed yet');
+
+            $r = $post(['current_password' => 'old-admin-pw', 'new_password' => 'new-admin-pw', 'confirm_password' => 'new-admin-pw']);
+            $this->assertSame('/admin/settings#admin-password', $r['location']);
+            $this->assertContains('Admin password changed', $this->web('GET', '/admin/settings', [], $port)['body'], 'still signed in');
+            clearstatcache();
+            $saved = require $local;
+            $this->assertTrue(password_verify('new-admin-pw', $saved['security']['admin_password']));
+            $this->assertSame('Kept Section', $saved['mail']['from_name'], 'the rest of local.php is kept');
+            $this->assertNotContains('new-admin-pw', (string)file_get_contents($local), 'only the hash is saved');
+
+            $this->web('GET', '/admin/logout', [], $port);
+            $r = $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login', $port), 'password' => 'old-admin-pw'], $port);
+            $this->assertSame('/admin/login', $r['location'], 'the old password no longer works');
+            $r = $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login', $port), 'password' => 'new-admin-pw'], $port);
+            $this->assertSame('/admin', $r['location'], 'the new one does');
+        } finally {
+            HttpServers::stop($port);
+            @unlink($local);
+        }
+    }
+
     public function testInstallerRefusesAnInstalledGameAndReplacesTheOldDefaultPassword(): void
     {
         $root = dirname(__DIR__, 2);
@@ -1124,7 +1415,7 @@ class WebSmokeTest extends DbTestCase
         // An installed game that relied on the old built-in password: no ADMIN_PASSWORD_HASH and no saved one.
         $port = HttpServers::start($root . '/public', $root . '/public/router.php', [
             'DB_HOST' => self::$config['database']['host'], 'DB_PORT' => (string)self::$config['database']['port'],
-            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => 'x',
+            'DB_NAME' => self::$dbName, 'DB_USER' => self::$config['database']['username'], 'DB_PASS' => self::$config['database']['password'],
             'ADMIN_PASSWORD_HASH' => null, 'BNT_LOCAL_CONFIG' => $local, 'display_errors' => '1',
         ], $root);
         try {

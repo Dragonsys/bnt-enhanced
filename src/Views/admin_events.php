@@ -27,7 +27,7 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, g:i A', strtotime($t)
     <p style="color:#95a5a6;">None running.</p>
     <form method="POST" action="/admin/events/start" class="npc-form" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom: 20px;">
         <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <select name="kind">
+        <select aria-label="Server-wide event kind" name="kind">
             <option value="">Random kind</option>
             <?php foreach ($catalogue['global'] as $k => $d): ?><option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($d['label']) ?></option><?php endforeach; ?>
         </select>
@@ -39,7 +39,7 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, g:i A', strtotime($t)
 <h3>Random event</h3>
 <form method="POST" action="/admin/events/random" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom: 20px;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-    <select name="kind">
+    <select aria-label="Random event kind" name="kind">
         <option value="">Any kind</option>
         <?php foreach ($catalogue['random'] as $k => $d): ?><option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($d['label']) ?></option><?php endforeach; ?>
     </select>

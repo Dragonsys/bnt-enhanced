@@ -7,12 +7,111 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-08
+
 ### Added
+- **Branches for releases** - work happens on `dev` (`feature/...` branches merge into it), and `main` only gets
+  releases. `docs/VERSIONING.md` now spells out the Semantic Versioning rules: what counts as the public API, and
+  which number goes up for which change.
 - **Release packages** - `php scripts/build_release.php --ref=v2.1.0` builds `bnt-enhanced-<version>.zip` (and its
   `.sha256`) to attach to a release, so server admins download the game instead of cloning the repository. The zip is
   the tagged commit's files in one `bnt-enhanced-<version>/` folder, without the developer-only files (`tests/`), with
   an `INSTALL.txt` on top. Building the same tag again gives the same zip. Release 2.1.0 has one attached.
   `docs/VERSIONING.md` and `docs/INSTALL.md` explain it.
+- **Automatic checks** - every push to `main` and `dev` and every pull request on GitHub runs `php -l` (PHP 8.1 and
+  8.4), JSON and JavaScript checks, PHPStan, the whole test suite against PostgreSQL, and a SonarQube Cloud scan
+  (`.github/workflows/check.yml`, `docs/DEVELOPMENT.md`). Test coverage is not measured, so the scan leaves it out of
+  its quality gate. None of it is in the release zip.
+
+### Changed
+- **No shell or environment variables needed** - `config/local.php` can now set any setting in `config/config.php`
+  (environment variables still win when set), and the LLM worker runs from webcron: Admin -> NPCs -> Global takes the
+  OpenRouter API key and the game's API address, the `llm_worker` task (cron runs only, never page loads) wakes the
+  NPCs and lets the Courier write, and it issues and renews the NPC and Courier API tokens by itself, kept in
+  `storage/npc_tokens.json`. Admin -> NPCs has a Spawn form, including LLM-controlled NPCs. `bin/npc-agent.php` and
+  `scripts/npc_spawn.php` still work and read the same settings.
+- **Change the admin password on the web** - Admin -> Settings -> Admin password asks for the current password and
+  saves the new one in `config/local.php`, so `scripts/set_admin_password.php` is no longer the only way after the
+  installer has deleted itself.
+- **Main returns you to your port or planet** - after you enter a port, **Main** brings you back to it until you press
+  **Exit Port** or move away; while you are landed on a planet, **Main** brings you back to the planet until you press
+  **Leave Planet**. Main used to launch your ship from the planet, which also gave up a landed ship's cover from attack.
+  A landed player on an unclaimed planet now gets a **Leave Planet** button too.
+- **The Galactic News is public** - like the rankings, `/news` can now be read without signing in; it used to send
+  visitors back to the front page. It shows the same published stories (nothing waiting for review), with its filters.
+  The front page links to it next to "View Rankings". Signed-in players still get the game menu on it.
+
+### Security
+- **Mail over TLS 1.2 or newer only** - encrypted SMTP (`mail.encryption` `tls` or `ssl`) now refuses TLS 1.0 and 1.1
+  and always checks the mail server's certificate. A mail server that only speaks the old versions can no longer send
+  the game's emails. Found by SonarQube Cloud.
+- **`public/router.php` does nothing outside PHP's built-in server** - on Apache or nginx it was reachable as
+  `/router.php` and picked the script to run from the request path (limited to `index.php` files in `public/`). It now
+  answers 404 there, and under the built-in server only runs the installer's own script from a fixed list. Found by
+  SonarQube Cloud.
+
+- **No redirect to other sites after retrieving defences** - the Retrieve button sent you to `/` plus a form value,
+  so a crafted value such as `/evil.example` could send a player to another site. It now only returns to the combat
+  or defences page. Found by SonarQube Cloud.
+- **Column names checked before they reach the SQL** - the shared insert and update helpers refuse any column name
+  that is not a plain identifier. Every caller already passed fixed names; this keeps it that way.
+
+### Fixed
+- **Form fields have labels screen readers can read** - every field on every page is tied to its label, or has a
+  name of its own where it has no visible label ("Ore amount", "Credits to deposit"). Detail tables mark their
+  label column as row headers, the galaxy map is announced as an interactive map, and pages no longer jump the
+  cursor into a field on load (`autofocus`), which confused screen readers. Found by SonarQube Cloud.
+- **Inline code in the in-game guide on PHP 8.1** - on PHP 8.1 the Help page showed `` `code` `` spans as blank
+  gaps (PHP before 8.2 refuses a regular expression with a NUL byte in it). Found by the new automatic checks, which
+  run the tests on PHP 8.1.
+- **Messages pages** - `/messages` and every other mail page failed with `column m.sender_id does not exist`: the
+  model used column names the `messages` table never had. It now reads the real columns, and sending from the web goes
+  through the same code as the API, with the same rules (5,000 characters, the profanity filter, no destroyed ships,
+  `api.player_message_limit_per_hour` messages an hour). The sender and the recipient each delete a message from their
+  own list; it is removed once both have. Migration `add_message_deletes.sql` (Admin -> Database). Deleting a message
+  from the inbox no longer goes to a missing `/messages/inbox` page.
+- **The daily update check now runs on every server** - the `update_check` task was only registered for
+  `bin/scheduler.php`, so a server run by webcron or page loads (such as Synology) never checked for a new release;
+  only the dashboard's "Check now" did.
+- **`bin/npc-agent.php` renews the NPC tokens** - while the long-running worker held its lock, the webcron task that
+  renews the tokens stepped aside, and the worker itself never renewed them, so after 30 days every LLM NPC was
+  refused. The worker now issues missing tokens and renews expiring ones when it starts and every hour, and no longer
+  refuses to start without a token file.
+- **The IGB loan limit uses your net worth** - it used the score, which is the square root of net worth, so almost
+  everyone could only borrow 2,500 credits. The limit is now 25% of net worth (the score squared, as in BlackNova
+  Traders), still counted as at least 10,000.
+- **Colonists at a starbase with no trade port** - such a starbase (sector 1) never got colonists back, so loading
+  colonists there failed once its first few were taken. Its colonists now grow back like a port's.
+- **Upgrades only at a starbase** - the Upgrades page bought and sold levels anywhere, while the API and the guides
+  said starbases only. The page now shows the prices everywhere and trades only at a starbase, with its alignment
+  prices.
+- **`GET /api/v1/auth/me` checks bans** - it skipped the account-ban check and the rate limit that every other
+  authenticated call has.
+- **Documentation brought up to date** - the install, scheduler, admin, API, NPC and player guides now match the
+  game: `config/local.php` for every setting, environment variables optional, the webcron LLM worker, the API's
+  missing endpoints and error codes, and the rules for where you can fight. The optional systemd worker files could
+  not work as shipped (a read-only `storage/`, a required environment file, a different token file) and are fixed.
+- **LLM NPCs were refused by the API** - NPC tokens were only accepted from loopback or the server's own
+  address, so when the worker's call reached the game through Cloudflare (or the host's loopback did not answer) every
+  wake failed with "Invalid or expired API token". The worker now sends a worker key (`X-NPC-Worker-Key`, made once and
+  kept in `npc_settings`), which the API accepts from any address; a refused NPC call now says why.
+- **The Courier can be given its token** - `php scripts/npc_spawn.php --rotate-tokens` only re-issued tokens for
+  LLM-controlled NPCs, so the Courier (a scripted NPC) never got the token the content worker needs, and no stories
+  were written. It now covers the Courier too, creating it first if the game has none. While the Journalist is on,
+  Admin -> News lists anything that stops the stories being written: LLM control off, the worker not checking in, or
+  no valid Courier token.
+- **Indented bullet lists** - the Trade Formula box on the port page, and the list of failed runs on Admin ->
+  Performance, had their bullets right against the edge of the box. They are indented like the game's other lists.
+- **One source link in the footer** - the footer's "BlackNova Traders 2.2.0-dev" was a second link to the source code,
+  next to "Source code". It is plain text now; "Source code" still links to the repository.
+- **Buying at a starbase with no trade port** - at a starbase in a sector without a trade port, such as Sector 1,
+  buying fighters, torpedoes or special devices, or loading and unloading colonists, sent you back to the sector screen
+  with "No port in this sector" and nothing changed hands. Those forms now check for a port the same way the port page
+  does (a trade port or a starbase), so the purchases go through.
+- **Readable links** - links in page text (such as "Events" in the event notice and "Round details" on the main page)
+  used the browser's default dark blue, purple once visited, which was hard to read on the dark panels. They are now
+  the light blue the Player Guide already used (`#5dade2`, paler on hover), before and after a visit. Menus, buttons
+  and links with their own colour are unchanged.
 
 ## [2.1.0] - 2026-12-08
 
@@ -194,7 +293,7 @@ The first release since 2.0.0: everything below, published as the GitHub release
   submit (confiscation and the fine; FedSpace now has `contraband.federation_fine` instead of an automatic Wanted),
   bribe (25% of credits, at least 5,000, alignment -250) or flee (40% + 3% per engine level; Wanted with a Federation
   bounty and alignment -500 if it works, confiscation and double fine if not). Unanswered after 15 minutes counts as
-  submitting; computer players submit at once. FedSpace scans no longer need Alignment & Bounties. Multi-jump travel
+  submitting; NPCs submit at once. FedSpace scans no longer need Alignment & Bounties. Multi-jump travel
   stops at customs. The API scan shows `customs_stop`. Settings under `contraband.customs`; migration
   `add_customs_stops.sql`.
 - **Smuggling: detection** (part 2 of 4) - scans find contraband by chance instead of always: starbase inspectors

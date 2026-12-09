@@ -51,8 +51,8 @@ $pct = static fn(float $rate): string => rtrim(rtrim(number_format($rate * 100, 
         <form action="/ibank/deposit" method="post">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
             <div style="margin-bottom: 15px;">
-                <label style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Amount:</label>
-                <input
+                <label for="f-amount" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Amount:</label>
+                <input id="f-amount"
                     type="number"
                     name="amount"
                     min="1"
@@ -81,8 +81,8 @@ $pct = static fn(float $rate): string => rtrim(rtrim(number_format($rate * 100, 
         <form action="/ibank/withdraw" method="post">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
             <div style="margin-bottom: 15px;">
-                <label style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Amount:</label>
-                <input
+                <label for="f-amount-2" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Amount:</label>
+                <input id="f-amount-2"
                     type="number"
                     name="amount"
                     min="1"
@@ -111,8 +111,8 @@ $pct = static fn(float $rate): string => rtrim(rtrim(number_format($rate * 100, 
         <form action="/ibank/transfer" method="post">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
             <div style="margin-bottom: 10px;">
-                <label style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">To Player:</label>
-                <input
+                <label for="f-recipient" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">To Player:</label>
+                <input id="f-recipient"
                     type="text"
                     name="recipient"
                     placeholder="Player name"
@@ -121,8 +121,8 @@ $pct = static fn(float $rate): string => rtrim(rtrim(number_format($rate * 100, 
                 >
             </div>
             <div style="margin-bottom: 15px;">
-                <label style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Amount:</label>
-                <input
+                <label for="f-amount-3" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Amount:</label>
+                <input id="f-amount-3"
                     type="number"
                     name="amount"
                     min="1"
@@ -168,8 +168,8 @@ $pct = static fn(float $rate): string => rtrim(rtrim(number_format($rate * 100, 
         <form action="/ibank/loan" method="post">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
             <div style="margin-bottom: 15px;">
-                <label style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Loan Amount:</label>
-                <input
+                <label for="f-amount-4" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Loan Amount:</label>
+                <input id="f-amount-4"
                     type="number"
                     name="amount"
                     min="1"
@@ -214,8 +214,8 @@ $pct = static fn(float $rate): string => rtrim(rtrim(number_format($rate * 100, 
         <form action="/ibank/repay" method="post">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
             <div style="margin-bottom: 15px;">
-                <label style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Repayment Amount:</label>
-                <input
+                <label for="f-amount-5" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Repayment Amount:</label>
+                <input id="f-amount-5"
                     type="number"
                     name="amount"
                     min="1"

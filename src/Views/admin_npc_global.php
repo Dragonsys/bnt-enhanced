@@ -58,13 +58,13 @@ $checks = [
 <table style="margin-bottom: 12px;">
     <tbody>
     <?php foreach ($checks as [$label, $ok, $text]): ?>
-        <tr><td><?= htmlspecialchars($label) ?></td>
+        <tr><th scope="row"><?= htmlspecialchars($label) ?></th>
             <td style="color: <?= $ok ? '#2ecc71' : '#e67e22' ?>;"><?= $ok ? '✓' : '!' ?> <?= htmlspecialchars($text) ?></td></tr>
     <?php endforeach; ?>
-    <tr><td>Webcron address</td><td><code><?= htmlspecialchars($worker['webcronUrl']) ?>YOUR-CRON-KEY</code>
+    <tr><th scope="row">Webcron address</th><td><code><?= htmlspecialchars($worker['webcronUrl']) ?>YOUR-CRON-KEY</code>
         <small style="color:#95a5a6;">(any cron service or your host's cron can call it; see docs/SCHEDULER.md)</small></td></tr>
-    <tr><td>Game API the worker calls</td><td><code><?= htmlspecialchars($worker['effectiveApiUrl']) ?></code></td></tr>
-    <tr><td>Token file</td><td><code><?= htmlspecialchars($worker['tokensFile']) ?></code> (<?= (int)$worker['tokensInFile'] ?> token<?= $worker['tokensInFile'] === 1 ? '' : 's' ?>)</td></tr>
+    <tr><th scope="row">Game API the worker calls</th><td><code><?= htmlspecialchars($worker['effectiveApiUrl']) ?></code></td></tr>
+    <tr><th scope="row">Token file</th><td><code><?= htmlspecialchars($worker['tokensFile']) ?></code> (<?= (int)$worker['tokensInFile'] ?> token<?= $worker['tokensInFile'] === 1 ? '' : 's' ?>)</td></tr>
     </tbody>
 </table>
 <form method="POST" action="/admin/npcs/global" class="npc-form" style="margin-bottom: 10px;">

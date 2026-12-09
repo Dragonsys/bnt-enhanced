@@ -19,6 +19,10 @@ Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
   would on its own, the order is all or nothing ("you can afford N" when it is too much), every fifth level reached still
   earns a skill point, and the card shows how many levels you can afford. The API takes the same as
   `POST /api/v1/game/upgrade/:component` with `{"levels": N}`.
+- **Edit a player's ship** - Admin -> Players -> Edit has a **Ship** section for the ship's name, type, sector,
+  component levels, cargo, fighters, torpedoes, armour points and devices. Every value is checked before anything is
+  saved, including that the cargo and weapons fit the ship at its new levels. Fighters and energy moved there from the
+  player form, which let them go past what the ship holds.
 
 ### Fixed
 - **Upgrade prices on the Upgrades page** - the page showed list prices, while buying took off the Engineering discount

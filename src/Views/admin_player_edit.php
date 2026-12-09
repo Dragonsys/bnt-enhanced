@@ -112,21 +112,7 @@ ob_start();
                            max="<?= $config['game']['max_turns'] ?>">
                 </div>
 
-                <div style="margin-bottom: 15px;">
-                    <label for="f-ship-fighters" style="display: block; margin-bottom: 5px;">Fighters:</label>
-                    <input id="f-ship-fighters" type="number"
-                           name="ship_fighters"
-                           value="<?= (int)$player['ship_fighters'] ?>"
-                           min="0">
-                </div>
-
-                <div style="margin-bottom: 15px;">
-                    <label for="f-ship-energy" style="display: block; margin-bottom: 5px;">Energy:</label>
-                    <input id="f-ship-energy" type="number"
-                           name="ship_energy"
-                           value="<?= (int)$player['ship_energy'] ?>"
-                           min="0">
-                </div>
+                <p style="color: #7f8c8d;">Fighters, energy and the rest of the ship are under <a href="#ship">Ship</a> below.</p>
             </div>
         </div>
 
@@ -172,6 +158,104 @@ ob_start();
                 Cancel
             </a>
         </div>
+    </form>
+</div>
+
+<?php
+$limits = $shipHints['limits'];
+$cargoUsed = 0;
+foreach (\BNT\Services\ShipEditor::CARGO as $col => $label) {
+    $cargoUsed += (int)$player[$col];
+}
+$cargoUsed += (int)($player['ship_contraband'] ?? 0);
+$numberField = function (string $name, string $label, $value, int $min, ?int $max, string $hint = ''): string {
+    $id = 'ship-' . str_replace('_', '-', $name);
+    return '<div class="ship-field"><label for="' . $id . '">' . htmlspecialchars($label) . '</label>'
+        . '<input id="' . $id . '" type="number" name="' . $name . '" value="' . htmlspecialchars((string)$value) . '" min="' . $min . '"'
+        . ($max !== null ? ' max="' . $max . '"' : '') . ' step="1" required>'
+        . ($hint !== '' ? '<small>' . htmlspecialchars($hint) . '</small>' : '') . '</div>';
+};
+?>
+<style>
+    .ship-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 16px; margin-bottom: 10px; }
+    .ship-field label { display: block; margin-bottom: 4px; }
+    .ship-field input[type=number], .ship-field input[type=text], .ship-field select { width: 100%; box-sizing: border-box; }
+    .ship-field small { display: block; color: #7f8c8d; margin-top: 3px; }
+    #ship fieldset { border: 1px solid rgba(52, 152, 219, 0.25); border-radius: 6px; padding: 12px 15px; margin: 0 0 15px; }
+    #ship legend { padding: 0 6px; font-weight: bold; }
+</style>
+<div id="ship" style="margin-top: 30px; background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; max-width: 800px;">
+    <h3 style="margin-top: 0;">Ship</h3>
+    <p style="color: #95a5a6;">Change this player's ship. Nothing is saved unless every value is valid and the cargo, energy,
+        fighters, torpedoes and armour fit the ship at its new levels; the limits shown are for the levels it has now.
+        Moving the ship to another sector takes it off any planet it is on.</p>
+    <form action="/admin/players/<?= (int)$player['ship_id'] ?>/ship" method="post">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+
+        <fieldset>
+            <legend>Ship</legend>
+            <div class="ship-grid">
+                <div class="ship-field">
+                    <label for="ship-name">Ship name</label>
+                    <input id="ship-name" type="text" name="ship_name" maxlength="50" value="<?= htmlspecialchars((string)($player['ship_name'] ?? '')) ?>">
+                </div>
+                <div class="ship-field">
+                    <label for="ship-type">Ship type</label>
+                    <select id="ship-type" name="ship_type">
+                        <?php foreach (\BNT\Models\ShipType::getAllTypes() as $key => $info): ?>
+                            <option value="<?= htmlspecialchars($key) ?>" <?= ($player['ship_type'] ?? 'balanced') === $key ? 'selected' : '' ?>><?= htmlspecialchars($info['name'] ?? ucfirst($key)) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?= $numberField('sector', 'Sector', (int)$player['sector'], 1, null) ?>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Component levels (0-<?= \BNT\Services\ShipEditor::LEVEL_MAX ?>)</legend>
+            <div class="ship-grid">
+                <?php foreach (\BNT\Models\Upgrade::getComponents() as $col => $info): ?>
+                    <?= $numberField($col, $info['name'], (int)$player[$col], 0, \BNT\Services\ShipEditor::LEVEL_MAX) ?>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Cargo</legend>
+            <p style="margin: 0 0 10px; color: #95a5a6;">Holds: <?= number_format($cargoUsed) ?> of <?= number_format($limits['holds']) ?> used<?php if ((int)($player['ship_contraband'] ?? 0) > 0): ?>, including <?= number_format((int)$player['ship_contraband']) ?> contraband<?php endif; ?>.</p>
+            <div class="ship-grid">
+                <?php foreach (\BNT\Services\ShipEditor::CARGO as $col => $label): ?>
+                    <?= $numberField($col, $label, (int)$player[$col], 0, null, $col === 'ship_energy' ? 'Up to ' . number_format($limits['energy']) . ' (power)' : '') ?>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Weapons and armour</legend>
+            <div class="ship-grid">
+                <?php foreach (\BNT\Services\ShipEditor::WEAPONS as $col => [$label, $limit]): ?>
+                    <?= $numberField($col, $label, (int)$player[$col], 0, null, 'Up to ' . number_format($limits[$limit])) ?>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Devices</legend>
+            <div class="ship-grid">
+                <?php foreach ($shipHints['devices'] as $col => $d): ?>
+                    <?php if ($d['kind'] === 'flag'): ?>
+                        <div class="ship-field">
+                            <input type="hidden" name="<?= $col ?>_present" value="1">
+                            <label><input type="checkbox" name="<?= $col ?>" value="1" <?= !empty($player[$col]) && $player[$col] !== 'f' ? 'checked' : '' ?>> <?= htmlspecialchars($d['name']) ?></label>
+                        </div>
+                    <?php else: ?>
+                        <?= $numberField($col, $d['name'], (int)($player[$col] ?? 0), 0, $d['max'], $d['max'] !== null ? 'Up to ' . $d['max'] : '') ?>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+
+        <button type="submit" class="btn" style="width: 100%; background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;">Save Ship</button>
     </form>
 </div>
 

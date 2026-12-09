@@ -118,11 +118,17 @@ class DeviceService
 
     public function maxOf(string $device): ?int
     {
+        return self::configuredMax($this->config, $device);
+    }
+
+    /** How many of a device a ship may carry under $config: 1 for a flag device, null for no limit. */
+    public static function configuredMax(array $config, string $device): ?int
+    {
         $d = self::DEVICES[$device] ?? null;
         if (!$d || $d['kind'] === 'flag') {
             return 1;
         }
-        return $d['max'] === null ? null : (int)($this->config['devices'][$d['max']] ?? 10);
+        return $d['max'] === null ? null : (int)($config['devices'][$d['max']] ?? 10);
     }
 
     public function beaconMaxLength(): int

@@ -86,6 +86,13 @@ start-up settings go in `config/local.php` (or environment variables). The NPCs'
 adjusts their alignment or clears Wanted (with a log), links to the ban form, and **Create reset link** makes a
 password-reset link to send by hand when the server has no email. **Teams** lists and deletes teams.
 
+The **Ship** section of the Edit page changes the ship itself: its name, type and sector, the ten component levels
+(0-50), cargo, fighters, torpedoes, armour points and devices. Nothing is saved unless every value is a valid whole
+number and the loads fit the ship at its new levels (holds from hull and type, energy from power, fighters from computer,
+torpedoes from the launchers, armour points from armour); device counts stay within their limits under
+`devices` in the config. Only the values that changed are written, and moving a ship to another sector takes it off any
+planet it is on.
+
 ## Bans, announcements and maintenance mode
 
 Existing servers apply `add_admin_tools.sql` first (Admin -> Database).

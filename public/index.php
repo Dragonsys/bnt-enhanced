@@ -377,6 +377,7 @@ $router->post('/admin/update-check', fn() => $adminController->checkForUpdate())
 $router->get('/admin/players', fn() => $adminController->players());
 $router->get('/admin/players/:id/edit', fn($id) => $adminController->editPlayer((int)$id));
 $router->post('/admin/players/:id/update', fn($id) => $adminController->updatePlayer((int)$id));
+$router->post('/admin/players/:id/ship', fn($id) => $adminController->updateShip((int)$id));
 $router->post('/admin/players/:id/delete', fn($id) => $adminController->deletePlayer((int)$id));
 $router->get('/admin/teams', fn() => $adminController->teams());
 $router->post('/admin/teams/:id/delete', fn($id) => $adminController->deleteTeam((int)$id));

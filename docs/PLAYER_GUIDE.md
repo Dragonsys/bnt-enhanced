@@ -73,9 +73,10 @@ and escape), **power** (energy capacity), **computer**, **sensors** (long-range 
 **beams**, **torpedo launchers**, **shields**, **armour** and **cloak**. Each level costs 1.5 times the last
 (1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half its list price. Type a number
 in the box next to **Upgrade** or **Downgrade** to buy or sell several levels at once (up to 100); each costs the same as
-buying it on its own, and the card shows how many you can afford.
+buying it on its own, and the card shows how many you can afford. A component goes up to level 50.
 
-At a starbase you can also buy fighters and torpedoes, and devices.
+At a starbase you can also buy fighters and torpedoes (as many as your computer and torpedo launchers hold), and
+devices.
 
 ### Devices
 
@@ -147,7 +148,9 @@ with good engines, realspace wins. Mines, fighters and inspections wait at the o
 within 2 jumps (one more per 10 sensor levels, up to 4) with its port, planets, ships and whether defences are
 deployed. Ships whose cloak beats your sensors do not show up.
 
-**Sector 1 towing.** Large ships (hull over 5) are towed out of sector 1 by the Federation every few minutes.
+**Sector 1 towing.** Large ships (hull over 5, or the level your server sets) are towed out of sector 1 by the
+Federation every few minutes, to a neighbouring sector. A message from the Galactic Courier in your inbox says where
+your ship went.
 
 ## Trading
 
@@ -260,7 +263,8 @@ members'.
 
 ## Messages, news and events
 
-**Messages**: private messages to any captain, with inbox and sent folders. Opening a message marks it read; "mark all
+**Messages**: private messages to any captain, with inbox and sent folders. While you have unread messages, the
+**Messages** link in the menu glows red with the number unread. Opening a message marks it read; "mark all
 read" clears the rest. Deleting removes it from your view only. A message is up to 5,000 characters, passes the
 profanity filter, and you can send 30 an hour (the admin can change that).
 

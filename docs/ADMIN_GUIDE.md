@@ -89,8 +89,8 @@ password-reset link to send by hand when the server has no email. **Teams** list
 The **Ship** section of the Edit page changes the ship itself: its name, type and sector, the ten component levels
 (0-50), cargo, fighters, torpedoes, armour points and devices. Nothing is saved unless every value is a valid whole
 number and the loads fit the ship at its new levels (holds from hull and type, energy from power, fighters from computer,
-torpedoes from the launchers, armour points from armour); device counts stay within their limits under
-`devices` in the config. Only the values that changed are written, and moving a ship to another sector takes it off any
+torpedoes from the launchers, armour points from armour, none above 2,147,483,647); device counts stay within their
+limits under `devices` in the config, and emergency warp drives and mine deflectors within 2,147,483,647. Only the values that changed are written, and moving a ship to another sector takes it off any
 planet it is on.
 
 ## Bans, announcements and maintenance mode

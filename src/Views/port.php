@@ -152,8 +152,8 @@ ob_start();
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="action" value="buy">
                     <input type="hidden" name="commodity" value="<?= htmlspecialchars($commodity) ?>">
-                    <input aria-label="Units of <?= htmlspecialchars($commodity) ?> to buy" type="number" name="amount" min="1" max="10000" value="100" style="width: 80px; display: inline-block;">
-                    <button type="submit" class="btn">Buy</button>
+                    <input aria-label="Units of <?= htmlspecialchars($commodity) ?> to buy" type="number" name="amount" min="1" max="<?= max(1, min(10000, $freeHolds)) ?>" value="<?= max(1, min(100, $freeHolds)) ?>" style="width: 80px; display: inline-block;" <?= $freeHolds < 1 ? 'disabled' : '' ?>>
+                    <button type="submit" class="btn" <?= $freeHolds < 1 ? 'disabled title="Your cargo holds are full" style="opacity: 0.5; cursor: not-allowed;"' : '' ?>>Buy</button>
                 </form>
                 <?php endif; ?>
 
@@ -195,8 +195,9 @@ ob_start();
                 <input type="hidden" name="action" value="load">
                 <label for="f-amount" style="display: block; margin-bottom: 5px; color: #2ecc71;">Load Colonists from Port</label>
                 <div style="display: flex; gap: 10px; align-items: center;">
-                    <input id="f-amount" type="number" name="amount" min="1" max="<?= min(10000, (int)($sector['port_colonists'] ?? 0)) ?>" value="100" style="width: 100px; display: inline-block;">
-                    <button type="submit" class="btn" style="background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;">Load</button>
+                    <?php $colonistRoom = min(10000, (int)($sector['port_colonists'] ?? 0), $freeHolds); ?>
+                    <input id="f-amount" type="number" name="amount" min="1" max="<?= max(1, $colonistRoom) ?>" value="<?= max(1, min(100, $colonistRoom)) ?>" style="width: 100px; display: inline-block;" <?= $freeHolds < 1 ? 'disabled' : '' ?>>
+                    <button type="submit" class="btn" style="background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;<?= $freeHolds < 1 ? ' opacity: 0.5; cursor: not-allowed;' : '' ?>" <?= $freeHolds < 1 ? 'disabled title="Your cargo holds are full"' : '' ?>>Load</button>
                 </div>
             </form>
             <?php endif; ?>
@@ -238,15 +239,16 @@ ob_start();
             <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 8px;">
                 <strong>Fighters</strong>
                 <div style="margin: 10px 0;">
-                    <div>Your Stock: <?= number_format($ship['ship_fighters']) ?></div>
+                    <div>Your Stock: <?= number_format($ship['ship_fighters']) ?> of <?= number_format($maxFighters) ?></div>
                     <div style="color: #2ecc71;">Price: <?= number_format($config['starbase']['fighter_price'] ?? 50) ?> cr each</div>
                 </div>
                 <form action="/port/purchase" method="post">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="item" value="fighters">
                     <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px;">
-                        <input aria-label="Fighters amount" type="number" name="amount" min="1" max="1000" value="10" style="width: 100px;">
-                        <button type="submit" class="btn">Buy Fighters</button>
+                        <?php $fighterRoom = max(0, $maxFighters - (int)$ship['ship_fighters']); ?>
+                        <input aria-label="Fighters amount" type="number" name="amount" min="1" max="<?= max(1, $fighterRoom) ?>" value="<?= max(1, min(10, $fighterRoom)) ?>" style="width: 100px;" <?= $fighterRoom < 1 ? 'disabled' : '' ?>>
+                        <button type="submit" class="btn" <?= $fighterRoom < 1 ? 'disabled title="Your ship carries all the fighters it can hold" style="opacity: 0.5; cursor: not-allowed;"' : '' ?>>Buy Fighters</button>
                     </div>
                 </form>
             </div>
@@ -254,15 +256,16 @@ ob_start();
             <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 8px;">
                 <strong>Torpedoes</strong>
                 <div style="margin: 10px 0;">
-                    <div>Your Stock: <?= number_format($ship['torps']) ?></div>
+                    <div>Your Stock: <?= number_format($ship['torps']) ?> of <?= number_format($maxTorps) ?></div>
                     <div style="color: #2ecc71;">Price: <?= number_format($config['starbase']['torpedo_price'] ?? 100) ?> cr each</div>
                 </div>
                 <form action="/port/purchase" method="post">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="item" value="torpedoes">
                     <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px;">
-                        <input aria-label="Torpedoes amount" type="number" name="amount" min="1" max="1000" value="10" style="width: 100px;">
-                        <button type="submit" class="btn">Buy Torpedoes</button>
+                        <?php $torpRoom = max(0, $maxTorps - (int)$ship['torps']); ?>
+                        <input aria-label="Torpedoes amount" type="number" name="amount" min="1" max="<?= max(1, $torpRoom) ?>" value="<?= max(1, min(10, $torpRoom)) ?>" style="width: 100px;" <?= $torpRoom < 1 ? 'disabled' : '' ?>>
+                        <button type="submit" class="btn" <?= $torpRoom < 1 ? 'disabled title="Your ship carries all the torpedoes it can hold" style="opacity: 0.5; cursor: not-allowed;"' : '' ?>>Buy Torpedoes</button>
                     </div>
                 </form>
             </div>

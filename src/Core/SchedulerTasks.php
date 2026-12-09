@@ -36,6 +36,14 @@ class SchedulerTasks
         $this->events = $events;
     }
 
+    private ?\BNT\Services\PressService $press = null;
+
+    /** Inbox notices to players (a ship towed out of sector 1). */
+    public function setPress(\BNT\Services\PressService $press): void
+    {
+        $this->press = $press;
+    }
+
     /**
      * Generate new turns for all active players
      * 
@@ -422,6 +430,19 @@ class SchedulerTasks
                 "INSERT INTO logs (ship_id, log_type, log_data, logged_at) 
                  VALUES (:ship_id, 99, :log_data, NOW())",
                 ['ship_id' => $ship['ship_id'], 'log_data' => $logData]
+            );
+
+            // Tell the player, or the jump looks random.
+            $this->press?->notify(
+                (int)$ship['ship_id'],
+                "Your ship was towed to sector $targetSector",
+                sprintf(
+                    "Federation tugs towed your ship out of Sector 1 to sector %d. Sector 1's starbase only berths ships "
+                    . "with a hull of level %d or less, and yours is level %d. Ships with a bigger hull are towed out "
+                    . "every few minutes. You can still buy upgrades and devices at Sector 1 between tows; to stay "
+                    . "there, sell hull levels on the Upgrades page.",
+                    $targetSector, $maxHullLevel, (int)$ship['hull']
+                )
             );
 
             $towedCount++;

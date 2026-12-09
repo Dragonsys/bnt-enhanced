@@ -30,6 +30,9 @@ final class GameSchedule
         if (isset($services['salvageService'])) {
             $tasks->setSalvage($services['salvageService']);
         }
+        if (isset($services['pressService'])) {
+            $tasks->setPress($services['pressService']);
+        }
         $npc = $services['npcTasks'];
         $content = $services['contentTasks'];
         $milestones = $services['milestoneService'];

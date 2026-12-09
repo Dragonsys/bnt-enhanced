@@ -171,6 +171,9 @@ if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $
 // Keep "Online" accurate: a logged-in player counts as active on every page load (written at most once a minute).
 if ($session->isLoggedIn() && $session->getUserId()) {
     $shipModel->touchLastSeen((int)$session->getUserId());
+    // The menu's Messages link stands out while there are unread messages.
+    $navPlayer = (int)$session->getUserId();
+    \BNT\Models\Message::$navUnreadCounter = fn(): int => $messageModel->getUnreadCount($navPlayer);
 }
 
 // Initialize controllers

@@ -79,6 +79,22 @@ class UpgradeTest extends DbTestCase
         $this->assertSame(2, (int)$this->ship($id)['skill_points']);
     }
 
+    public function testAComponentStopsAtTheMaximumLevel(): void
+    {
+        $top = Upgrade::MAX_LEVEL;
+        $id = $this->makePlayer('Maxing', ['sector' => 1, 'credits' => 9_000_000_000_000_000, 'hull' => $top - 2]);
+        $r = $this->buy($id, 3);
+        $this->assertSame(['MAX_LEVEL', 'Hull can only go up 2 more levels (maximum 50)'], [$r['code'], $r['error']]);
+        $info = (new Upgrade($this->db()))->getUpgradeInfo($this->ship($id), self::$config)['hull'];
+        $this->assertSame([false, 2], [$info['maxed'], $info['affordable_levels']], 'rich, but only 2 levels left');
+
+        $this->assertTrue($this->buy($id, 2)['success']);
+        $this->assertSame($top, (int)$this->ship($id)['hull']);
+        $info = (new Upgrade($this->db()))->getUpgradeInfo($this->ship($id), self::$config)['hull'];
+        $this->assertSame([true, false, 0], [$info['maxed'], $info['can_afford'], $info['affordable_levels']]);
+        $this->assertSame('Hull is already at the maximum level (50)', $this->buy($id, 1)['error']);
+    }
+
     public function testSellingSeveralLevelsRefundsHalfOfEach(): void
     {
         $id = $this->makePlayer('Seller', ['sector' => 1, 'credits' => 0, 'engines' => 3]);

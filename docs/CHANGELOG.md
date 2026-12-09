@@ -23,8 +23,22 @@ Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
   component levels, cargo, fighters, torpedoes, armour points and devices. Every value is checked before anything is
   saved, including that the cargo and weapons fit the ship at its new levels. Fighters and energy moved there from the
   player form, which let them go past what the ship holds.
+- **Unread messages stand out** - while a player has unread messages, the menu's **Messages** link glows red with the
+  number unread (a steady glow for players who ask for reduced motion), so Courier notices such as a tow are not missed.
+
+### Changed
+- **Ship limits** - a component now stops at level 50 (the Upgrades page shows "Maximum level", and the API answers
+  `MAX_LEVEL`). Emergency warp drives and mine deflectors, which had no limit, stop at 2,147,483,647, the most the
+  database holds; so do fighters, torpedoes and armour points on a ship whose capacity is higher.
 
 ### Fixed
+- **Fighters and torpedoes past the ship's capacity** - a starbase sold any number of them; it now sells only what the
+  computer and torpedo launchers hold, shows "Your Stock: N of M", and greys out the button when the ship is full.
+- **Buying into full holds** - the port's commodity **Buy** and **Load Colonists** buttons are greyed out when the cargo
+  holds are full (the server already refused the order).
+- **Towed out of Sector 1 without a word** - a ship whose hull is above `starbase.max_hull_level` is towed to a
+  neighbouring sector every few minutes; the player now gets an inbox message saying where it went and why, instead of
+  finding their ship somewhere else.
 - **Upgrade prices on the Upgrades page** - the page showed list prices, while buying took off the Engineering discount
   and applied the starbase's alignment prices; it now shows what you will actually pay. Two clicks at once can no longer
   both spend the same credits on an upgrade or sell the same level twice.

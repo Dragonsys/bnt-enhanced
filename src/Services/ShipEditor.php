@@ -16,8 +16,8 @@ use BNT\Models\Upgrade;
  */
 final class ShipEditor
 {
-    /** The highest component level the editor sets; far beyond normal play. */
-    public const LEVEL_MAX = 50;
+    /** The highest component level the editor sets: the game's own limit. */
+    public const LEVEL_MAX = Upgrade::MAX_LEVEL;
 
     /** The largest value an INTEGER column holds. */
     private const INT_MAX = 2147483647;
@@ -39,7 +39,7 @@ final class ShipEditor
         foreach (DeviceService::DEVICES as $key => $d) {
             $devices[$d['column']] = ['name' => $d['name'], 'kind' => $d['kind'], 'max' => DeviceService::configuredMax($this->config, $key)];
         }
-        return ['limits' => self::limits($ship), 'devices' => $devices];
+        return ['limits' => ShipCapacity::limits($ship), 'devices' => $devices];
     }
 
     /**
@@ -98,7 +98,7 @@ final class ShipEditor
                     $new[$col] = !empty($input[$col]);
                 }
             } elseif (array_key_exists($col, $input)) {
-                $new[$col] = $this->whole($input[$col], $d['name'], 0, $d['max'] ?? self::INT_MAX, $errors);
+                $new[$col] = $this->whole($input[$col], $d['name'], 0, (int)$d['max'], $errors);
             }
         }
         if ($errors) {
@@ -107,7 +107,7 @@ final class ShipEditor
 
         // Capacities at the new levels, for the new loads.
         $after = array_merge($ship, $new);
-        $limits = self::limits($after);
+        $limits = ShipCapacity::limits($after);
         $cargo = 0;
         foreach (array_keys(self::CARGO) as $col) {
             $cargo += (int)$after[$col];
@@ -160,18 +160,6 @@ final class ShipEditor
         return ['success' => true, 'errors' => [], 'changed' => $changed];
     }
 
-    /**
-     * The ship's capacities, with fighters, torpedoes and armour points capped at what their INTEGER columns hold:
-     * from about level 42 the capacity passes 2,147,483,647.
-     */
-    private static function limits(array $ship): array
-    {
-        $limits = ShipCapacity::limits($ship);
-        foreach (self::WEAPONS as [, $limit]) {
-            $limits[$limit] = min($limits[$limit], self::INT_MAX);
-        }
-        return $limits;
-    }
 
     /** A whole number between $min and $max, or null with an error. */
     private function whole(mixed $value, string $label, int $min, int $max, array &$errors): ?int

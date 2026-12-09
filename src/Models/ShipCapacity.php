@@ -9,6 +9,9 @@ namespace BNT\Models;
  */
 final class ShipCapacity
 {
+    /** The largest value an INTEGER column (fighters, torpedoes, armour points, device counts) holds. */
+    public const COLUMN_MAX = 2147483647;
+
     /** Cargo holds (ore, organics, goods, energy, colonists and contraband together), from hull level and ship type. */
     public static function holds(int $hull, string $shipType): int
     {
@@ -20,19 +23,20 @@ final class ShipCapacity
         return (int)round(pow(1.5, $power) * 500);
     }
 
+    /** From about level 42 the formula passes what the column holds, so these three stop at COLUMN_MAX. */
     public static function fighters(int $computer): int
     {
-        return (int)round(pow(1.5, $computer) * 100);
+        return (int)min(self::COLUMN_MAX, round(pow(1.5, $computer) * 100));
     }
 
     public static function torps(int $torpLaunchers): int
     {
-        return (int)round(pow(1.5, $torpLaunchers) * 100);
+        return (int)min(self::COLUMN_MAX, round(pow(1.5, $torpLaunchers) * 100));
     }
 
     public static function armorPoints(int $armor): int
     {
-        return (int)round(pow(1.5, $armor) * 100);
+        return (int)min(self::COLUMN_MAX, round(pow(1.5, $armor) * 100));
     }
 
     /**

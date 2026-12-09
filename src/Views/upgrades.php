@@ -55,6 +55,12 @@
                     <?= number_format($info['current_level']) ?>
                 </span>
             </div>
+            <?php if ($info['maxed']): ?>
+            <div style="display: flex; justify-content: space-between;">
+                <span style="color: #95a5a6;">Next Level Cost:</span>
+                <span style="color: #f1c40f; font-weight: bold;">Maximum level (<?= \BNT\Models\Upgrade::MAX_LEVEL ?>)</span>
+            </div>
+            <?php else: ?>
             <div style="display: flex; justify-content: space-between;">
                 <span style="color: #95a5a6;">Next Level Cost:</span>
                 <span style="color: <?= $info['can_afford'] ? '#2ecc71' : '#e74c3c' ?>; font-weight: bold;">
@@ -68,6 +74,7 @@
                     level<?= $info['affordable_levels'] === 1 ? '' : 's' ?>
                 </span>
             </div>
+            <?php endif; ?>
         </div>
 
         <div style="display: flex; gap: 10px;">

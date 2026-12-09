@@ -19,6 +19,22 @@ class Message
     public function __construct(private Database $db) {}
 
     /**
+     * Counts the signed-in player's unread inbox messages for the menu. public/index.php sets it; the layout calls it
+     * while drawing the page, after the page's own work, so a message just opened is no longer counted.
+     */
+    public static ?\Closure $navUnreadCounter = null;
+
+    /** Unread messages for the menu's Messages link; 0 when nobody is signed in or the count fails. */
+    public static function navUnread(): int
+    {
+        try {
+            return self::$navUnreadCounter ? max(0, (int)(self::$navUnreadCounter)()) : 0;
+        } catch (\Throwable) {
+            return 0;   // never break a page over the menu badge
+        }
+    }
+
+    /**
      * Find message by ID
      */
     public function find(int $id): ?array

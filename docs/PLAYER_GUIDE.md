@@ -71,7 +71,9 @@ New players do well with Balanced or Merchant; Warships want a fight; Scouts rew
 At a starbase (Upgrades in the menu) you can raise ten components: **hull** (cargo holds), **engines** (realspace speed
 and escape), **power** (energy capacity), **computer**, **sensors** (long-range scan reach and seeing through cloaks),
 **beams**, **torpedo launchers**, **shields**, **armour** and **cloak**. Each level costs 1.5 times the last
-(1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half its list price.
+(1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half its list price. Type a number
+in the box next to **Upgrade** or **Downgrade** to buy or sell several levels at once (up to 100); each costs the same as
+buying it on its own, and the card shows how many you can afford.
 
 At a starbase you can also buy fighters and torpedoes, and devices.
 

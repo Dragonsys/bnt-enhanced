@@ -24,6 +24,7 @@
         <strong>Upgrade your ship components to improve performance!</strong><br>
         Each upgrade increases the component level and improves its effectiveness.
         Costs increase exponentially with each level. You can downgrade components for a 50% refund if needed.
+        Enter how many levels to buy or sell in one go (up to <?= \BNT\Models\Upgrade::MAX_LEVELS_PER_ORDER ?>).
     </p>
 </div>
 
@@ -55,18 +56,27 @@
                 </span>
             </div>
             <div style="display: flex; justify-content: space-between;">
-                <span style="color: #95a5a6;">Upgrade Cost:</span>
+                <span style="color: #95a5a6;">Next Level Cost:</span>
                 <span style="color: <?= $info['can_afford'] ? '#2ecc71' : '#e74c3c' ?>; font-weight: bold;">
                     <?= number_format($info['upgrade_cost']) ?> CR
+                </span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-top: 8px;">
+                <span style="color: #95a5a6;">You Can Afford:</span>
+                <span style="color: #e0e0e0;">
+                    <?= $info['affordable_levels'] >= \BNT\Models\Upgrade::MAX_LEVELS_PER_ORDER ? number_format(\BNT\Models\Upgrade::MAX_LEVELS_PER_ORDER) . '+' : number_format($info['affordable_levels']) ?>
+                    level<?= $info['affordable_levels'] === 1 ? '' : 's' ?>
                 </span>
             </div>
         </div>
 
         <div style="display: flex; gap: 10px;">
             <!-- Upgrade Form -->
-            <form action="/upgrades/upgrade" method="post" style="flex: 1;">
+            <form action="/upgrades/upgrade" method="post" style="flex: 1; display: flex; gap: 6px;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <input type="hidden" name="component" value="<?= htmlspecialchars($info['key']) ?>">
+                <input aria-label="Levels of <?= htmlspecialchars($info['name']) ?> to buy" type="number" name="levels" min="1"
+                       max="<?= max(1, $info['affordable_levels']) ?>" value="1" style="width: 60px;" <?= !$canUp ? 'disabled' : '' ?>>
                 <button
                     type="submit"
                     style="width: 100%; padding: 10px; background: <?= $canUp ? 'rgba(46, 204, 113, 0.3)' : 'rgba(127, 140, 141, 0.3)' ?>; color: <?= $canUp ? '#2ecc71' : '#7f8c8d' ?>; border: 1px solid <?= $canUp ? '#2ecc71' : '#7f8c8d' ?>; border-radius: 5px; cursor: <?= $canUp ? 'pointer' : 'not-allowed' ?>; font-weight: bold; transition: all 0.3s;"
@@ -78,15 +88,17 @@
             </form>
 
             <!-- Downgrade Form -->
-            <form action="/upgrades/downgrade" method="post" style="flex: 1;">
+            <form action="/upgrades/downgrade" method="post" style="flex: 1; display: flex; gap: 6px;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <input type="hidden" name="component" value="<?= htmlspecialchars($info['key']) ?>">
+                <input aria-label="Levels of <?= htmlspecialchars($info['name']) ?> to sell" type="number" name="levels" min="1"
+                       max="<?= max(1, min($info['current_level'], \BNT\Models\Upgrade::MAX_LEVELS_PER_ORDER)) ?>" value="1" style="width: 60px;" <?= !$canDown ? 'disabled' : '' ?>>
                 <button
                     type="submit"
                     style="width: 100%; padding: 10px; background: <?= $canDown ? 'rgba(230, 126, 34, 0.3)' : 'rgba(127, 140, 141, 0.3)' ?>; color: <?= $canDown ? '#e67e22' : '#7f8c8d' ?>; border: 1px solid <?= $canDown ? '#e67e22' : '#7f8c8d' ?>; border-radius: 5px; cursor: <?= $canDown ? 'pointer' : 'not-allowed' ?>; font-weight: bold; transition: all 0.3s;"
                     <?= !$canDown ? 'disabled' : '' ?>
                     <?= $canDown ? 'onmouseover="this.style.background=\'rgba(230, 126, 34, 0.5)\'" onmouseout="this.style.background=\'rgba(230, 126, 34, 0.3)\'"' : '' ?>
-                    onclick="return confirm('Downgrade <?= htmlspecialchars($info['name']) ?>? You will receive 50% refund.');"
+                    onclick="return confirm('Downgrade <?= htmlspecialchars($info['name']) ?> by ' + this.form.levels.value + ' level(s)? You get back half of what those levels cost.');"
                 >
                     ↓ Downgrade
                 </button>

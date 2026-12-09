@@ -488,6 +488,11 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(200, $r['status'], json_encode($r['json']));
         $this->assertSame(1, (int)$this->ship($a)['hull']);
         $this->assertSame(400, $this->http('POST', '/api/v1/game/upgrade/warpdrive', $ta)['status']);
+        $r = $this->http('POST', '/api/v1/game/upgrade/hull', $ta, ['levels' => 3]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame([1, 4, 3], [$r['json']['data']['upgrade']['old_level'], $r['json']['data']['upgrade']['new_level'], $r['json']['data']['upgrade']['levels']]);
+        $this->assertSame(400, $this->http('POST', '/api/v1/game/upgrade/hull', $ta, ['levels' => 0])['status'], 'levels must be 1 to 100');
+        $this->assertSame(4, (int)$this->ship($a)['hull']);
         $this->db()->execute('UPDATE ships SET sector = 5 WHERE ship_id = :id', ['id' => $a]);
         $r = $this->http('POST', '/api/v1/game/upgrade/hull', $ta);
         $this->assertSame(403, $r['status']);

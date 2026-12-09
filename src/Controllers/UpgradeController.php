@@ -46,7 +46,9 @@ class UpgradeController
         }
 
         // Get upgrade information for all components
-        $upgradeInfo = $this->upgradeModel->getUpgradeInfo($ship, $this->config);
+        // Prices with the engineering discount and this starbase's alignment prices, as the purchase charges them.
+        [$discount, $factor] = $this->tradeService !== null ? $this->tradeService->upgradePriceTerms($ship, false) : [0.0, 1.0];
+        $upgradeInfo = $this->upgradeModel->getUpgradeInfo($ship, $this->config, $discount, $factor);
 
         // Calculate total ship level
         $totalLevel = Upgrade::calculateShipLevel($ship);
@@ -99,7 +101,7 @@ class UpgradeController
 
         // Upgrades are sold at starbases, as in the API, with the starbase's alignment prices.
         $ship = $this->shipModel->find($playerId);
-        $outcome = $this->tradeService->buyUpgrade($ship, $component, true);
+        $outcome = $this->tradeService->buyUpgrade($ship, $component, true, self::levels());
         $result = $outcome['success'] ? $outcome['result'] : ($outcome['details'] ?? ['success' => false, 'error' => $outcome['error']]);
         $result['success'] = $outcome['success'];
 
@@ -161,7 +163,7 @@ class UpgradeController
             header('Location: /upgrades');
             exit;
         }
-        $result = $this->upgradeModel->downgradeComponent($playerId, $component, $this->config);
+        $result = $this->upgradeModel->downgradeComponent($playerId, $component, $this->config, self::levels());
 
         if ($result['success']) {
             $this->session->set('message', sprintf(
@@ -177,6 +179,13 @@ class UpgradeController
 
         header('Location: /upgrades');
         exit;
+    }
+
+    /** The number of levels the form asks for; a blank field means one. */
+    private static function levels(): int
+    {
+        $levels = trim((string)($_POST['levels'] ?? ''));
+        return $levels === '' ? 1 : (int)$levels;
     }
 
     /**

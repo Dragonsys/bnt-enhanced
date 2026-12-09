@@ -192,7 +192,7 @@ On GitHub, `.github/workflows/check.yml` runs on every push to `main` and `dev` 
 | **Lint** | `php -l` on every PHP file with PHP 8.1 (the oldest supported) and 8.4; every JSON file with `jq`; the JavaScript with `node --check` and `node --test tests/` |
 | **PHPStan** | Static analysis at level 0 (`phpstan.neon.dist`): unknown classes, functions and methods, wrong argument counts, undefined variables. Run it locally with `phpstan analyse` |
 | **Tests** | `php tests/run.php` on PHP 8.1 against PostgreSQL 16; fails if the database tests were skipped |
-| **SonarQube Cloud** | Bugs, security hotspots, code smells and duplication, with a quality gate on new code. Runs once the `SONAR_TOKEN` repository secret is set (`sonar-project.properties`); skipped until then |
+| **SonarQube Cloud** | Bugs, security hotspots, code smells and duplication, with a quality gate on new code. Test coverage is not measured, so `sonar.coverage.exclusions` leaves every file out of the coverage condition. Runs once the `SONAR_TOKEN` repository secret is set (`sonar-project.properties`); skipped until then |
 
 To set up SonarQube Cloud for a fork: sign in at [sonarcloud.io](https://sonarcloud.io) with GitHub, import the repository,
 choose **With GitHub Actions** as the analysis method (Automatic Analysis must be off), put its organization and

@@ -408,10 +408,11 @@ class UniverseGenerator
 
         $this->say("Creating $numPlanets planets...");
         $planetRows = [];
-        for ($i = 0; $i < $numPlanets; $i++) {
+        for ($i = 0; $i < $numPlanets && $numSectors > 1; $i++) {
             $planetRows[] = [
                 self::PLANET_NAMES[array_rand(self::PLANET_NAMES)] . ' ' . self::PLANET_SUFFIXES[array_rand(self::PLANET_SUFFIXES)] . ' ' . random_int(1, 999),
-                random_int(1, $numSectors), random_int(10000, 50000), random_int(10000, 50000), random_int(10000, 50000),
+                // Never sector 1: no planet may exist there (database constraint chk_planet_not_sector_1).
+                random_int(2, $numSectors), random_int(10000, 50000), random_int(10000, 50000), random_int(10000, 50000),
                 random_int(10000, 50000), random_int(10000, 100000),
             ];
         }

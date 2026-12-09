@@ -92,8 +92,9 @@ Bought at a starbase, used under **Devices** or automatically:
 - **Space beacon**: leaves a message in the current sector.
 - **Warp editor**: creates or destroys a warp link (one way or both) between your sector and another. Neither end may
   be Federation space or a starbase; a sector keeps at least one link out and has at most `game.max_links`.
-- **Genesis torpedo**: creates a new, empty planet you own in the current sector. Not in Federation space, at a
-  starbase, past `devices.max_planets_per_sector` planets, or where someone outside your team has sector defences.
+- **Genesis torpedo**: creates a new, empty planet you own in the current sector. Not in sector 1 (never, in any game
+  mode), in Federation space, at a starbase, past `devices.max_planets_per_sector` planets, or where someone outside
+  your team has sector defences.
 - **Shielded cargo holds** (Smuggling rounds only): each hides 10 units of contraband.
 
 Escape pods and emergency warp drives are not sold in Sudden Death / Ironman rounds, and warp editors not on The

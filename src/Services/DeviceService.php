@@ -328,6 +328,10 @@ class DeviceService
         if ((int)($ship['dev_genesis'] ?? 0) < 1) {
             return ['You have no genesis torpedoes', 'NO_DEVICE'];
         }
+        if ($sector === 1) {
+            // Sector 1 never holds a planet, in any game mode (Citadel Control included).
+            return ['Planets cannot be created in Sector 1', 'RESTRICTED_SECTOR'];
+        }
         if ($why = $this->restricted($sector)) {
             return ["Planets cannot be created $why", 'RESTRICTED_SECTOR'];
         }

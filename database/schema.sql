@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS planets (
 
     CONSTRAINT fk_planet_sector FOREIGN KEY (sector_id) REFERENCES universe(sector_id) ON DELETE CASCADE,
     CONSTRAINT fk_planet_owner FOREIGN KEY (owner) REFERENCES ships(ship_id) ON DELETE SET NULL,
+    CONSTRAINT chk_planet_not_sector_1 CHECK (sector_id <> 1),
     CONSTRAINT chk_prod_total CHECK (prod_ore + prod_organics + prod_goods + prod_energy + prod_fighters + prod_torp = 100)
 );
 

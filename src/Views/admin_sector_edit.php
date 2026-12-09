@@ -225,6 +225,9 @@ ob_start();
             <p style="color: #7f8c8d;">No planets currently exist in this sector.</p>
             <?php endif; ?>
 
+            <?php if ((int)$sector['sector_id'] === 1): ?>
+            <p style="color: #7f8c8d; margin-top: 20px;">Planets cannot be placed in Sector 1.</p>
+            <?php else: ?>
             <div style="background: rgba(15, 76, 117, 0.3); padding: 20px; border-radius: 8px; margin-top: 20px;">
                 <h4>Create New Planet</h4>
                 <form action="/admin/universe/sector/<?= (int)$sector['sector_id'] ?>/planet/create" method="post">
@@ -241,6 +244,7 @@ ob_start();
                     </small>
                 </form>
             </div>
+            <?php endif; ?>
     </div>
 
     <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid rgba(52, 152, 219, 0.2);">

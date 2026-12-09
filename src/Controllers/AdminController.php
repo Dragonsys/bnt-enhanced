@@ -634,6 +634,12 @@ class AdminController
             exit;
         }
 
+        if ($sectorId === 1) {
+            $this->session->set('error', 'Planets cannot be placed in Sector 1');
+            header('Location: /admin/universe/sector/' . $sectorId);
+            exit;
+        }
+
         $planetName = trim($_POST['planet_name'] ?? '');
         if (empty($planetName)) {
             $this->session->set('error', 'Planet name is required');

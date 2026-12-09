@@ -238,6 +238,25 @@ class WebSmokeTest extends DbTestCase
         $this->assertFalse((bool)$this->db()->fetchOne('SELECT is_blackmarket AS b FROM universe WHERE sector_id = 9')['b']);
     }
 
+    public function testAdminCannotPlaceAPlanetInSectorOne(): void
+    {
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $page = $this->web('GET', '/admin/universe/sector/1');
+        $this->assertPage($page, 'sector 1 editor', ['Planets cannot be placed in Sector 1']);
+        $this->assertNotContains('Create New Planet', $page['body'], 'no create form in sector 1');
+        $before = (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM planets')['c'];
+        $r = $this->web('POST', '/admin/universe/sector/1/planet/create',
+            ['csrf_token' => $this->csrf('/admin/universe/sector/9'), 'planet_name' => 'Sneaky']);
+        $this->assertSame('/admin/universe/sector/1', $r['location']);
+        $this->assertSame($before, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM planets')['c'], 'nothing created in sector 1');
+        $this->assertContains('Planets cannot be placed in Sector 1', $this->web('GET', '/admin/universe/sector/1')['body']);
+        // Other sectors still work.
+        $this->assertContains('Create New Planet', $this->web('GET', '/admin/universe/sector/9')['body']);
+        $this->web('POST', '/admin/universe/sector/9/planet/create',
+            ['csrf_token' => $this->csrf('/admin/universe/sector/9'), 'planet_name' => 'Allowed']);
+        $this->assertSame(9, (int)$this->db()->fetchOne("SELECT sector_id FROM planets WHERE planet_name = 'Allowed'")['sector_id']);
+    }
+
     /** The reset link from the newest email in the mail log (the web server writes it after the response is sent). */
     private function emailedResetLink(string $to): ?string
     {

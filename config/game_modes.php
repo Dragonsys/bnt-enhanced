@@ -75,7 +75,7 @@ return [
     'citadel_control' => [
         'label' => 'Citadel Control',
         'tagline' => 'King of the hill',
-        'description' => 'Sector 1 loses its protection: ships and planets there can be attacked, sector defences can be laid, genesis torpedoes can make planets in it and large ships are no longer towed away. Its starbase still trades and sells devices. Whoever owns the strongest planet in sector 1 holds it (with no planet, whoever has the most sector fighters there); every minute held counts for their team.',
+        'description' => 'Sector 1 loses its protection: ships there can be attacked, sector defences can be laid and large ships are no longer towed away (planets still cannot be made there). Its starbase still trades and sells devices. Whoever has the most sector fighters in sector 1 holds it; every minute held counts for their team.',
         'win' => 'Hold sector 1 for the target time in total; otherwise the highest team score when the round ends.',
         'win_condition' => 'citadel_timer',
         'available' => true,

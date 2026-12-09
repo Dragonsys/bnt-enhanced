@@ -89,7 +89,7 @@ class MessagingService
         return $this->db->fetchAll(
             'SELECT m.message_id, m.from_id, s.character_name AS from_name, m.subject, m.message, m.sent_at, m.read
              FROM messages m JOIN ships s ON s.ship_id = m.from_id
-             WHERE m.to_id = :id ORDER BY m.sent_at DESC, m.message_id DESC LIMIT ' . max(1, min(100, $limit)),
+             WHERE m.to_id = :id AND m.deleted_by_recipient = FALSE ORDER BY m.sent_at DESC, m.message_id DESC LIMIT ' . max(1, min(100, $limit)),
             ['id' => $shipId]
         );
     }

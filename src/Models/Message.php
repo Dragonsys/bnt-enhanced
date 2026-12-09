@@ -6,8 +6,16 @@ namespace BNT\Models;
 
 use BNT\Core\Database;
 
+/**
+ * Player mail for the web Messages pages. Reads the `messages` table (from_id, to_id, message, sent_at, read) and
+ * returns rows with the names the views use: sender_id, recipient_id, body, sent_date, is_read. Sending goes through
+ * MessagingService, so the web and the API share the same limits and filters.
+ */
 class Message
 {
+    private const COLUMNS = 'm.message_id, m.from_id AS sender_id, m.to_id AS recipient_id, m.subject,
+        m.message AS body, m.sent_at AS sent_date, m.read AS is_read, m.deleted_by_sender, m.deleted_by_recipient';
+
     public function __construct(private Database $db) {}
 
     /**
@@ -16,12 +24,12 @@ class Message
     public function find(int $id): ?array
     {
         $result = $this->db->fetchOne(
-            'SELECT m.*,
+            'SELECT ' . self::COLUMNS . ',
                     s1.character_name as sender_name,
                     s2.character_name as recipient_name
              FROM messages m
-             JOIN ships s1 ON m.sender_id = s1.ship_id
-             JOIN ships s2 ON m.recipient_id = s2.ship_id
+             JOIN ships s1 ON m.from_id = s1.ship_id
+             JOIN ships s2 ON m.to_id = s2.ship_id
              WHERE m.message_id = :id',
             ['id' => $id]
         );
@@ -30,35 +38,16 @@ class Message
     }
 
     /**
-     * Send a message
-     */
-    public function send(int $senderId, int $recipientId, string $subject, string $body): int
-    {
-        $this->db->execute(
-            'INSERT INTO messages (sender_id, recipient_id, subject, body, sent_date, is_read)
-             VALUES (:sender, :recipient, :subject, :body, NOW(), FALSE)',
-            [
-                'sender' => $senderId,
-                'recipient' => $recipientId,
-                'subject' => $subject,
-                'body' => $body
-            ]
-        );
-
-        return (int)$this->db->lastInsertId();
-    }
-
-    /**
      * Get inbox messages for a player
      */
     public function getInbox(int $playerId, int $limit = 50, int $offset = 0): array
     {
         return $this->db->fetchAll(
-            'SELECT m.*, s.character_name as sender_name
+            'SELECT ' . self::COLUMNS . ', s.character_name as sender_name
              FROM messages m
-             JOIN ships s ON m.sender_id = s.ship_id
-             WHERE m.recipient_id = :player AND m.deleted_by_recipient = FALSE
-             ORDER BY m.sent_date DESC
+             JOIN ships s ON m.from_id = s.ship_id
+             WHERE m.to_id = :player AND m.deleted_by_recipient = FALSE
+             ORDER BY m.sent_at DESC, m.message_id DESC
              LIMIT :limit OFFSET :offset',
             ['player' => $playerId, 'limit' => $limit, 'offset' => $offset]
         );
@@ -70,11 +59,11 @@ class Message
     public function getSent(int $playerId, int $limit = 50, int $offset = 0): array
     {
         return $this->db->fetchAll(
-            'SELECT m.*, s.character_name as recipient_name
+            'SELECT ' . self::COLUMNS . ', s.character_name as recipient_name
              FROM messages m
-             JOIN ships s ON m.recipient_id = s.ship_id
-             WHERE m.sender_id = :player AND m.deleted_by_sender = FALSE
-             ORDER BY m.sent_date DESC
+             JOIN ships s ON m.to_id = s.ship_id
+             WHERE m.from_id = :player AND m.deleted_by_sender = FALSE
+             ORDER BY m.sent_at DESC, m.message_id DESC
              LIMIT :limit OFFSET :offset',
             ['player' => $playerId, 'limit' => $limit, 'offset' => $offset]
         );
@@ -87,9 +76,7 @@ class Message
     {
         $result = $this->db->fetchOne(
             'SELECT COUNT(*) as count FROM messages
-             WHERE recipient_id = :player
-             AND is_read = FALSE
-             AND deleted_by_recipient = FALSE',
+             WHERE to_id = :player AND read = FALSE AND deleted_by_recipient = FALSE',
             ['player' => $playerId]
         );
 
@@ -102,9 +89,7 @@ class Message
     public function markAsRead(int $messageId, int $playerId): bool
     {
         return $this->db->execute(
-            'UPDATE messages
-             SET is_read = TRUE
-             WHERE message_id = :id AND recipient_id = :player',
+            'UPDATE messages SET read = TRUE WHERE message_id = :id AND to_id = :player',
             ['id' => $messageId, 'player' => $playerId]
         );
     }
@@ -115,38 +100,29 @@ class Message
     public function markAllAsRead(int $playerId): bool
     {
         return $this->db->execute(
-            'UPDATE messages
-             SET is_read = TRUE
-             WHERE recipient_id = :player AND is_read = FALSE',
+            'UPDATE messages SET read = TRUE WHERE to_id = :player AND read = FALSE',
             ['player' => $playerId]
         );
     }
 
     /**
-     * Delete message (soft delete)
+     * Delete a message from the player's own list. The row is removed once both sides have deleted it.
      */
     public function delete(int $messageId, int $playerId, bool $isSender = false): bool
     {
-        if ($isSender) {
-            $result = $this->db->execute(
-                'UPDATE messages
-                 SET deleted_by_sender = TRUE
-                 WHERE message_id = :id AND sender_id = :player',
+        $result = $isSender
+            ? $this->db->execute(
+                'UPDATE messages SET deleted_by_sender = TRUE WHERE message_id = :id AND from_id = :player',
+                ['id' => $messageId, 'player' => $playerId]
+            )
+            : $this->db->execute(
+                'UPDATE messages SET deleted_by_recipient = TRUE WHERE message_id = :id AND to_id = :player',
                 ['id' => $messageId, 'player' => $playerId]
             );
-        } else {
-            $result = $this->db->execute(
-                'UPDATE messages
-                 SET deleted_by_recipient = TRUE
-                 WHERE message_id = :id AND recipient_id = :player',
-                ['id' => $messageId, 'player' => $playerId]
-            );
-        }
 
-        // Permanently delete if both parties have deleted
         $this->db->execute(
-            'DELETE FROM messages
-             WHERE deleted_by_sender = TRUE AND deleted_by_recipient = TRUE'
+            'DELETE FROM messages WHERE message_id = :id AND deleted_by_sender = TRUE AND deleted_by_recipient = TRUE',
+            ['id' => $messageId]
         );
 
         return $result;
@@ -157,17 +133,13 @@ class Message
      */
     public function deleteAll(int $playerId, bool $isSent = false): bool
     {
-        if ($isSent) {
-            return $this->db->execute(
-                'UPDATE messages SET deleted_by_sender = TRUE WHERE sender_id = :player',
-                ['player' => $playerId]
-            );
-        } else {
-            return $this->db->execute(
-                'UPDATE messages SET deleted_by_recipient = TRUE WHERE recipient_id = :player',
-                ['player' => $playerId]
-            );
-        }
+        $result = $isSent
+            ? $this->db->execute('UPDATE messages SET deleted_by_sender = TRUE WHERE from_id = :player', ['player' => $playerId])
+            : $this->db->execute('UPDATE messages SET deleted_by_recipient = TRUE WHERE to_id = :player', ['player' => $playerId]);
+
+        $this->db->execute('DELETE FROM messages WHERE deleted_by_sender = TRUE AND deleted_by_recipient = TRUE');
+
+        return $result;
     }
 
     /**
@@ -176,9 +148,7 @@ class Message
     public function canView(int $messageId, int $playerId): bool
     {
         $message = $this->db->fetchOne(
-            'SELECT sender_id, recipient_id, deleted_by_sender, deleted_by_recipient
-             FROM messages
-             WHERE message_id = :id',
+            'SELECT from_id, to_id, deleted_by_sender, deleted_by_recipient FROM messages WHERE message_id = :id',
             ['id' => $messageId]
         );
 
@@ -186,16 +156,11 @@ class Message
             return false;
         }
 
-        // Check if player is sender or recipient and hasn't deleted it
-        if ($message['sender_id'] == $playerId && !$message['deleted_by_sender']) {
+        if ((int)$message['from_id'] === $playerId && !$message['deleted_by_sender']) {
             return true;
         }
 
-        if ($message['recipient_id'] == $playerId && !$message['deleted_by_recipient']) {
-            return true;
-        }
-
-        return false;
+        return (int)$message['to_id'] === $playerId && !$message['deleted_by_recipient'];
     }
 
     /**
@@ -204,16 +169,14 @@ class Message
     public function getStatistics(int $playerId): array
     {
         $inbox = $this->db->fetchOne(
-            'SELECT COUNT(*) as total,
-                    SUM(CASE WHEN is_read = FALSE THEN 1 ELSE 0 END) as unread
+            'SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE read = FALSE) as unread
              FROM messages
-             WHERE recipient_id = :player AND deleted_by_recipient = FALSE',
+             WHERE to_id = :player AND deleted_by_recipient = FALSE',
             ['player' => $playerId]
         );
 
         $sent = $this->db->fetchOne(
-            'SELECT COUNT(*) as total FROM messages
-             WHERE sender_id = :player AND deleted_by_sender = FALSE',
+            'SELECT COUNT(*) as total FROM messages WHERE from_id = :player AND deleted_by_sender = FALSE',
             ['player' => $playerId]
         );
 

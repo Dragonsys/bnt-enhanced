@@ -1107,3 +1107,9 @@ CREATE TABLE IF NOT EXISTS request_metrics (
 -- Ship-type warp jump costs (identical to database/migrations/add_turn_credit.sql): the part of a turn paid for but
 -- not yet used, in hundredths of a turn (0-99).
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS turn_credit SMALLINT NOT NULL DEFAULT 0;
+
+-- Player mail deletes (identical to database/migrations/add_message_deletes.sql): sender and recipient each hide a
+-- message from their own list; the row goes once both have.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_sender BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_recipient BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS idx_messages_from ON messages(from_id);

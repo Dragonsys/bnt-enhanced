@@ -259,7 +259,8 @@ members'.
 ## Messages, news and events
 
 **Messages**: private messages to any captain, with inbox and sent folders. Opening a message marks it read; "mark all
-read" clears the rest. Deleting removes it from your view only.
+read" clears the rest. Deleting removes it from your view only. A message is up to 5,000 characters, passes the
+profanity filter, and you can send 30 an hour (the admin can change that).
 
 **News** (`/news`, open to everyone, signed in or not): the Galactic News reports combat, captures, bounties, milestones (big trades, score, planets, kills, team
 achievements), events and Federation reports, with filters. When the server has it on, the **Galactic Courier**, an NPC journalist,

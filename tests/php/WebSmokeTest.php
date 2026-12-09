@@ -740,6 +740,85 @@ class WebSmokeTest extends DbTestCase
         $r = $this->web('GET', '/admin/npcs');
         $this->assertTrue($r['status'] === 302 || str_contains($r['location'] ?? '', 'login') || str_contains($r['body'], 'Admin Login'), 'admin pages require admin auth');
     }
+    public function testPlayerMailPages(): void
+    {
+        $alice = $this->makePlayer('Mail Alice');
+        $bob = $this->makePlayer('Mail Bob');
+        $this->login($alice);
+        $this->assertPage($this->web('GET', '/messages'), 'empty inbox', ['Messages - Inbox', 'Your inbox is empty']);
+        $this->assertPage($this->web('GET', '/messages/sent'), 'empty sent', ["You haven't sent any messages yet"]);
+        $this->assertPage($this->web('GET', '/messages/compose?to=Mail+Bob'), 'compose', ['Compose Message', 'value="Mail Bob"']);
+
+        $csrf = $this->csrf('/messages/compose');
+        $r = $this->web('POST', '/messages/send', ['csrf_token' => $csrf, 'recipient' => 'Mail Bob', 'subject' => 'Ore prices', 'body' => "Sector 7 buys ore.\nCome quick."]);
+        $this->assertSame('/messages/sent', $r['location'], 'send redirects to Sent');
+        $row = $this->db()->fetchOne('SELECT * FROM messages WHERE from_id = :a', ['a' => $alice]);
+        $this->assertSame($bob, (int)$row['to_id']);
+        $this->assertSame('Ore prices', $row['subject']);
+        $this->assertFalse((bool)$row['read']);
+        $id = (int)$row['message_id'];
+        $this->assertPage($this->web('GET', '/messages/sent'), 'sent list', ['Message sent to Mail Bob', 'Ore prices', 'Mail Bob', "/messages/view/$id"]);
+        $this->assertPage($this->web('GET', "/messages/view/$id"), 'sender view', ['Ore prices', 'Sector 7 buys ore.', 'Back to Sent']);
+        $this->assertFalse((bool)$this->db()->fetchOne('SELECT read FROM messages WHERE message_id = :id', ['id' => $id])['read'], 'the sender reading does not mark it read');
+
+        // Errors: unknown player, yourself, empty body.
+        foreach ([['Nobody Here', 'x', 'Player not found'], ['Mail Alice', 'x', 'cannot send a message to yourself'], ['Mail Bob', '  ', 'body is required']] as [$to, $body, $err]) {
+            $r = $this->web('POST', '/messages/send', ['csrf_token' => $csrf, 'recipient' => $to, 'subject' => 'Hi', 'body' => $body]);
+            $this->assertSame('/messages/compose?to=' . urlencode($to), $r['location'], "$err redirect");
+            $this->assertPage($this->web('GET', $r['location']), "compose after: $err", [$err]);
+        }
+        $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages')['c'], 'nothing else was sent');
+
+        // Bob reads, replies, marks all read and deletes.
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->login($bob);
+        $this->assertPage($this->web('GET', '/messages'), 'inbox', ['1 unread', 'Mail Alice', 'Ore prices', 'Mark All Read']);
+        $this->assertPage($this->web('GET', "/messages/view/$id"), 'recipient view', ['Sector 7 buys ore.', 'Reply', 'Back to Inbox']);
+        $this->assertTrue((bool)$this->db()->fetchOne('SELECT read FROM messages WHERE message_id = :id', ['id' => $id])['read'], 'viewing marks it read');
+        $this->assertPage($this->web('GET', "/messages/compose?reply=$id"), 'reply form', ['Replying to:', 'value="Mail Alice"', 'Re: Ore prices', '--- Original Message ---']);
+        $csrf = $this->csrf('/messages');
+        $this->web('POST', '/messages/send', ['csrf_token' => $csrf, 'recipient' => 'Mail Alice', 'subject' => 'Re: Ore prices', 'body' => 'On my way.']);
+        $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:a, :b, :s, :m), (:a, :b, :s2, :m)',
+            ['a' => $alice, 'b' => $bob, 's' => 'Second', 's2' => 'Third', 'm' => 'more']);
+        $this->assertPage($this->web('GET', '/messages'), 'inbox with unread', ['2 unread']);
+        $r = $this->web('POST', '/messages/mark-all-read', ['csrf_token' => $csrf]);
+        $this->assertSame('/messages', $r['location']);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages WHERE to_id = :b AND NOT read', ['b' => $bob])['c'], 'all read');
+        $this->assertPage($this->web('GET', '/messages'), 'inbox after mark all', ['All messages marked as read', '0 unread']);
+
+        $r = $this->web('POST', "/messages/$id/delete", ['csrf_token' => $csrf, 'return_to' => 'inbox']);
+        $this->assertSame('/messages', $r['location'], 'delete returns to the inbox');
+        $inbox = $this->web('GET', '/messages');
+        $this->assertPage($inbox, 'inbox after delete', ['Message deleted', 'Second']);
+        $this->assertNotContains('Ore prices', $inbox['body']);
+        $this->assertSame('/messages', $this->web('GET', "/messages/view/$id")['location'], 'a deleted message cannot be opened');
+        $this->assertTrue((bool)$this->db()->fetchOne('SELECT deleted_by_recipient FROM messages WHERE message_id = :id', ['id' => $id])['deleted_by_recipient']);
+        $r = $this->web('POST', '/messages/' . $id . '/delete', ['csrf_token' => $csrf, 'return_to' => '../admin']);
+        $this->assertSame('/messages', $r['location'], 'return_to cannot point elsewhere');
+
+        // Alice still has it in Sent; when she deletes it too, the row goes.
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->login($alice);
+        $this->assertPage($this->web('GET', '/messages'), 'alice inbox', ['Re: Ore prices', 'Mail Bob']);
+        $this->assertPage($this->web('GET', '/messages/sent'), 'alice sent', ['Ore prices']);
+        $r = $this->web('POST', "/messages/$id/delete", ['csrf_token' => $this->csrf('/messages/sent'), 'return_to' => 'sent']);
+        $this->assertSame('/messages/sent', $r['location']);
+        $this->assertNull($this->db()->fetchOne('SELECT 1 AS x FROM messages WHERE message_id = :id', ['id' => $id]), 'deleted by both: gone');
+
+        // The API's hourly limit applies to the web too.
+        $limit = (int)self::$config['api']['player_message_limit_per_hour'];
+        for ($i = 0; $i < $limit; $i++) {
+            $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:a, :b, :s, :m)', ['a' => $alice, 'b' => $bob, 's' => "Spam $i", 'm' => 'x']);
+        }
+        $r = $this->web('POST', '/messages/send', ['csrf_token' => $this->csrf('/messages/compose'), 'recipient' => 'Mail Bob', 'subject' => 'One more', 'body' => 'x']);
+        $this->assertPage($this->web('GET', $r['location']), 'rate limited', ["Message limit reached ($limit per hour)"]);
+        $this->assertNull($this->db()->fetchOne("SELECT 1 AS x FROM messages WHERE subject = 'One more'"), 'not sent');
+
+        // Signed out: back to the front page.
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->assertSame('/', $this->web('GET', '/messages')['location']);
+    }
+
     public function testTeamPagesAndTreasury(): void
     {
         $founder = $this->makePlayer('Guild Boss', ['credits' => 200000]);

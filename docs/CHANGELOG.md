@@ -41,6 +41,15 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   visitors back to the front page. It shows the same published stories (nothing waiting for review), with its filters.
   The front page links to it next to "View Rankings". Signed-in players still get the game menu on it.
 
+### Security
+- **Mail over TLS 1.2 or newer only** - encrypted SMTP (`mail.encryption` `tls` or `ssl`) now refuses TLS 1.0 and 1.1
+  and always checks the mail server's certificate. A mail server that only speaks the old versions can no longer send
+  the game's emails. Found by SonarQube Cloud.
+- **`public/router.php` does nothing outside PHP's built-in server** - on Apache or nginx it was reachable as
+  `/router.php` and picked the script to run from the request path (limited to `index.php` files in `public/`). It now
+  answers 404 there, and under the built-in server only runs the installer's own script from a fixed list. Found by
+  SonarQube Cloud.
+
 ### Fixed
 - **Inline code in the in-game guide on PHP 8.1** - on PHP 8.1 the Help page showed `` `code` `` spans as blank
   gaps (PHP before 8.2 refuses a regular expression with a NUL byte in it). Found by the new automatic checks, which

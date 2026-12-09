@@ -10,6 +10,9 @@ namespace BNT\Services;
  */
 class Mailer
 {
+    /** Encrypted SMTP uses TLS 1.2 or 1.3; older versions are broken and refused. */
+    public const TLS_METHODS = STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT;
+
     public function __construct(private array $config) {}
 
     private function cfg(string $key, mixed $default = null): mixed
@@ -111,7 +114,9 @@ class Mailer
         $enc = (string)$this->cfg('encryption', 'tls');
         $timeout = (int)$this->cfg('timeout', 10);
         $target = ($enc === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port;
-        $fp = @stream_socket_client($target, $errno, $errstr, $timeout);
+        // TLS 1.2 or 1.3 only, with the server's certificate checked (PHP's default), for both ssl:// and STARTTLS.
+        $context = stream_context_create(['ssl' => ['crypto_method' => self::TLS_METHODS, 'verify_peer' => true, 'verify_peer_name' => true]]);
+        $fp = @stream_socket_client($target, $errno, $errstr, $timeout, STREAM_CLIENT_CONNECT, $context);
         if (!$fp) {
             throw new \RuntimeException("SMTP connect to $target failed: $errstr");
         }
@@ -122,7 +127,7 @@ class Mailer
             $caps = $this->command($fp, "EHLO $ehlo", [250]);
             if ($enc === 'tls') {
                 $this->command($fp, 'STARTTLS', [220]);
-                if (!stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+                if (!stream_socket_enable_crypto($fp, true, self::TLS_METHODS)) {
                     throw new \RuntimeException('STARTTLS handshake failed');
                 }
                 $caps = $this->command($fp, "EHLO $ehlo", [250]);

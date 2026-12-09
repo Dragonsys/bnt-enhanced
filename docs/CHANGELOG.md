@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
+## [2.2.0] - 2026-12-08
 
 ### Added
 - **Branches for releases** - work happens on `dev` (`feature/...` branches merge into it), and `main` only gets

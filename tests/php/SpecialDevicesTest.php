@@ -79,6 +79,17 @@ class SpecialDevicesTest extends DbTestCase
         $this->assertTrue($catalogue['warp_editor']['can_buy']);
     }
 
+    public function testDevicesWithNoConfiguredLimitStopAtWhatTheColumnHolds(): void
+    {
+        // Emergency warp drives and mine deflectors used to have no limit, so a stock of 2,147,483,647 broke the next purchase.
+        $this->assertSame([2147483647, 2147483647], [$this->devices()->maxOf('emergency_warp'), $this->devices()->maxOf('mine_deflector')]);
+        $id = $this->pilot(['sector' => 1, 'dev_emerwarp' => 2147483647]);
+        $this->assertFalse($this->devices()->catalogue($this->ship($id))['emergency_warp']['can_buy']);
+        $r = $this->devices()->purchase($this->ship($id), 'emergency_warp');
+        $this->assertSame(['DEVICE_LIMIT', 'You can carry at most 2,147,483,647 of these'], [$r['code'], $r['error']]);
+        $this->assertTrue($this->devices()->purchase($this->ship($id), 'mine_deflector')['success'], 'other devices still sell');
+    }
+
     public function testBeaconSetsTheSectorMessageAndUsesOneBeacon(): void
     {
         $id = $this->pilot(['sector' => 5, 'dev_beacon' => 1]);

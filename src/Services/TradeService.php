@@ -306,7 +306,7 @@ class TradeService
         $upgrade = new Upgrade($this->db);
         $result = $upgrade->upgradeComponent((int)$ship['ship_id'], $component, $this->config, $discount, $factor, $levels);
         if (!$result['success']) {
-            return $this->fail($result['error'] ?? 'Upgrade failed', 'UPGRADE_FAILED') + ['details' => $result];
+            return $this->fail($result['error'] ?? 'Upgrade failed', $result['code'] ?? 'UPGRADE_FAILED') + ['details' => $result];
         }
         // One skill point for every fifth level reached, however many levels one order buys.
         $points = intdiv((int)$result['new_level'], 5) - intdiv((int)$result['old_level'], 5);

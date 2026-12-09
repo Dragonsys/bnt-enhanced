@@ -249,7 +249,7 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
                             <label><input type="checkbox" name="<?= $col ?>" value="1" <?= !empty($player[$col]) && $player[$col] !== 'f' ? 'checked' : '' ?>> <?= htmlspecialchars($d['name']) ?></label>
                         </div>
                     <?php else: ?>
-                        <?= $numberField($col, $d['name'], (int)($player[$col] ?? 0), 0, $d['max'], $d['max'] !== null ? 'Up to ' . $d['max'] : '') ?>
+                        <?= $numberField($col, $d['name'], (int)($player[$col] ?? 0), 0, $d['max'], 'Up to ' . number_format($d['max'])) ?>
                     <?php endif; ?>
                 <?php endforeach; ?>
             </div>

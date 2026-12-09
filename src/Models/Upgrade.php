@@ -154,7 +154,8 @@ class Upgrade
                 'current_level' => $currentLevel,
                 'next_level' => $currentLevel + 1,
                 'upgrade_cost' => $upgradeCost,
-                'can_afford' => $ship['credits'] >= $upgradeCost,
+                'maxed' => $currentLevel >= self::MAX_LEVEL,
+                'can_afford' => $currentLevel < self::MAX_LEVEL && $ship['credits'] >= $upgradeCost,
                 'affordable_levels' => self::affordableLevels($currentLevel, (float)$ship['credits'], $config, $discount, $priceFactor),
             ];
         }
@@ -164,6 +165,12 @@ class Upgrade
 
     /** The most levels one order can buy or sell, like the 10,000-unit cap on a commodity order. */
     public const MAX_LEVELS_PER_ORDER = 100;
+
+    /**
+     * The highest level a component can reach. At 50 the next level already costs hundreds of billions of credits,
+     * and fighters, torpedoes and armour points have long reached what their columns hold.
+     */
+    public const MAX_LEVEL = 50;
 
     /**
      * The price of one level, bought at $level, after the engineering discount and the starbase alignment factor.
@@ -201,12 +208,13 @@ class Upgrade
         return $refund;
     }
 
-    /** How many levels from $currentLevel $credits can pay for, up to one order's limit. */
+    /** How many levels from $currentLevel $credits can pay for, up to one order's limit and MAX_LEVEL. */
     public static function affordableLevels(int $currentLevel, float $credits, array $config, float $discount = 0.0, float $priceFactor = 1.0): int
     {
         $n = 0;
         $spent = 0.0;
-        while ($n < self::MAX_LEVELS_PER_ORDER) {
+        $limit = min(self::MAX_LEVELS_PER_ORDER, max(0, self::MAX_LEVEL - $currentLevel));
+        while ($n < $limit) {
             $spent += self::levelPrice($currentLevel + $n, $config, $discount, $priceFactor);
             if ($spent > $credits) {
                 break;
@@ -243,6 +251,13 @@ class Upgrade
         }
 
         $currentLevel = (int)$ship[$component];
+        if ($currentLevel + $levels > self::MAX_LEVEL) {
+            $left = max(0, self::MAX_LEVEL - $currentLevel);
+            $name = self::COMPONENTS[$component]['name'];
+            return ['success' => false, 'code' => 'MAX_LEVEL', 'max_level' => self::MAX_LEVEL,
+                'error' => $left === 0 ? "$name is already at the maximum level (" . self::MAX_LEVEL . ')'
+                    : sprintf('%s can only go up %d more level%s (maximum %d)', $name, $left, $left === 1 ? '' : 's', self::MAX_LEVEL)];
+        }
         $total = self::upgradeLevelsCost($currentLevel, $levels, $config, $discount, $priceFactor);
         if ($total > (float)$ship['credits']) {
             $affordable = self::affordableLevels($currentLevel, (float)$ship['credits'], $config, $discount, $priceFactor);

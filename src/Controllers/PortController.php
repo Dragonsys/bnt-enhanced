@@ -8,6 +8,7 @@ use BNT\Core\Session;
 use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Skill;
+use BNT\Models\ShipCapacity;
 use BNT\Models\ShipType;
 use BNT\Models\Upgrade;
 use BNT\Services\AlignmentService;
@@ -109,9 +110,10 @@ class PortController
 
         // Calculate ship capacity
         $maxHolds = $this->calculateHolds($ship['hull'], $ship['ship_type']);
-        $usedHolds = $ship['ship_ore'] + $ship['ship_organics'] +
-                     $ship['ship_goods'] + $ship['ship_energy'] +
-                     $ship['ship_colonists'];
+        $usedHolds = TradeService::usedHolds($ship);
+        $freeHolds = max(0, $maxHolds - $usedHolds);
+        $maxFighters = ShipCapacity::fighters((int)$ship['computer']);
+        $maxTorps = ShipCapacity::torps((int)$ship['torp_launchers']);
 
         // Get upgrade info if starbase
         $upgradeInfo = null;
@@ -146,7 +148,7 @@ class PortController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'portType', 'prices', 'maxHolds', 'usedHolds', 'isStarbase', 'upgradeInfo', 'refusal', 'fineQuote', 'dropOff', 'blackMarket', 'rumourOffers', 'devices', 'session', 'title', 'showHeader', 'config'));
+        extract(compact('ship', 'sector', 'portType', 'prices', 'maxHolds', 'usedHolds', 'freeHolds', 'maxFighters', 'maxTorps', 'isStarbase', 'upgradeInfo', 'refusal', 'fineQuote', 'dropOff', 'blackMarket', 'rumourOffers', 'devices', 'session', 'title', 'showHeader', 'config'));
 
         ob_start();
         include __DIR__ . '/../Views/port.php';
@@ -479,23 +481,40 @@ class PortController
             ? ($starbaseConfig['fighter_price'] ?? 50)
             : ($starbaseConfig['torpedo_price'] ?? 100);
         
-        $totalCost = $this->tradeService ? $this->tradeService->adjustPurchase($amount * $pricePerUnit, $ship) : $amount * $pricePerUnit;
-
-        if ($ship['credits'] < $totalCost) {
-            $this->session->set('error', "Not enough credits. Need $totalCost credits.");
+        // The ship holds as many fighters as its computer allows and torpedoes as its launchers allow.
+        [$col, $capacity, $label] = $item === 'fighters'
+            ? ['ship_fighters', ShipCapacity::fighters((int)$ship['computer']), 'fighters']
+            : ['torps', ShipCapacity::torps((int)$ship['torp_launchers']), 'torpedoes'];
+        $room = max(0, $capacity - (int)$ship[$col]);
+        if ($room === 0) {
+            $this->session->set('error', 'Your ship already carries all the ' . $label . ' it can hold (' . number_format($capacity) . ')');
+            return;
+        }
+        if ($amount > $room) {
+            $this->session->set('error', 'Your ship has room for only ' . number_format($room) . " more $label");
             return;
         }
 
-        // Update ship
-        $updates = ['credits' => $ship['credits'] - $totalCost];
-        
-        if ($item === 'fighters') {
-            $updates['ship_fighters'] = $ship['ship_fighters'] + $amount;
-        } else {
-            $updates['torps'] = $ship['torps'] + $amount;
+        $totalCost = $this->tradeService ? $this->tradeService->adjustPurchase($amount * $pricePerUnit, $ship) : $amount * $pricePerUnit;
+
+        if ($ship['credits'] < $totalCost) {
+            $this->session->set('error', 'Not enough credits. Need ' . number_format($totalCost) . ' credits.');
+            return;
         }
 
-        $this->shipModel->update((int)$ship['ship_id'], $updates);
+        // One guarded UPDATE, so a double click cannot overspend or overfill the ship.
+        $ok = $this->shipModel->getDb()->execute(
+            $col === 'ship_fighters'
+                ? 'UPDATE ships SET credits = credits - :cost, ship_fighters = ship_fighters + :n
+                   WHERE ship_id = :id AND credits >= :cost2 AND ship_fighters <= CAST(:cap AS BIGINT) - CAST(:n2 AS BIGINT)'
+                : 'UPDATE ships SET credits = credits - :cost, torps = torps + :n
+                   WHERE ship_id = :id AND credits >= :cost2 AND torps <= CAST(:cap AS BIGINT) - CAST(:n2 AS BIGINT)',
+            ['cost' => $totalCost, 'cost2' => $totalCost, 'n' => $amount, 'n2' => $amount, 'cap' => $capacity, 'id' => (int)$ship['ship_id']]
+        );
+        if (!$ok) {
+            $this->session->set('error', 'Your ship changed while buying; please try again');
+            return;
+        }
 
         $itemName = $item === 'fighters' ? 'fighters' : 'torpedoes';
         $this->session->set('message', "Purchased $amount $itemName for " . number_format($totalCost) . " credits");

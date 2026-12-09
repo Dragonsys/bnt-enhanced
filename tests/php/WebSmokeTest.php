@@ -410,6 +410,28 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/help'), 'player help', ['Back to Main', 'href="/help"']);
     }
 
+    public function testTheMessagesLinkStandsOutWhileMessagesAreUnread(): void
+    {
+        $me = $this->makePlayer('Reader', ['sector' => 5]);
+        $friend = $this->makePlayer('Writer', ['sector' => 5]);
+        $this->login($me);
+        $this->assertNotContains('nav-unread"', $this->web('GET', '/main')['body'], 'no highlight with an empty inbox');
+
+        foreach (['One', 'Two'] as $subject) {
+            $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m)',
+                ['f' => $friend, 't' => $me, 's' => $subject, 'm' => 'Hello']);
+        }
+        $page = $this->web('GET', '/main')['body'];
+        $this->assertContains('class="nav-unread" aria-label="Messages, 2 unread"', $page);
+        $this->assertContains('<span class="nav-badge" aria-hidden="true">2</span>', $page);
+
+        // Opening one counts on the same page: the badge drops to 1, then disappears once both are read.
+        $ids = array_column($this->db()->fetchAll('SELECT message_id FROM messages WHERE to_id = :t ORDER BY message_id', ['t' => $me]), 'message_id');
+        $this->assertContains('aria-label="Messages, 1 unread"', $this->web('GET', "/messages/view/{$ids[0]}")['body']);
+        $this->web('GET', "/messages/view/{$ids[1]}");
+        $this->assertNotContains('nav-unread"', $this->web('GET', '/main')['body']);
+    }
+
     public function testAStarbaseWithoutATradePortSellsEquipmentDevicesAndColonists(): void
     {
         // Sector 1's starbase has no trade port (port_type 'none'); these forms used to answer "No port in this sector".
@@ -433,6 +455,26 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame((int)$before['ship_colonists'] + 10, (int)$after['ship_colonists'], 'colonists loaded');
         $this->assertTrue((int)$after['credits'] < (int)$before['credits'], 'paid for them');
         $this->assertNotContains('No port in this sector', $this->web('GET', '/port')['body']);
+    }
+
+    public function testFullHoldsAndFullRacksCannotBeFilledFurther(): void
+    {
+        $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = TRUE, port_colonists = 500 WHERE sector_id = 1");
+        $holds = \BNT\Models\ShipCapacity::holds(0, 'balanced');
+        $me = $this->makePlayer('Packed', ['sector' => 1, 'credits' => 50000000, 'hull' => 0, 'computer' => 0,
+            'ship_ore' => 0, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => $holds, 'ship_colonists' => 0,
+            'ship_fighters' => \BNT\Models\ShipCapacity::fighters(0) - 3]);
+        $this->login($me);
+        $page = $this->web('GET', '/port')['body'];
+        $this->assertContains('disabled title="Your cargo holds are full"', $page, 'Buy and Load are greyed out');
+        $this->assertContains('of ' . number_format(\BNT\Models\ShipCapacity::fighters(0)), $page, 'fighter capacity shown');
+
+        $csrf = $this->csrf('/port');
+        $this->web('POST', '/port/purchase', ['csrf_token' => $csrf, 'item' => 'fighters', 'amount' => '5']);
+        $this->assertContains('room for only 3 more fighters', $this->web('GET', '/port')['body']);
+        $this->web('POST', '/port/purchase', ['csrf_token' => $csrf, 'item' => 'fighters', 'amount' => '3']);
+        $this->assertSame(\BNT\Models\ShipCapacity::fighters(0), (int)$this->ship($me)['ship_fighters'], 'filled to capacity');
+        $this->assertContains('disabled title="Your ship carries all the fighters it can hold"', $this->web('GET', '/port')['body']);
     }
 
     public function testUpgradesAreBoughtAndSoldOnlyAtAStarbase(): void

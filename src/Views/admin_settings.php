@@ -100,13 +100,13 @@ $csrf = htmlspecialchars($session->getCsrfToken());
         <form method="POST" action="/admin/settings/password" autocomplete="off">
             <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
             <table>
-                <tr><td><label for="pw-current">Current password</label></td>
+                <tr><th scope="row"><label for="pw-current">Current password</label></th>
                     <td><input type="password" id="pw-current" name="current_password" required autocomplete="current-password"></td></tr>
-                <tr><td><label for="pw-new">New password</label></td>
+                <tr><th scope="row"><label for="pw-new">New password</label></th>
                     <td><input type="password" id="pw-new" name="new_password" required autocomplete="new-password"
                                minlength="<?= (int)($config['security']['password_min_length'] ?? 8) ?>" maxlength="<?= (int)($config['security']['password_max_length'] ?? 72) ?>">
                         <span class="settings-default"><?= (int)($config['security']['password_min_length'] ?? 8) ?> to <?= (int)($config['security']['password_max_length'] ?? 72) ?> characters</span></td></tr>
-                <tr><td><label for="pw-confirm">New password again</label></td>
+                <tr><th scope="row"><label for="pw-confirm">New password again</label></th>
                     <td><input type="password" id="pw-confirm" name="confirm_password" required autocomplete="new-password"></td></tr>
             </table>
             <button class="btn" type="submit" style="margin-top: 10px;">Change admin password</button>

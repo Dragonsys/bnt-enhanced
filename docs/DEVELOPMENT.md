@@ -183,6 +183,24 @@ tests do). `BNT_LOCAL_CONFIG=/path/to/file.php` makes the game read and write a 
 
 `php scripts/npc_simulate.php` runs the NPCs for seven game days on a 1,000-sector galaxy to check their behaviour.
 
+## Continuous integration
+
+On GitHub, `.github/workflows/check.yml` runs on every push to `main` and `dev` and on every pull request:
+
+| Job | What it checks |
+|-----|----------------|
+| **Lint** | `php -l` on every PHP file with PHP 8.1 (the oldest supported) and 8.4; every JSON file with `jq`; the JavaScript with `node --check` and `node --test tests/` |
+| **PHPStan** | Static analysis at level 0 (`phpstan.neon.dist`): unknown classes, functions and methods, wrong argument counts, undefined variables. Run it locally with `phpstan analyse` |
+| **Tests** | `php tests/run.php` on PHP 8.1 against PostgreSQL 16; fails if the database tests were skipped |
+| **SonarQube Cloud** | Bugs, security hotspots, code smells and duplication, with a quality gate on new code. Runs once the `SONAR_TOKEN` repository secret is set (`sonar-project.properties`); skipped until then |
+
+To set up SonarQube Cloud for a fork: sign in at [sonarcloud.io](https://sonarcloud.io) with GitHub, import the repository,
+choose **With GitHub Actions** as the analysis method (Automatic Analysis must be off), put its organization and
+project keys in `sonar-project.properties`, and add the token it gives you as the `SONAR_TOKEN` secret (GitHub ->
+Settings -> Secrets and variables -> Actions).
+
+None of these files is in the release zip.
+
 ## Contributing
 
 1. Fork the repository and create a branch from `dev` (not `main`, which only gets releases; see [VERSIONING.md](VERSIONING.md#branches)).
@@ -191,6 +209,6 @@ tests do). `BNT_LOCAL_CONFIG=/path/to/file.php` makes the game read and write a 
 4. Update the docs: [PLAYER_GUIDE.md](PLAYER_GUIDE.md), [ADMIN_GUIDE.md](ADMIN_GUIDE.md),
    [API_DOCUMENTATION.md](API_DOCUMENTATION.md) and [CHANGELOG.md](CHANGELOG.md) as needed. Put the CHANGELOG entry
    under the heading that matches the change (Added, Changed, Fixed, Removed...): it decides the next version.
-5. Run `php tests/run.php` and open a pull request into `dev`.
+5. Run `php tests/run.php` and open a pull request into `dev`; the checks above must pass.
 
 The code is AGPL-3.0-or-later; contributions are accepted under the same licence.

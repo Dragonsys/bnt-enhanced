@@ -18,6 +18,9 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
   the tagged commit's files in one `bnt-enhanced-<version>/` folder, without the developer-only files (`tests/`), with
   an `INSTALL.txt` on top. Building the same tag again gives the same zip. Release 2.1.0 has one attached.
   `docs/VERSIONING.md` and `docs/INSTALL.md` explain it.
+- **Automatic checks** - every push to `main` and `dev` and every pull request on GitHub runs `php -l` (PHP 8.1 and
+  8.4), JSON and JavaScript checks, PHPStan, the whole test suite against PostgreSQL, and a SonarQube Cloud scan
+  (`.github/workflows/check.yml`, `docs/DEVELOPMENT.md`). None of it is in the release zip.
 
 ### Changed
 - **No shell or environment variables needed** - `config/local.php` can now set any setting in `config/config.php`

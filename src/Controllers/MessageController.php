@@ -7,6 +7,7 @@ namespace BNT\Controllers;
 use BNT\Core\Session;
 use BNT\Models\Ship;
 use BNT\Models\Message;
+use BNT\Services\MessagingService;
 
 class MessageController
 {
@@ -14,6 +15,7 @@ class MessageController
         private Ship $shipModel,
         private Message $messageModel,
         private Session $session,
+        private MessagingService $messaging,
         private array $config
     ) {}
 
@@ -93,8 +95,10 @@ class MessageController
         $originalMessage = null;
         if ($replyTo) {
             $originalMessage = $this->messageModel->find($replyTo);
-            if ($originalMessage && $originalMessage['recipient_id'] == $ship['ship_id']) {
+            if ($originalMessage && (int)$originalMessage['recipient_id'] === (int)$ship['ship_id'] && !$originalMessage['deleted_by_recipient']) {
                 $recipientName = $originalMessage['sender_name'];
+            } else {
+                $originalMessage = null;   // only messages in your own inbox can be quoted
             }
         }
 
@@ -126,61 +130,34 @@ class MessageController
         $recipientName = trim($_POST['recipient'] ?? '');
         $subject = trim($_POST['subject'] ?? '');
         $body = trim($_POST['body'] ?? '');
+        $back = '/messages/compose?to=' . urlencode($recipientName);
 
-        // Validate
-        if (empty($recipientName)) {
+        if ($recipientName === '') {
             $this->session->set('error', 'Recipient is required');
             header('Location: /messages/compose');
             exit;
         }
 
-        if (empty($subject)) {
+        if ($subject === '') {
             $this->session->set('error', 'Subject is required');
-            header('Location: /messages/compose');
+            header('Location: ' . $back);
             exit;
         }
 
-        if (empty($body)) {
-            $this->session->set('error', 'Message body is required');
-            header('Location: /messages/compose');
-            exit;
-        }
-
-        if (strlen($subject) > 100) {
-            $this->session->set('error', 'Subject is too long (max 100 characters)');
-            header('Location: /messages/compose');
-            exit;
-        }
-
-        if (strlen($body) > 5000) {
-            $this->session->set('error', 'Message is too long (max 5000 characters)');
-            header('Location: /messages/compose');
-            exit;
-        }
-
-        // Find recipient
         $recipient = $this->shipModel->findByName($recipientName);
-
-        if (!$recipient) {
+        if (!$recipient || !empty($recipient['ship_destroyed'])) {
             $this->session->set('error', 'Player not found');
-            header('Location: /messages/compose?to=' . urlencode($recipientName));
+            header('Location: ' . $back);
             exit;
         }
 
-        // Can't send to yourself
-        if ($recipient['ship_id'] == $ship['ship_id']) {
-            $this->session->set('error', 'You cannot send a message to yourself');
-            header('Location: /messages/compose');
+        // The same rules as the API: length limits, profanity filter, messages per hour, no messages to yourself.
+        $result = $this->messaging->send($ship, (int)$recipient['ship_id'], $body, $subject);
+        if (!$result['success']) {
+            $this->session->set('error', $result['error']);
+            header('Location: ' . $back);
             exit;
         }
-
-        // Send message
-        $this->messageModel->send(
-            (int)$ship['ship_id'],
-            (int)$recipient['ship_id'],
-            $subject,
-            $body
-        );
 
         $this->session->set('message', "Message sent to {$recipient['character_name']}");
         header('Location: /messages/sent');
@@ -210,12 +187,12 @@ class MessageController
         }
 
         // Mark as read if recipient is viewing
-        if ($message['recipient_id'] == $ship['ship_id'] && !$message['is_read']) {
+        if ((int)$message['recipient_id'] === (int)$ship['ship_id'] && !$message['is_read']) {
             $this->messageModel->markAsRead($messageId, (int)$ship['ship_id']);
         }
 
         $stats = $this->messageModel->getStatistics((int)$ship['ship_id']);
-        $isRecipient = $message['recipient_id'] == $ship['ship_id'];
+        $isRecipient = (int)$message['recipient_id'] === (int)$ship['ship_id'];
 
         $session = $this->session;
         $data = compact('ship', 'message', 'stats', 'isRecipient', 'session');
@@ -247,14 +224,13 @@ class MessageController
         }
 
         $message = $this->messageModel->find($messageId);
-        $isSender = $message && $message['sender_id'] == $ship['ship_id'];
+        $isSender = $message && (int)$message['sender_id'] === (int)$ship['ship_id'];
 
         $this->messageModel->delete($messageId, (int)$ship['ship_id'], $isSender);
 
         $this->session->set('message', 'Message deleted');
 
-        $returnTo = $_POST['return_to'] ?? 'inbox';
-        header('Location: /messages/' . $returnTo);
+        header('Location: ' . (($_POST['return_to'] ?? '') === 'sent' ? '/messages/sent' : '/messages'));
         exit;
     }
 

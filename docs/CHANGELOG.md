@@ -44,6 +44,12 @@ Work toward 2.2.0 on the `dev` branch (`src/Version.php`: `2.2.0-dev`).
 - **Inline code in the in-game guide on PHP 8.1** - on PHP 8.1 the Help page showed `` `code` `` spans as blank
   gaps (PHP before 8.2 refuses a regular expression with a NUL byte in it). Found by the new automatic checks, which
   run the tests on PHP 8.1.
+- **Messages pages** - `/messages` and every other mail page failed with `column m.sender_id does not exist`: the
+  model used column names the `messages` table never had. It now reads the real columns, and sending from the web goes
+  through the same code as the API, with the same rules (5,000 characters, the profanity filter, no destroyed ships,
+  `api.player_message_limit_per_hour` messages an hour). The sender and the recipient each delete a message from their
+  own list; it is removed once both have. Migration `add_message_deletes.sql` (Admin -> Database). Deleting a message
+  from the inbox no longer goes to a missing `/messages/inbox` page.
 - **The daily update check now runs on every server** - the `update_check` task was only registered for
   `bin/scheduler.php`, so a server run by webcron or page loads (such as Synology) never checked for a new release;
   only the dashboard's "Check now" did.

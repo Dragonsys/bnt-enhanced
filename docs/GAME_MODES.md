@@ -133,8 +133,8 @@ Each mode lists its preset (recommended topology and modifiers), its win conditi
 - New: the countdown state on the round, banner and news for "countdown started / broken". **Phase 1.**
 
 ### Citadel Control (King of the Hill)
-- Settings: `sector1_safe` off, `tow_large_ships` off, planets may be created in sector 1. Recommended map: Concentric Rings.
-- Win: hold sector 1 for a **cumulative** 24 or 48 hours. Each tick, the controller is the owner of the strongest planet in sector 1, or, with no planet, the player with the most sector fighters there. Team members' time counts for the team.
+- Settings: `sector1_safe` off, `tow_large_ships` off. Planets still cannot exist in sector 1 (issue #71). Recommended map: Concentric Rings.
+- Win: hold sector 1 for a **cumulative** 24 or 48 hours. Each tick, the controller is the player with the most sector fighters there. Team members' time counts for the team.
 - New: `control_minutes` per player and per team; news at 25%, 50%, 75% and 90%; a control bar on the main page.
 
 ### Xenobe Swarm (Co-op: "Extermination")

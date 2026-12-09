@@ -51,7 +51,7 @@ and the current round.
 
   A reset cannot be undone: make a backup first.
 - **Sector editor**: open a sector to change its name, zone, port type and stock, beacon, starbase and black-market
-  flags, warp links and unowned planets.
+  flags, warp links and unowned planets. Sector 1 never holds a planet, so its page has no Create Planet form.
 
 The same is possible from a terminal with `scripts/create_universe.php`
 ([INSTALL.md](INSTALL.md#from-the-command-line-1)). Modes, layouts and modifiers are explained in

@@ -32,6 +32,12 @@ Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
   database holds; so do fighters, torpedoes and armour points on a ship whose capacity is higher.
 
 ### Fixed
+- **Planets in Sector 1** - sector 1 never holds a planet now, in any game mode. Creating a universe could put random
+  planets there, the admin sector editor could add one, and a genesis torpedo worked there in Citadel Control rounds.
+  All three are refused, and the database itself rejects a planet in sector 1 (`chk_planet_not_sector_1`). The
+  `fix_no_planets_in_sector_1` migration (Admin -> Database) moves any planet already there to a random sector outside
+  Federation space and starbases, together with any ship landed on it. In Citadel Control, sector 1 is now held by the
+  captain with the most sector fighters there. (#71)
 - **Fighters and torpedoes past the ship's capacity** - a starbase sold any number of them; it now sells only what the
   computer and torpedo launchers hold, shows "Your Stock: N of M", and greys out the button when the ship is full.
 - **Buying into full holds** - the port's commodity **Buy** and **Load Colonists** buttons are greyed out when the cargo

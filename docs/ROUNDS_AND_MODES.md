@@ -95,11 +95,12 @@ holds to the end, the team wins. If time runs out first, the highest team score 
 King of the hill on sector 1.
 
 **Sector 1 loses its protection** for the round (`citadel.sector`). It is no longer Federation space, and its starbase
-is no safe zone: ships and planets there can be attacked, sector defences laid, and genesis torpedoes and other
-devices used. The starbase still trades and sells equipment, but large ships are not towed out.
+is no safe zone: ships there can be attacked, sector defences laid, and devices used. Planets are the exception: sector
+1 never holds one, so genesis torpedoes still do not work there. The starbase still trades and sells equipment, but
+large ships are not towed out.
 
-**Who holds it.** At every check, sector 1 is held by the owner of its strongest planet (most fighters, then
-torpedoes). With no owned planet there, the captain with the most sector fighters holds it. The time since the last
+**Who holds it.** At every check, sector 1 is held by the captain with the most sector fighters there (mines do not
+count). The time since the last
 check goes to the holder's team, at most five minutes per check (`citadel_control`). An NPC holder blocks everyone
 without gaining time.
 

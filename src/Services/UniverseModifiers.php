@@ -16,7 +16,7 @@ class UniverseModifiers
 {
     public const KEY = 'universe.modifiers';
     public const LABELS = ['living_galaxy' => 'Living Galaxy', 'smuggling' => 'Smuggling', 'ironman' => 'Sudden Death / Ironman',
-        'scarcity' => 'Scarcity'];
+        'scarcity' => 'Scarcity', 'fuel_starved' => 'Fuel-Starved'];
     public const DEATH_PENALTIES = [
         'cooldown_reset' => 'Start over after a cooldown',
         'permadeath_spectator' => 'Out for the rest of the round (spectator)',
@@ -42,6 +42,12 @@ class UniverseModifiers
     public function scarcity(): ?array
     {
         return $this->active()['scarcity'] ?? null;
+    }
+
+    /** Fuel-Starved settings when the modifier is on (energy_per_jump, drift_multiplier), else null. */
+    public function fuelStarved(): ?array
+    {
+        return $this->active()['fuel_starved'] ?? null;
     }
 
     /** Ironman settings when the modifier is on, else null. */
@@ -90,6 +96,19 @@ class UniverseModifiers
             }
             $mods['scarcity'] = $s;
         }
+        if (!empty($input['fuel_starved'])) {
+            $d = $config['modifiers']['fuel_starved'] ?? [];
+            $f = [];
+            foreach (['energy_per_jump' => [1, 100000, 10, 'The energy a jump burns must be 1 to 100,000'],
+                      'drift_multiplier' => [1, 20, 3, 'Drifting must cost 1 to 20 times the turns']] as $key => [$min, $max, $def, $error]) {
+                $v = $input['fuel_starved_' . $key] ?? ($d[$key] ?? $def);
+                if (!is_numeric($v) || (int)$v < $min || (int)$v > $max) {
+                    return ['success' => false, 'error' => $error, 'code' => 'INVALID_MODIFIER'];
+                }
+                $f[$key] = (int)$v;
+            }
+            $mods['fuel_starved'] = $f;
+        }
         if (!empty($input['ironman'])) {
             $defaults = $config['modifiers']['ironman'] ?? [];
             $penalty = (string)($input['ironman_death_penalty'] ?? ($defaults['death_penalty'] ?? 'cooldown_reset'));
@@ -135,6 +154,11 @@ class UniverseModifiers
             $s = $mods['scarcity'];
             $parts[] = self::LABELS['scarcity'] . ' (port trade limits ' . number_format((int)$s['quota_min']) . '-'
                 . number_format((int)$s['quota_max']) . ' units by zone; restock ' . (int)$s['restock_percent'] . '%)';
+        }
+        if (isset($mods['fuel_starved'])) {
+            $f = $mods['fuel_starved'];
+            $parts[] = self::LABELS['fuel_starved'] . ' (' . number_format((int)$f['energy_per_jump']) . ' energy a jump; drifting costs '
+                . (int)$f['drift_multiplier'] . 'x turns)';
         }
         if (isset($mods['ironman'])) {
             $i = $mods['ironman'];

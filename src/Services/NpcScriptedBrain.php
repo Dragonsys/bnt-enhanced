@@ -107,6 +107,14 @@ class NpcScriptedBrain
 
     private ?RealspaceService $realspace = null;
 
+    private ?FuelStarved $fuel = null;
+
+    /** Fuel-Starved rounds: traders top up a fuel reserve at ports that sell energy and never sell it (issue #83). */
+    public function setFuel(FuelStarved $fuel): void
+    {
+        $this->fuel = $fuel;
+    }
+
     public function setRealspace(RealspaceService $realspace): void
     {
         $this->realspace = $realspace;
@@ -229,6 +237,10 @@ class NpcScriptedBrain
             if ((int)$ship['sector'] !== (int)$route['a']) {
                 return $this->travel($ship, (int)$route['a'], 'trader');
             }
+            // Fuel-Starved: fuel before cargo, so the trip is not a drift.
+            if ($this->fuel?->topUp($this->trade, $shipId) > 0) {
+                $ship = $this->shipModel->find($shipId) ?? $ship;
+            }
             $sector = $this->db->fetchOne('SELECT * FROM universe WHERE sector_id = :s', ['s' => (int)$ship['sector']]);
             $unit = max(1, $this->trade->prices($sector, $this->trade->bonusFor($ship))[$commodity]['buy']);
             $space = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
@@ -247,7 +259,8 @@ class NpcScriptedBrain
         if ((int)$ship['sector'] !== (int)$route['b']) {
             return $this->travel($ship, (int)$route['b'], 'trader');
         }
-        $have = (int)$ship["ship_$commodity"];
+        // Fuel-Starved: the fuel reserve is not cargo.
+        $have = (int)$ship["ship_$commodity"] - ($commodity === 'energy' ? ($this->fuel?->reserve() ?? 0) : 0);
         // Scarcity: sell only what the port can still take this round (the rest is sold on a later trip).
         $here = $this->db->fetchOne('SELECT trade_quota, trade_used FROM universe WHERE sector_id = :s', ['s' => (int)$ship['sector']]);
         $left = $here ? TradeService::quotaLeft($here) : null;
@@ -256,6 +269,7 @@ class NpcScriptedBrain
         }
         if ($have > 0) {
             $r = $this->trade->trade($shipId, $commodity, 'sell', $have);
+            $this->fuel?->topUp($this->trade, $shipId);
             $this->npcs->replaceState($shipId, 'trader', ['phase' => 'plan']);
             return ['sell:' . ($r['success'] ? "$have $commodity" : $r['code']), true];
         }

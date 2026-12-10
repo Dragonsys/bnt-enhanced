@@ -98,6 +98,12 @@ final class RuleNotices
                 . '%) and near Federation Police ships (' . $this->contraband->detectionChance('police', []) . '%), less for a cloaked ship. '
                 . 'Shielded cargo holds hide ' . $this->contraband->shieldedCapacity(['dev_shieldedholds' => 1]) . ' units each.');
         }
+        if (is_array($mods['fuel_starved'] ?? null)) {
+            $f = $mods['fuel_starved'];
+            $out[] = $this->rule('fuel_starved', ['main', 'port', 'devices'], 'Fuel-Starved: every warp jump burns ' . number_format((int)($f['energy_per_jump'] ?? 10))
+                . ' energy (a realspace jump that much for every turn it costs). Without enough energy your ship drifts at '
+                . (int)($f['drift_multiplier'] ?? 3) . ' times the turns. Fuel scoops gather nothing this round.');
+        }
         if (is_array($mods['scarcity'] ?? null)) {
             $out[] = $this->rule('scarcity', ['port'], 'Scarcity: each port can trade only so many units this round, bought and sold together, and ports restock at '
                 . (int)($mods['scarcity']['restock_percent'] ?? 50) . '% of the normal rate.');

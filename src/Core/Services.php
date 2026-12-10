@@ -134,13 +134,17 @@ class Services
         $s['movementService'] = $movement = new MovementService($db, $ship, $universe, $combat, $alignment,
             $sectors, $trade, $events, $graph, $config, $contraband, $protection, $devices);
         $movement->setRealspace($realspace);
+        $s['fuelStarved'] = $fuel = new \BNT\Services\FuelStarved($db, $modifiers);
+        $movement->setFuel($fuel);
         $s['navigationService'] = new NavigationService($db, $graph, $movement, $ship, $config, $trade, $realspace);
-        $s['tradeRouteService'] = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config, $realspace);
+        $s['tradeRouteService'] = $routes = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config, $realspace);
+        $routes->setFuel($fuel);
         $s['policeService'] = $police = new PoliceService($db, $alignment, $npcs, $graph, $config);
         $s['combatRating'] = $rating = new CombatRating($combat);
         $s['npcBrain'] = $brain = new NpcScriptedBrain($db, $ship, $movement, $trade, $combatService,
             $alignment, $rating, $graph, $npcs, $police, $config, $contraband, $protRules);
         $brain->setRealspace($realspace);
+        $brain->setFuel($fuel);
         $s['npcTasks'] = new NpcSchedulerTasks($db, $config, $settings, $npcs, $brain, $control, $monitor, $police, $alignment, $graph);
         $s['messagingService'] = new MessagingService($db, $filter, $events, $config);
         $s['planetTransferService'] = new PlanetTransferService($db);

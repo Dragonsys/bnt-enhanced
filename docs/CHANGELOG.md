@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
 
 ### Added
+- **Fuel-Starved modifier** - a new universe modifier on Admin -> Universe: every warp jump burns energy from the hold
+  (10 by default), and a realspace jump burns that much for every turn it costs, so captains carry fuel and refuel at
+  ports that sell energy. A ship without enough energy is never stranded: it drifts, and the jump costs three times the
+  turns (both numbers set by the admin). Fuel scoops gather nothing and are not sold that round. Trade routes and NPC
+  traders keep a fuel reserve of 20 jumps, topping it up at energy ports and never selling it. Main, Port and Devices
+  show the rule; moves report `fuel_burned` and `drifting` in the API. On the command line `--fuel-starved`,
+  `--energy-per-jump=N` and `--drift-multiplier=N`. (#83)
 - **The round's rules where they matter** - a page affected by the round's mode or modifiers shows the rule at the
   top, for example the Cold War ceasefire or Xenobe Swarm's no-fighting rule on Combat and Defenses, Sudden Death /
   Ironman's rules on Combat and Devices, higher upgrade prices on Upgrades, Pirate Havens' Infamy rules on Port and

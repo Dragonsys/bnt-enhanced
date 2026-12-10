@@ -607,6 +607,9 @@ The same rules as the port shop and the web `/devices` page.
   `GET /api/v1/game/devices` also returns `genesis_blocked` (null, or `{error, code}`), `max_planets_per_sector` and
   `planet_name_max_length`.
 
+In a Fuel-Starved round, `POST /api/v1/game/move/:sector` reports `movement.fuel_burned` (energy the jump took) and
+`movement.drifting` (true when the ship lacked the energy and paid the multiplied turns instead); the realspace jump
+returns the same two fields.
 With a fuel scoop, `POST /api/v1/game/move/:sector` reports `movement.fuel_scooped` (energy gathered). With a long-range ship
 detector, `GET /api/v1/game/scan` adds `last_ship_seen`: `{sector_id: {character_name, ship_name, time}}` for the current and linked sectors.
 
@@ -721,7 +724,7 @@ payments. They show up in the normal port, alignment and fine responses while th
 | `GET /api/v1/game/navigation/plot/:sector` | Shortest course, moves nothing: `course` = `{target, path: [{sector_id, name, port_type, starbase, federation}], hops, turns_per_hop, turns_first_hop, turns_needed, turns_available, enough_turns}` (`turns_per_hop` is the ship type's average, e.g. 0.5 for a Scout; `turns_needed` and `turns_first_hop` count the turn credit the ship carries). 404 `SECTOR_NOT_FOUND`, 400 `NO_ROUTE` (more than `navigation.max_hops` jumps) |
 | `POST /api/v1/game/navigation/go/:sector` | Fly it: `{arrived, stopped_because, sector, turns_used, path, steps, ship}`. `stopped_because` is `arrived`, `already_there`, `defences`, `hostile_ship`, `insufficient_turns`, `defences_block_protected` or `destroyed`; each step carries its `mine` and `fighter` results |
 | `GET /api/v1/game/navigation/realspace/:sector` | Price a realspace jump straight to the sector, moves nothing: `jump` = `{target, distance, speed, turns_needed, turns_available, enough_turns, scoop_energy}`. `distance` and `speed` (per turn) are in light-years; turns = ceil(distance / speed), times the ship type's turn cost and `realspace.cost_multiplier`, at least 1; speed = `realspace.base_speed` x `realspace.engine_factor` ^ engines. 404 `SECTOR_NOT_FOUND`, 400 `ALREADY_THERE`, 403 `REALSPACE_DISABLED` |
-| `POST /api/v1/game/navigation/realspace/:sector` | Jump there: `{arrived, destroyed, destroyed_by, sector, distance, turns_used, mine, fighter, fuel_scooped, contraband, ship}`. All turns are paid up front (400 `INSUFFICIENT_TURNS` otherwise, nothing spent); arrival is the same as a warp jump (mines, sector fighters, inspections, protected ships turned back with `DEFENCES_BLOCK_PROTECTED`). A fuel scoop gathers `realspace.scoop_energy_per_ly` energy per light-year, up to free holds |
+| `POST /api/v1/game/navigation/realspace/:sector` | Jump there: `{arrived, destroyed, destroyed_by, sector, distance, turns_used, mine, fighter, fuel_scooped, fuel_burned, drifting, contraband, ship}`. All turns are paid up front (400 `INSUFFICIENT_TURNS` otherwise, nothing spent); arrival is the same as a warp jump (mines, sector fighters, inspections, protected ships turned back with `DEFENCES_BLOCK_PROTECTED`). A fuel scoop gathers `realspace.scoop_energy_per_ly` energy per light-year, up to free holds |
 | `POST /api/v1/game/scan/long-range` | Costs `navigation.lrscan_turns` (1). `scan` = `{origin, range, turns_used, at, sectors: [{sector_id, name, jumps, port_type, starbase, federation, planets, ships, defended, links, beacon}]}`, nearest first. Ships cloaked beyond your sensors are not counted. 400 `INSUFFICIENT_TURNS`, 403 `LRSCAN_DISABLED` |
 
 ### GET `/api/v1/game/team`  ·  team treasury

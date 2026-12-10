@@ -11,6 +11,7 @@ declare(strict_types=1);
  *       [--no-living-galaxy] [--npc-population=100] [--npc-llm]   (Living Galaxy is on unless npc.enabled is false)
  *       [--smuggling | --no-smuggling]   (Smuggling follows contraband.enabled unless given)
  *       [--scarcity] [--quota-min=200000] [--quota-max=800000] [--restock-percent=50]   (Scarcity: port trade limits)
+ *       [--fuel-starved] [--energy-per-jump=10] [--drift-multiplier=3]   (Fuel-Starved: jumps burn energy)
  *       [--mode=standard|blitz|...] [--variant=KEY] [--round-hours=N] [--set=SETTING=VALUE ...]   (game mode; settings as in config/game_modes.php)
  *   php scripts/create_universe.php 1000 200 --reset=keep_players   (new map; accounts kept, ships moved to sector 1)
  *   php scripts/create_universe.php 1000 200 --reset=wipe_all       (new game: every account deleted)
@@ -63,6 +64,10 @@ foreach ($argv as $a) {
         $modifiers['scarcity'] = 1;
     } elseif (preg_match('/^--(quota-min|quota-max|restock-percent)=(.*)$/', $a, $m)) {
         $modifiers['scarcity_' . str_replace('-', '_', $m[1])] = $m[2];
+    } elseif ($a === '--fuel-starved') {
+        $modifiers['fuel_starved'] = 1;
+    } elseif (preg_match('/^--(energy-per-jump|drift-multiplier)=(.*)$/', $a, $m)) {
+        $modifiers['fuel_starved_' . str_replace('-', '_', $m[1])] = $m[2];
     } elseif (str_starts_with($a, '--mode=')) {
         $round['mode'] = substr($a, 7);
     } elseif (str_starts_with($a, '--variant=')) {

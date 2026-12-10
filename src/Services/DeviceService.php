@@ -97,6 +97,9 @@ class DeviceService
      */
     public function unavailable(string $device): ?string
     {
+        if ($device === 'fuel_scoop' && $this->modifiers?->fuelStarved() !== null) {
+            return 'Fuel scoops gather nothing in a Fuel-Starved round';
+        }
         if (($device === 'escape_pod' || $device === 'emergency_warp') && $this->modifiers?->ironman() !== null) {
             return self::DEVICES[$device]['name'] . 's are not allowed in Sudden Death / Ironman';
         }

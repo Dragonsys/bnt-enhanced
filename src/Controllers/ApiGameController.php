@@ -202,6 +202,8 @@ class ApiGameController
                 'fighter_result' => $result['fighter'],
                 'contraband' => $result['contraband'] ?? null,
                 'fuel_scooped' => $result['fuel_scooped'] ?? 0,
+                'fuel_burned' => $result['fuel_burned'] ?? 0,
+                'drifting' => $result['drifting'] ?? false,
             ],
         ]);
     }

@@ -111,6 +111,7 @@ class Services
         $s['tradeService'] = $trade = new TradeService($db, $ship, $universe, $skill, $alignment, $sectors, $config, $contraband);
         $s['quickTradeService'] = new \BNT\Services\QuickTradeService($db, $trade);
         $s['planetTriageService'] = new \BNT\Services\PlanetTriageService($db, $config);
+        $s['ruleNotices'] = new \BNT\Services\RuleNotices($db, $config, $s['gameRules'], $sectors, $contraband);
         $s['realspaceService'] = $realspace = new \BNT\Services\RealspaceService($db, $config);
         $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $serverConfig, $contraband, $graph, $sectors, $realspace);
         $s['universeGenerator']->setNpcSettings($settings);

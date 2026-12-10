@@ -167,6 +167,7 @@ if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $
 \BNT\Services\EventService::$banner = $eventService->active();
 \BNT\Services\AnnouncementService::$banner = $announcementService->active();
 \BNT\Services\WinConditions::$banner = $gameRules->summary();
+\BNT\Services\RuleNotices::$current = $ruleNotices;
 
 // Keep "Online" accurate: a logged-in player counts as active on every page load (written at most once a minute).
 if ($session->isLoggedIn() && $session->getUserId()) {
@@ -187,7 +188,7 @@ $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
 $gameController->setContraband($contrabandService);
 $gameController->setGameRules($gameRules);
-$roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, $session, $config, $winConditions);
+$roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, $session, $config, $winConditions, $ruleNotices);
 $gameController->setRealspace($realspaceService);
 $portController = new PortController($shipModel, $universeModel, $skillModel, $session, $config, $tradeService, $alignmentService, $contrabandService, $rumourService, $deviceService);
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);

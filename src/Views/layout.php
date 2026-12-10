@@ -530,6 +530,20 @@
                     </div>
                 <?php endforeach; ?>
             <?php endif; ?>
+            <?php
+            // The round's rules that apply to this page (RuleNotices, issue #95).
+            $rulePage = !empty($showHeader) && isset($ship) && is_array($ship) && \BNT\Services\RuleNotices::$current
+                ? \BNT\Services\RuleNotices::pageFor($_SERVER['REQUEST_URI'] ?? '/') : null;
+            $ruleNotes = $rulePage !== null ? \BNT\Services\RuleNotices::$current->forPage($rulePage, $ship) : [];
+            ?>
+            <?php if ($ruleNotes): ?>
+                <div class="alert alert-info rule-notices" role="note" aria-label="Rules this round" style="margin-bottom: 15px; border-left: 4px solid #f39c12;">
+                    <?php foreach ($ruleNotes as $note): ?>
+                        <div data-rule="<?= htmlspecialchars($note['key']) ?>" style="margin: 2px 0;">⚖️ <?= htmlspecialchars($note['text']) ?></div>
+                    <?php endforeach; ?>
+                    <small><a href="/round#rules">All the rules this round</a></small>
+                </div>
+            <?php endif; ?>
             <?= $content ?? '' ?>
         </div>
 

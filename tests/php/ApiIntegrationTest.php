@@ -193,6 +193,11 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertTrue(in_array('target_score', $keys, true));
         $this->assertNull($d['countdown']);
         $this->assertFalse($d['over']);
+        $this->assertSame([], $d['rules'], 'Blitz changes no rule a page needs to show');
+        \BNT\Services\GameRules::startRound(self::$db, 'xenobe_last_stand', ['round_hours' => 48], 'rings', []);
+        $rules = $this->http('GET', '/api/v1/game/round')['json']['data']['rules'];
+        $this->assertSame([['no_pvp', ['combat', 'defenses']]], array_map(fn($r) => [$r['key'], $r['pages']], $rules));
+        \BNT\Services\GameRules::startRound(self::$db, 'blitz', ['round_hours' => 48, 'target_score' => 100000], 'rings', []);
 
         // Once the round is over, game actions are refused with ROUND_OVER; reading still works.
         [$id, $tok] = $this->player('Alice');

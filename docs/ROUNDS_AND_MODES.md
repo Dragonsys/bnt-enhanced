@@ -69,6 +69,10 @@ The lock lasts until the admin starts the next round from Admin -> Universe. Adm
 | [Pirate Havens](#pirate-havens) (variants: Infamy, Bounty Target) | 14 days | The first team to 2,500 Infamy, or to 5,000,000 credits of bounty on its heads |
 | [Asymmetric Factions](#asymmetric-factions) | 30 days | The side that captures the enemy Capital |
 
+**Rules where they matter.** `RuleNotices` lists the rules the round's mode and modifiers change, each with the pages
+it is shown on: a notice at the top of that page, the full list on the Round page and in `GET /api/v1/game/round`
+(`rules`). A new mode or modifier adds its rule to `RuleNotices::all()`.
+
 Every mode and variant is an entry in `config/game_modes.php`, where its defaults can be changed. Variants are entries
 with `variant_of`. A mode marked `'available' => false` is listed as coming later; every mode is available today.
 Rounds show the mode with its variant, for example "Xenobe Swarm: Last Stand".

@@ -75,10 +75,11 @@ ob_start();
         </form>
     </div>
 
-    <div style="margin-top: 30px; text-align: center;">
+    <div style="margin-top: 30px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 6px;">
         <a href="/news" class="btn">Galactic News</a>
         <a href="/ranking" class="btn">View Rankings</a>
         <a href="/help" class="btn">Player Guide</a>
+        <a href="/round" class="btn">This Round</a>
     </div>
 </div>
 

@@ -83,6 +83,12 @@ final class RuleNotices
                     . 'The ship that destroyed it has the first claim for ' . (int)($i['salvage_claim_minutes'] ?? 30) . ' minutes.');
             }
         }
+        if (is_array($mods['wreck_fields'] ?? null) && !is_array($mods['ironman'] ?? null)) {
+            $w = $mods['wreck_fields'];
+            $out[] = $this->rule('wreck_fields', ['combat'], 'Wreck Fields: every destroyed ship leaves a wreck (' . (int)($w['percent'] ?? 35)
+                . '% of its cargo and equipment value) that can be scooped from the sector. The ship that destroyed it has the first claim for '
+                . (int)($w['claim_minutes'] ?? 30) . ' minutes; wrecks last ' . (int)($w['hours'] ?? 48) . ' hours.');
+        }
         if (!empty($this->config['infamy']['enabled'])) {
             $price = ($this->config['infamy']['bounty_basis'] ?? null) === 'infamy' ? ' and raises the price on your head' : '';
             $out[] = $this->rule('infamy_trade', ['port'], 'Pirate Havens: trading earns no Infamy this round.');

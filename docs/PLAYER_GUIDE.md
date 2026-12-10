@@ -186,6 +186,12 @@ units this round, what you buy and what you sell together. The port page shows h
 limit trades nothing more until the next round. Ports in Federation space have the smallest limits, ports in the War
 Zone the largest.
 
+**Wreck Fields rounds.** With the Wreck Fields modifier, every destroyed ship leaves a wreck where it died: a share of
+its cargo plus a share of what its upgrades and devices cost, paid as credits. The ship that destroyed it has the first
+claim for a while; after that anyone in the sector can scoop it from the Salvage list on the main page for one turn.
+Credits always fit, cargo as far as your free holds allow, and what doesn't fit stays for the next ship. Losing your
+ship doesn't cost you your credits in these rounds, only the cargo you carried.
+
 **Fuel-Starved rounds.** With the Fuel-Starved modifier, every warp jump burns energy from your hold (10 by default),
 and a realspace jump burns that much for every turn it costs. Buy energy at ports that sell it before a long trip. If
 you run short you are never stuck: your ship drifts, and the jump costs three times the turns. Fuel scoops gather
@@ -249,7 +255,7 @@ limit), **starving** colonists, **no fighters or torpedoes**, **no base**, and *
 **Ships** (Combat in the menu). Attack another ship in your sector for 1 turn. Beams, torpedoes and fighters all count,
 shields absorb damage and armour takes the rest; the ship is destroyed when the damage that gets past its shields
 uses up its remaining armour points (or breaks through what its armour level can stop). The target may escape (above), or fire an emergency warp drive.
-Destroying a ship pays its bounty to a lawful killer and, in Ironman rounds, leaves salvage.
+Destroying a ship pays its bounty to a lawful killer and, in Ironman and Wreck Fields rounds, leaves salvage.
 
 **Planets.** Attacking a planet costs 5 turns. A planet with a base must lose its base first; a planet without one is
 captured when its defences fall. An attack that does not beat the defences ("defenses hold") leaves the base standing. A planet's beams and fighters hit back.

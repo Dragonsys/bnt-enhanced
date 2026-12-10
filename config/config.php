@@ -508,6 +508,15 @@ $config = [
             'restock_percent' => 50,       // port restocking at this percent of the normal rate (trading.*.regeneration_rate)
             'zone_weights' => [1 => 1.0, 2 => 0.5, 3 => 0.75, 4 => 1.5],
         ],
+        // Wreck Fields: salvage in any round. Every destroyed ship (players and NPCs) leaves a wreck holding percent of its
+        // cargo plus percent of what its upgrades and devices cost, as credits; its owner keeps their credits. The ship
+        // that destroyed it has the first claim for claim_minutes, then anyone in the sector may scoop it (1 turn);
+        // wrecks last hours. In an Ironman round, Ironman's own salvage settings apply instead.
+        'wreck_fields' => [
+            'percent' => 35,
+            'claim_minutes' => 30,
+            'hours' => 48,
+        ],
         // Fuel-Starved: every warp jump burns energy_per_jump energy from the hold (a realspace jump that much per turn it
         // costs). Without enough energy a ship drifts: the jump costs drift_multiplier times the turns and burns none.
         // Fuel scoops gather nothing in a Fuel-Starved round.

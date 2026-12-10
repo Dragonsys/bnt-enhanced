@@ -57,7 +57,8 @@ class NavigationService
         $r['arrived'] = !$r['destroyed'];
         $trip = number_format((float)$r['distance'], 1) . ' light-years, ' . number_format((int)$r['turns_used']) . ' turns';
         $r['message'] = $r['destroyed'] ? "Your ship was destroyed arriving in sector $target ($trip)"
-            : "Realspace jump to sector $target ($trip)" . (!empty($r['fuel_scooped']) ? '; your fuel scoop gathered ' . number_format((int)$r['fuel_scooped']) . ' energy' : '');
+            : "Realspace jump to sector $target ($trip)" . (!empty($r['fuel_scooped']) ? '; your fuel scoop gathered ' . number_format((int)$r['fuel_scooped']) . ' energy' : '')
+                . (!empty($r['drifting']) ? '; out of fuel, so you drifted at extra turns' : (!empty($r['fuel_burned']) ? '; it burned ' . number_format((int)$r['fuel_burned']) . ' energy' : ''));
         return $r;
     }
 

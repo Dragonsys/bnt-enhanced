@@ -186,6 +186,11 @@ units this round, what you buy and what you sell together. The port page shows h
 limit trades nothing more until the next round. Ports in Federation space have the smallest limits, ports in the War
 Zone the largest.
 
+**Fuel-Starved rounds.** With the Fuel-Starved modifier, every warp jump burns energy from your hold (10 by default),
+and a realspace jump burns that much for every turn it costs. Buy energy at ports that sell it before a long trip. If
+you run short you are never stuck: your ship drifts, and the jump costs three times the turns. Fuel scoops gather
+nothing in these rounds. Main, Port and Devices remind you of the rule.
+
 **Colonists, fighters and torpedoes.** Any port or starbase loads colonists into your holds (for your planets) and
 unloads them; starbases sell fighters and torpedoes.
 

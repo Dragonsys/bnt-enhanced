@@ -190,6 +190,13 @@ Ports restock more slowly and each port can trade only so many units per round (
   `quota_min` and `quota_max`, times its zone's weight (Federation 0.5, Free Trade 0.75, Neutral 1, War Zone 1.5).
   Units bought and sold both count. Trades, sell all and refill, trade routes and NPC traders stay within it.
 
+### Fuel-Starved
+Jumps burn energy from the hold (issue #83).
+- **Exists:** ship energy as cargo, bought and sold at energy ports; the fuel scoop device.
+- **Added:** a warp jump burns `energy_per_jump` (default 10); a realspace jump burns that much per turn it costs.
+  Without enough energy the ship drifts: `drift_multiplier` (default 3) times the turns, no energy burned. Fuel scoops
+  gather nothing and are not sold. Trade routes and NPC traders keep 20 jumps of fuel aboard and refuel at energy ports.
+
 ### Sudden Death / Ironman
 - Escape pods and emergency warp are not sold at starbases, and new ships start without them.
 - When a player's ship is destroyed, the admin's choice for the round decides what happens to the player (decision 2):

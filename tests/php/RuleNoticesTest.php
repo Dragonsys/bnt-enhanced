@@ -51,9 +51,12 @@ class RuleNoticesTest extends DbTestCase
         $n = $this->round('cold_war', ['ceasefire_percent' => 50, 'upgrade_cost_percent' => 200], [
             'ironman' => ['death_penalty' => 'cooldown_reset', 'cooldown_hours' => 24, 'salvage_percent' => 35, 'salvage_claim_minutes' => 30],
             'scarcity' => ['quota_min' => 1000, 'quota_max' => 2000, 'restock_percent' => 40],
+            'fuel_starved' => ['energy_per_jump' => 15, 'drift_multiplier' => 4],
         ]);
         $rules = array_column($n->all(), null, 'key');
-        $this->assertSame(['no_pvp', 'ironman', 'salvage', 'upgrade_prices', 'scarcity'], array_keys($rules));
+        $this->assertSame(['no_pvp', 'ironman', 'salvage', 'upgrade_prices', 'fuel_starved', 'scarcity'], array_keys($rules));
+        $this->assertContains('burns 15 energy', $rules['fuel_starved']['text']);
+        $this->assertContains('drifts at 4 times the turns', $rules['fuel_starved']['text']);
         $this->assertContains('ceasefire holds for another', $rules['no_pvp']['text']);
         $this->assertContains('starts over after 1 day', $rules['ironman']['text']);
         $this->assertContains('35% of its cargo', $rules['salvage']['text']);
@@ -61,10 +64,10 @@ class RuleNoticesTest extends DbTestCase
         $this->assertContains('restock at 40%', $rules['scarcity']['text']);
 
         $this->assertSame(['no_pvp', 'ironman', 'salvage'], $this->keys($n->forPage('combat', ['sector' => 3])));
-        $this->assertSame(['ironman'], $this->keys($n->forPage('devices', ['sector' => 3])));
+        $this->assertSame(['ironman', 'fuel_starved'], $this->keys($n->forPage('devices', ['sector' => 3])));
         $this->assertSame(['upgrade_prices'], $this->keys($n->forPage('upgrades', ['sector' => 3])));
-        $this->assertSame(['scarcity'], $this->keys($n->forPage('port', ['sector' => 3])));
-        $this->assertSame([], $n->forPage('main', ['sector' => 3]));
+        $this->assertSame(['fuel_starved', 'scarcity'], $this->keys($n->forPage('port', ['sector' => 3])));
+        $this->assertSame(['fuel_starved'], $this->keys($n->forPage('main', ['sector' => 3])));
 
         $n = $this->round('pirate_bounty_target', [], ['ironman' => ['death_penalty' => 'permadeath_spectator', 'salvage_percent' => 0]]);
         $rules = array_column($n->all(), null, 'key');

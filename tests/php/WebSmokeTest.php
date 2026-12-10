@@ -1256,7 +1256,7 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['No universe yet']);
         $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe', 'Map layout',
             '<option value="concentric_rings">Concentric Rings</option>', '<option value="the_gauntlet">The Gauntlet</option>',
-            '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman', 'name="modifiers[scarcity]"', 'name="modifiers[scarcity_quota_min]"',
+            '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman', 'name="modifiers[scarcity]"', 'name="modifiers[scarcity_quota_min]"', 'name="modifiers[fuel_starved]"', 'name="modifiers[fuel_starved_energy_per_jump]"',
             'Game mode', '<option value="standard" selected>Standard - The classic game</option>', 'name="round[blitz][target_score]"',
             '<option value="citadel_control">Citadel Control - King of the hill</option>', '<option value="xenobe_swarm">Xenobe Swarm - Co-op against the Xenobe</option>', '<option value="cold_war">Cold War - The tech race</option>', '<option value="pirate_havens">Pirate Havens - The no-port economy</option>',
             // A mode with variants: the variant is picked next.

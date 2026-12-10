@@ -88,6 +88,8 @@ class ApiNavigationController extends ApiBaseController
             'mine' => $r['mine'],
             'fighter' => $r['fighter'],
             'fuel_scooped' => $r['fuel_scooped'] ?? 0,
+            'fuel_burned' => $r['fuel_burned'] ?? 0,
+            'drifting' => $r['drifting'] ?? false,
             'contraband' => $r['contraband'] ?? null,
             'ship' => $this->cleanShip($r['ship']),
         ], $r['message']);

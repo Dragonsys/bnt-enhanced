@@ -320,6 +320,21 @@ sold together, until the next round.
   that have reached their limit.
 - *Defaults* are under `modifiers.scarcity.*`.
 
+### Fuel-Starved
+
+Energy becomes fuel: every jump burns some, so captains plan their trips around energy ports.
+
+- *Options.* The energy a warp jump burns (default 10) and how many times the turns a drifting ship pays (default 3).
+  On the command line: `--fuel-starved`, `--energy-per-jump=N` and `--drift-multiplier=N`.
+- *Warp jumps* burn the set amount from the hold on each hop, multi-hop travel included.
+- *Realspace jumps* burn the set amount for every turn the jump costs.
+- *Drifting.* A ship without enough energy for the jump still makes it, but pays the multiplied turns and burns no
+  energy; with too few turns even for that, the jump is refused (`INSUFFICIENT_TURNS`). Nobody is stranded.
+- *Fuel scoops* gather nothing and are not sold at starbases this round.
+- *Trade routes and NPC traders* keep 20 jumps of fuel aboard: they top it up at ports that sell energy (the purchase
+  shows as a refuel line in the route report) and never sell or unload it.
+- *Defaults* are under `modifiers.fuel_starved.*`.
+
 ### Sudden Death / Ironman
 
 Losing your ship knocks you out. Escape pods and emergency warp drives are not sold or carried; ships kept from the last

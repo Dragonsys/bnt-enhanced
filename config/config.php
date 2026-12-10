@@ -508,6 +508,13 @@ $config = [
             'restock_percent' => 50,       // port restocking at this percent of the normal rate (trading.*.regeneration_rate)
             'zone_weights' => [1 => 1.0, 2 => 0.5, 3 => 0.75, 4 => 1.5],
         ],
+        // Fuel-Starved: every warp jump burns energy_per_jump energy from the hold (a realspace jump that much per turn it
+        // costs). Without enough energy a ship drifts: the jump costs drift_multiplier times the turns and burns none.
+        // Fuel scoops gather nothing in a Fuel-Starved round.
+        'fuel_starved' => [
+            'energy_per_jump' => 10,
+            'drift_multiplier' => 3,
+        ],
         // Living Galaxy: the NPC factions run this round (sets npc.enabled and npc.llm_enabled at create/reset).
         'living_galaxy' => [
             'population_percent' => 100,   // NPCs per faction: count_per_1000 x this / 100 (25-400)

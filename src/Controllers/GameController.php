@@ -248,6 +248,11 @@ class GameController
         if ($messages) {
             $hit = !empty($result['mine']['hit']) || !empty($result['fighter']['attacked']) || in_array($result['contraband']['type'] ?? null, ['stopped', 'confiscated'], true);
             $this->session->set($hit ? 'error' : 'message', implode(' | ', $messages));
+        } elseif (!empty($result['drifting'])) {
+            $this->session->set('error', 'Out of fuel: your ship drifted here for ' . number_format((int)$result['turns_used']) . ' turns. Buy energy at a port to jump at full speed.');
+        } elseif (!empty($result['fuel_burned'])) {
+            $this->session->set('message', 'The jump burned ' . number_format((int)$result['fuel_burned']) . ' energy; '
+                . number_format((int)($result['ship']['ship_energy'] ?? 0)) . ' left in the hold');
         } elseif (!empty($result['fuel_scooped'])) {
             $this->session->set('message', 'Your fuel scoop gathered ' . number_format((int)$result['fuel_scooped']) . ' energy');
         }

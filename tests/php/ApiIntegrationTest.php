@@ -526,7 +526,7 @@ class ApiIntegrationTest extends DbTestCase
         [$a, $ta] = $this->player('Refitter', ['sector' => 1, 'credits' => 5000000, 'hull' => 5]);
         $r = $this->http('GET', '/api/v1/game/refit', $ta);
         $this->assertSame(200, $r['status'], json_encode($r['json']));
-        $this->assertSame(['scout', 'merchant', 'warship'], array_keys($r['json']['data']['refit']['options']));
+        $this->assertSame(['scout', 'merchant', 'warship', 'phantom', 'seeker'], array_keys($r['json']['data']['refit']['options']));
         $r = $this->http('POST', '/api/v1/game/refit', $ta, ['ship_type' => 'warship']);
         $this->assertSame(200, $r['status'], json_encode($r['json']));
         $this->assertSame('warship', $r['json']['data']['ship']['ship_type'] ?? $this->ship($a)['ship_type']);

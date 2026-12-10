@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
 
 ### Added
+- **Ship class limits and two new classes** - each ship class now has its own highest level per component instead of
+  50 for everyone: 50 where the class is strong, 35-45 on its weak spots (a Scout's hull and armour stop at 35, a
+  Warship's cloak at 35, a Balanced ship at 45 on everything). The Upgrades page shows each limit ("12 of 35"), buying
+  past it is refused (`MAX_LEVEL`, with the class's limit), and the admin can change any number under
+  `ship_types.caps` in config/local.php. Levels already above a limit are sold back at the usual half refund by the
+  scheduler, and the captain gets a message saying what was sold; a refit into a class with lower limits sells the
+  extra levels back as part of the refit (the refit section shows what and for how much). Two new classes:
+  **Phantom** (stealth: its cloak counts 5 levels higher against sensors, for long-range scans, escaping attacks and
+  contraband scans; 80% holds, weak in a fight, a little faster) and **Seeker** (detection: its sensors count 5
+  levels higher against cloaks). Migration `add_ship_classes` allows the two new types. (#84)
 - **Wreck Fields modifier** - salvage in any round, a new universe modifier on Admin -> Universe: every destroyed ship
   (NPCs too) leaves a wreck where it died, holding a share of its cargo plus that share of what its upgrades and devices
   cost, as credits (35% by default). Its captain keeps their credits, as in any normal round. The ship that destroyed it

@@ -109,6 +109,8 @@ Register a new account and receive an API token.
 - `merchant` - Large cargo, slow, weak combat
 - `warship` - Strong combat, expensive, small cargo
 - `balanced` - Average in all aspects (default)
+- `phantom` - Stealth: cloak counts 5 levels higher, small cargo, weak combat
+- `seeker` - Detection: sensors count 5 levels higher, weak combat
 
 **Response (201 Created):**
 ```json
@@ -655,15 +657,16 @@ then use it as a trade route end. Returns `{shared, team_id}`. Errors: `PLANET_N
 Buy upgrade levels (`hull`, `engines`, `power`, `computer`, `sensors`, `beams`, `torp_launchers`, `shields`, `armor`,
 `cloak`): one by default, or `{"levels": N}` for 1-100 in one all-or-nothing order, each level priced as if bought on its
 own. `data.upgrade` has `old_level`, `new_level`, `levels` and `cost`. Starbase sectors only (`NOT_STARBASE`, 403); Pirates
-are refused (`SERVICE_REFUSED`, 403); an unknown component is `INVALID_COMPONENT`; going past level 50 is `MAX_LEVEL`
-(400); too few credits or a level count out of range is `UPGRADE_FAILED` (400).
+are refused (`SERVICE_REFUSED`, 403); an unknown component is `INVALID_COMPONENT`; going past the ship class's limit for
+that component (35-50, see the Player Guide) is `MAX_LEVEL` (400, with `details.max_level`); too few credits or a level count out of range is `UPGRADE_FAILED` (400).
 
 ### GET `/api/v1/game/refit`  ·  POST `/api/v1/game/refit`
 GET lists the ship types this ship can be refitted as: `data.refit` = `{current, current_name, current_holds, used_holds,
 at_starbase, cost, ready_at, options}`, where `options` is keyed by type with `{type, name, description, holds, cost,
-cargo_multiplier, turn_cost_multiplier, combat_multiplier, defense_multiplier, blocked}`; `blocked` is why it cannot be
-bought now, or null. `ready_at` is when the wait between refits ends (null when there is none). POST `{"ship_type":
-"merchant"}` refits the ship and returns `data.refit` = `{from, to, cost, holds}` and the ship. Starbase sectors only
+cargo_multiplier, turn_cost_multiplier, combat_multiplier, defense_multiplier, cloak_bonus, sensor_bonus, caps, trim,
+blocked}`; `caps` is the type's level limit per component, `trim` = `{levels: {component: {name, from, to}}, refund}` the
+levels a refit would sell back at the half refund, and `blocked` is why it cannot be bought now, or null. `ready_at` is when the wait between refits ends (null when there is none). POST `{"ship_type":
+"merchant"}` refits the ship and returns `data.refit` = `{from, to, cost, holds, trimmed, refund}` and the ship. Starbase sectors only
 (`NOT_STARBASE`, 403); Pirates are refused (`SERVICE_REFUSED`, 403); other errors (400): `INVALID_SHIP_TYPE`,
 `SAME_SHIP_TYPE`, `REFIT_COOLDOWN`, `CARGO_TOO_LARGE` (sell or unload first), `INSUFFICIENT_CREDITS`, `REFIT_CHANGED` (the
 ship changed meanwhile; try again).

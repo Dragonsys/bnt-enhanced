@@ -80,7 +80,7 @@ class Combat
         }
 
         // Defender can escape if cloaked well enough
-        if ($defender['cloak'] > $attacker['sensors']) {
+        if (ShipType::effectiveCloak($defender) > ShipType::effectiveSensors($attacker)) {   // Phantom / Seeker bonuses
             return true;
         }
 

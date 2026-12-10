@@ -33,6 +33,9 @@ final class GameSchedule
         if (isset($services['pressService'])) {
             $tasks->setPress($services['pressService']);
         }
+        if (isset($services['shipClassCaps'])) {
+            $tasks->setClassCaps($services['shipClassCaps']);
+        }
         $npc = $services['npcTasks'];
         $content = $services['contentTasks'];
         $milestones = $services['milestoneService'];

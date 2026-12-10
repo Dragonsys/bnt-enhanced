@@ -15,8 +15,8 @@ and keeps the original's gameplay while adding a great deal of its own.
 - **Four map layouts and three universe modifiers.** Random Web, Concentric Rings, The Gauntlet and Dead-End Tycoon;
   Living Galaxy, Smuggling and Sudden Death / Ironman (knock-outs, derelict planets, rogue defences and salvage).
   [Details](docs/ROUNDS_AND_MODES.md).
-- **Ship classes and character skills.** Scout, Merchant, Warship or Balanced, with their own cargo, combat, escape and
-  starting resources; Trading, Combat, Engineering and Leadership skills earned through play.
+- **Ship classes and character skills.** Scout, Merchant, Warship, Balanced, Phantom (stealth) or Seeker (detection),
+  with their own cargo, combat, escape, starting resources and upgrade limits; Trading, Combat, Engineering and Leadership skills earned through play.
   [Player Guide](docs/PLAYER_GUIDE.md#your-ship).
 - **Alignment and Federation law.** Every captain sits between Paragon and Pirate: it decides Federation-space
   protection, starbase prices, Wanted status, fines and whether the Federation Police come hunting. Starbases, newbie

@@ -21,8 +21,8 @@ in. Numbers are the defaults; an admin can change many of them (Admin -> Setting
 
 ## Getting started
 
-Sign up on the front page with an email address, a password and a captain's name, and pick one of four ship types
-(below; the type cannot be changed later). You start in **sector 1**, a Federation starbase where nobody can attack
+Sign up on the front page with an email address, a password and a captain's name, and pick one of six ship types
+(below; a starbase can refit your ship as another type later). You start in **sector 1**, a Federation starbase where nobody can attack
 you. New captains are also covered by **newbie protection** until they have played for a while or grown past a
 quarter of a typical active player's score; it can be given up early on the Status page, and it ends at once if you
 attack anyone or deploy sector defences.
@@ -40,15 +40,38 @@ last 30 days.
 
 ### Ship types
 
-| | Scout | Merchant | Warship | Balanced |
-|---|---|---|---|---|
-| Cargo holds | 70% | 200% | 60% | 100% |
-| Damage you deal when attacking | 80% | 60% | 150% | 100% |
-| Damage you take when attacking | ÷0.7 | ÷0.8 | ÷1.4 | normal |
-| Escape (speed) | 150% | 80% | 90% | 100% |
-| Turn cost (warp and realspace) | 50% | 120% | 150% | 100% |
-| Starting credits / turns | 2,000 / 200 | 5,000 / 100 | 1,000 / 150 | 3,000 / 150 |
-| Starting fighters / torpedoes | 10 / 0 | 10 / 0 | 5 / 10 | 10 / 0 |
+| | Scout | Merchant | Warship | Balanced | Phantom | Seeker |
+|---|---|---|---|---|---|---|
+| Cargo holds | 70% | 200% | 60% | 100% | 80% | 100% |
+| Damage you deal when attacking | 80% | 60% | 150% | 100% | 70% | 80% |
+| Damage you take when attacking | ÷0.7 | ÷0.8 | ÷1.4 | normal | ÷0.8 | ÷0.9 |
+| Escape (speed) | 150% | 80% | 90% | 100% | 120% | 100% |
+| Turn cost (warp and realspace) | 50% | 120% | 150% | 100% | 80% | 100% |
+| Cloak / sensors | normal | normal | normal | normal | cloak +5 | sensors +5 |
+| Starting credits / turns | 2,000 / 200 | 5,000 / 100 | 1,000 / 150 | 3,000 / 150 | 2,500 / 175 | 3,000 / 150 |
+| Starting fighters / torpedoes | 10 / 0 | 10 / 0 | 5 / 10 | 10 / 0 | 10 / 0 | 10 / 0 |
+
+**Level limits.** Each type has its own highest level per component (the Upgrades page shows "12 of 35"):
+
+| | Scout | Merchant | Warship | Balanced | Phantom | Seeker |
+|---|---|---|---|---|---|---|
+| Hull | 35 | 50 | 45 | 45 | 35 | 40 |
+| Engines | 50 | 45 | 45 | 45 | 50 | 45 |
+| Power | 45 | 50 | 50 | 45 | 45 | 45 |
+| Computer | 50 | 50 | 45 | 45 | 45 | 50 |
+| Sensors | 50 | 45 | 45 | 45 | 50 | 50 |
+| Beam weapons | 40 | 35 | 50 | 45 | 35 | 40 |
+| Torpedo launchers | 40 | 35 | 50 | 45 | 35 | 40 |
+| Shields | 40 | 45 | 50 | 45 | 40 | 40 |
+| Armour | 35 | 45 | 50 | 45 | 35 | 40 |
+| Cloak | 50 | 40 | 35 | 45 | 50 | 40 |
+
+The server's admin may change these. If a limit is lowered below what your ship has, the shipyard sells the extra
+levels back at the usual half refund and sends you a message saying what was sold.
+
+- **Cloak / sensors**: a Phantom's cloak counts 5 levels higher wherever it is set against sensors (hiding from
+  long-range scans, slipping away from an attacker, dodging contraband scans); a Seeker's sensors count 5 levels higher
+  against cloaks (seeing cloaked ships on long-range scans and stopping them from slipping away).
 
 - **Cargo**: how much you can carry from ports, planets, trade routes and salvage. Holds grow with your hull level;
   colonists and energy take up holds too.
@@ -67,7 +90,8 @@ last 30 days.
 **Refit.** You can change your ship type later at any starbase: the **Refit: Change Ship Type** section of the Upgrades
 page lists the other types with their holds and costs. A refit costs 100,000 credits plus 10,000 for every total ship
 level (the sum of your component levels), at the starbase's alignment prices, and can be done once every 24 hours (the
-admin may change these). Your upgrades, cargo and devices stay, but the cargo must fit the new type's holds: a Merchant
+admin may change these). Your upgrades, cargo and devices stay, except levels above the new type's limits, which are
+sold back at the half refund as part of the refit (the section shows what and for how much). The cargo must fit the new type's holds: a Merchant
 full of ore has to sell some before becoming a Warship. Starting bonuses are not given again.
 
 New players do well with Balanced or Merchant; Warships want a fight; Scouts reward careful play.
@@ -79,7 +103,8 @@ and escape), **power** (energy capacity), **computer**, **sensors** (long-range 
 **beams**, **torpedo launchers**, **shields**, **armour** and **cloak**. Each level costs 1.5 times the last
 (1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half its list price. Type a number
 in the box next to **Upgrade** or **Downgrade** to buy or sell several levels at once (up to 100); each costs the same as
-buying it on its own, and the card shows how many you can afford. A component goes up to level 50.
+buying it on its own, and the card shows how many you can afford. A component goes up to your ship type's limit for
+it (see Level limits above; 50 at most).
 
 At a starbase you can also buy fighters and torpedoes (as many as your computer and torpedo launchers hold), and
 devices.

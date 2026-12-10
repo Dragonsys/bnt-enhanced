@@ -189,7 +189,7 @@ class ContrabandService
     {
         $d = (array)$this->cfg('detection', []);
         $base = (int)($d[$kind] ?? ['starbase' => 90, 'federation' => 60, 'police' => 50][$kind] ?? 0);
-        $chance = $base - max(0, (int)($ship['cloak'] ?? 0)) * (int)($d['cloak_per_level'] ?? 3);
+        $chance = $base - max(0, \BNT\Models\ShipType::effectiveCloak($ship)) * (int)($d['cloak_per_level'] ?? 3);
         return max(min($base, (int)($d['min_chance'] ?? 10)), min(100, $chance));
     }
 

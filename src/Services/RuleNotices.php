@@ -106,9 +106,10 @@ final class RuleNotices
         }
         if (is_array($mods['fuel_starved'] ?? null)) {
             $f = $mods['fuel_starved'];
-            $out[] = $this->rule('fuel_starved', ['main', 'port', 'devices'], 'Fuel-Starved: every warp jump burns ' . number_format((int)($f['energy_per_jump'] ?? 10))
-                . ' energy (a realspace jump that much for every turn it costs). Without enough energy your ship drifts at '
-                . (int)($f['drift_multiplier'] ?? 3) . ' times the turns. Fuel scoops gather nothing this round.');
+            $out[] = $this->rule('fuel_starved', ['main', 'port', 'devices'], 'Fuel-Starved: each warp jump uses ' . number_format((int)($f['energy_per_jump'] ?? 10))
+                . ' energy, and a realspace jump uses the same for every turn it takes. If you run short of energy, your ship '
+                . 'drifts instead and each jump takes ' . (int)($f['drift_multiplier'] ?? 3) . ' times as many turns. '
+                . 'Fuel scoops collect nothing this round.');
         }
         if (is_array($mods['scarcity'] ?? null)) {
             $out[] = $this->rule('scarcity', ['port'], 'Scarcity: each port can trade only so many units this round, bought and sold together, and ports restock at '

@@ -142,9 +142,11 @@ class Upgrade
     {
         $upgradeInfo = [];
 
+        $type = (string)($ship['ship_type'] ?? ShipType::BALANCED);
         foreach (self::COMPONENTS as $key => $info) {
             $currentLevel = (int)($ship[$key] ?? 0);
             $upgradeCost = (int)self::levelPrice($currentLevel, $config, $discount, $priceFactor);
+            $cap = ShipType::cap($type, $key, $config);
 
             $upgradeInfo[$key] = [
                 'key' => $key,
@@ -154,9 +156,10 @@ class Upgrade
                 'current_level' => $currentLevel,
                 'next_level' => $currentLevel + 1,
                 'upgrade_cost' => $upgradeCost,
-                'maxed' => $currentLevel >= self::MAX_LEVEL,
-                'can_afford' => $currentLevel < self::MAX_LEVEL && $ship['credits'] >= $upgradeCost,
-                'affordable_levels' => self::affordableLevels($currentLevel, (float)$ship['credits'], $config, $discount, $priceFactor),
+                'max_level' => $cap,
+                'maxed' => $currentLevel >= $cap,
+                'can_afford' => $currentLevel < $cap && $ship['credits'] >= $upgradeCost,
+                'affordable_levels' => self::affordableLevels($currentLevel, (float)$ship['credits'], $config, $discount, $priceFactor, $cap),
             ];
         }
 
@@ -208,12 +211,12 @@ class Upgrade
         return $refund;
     }
 
-    /** How many levels from $currentLevel $credits can pay for, up to one order's limit and MAX_LEVEL. */
-    public static function affordableLevels(int $currentLevel, float $credits, array $config, float $discount = 0.0, float $priceFactor = 1.0): int
+    /** How many levels from $currentLevel $credits can pay for, up to one order's limit and the cap (MAX_LEVEL by default). */
+    public static function affordableLevels(int $currentLevel, float $credits, array $config, float $discount = 0.0, float $priceFactor = 1.0, ?int $cap = null): int
     {
         $n = 0;
         $spent = 0.0;
-        $limit = min(self::MAX_LEVELS_PER_ORDER, max(0, self::MAX_LEVEL - $currentLevel));
+        $limit = min(self::MAX_LEVELS_PER_ORDER, max(0, ($cap ?? self::MAX_LEVEL) - $currentLevel));
         while ($n < $limit) {
             $spent += self::levelPrice($currentLevel + $n, $config, $discount, $priceFactor);
             if ($spent > $credits) {
@@ -243,24 +246,28 @@ class Upgrade
         }
 
         $ship = $this->db->fetchOne(
-            "SELECT ship_id, credits, $component FROM ships WHERE ship_id = :ship_id AND ship_destroyed = FALSE",
+            "SELECT ship_id, credits, ship_type, $component FROM ships WHERE ship_id = :ship_id AND ship_destroyed = FALSE",
             ['ship_id' => $shipId]
         );
         if (!$ship) {
             return ['success' => false, 'error' => 'Ship not found'];
         }
 
+        // Each class has its own highest level per component (issue #84).
+        $type = (string)($ship['ship_type'] ?? ShipType::BALANCED);
+        $cap = ShipType::cap($type, $component, $config);
         $currentLevel = (int)$ship[$component];
-        if ($currentLevel + $levels > self::MAX_LEVEL) {
-            $left = max(0, self::MAX_LEVEL - $currentLevel);
+        if ($currentLevel + $levels > $cap) {
+            $left = max(0, $cap - $currentLevel);
             $name = self::COMPONENTS[$component]['name'];
-            return ['success' => false, 'code' => 'MAX_LEVEL', 'max_level' => self::MAX_LEVEL,
-                'error' => $left === 0 ? "$name is already at the maximum level (" . self::MAX_LEVEL . ')'
-                    : sprintf('%s can only go up %d more level%s (maximum %d)', $name, $left, $left === 1 ? '' : 's', self::MAX_LEVEL)];
+            $class = ShipType::getInfo($type)['name'];
+            return ['success' => false, 'code' => 'MAX_LEVEL', 'max_level' => $cap,
+                'error' => $left === 0 ? "$name is already at the maximum level for a $class ($cap)"
+                    : sprintf('%s can only go up %d more level%s (maximum %d for a %s)', $name, $left, $left === 1 ? '' : 's', $cap, $class)];
         }
         $total = self::upgradeLevelsCost($currentLevel, $levels, $config, $discount, $priceFactor);
         if ($total > (float)$ship['credits']) {
-            $affordable = self::affordableLevels($currentLevel, (float)$ship['credits'], $config, $discount, $priceFactor);
+            $affordable = self::affordableLevels($currentLevel, (float)$ship['credits'], $config, $discount, $priceFactor, $cap);
             return [
                 'success' => false,
                 'error' => $levels === 1 ? 'Insufficient credits'

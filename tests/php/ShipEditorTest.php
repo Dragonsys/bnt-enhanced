@@ -82,6 +82,9 @@ class ShipEditorTest extends DbTestCase
     public function testAMaxedShipShowsTheLimitTheDatabaseHolds(): void
     {
         // At level 50 a ship could hold far more than an INTEGER column stores; the hint and the check both use that limit.
+        // No class reaches 50 on all three, so this test lifts the Balanced caps (ship_types.caps, issue #84).
+        $saved = self::$config;
+        self::$config['ship_types']['caps']['balanced'] = ['computer' => 50, 'torp_launchers' => 50, 'armor' => 50];
         $id = $this->makePlayer('Maxed', ['sector' => 1]);
         $this->assertTrue($this->editor()->apply($id, ['computer' => '50', 'torp_launchers' => '50', 'armor' => '50'])['success']);
         $limits = $this->editor()->hints($this->ship($id))['limits'];
@@ -89,6 +92,7 @@ class ShipEditorTest extends DbTestCase
         $r = $this->editor()->apply($id, ['ship_fighters' => '2147483647', 'torps' => '2147483647', 'armor_pts' => '2147483647']);
         $this->assertTrue($r['success'], json_encode($r));
         $this->assertSame(2147483647, (int)$this->ship($id)['torps']);
+        self::$config = $saved;
     }
 
     public function testMovingTheShipTakesItOffItsPlanet(): void

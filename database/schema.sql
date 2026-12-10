@@ -471,7 +471,7 @@ COMMENT ON COLUMN universe.port_colonists IS 'Number of colonists available at t
 -- Different ship classes with unique strengths and weaknesses
 
 ALTER TABLE ships
-ADD COLUMN IF NOT EXISTS ship_type VARCHAR(20) DEFAULT 'balanced' CHECK (ship_type IN ('scout', 'merchant', 'warship', 'balanced'));
+ADD COLUMN IF NOT EXISTS ship_type VARCHAR(20) DEFAULT 'balanced' CHECK (ship_type IN ('scout', 'merchant', 'warship', 'balanced', 'phantom', 'seeker'));
 
 -- Add comment
 COMMENT ON COLUMN ships.ship_type IS 'Ship class: scout (fast/cheap turns), merchant (cargo), warship (combat), balanced (average)';

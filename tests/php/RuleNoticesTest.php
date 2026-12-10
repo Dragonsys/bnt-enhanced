@@ -55,8 +55,8 @@ class RuleNoticesTest extends DbTestCase
         ]);
         $rules = array_column($n->all(), null, 'key');
         $this->assertSame(['no_pvp', 'ironman', 'salvage', 'upgrade_prices', 'fuel_starved', 'scarcity'], array_keys($rules));
-        $this->assertContains('burns 15 energy', $rules['fuel_starved']['text']);
-        $this->assertContains('drifts at 4 times the turns', $rules['fuel_starved']['text']);
+        $this->assertContains('uses 15 energy', $rules['fuel_starved']['text']);
+        $this->assertContains('takes 4 times as many turns', $rules['fuel_starved']['text']);
         $this->assertContains('ceasefire holds for another', $rules['no_pvp']['text']);
         $this->assertContains('starts over after 1 day', $rules['ironman']['text']);
         $this->assertContains('35% of its cargo', $rules['salvage']['text']);

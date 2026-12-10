@@ -212,12 +212,36 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
         </fieldset>
 
         <fieldset>
-            <legend>Component levels (0-<?= \BNT\Services\ShipEditor::LEVEL_MAX ?>)</legend>
-            <div class="ship-grid">
+            <?php
+            // Each ship type has its own highest level per component (issue #84); the limits follow the type picked above.
+            $classCaps = [];
+            foreach (\BNT\Models\ShipType::TYPES as $t) {
+                $classCaps[$t] = \BNT\Models\ShipType::caps($t, $config);
+            }
+            $shipCaps = $classCaps[$player['ship_type'] ?? 'balanced'] ?? $classCaps['balanced'];
+            ?>
+            <legend>Component levels (limits depend on the ship type)</legend>
+            <div class="ship-grid" id="ship-levels" data-caps="<?= htmlspecialchars(json_encode($classCaps)) ?>">
                 <?php foreach (\BNT\Models\Upgrade::getComponents() as $col => $info): ?>
-                    <?= $numberField($col, $info['name'], (int)$player[$col], 0, \BNT\Services\ShipEditor::LEVEL_MAX) ?>
+                    <?= $numberField($col, $info['name'], (int)$player[$col], 0, $shipCaps[$col], 'Max ' . $shipCaps[$col]) ?>
                 <?php endforeach; ?>
             </div>
+            <script>
+            (function () {
+                var grid = document.getElementById('ship-levels'), type = document.getElementById('ship-type');
+                var caps = JSON.parse(grid.getAttribute('data-caps'));
+                type.addEventListener('change', function () {
+                    var c = caps[type.value] || caps.balanced;
+                    Object.keys(c).forEach(function (col) {
+                        var input = document.getElementById('ship-' + col.replace(/_/g, '-'));
+                        if (!input) { return; }
+                        input.max = c[col];
+                        var hint = input.parentNode.querySelector('small');
+                        if (hint) { hint.textContent = 'Max ' + c[col]; }
+                    });
+                });
+            })();
+            </script>
         </fieldset>
 
         <fieldset>

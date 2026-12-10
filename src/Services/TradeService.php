@@ -387,11 +387,14 @@ class TradeService
                 continue;
             }
             $info = ShipType::getInfo($type);
-            $holds = self::holds((int)$ship['hull'], $type);
+            $trim = ShipClassCaps::plan($ship, $type, $this->config);
+            $holds = self::holds((int)($trim['levels']['hull']['to'] ?? $ship['hull']), $type);
             $options[$type] = [
                 'type' => $type, 'name' => $info['name'], 'description' => $info['description'], 'icon' => $info['icon'],
                 'cargo_multiplier' => $info['cargo_multiplier'], 'turn_cost_multiplier' => $info['turn_cost_multiplier'],
                 'combat_multiplier' => $info['combat_multiplier'], 'defense_multiplier' => $info['defense_multiplier'],
+                'cloak_bonus' => (int)($info['cloak_bonus'] ?? 0), 'sensor_bonus' => (int)($info['sensor_bonus'] ?? 0),
+                'caps' => ShipType::caps($type, $this->config), 'trim' => $trim,
                 'holds' => $holds, 'cost' => $cost,
                 'blocked' => $this->refitBlocked($ship, $type, $cost, $used, $holds, $atStarbase, $refused, $readyAt)[0] ?? null,
             ];
@@ -428,29 +431,45 @@ class TradeService
         }
         $atStarbase = $this->isAtStarbase($ship);
         $cost = $this->refitCost($ship);
-        $holds = self::holds((int)$ship['hull'], $type);
+        // Levels above the new class's caps are sold back at the half refund, as part of the refit (issue #84).
+        $trim = ShipClassCaps::plan($ship, $type, $this->config);
+        $holds = self::holds((int)($trim['levels']['hull']['to'] ?? $ship['hull']), $type);
         if ($why = $this->refitBlocked($ship, $type, $cost, self::usedHolds($ship), $holds, $atStarbase,
             $atStarbase ? $this->starbaseRefusal($ship) : null, $this->refitReadyAt($ship))) {
             return $this->fail($why[0], $why[1]);
         }
         [, , $hours] = $this->refitTerms();
+        $set = '';
+        $guard = '';
+        $params = ['type' => $type, 'cost' => $cost, 'refund' => $trim['refund'], 'id' => (int)$ship['ship_id'], 'old' => $current,
+            'cost2' => $cost, 'holds' => $holds, 'hours' => $hours, 'hours2' => $hours];
+        foreach ($trim['levels'] as $component => $l) {
+            $set .= ", $component = :to_$component";
+            $guard .= " AND $component = :from_$component";
+            $params["to_$component"] = $l['to'];
+            $params["from_$component"] = $l['from'];
+        }
         // Guarded: a second click, a trade or a purchase in between cannot spend the credits twice or overfill the holds.
         $done = $this->db->fetchOne(
-            'UPDATE ships SET ship_type = :type, credits = credits - :cost, refit_at = now()
-             WHERE ship_id = :id AND ship_type = :old AND credits >= :cost2
+            "UPDATE ships SET ship_type = :type, credits = credits - :cost + :refund, refit_at = now()$set
+             WHERE ship_id = :id AND ship_type = :old AND credits >= :cost2$guard
                AND COALESCE(ship_ore, 0) + COALESCE(ship_organics, 0) + COALESCE(ship_goods, 0) + COALESCE(ship_energy, 0)
                    + COALESCE(ship_colonists, 0) + COALESCE(ship_contraband, 0) <= :holds
                AND (refit_at IS NULL OR :hours = 0 OR refit_at <= now() - make_interval(hours => :hours2))
-             RETURNING ship_id',
-            ['type' => $type, 'cost' => $cost, 'id' => (int)$ship['ship_id'], 'old' => $current, 'cost2' => $cost,
-             'holds' => $holds, 'hours' => $hours, 'hours2' => $hours]
+             RETURNING ship_id",
+            $params
         );
         if (!$done) {
             return $this->fail('Your ship changed during the refit; please try again', 'REFIT_CHANGED');
         }
         $name = ShipType::getInfo($type)['name'];
-        return ['success' => true, 'message' => sprintf('Your ship was refitted as a %s for %s credits', $name, number_format($cost)),
-            'refit' => ['from' => $current, 'to' => $type, 'cost' => $cost, 'holds' => $holds]];
+        $message = sprintf('Your ship was refitted as a %s for %s credits', $name, number_format($cost));
+        if ($trim['levels']) {
+            $message .= sprintf('. Levels above a %s\'s limits were sold back for %s credits: %s', $name,
+                number_format($trim['refund']), ShipClassCaps::describe($trim));
+        }
+        return ['success' => true, 'message' => $message,
+            'refit' => ['from' => $current, 'to' => $type, 'cost' => $cost, 'holds' => $holds, 'trimmed' => $trim['levels'], 'refund' => $trim['refund']]];
     }
 
     private function fail(string $error, string $code): array

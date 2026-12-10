@@ -23,7 +23,7 @@ class Migrator
         'add_ship_types', 'add_skills', 'add_starbases', 'fix_database_setup', 'fix_planet_owner_nullable', 'add_alignment_npcs',
         'add_contraband', 'add_protection_news_rumours', 'add_password_resets', 'add_trade_routes', 'add_special_devices',
         'add_traderoute_planets', 'add_bounty_extras', 'add_game_events', 'add_milestones', 'add_team_treasury', 'add_admin_tools',
-        'add_schema_migrations', 'add_realspace', 'add_ring_tier', 'add_ironman', 'add_rogue_defences', 'add_salvage', 'add_smuggling_detection', 'add_customs_stops', 'add_customs_dropoff', 'add_rounds', 'add_hall_of_fame', 'add_citadel', 'add_xenobe_swarm', 'add_cold_war', 'add_pirate_havens', 'add_asymmetric_factions', 'add_last_stand', 'add_ascension', 'add_request_metrics', 'add_turn_credit', 'add_message_deletes', 'fix_no_planets_in_sector_1', 'add_ship_refit', 'add_scarcity',
+        'add_schema_migrations', 'add_realspace', 'add_ring_tier', 'add_ironman', 'add_rogue_defences', 'add_salvage', 'add_smuggling_detection', 'add_customs_stops', 'add_customs_dropoff', 'add_rounds', 'add_hall_of_fame', 'add_citadel', 'add_xenobe_swarm', 'add_cold_war', 'add_pirate_havens', 'add_asymmetric_factions', 'add_last_stand', 'add_ascension', 'add_request_metrics', 'add_turn_credit', 'add_message_deletes', 'fix_no_planets_in_sector_1', 'add_ship_refit', 'add_scarcity', 'add_ship_classes',
     ];
 
     /** Advisory lock key, so two admins clicking at once cannot run the same file twice in parallel. */

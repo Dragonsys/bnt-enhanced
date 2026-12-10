@@ -78,6 +78,14 @@ $config = [
     ],
     
     // Starbase Configuration
+    // Ship classes (issue #84): each class's highest level per component. The defaults are ShipType::CAPS (strengths
+    // 50, weak spots 35-45); change any number here or in config/local.php, e.g.
+    //     'ship_types' => ['caps' => ['scout' => ['hull' => 40]]],
+    // Ships above a lowered cap are sold back to it at the half refund by the scheduler, and their captains told.
+    'ship_types' => [
+        'caps' => [],
+    ],
+
     'starbase' => [
         'fighter_price' => 50,      // Price per fighter
         'torpedo_price' => 100,     // Price per torpedo

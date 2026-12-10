@@ -25,7 +25,7 @@ class ShipRefitTest extends DbTestCase
         $a = $this->makePlayer('Trader', ['sector' => 1, 'hull' => 10, 'engines' => 5, 'credits' => 10000000]);
         $o = $this->trade()->refitOptions($this->ship($a));
         $this->assertSame('balanced', $o['current']);
-        $this->assertSame(['scout', 'merchant', 'warship'], array_keys($o['options']));
+        $this->assertSame(['scout', 'merchant', 'warship', 'phantom', 'seeker'], array_keys($o['options']));
         $level = \BNT\Models\Upgrade::calculateShipLevel($this->ship($a));
         $this->assertSame(100000 + 10000 * $level, $o['cost'], 'base price plus the price per total ship level');
         $this->assertSame(TradeService::holds(10, 'merchant'), $o['options']['merchant']['holds']);

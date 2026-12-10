@@ -52,13 +52,13 @@
             <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
                 <span style="color: #95a5a6;">Current Level:</span>
                 <span style="color: #3498db; font-weight: bold; font-size: 18px;">
-                    <?= number_format($info['current_level']) ?>
+                    <?= number_format($info['current_level']) ?> <small style="color: #95a5a6; font-size: 12px; font-weight: normal;">of <?= (int)$info['max_level'] ?></small>
                 </span>
             </div>
             <?php if ($info['maxed']): ?>
             <div style="display: flex; justify-content: space-between;">
                 <span style="color: #95a5a6;">Next Level Cost:</span>
-                <span style="color: #f1c40f; font-weight: bold;">Maximum level (<?= \BNT\Models\Upgrade::MAX_LEVEL ?>)</span>
+                <span style="color: #f1c40f; font-weight: bold;">Maximum level for your class (<?= (int)$info['max_level'] ?>)</span>
             </div>
             <?php else: ?>
             <div style="display: flex; justify-content: space-between;">
@@ -123,8 +123,8 @@
         Your ship is a <strong><?= htmlspecialchars($refit['current_name']) ?></strong>
         (cargo holds <?= number_format($refit['current_holds']) ?>, <?= number_format($refit['used_holds']) ?> in use).
         The starbase shipyard can refit it as another type for
-        <strong style="color: #f39c12;"><?= number_format($refit['cost']) ?> credits</strong>; component levels, cargo
-        and devices stay as they are. Your cargo must fit the new holds.
+        <strong style="color: #f39c12;"><?= number_format($refit['cost']) ?> credits</strong>; cargo and devices stay as they are, and so do component levels up to the new type's limits (levels
+        above them are sold back at the usual half refund). Your cargo must fit the new holds.
         <?php if ($refit['ready_at'] !== null): ?>
         <br><span style="color: #f39c12;">Your ship was refitted recently; the next refit is possible at <?= htmlspecialchars($refit['ready_at']) ?>.</span>
         <?php endif; ?>
@@ -139,9 +139,15 @@
                 <tr><th scope="row" style="text-align: left; font-weight: normal;">Turns per jump</th><td style="text-align: right;"><?= $pct((float)$opt['turn_cost_multiplier']) ?></td></tr>
                 <tr><th scope="row" style="text-align: left; font-weight: normal;">Combat damage</th><td style="text-align: right;"><?= $pct((float)$opt['combat_multiplier']) ?></td></tr>
                 <tr><th scope="row" style="text-align: left; font-weight: normal;">Armour and shields</th><td style="text-align: right;"><?= $pct((float)$opt['defense_multiplier']) ?></td></tr>
+                <?php if (!empty($opt['cloak_bonus'])): ?><tr><th scope="row" style="text-align: left; font-weight: normal;">Cloak</th><td style="text-align: right;">counts +<?= (int)$opt['cloak_bonus'] ?> levels</td></tr><?php endif; ?>
+                <?php if (!empty($opt['sensor_bonus'])): ?><tr><th scope="row" style="text-align: left; font-weight: normal;">Sensors</th><td style="text-align: right;">count +<?= (int)$opt['sensor_bonus'] ?> levels</td></tr><?php endif; ?>
+                <tr><th scope="row" style="text-align: left; font-weight: normal;">Level limits</th><td style="text-align: right; font-size: 12px;"><?= htmlspecialchars(implode(', ', array_map(fn($k, $v) => (\BNT\Models\Upgrade::getComponentInfo($k)['name'] ?? $k) . ' ' . $v, array_keys($opt['caps']), $opt['caps']))) ?></td></tr>
             </table>
+            <?php if (!empty($opt['trim']['levels'])): ?>
+            <p style="color: #e67e22; font-size: 13px; margin: 8px 0 0 0;">Sold back on refit for <?= number_format((int)$opt['trim']['refund']) ?> credits: <?= htmlspecialchars(\BNT\Services\ShipClassCaps::describe($opt['trim'])) ?></p>
+            <?php endif; ?>
             <form action="/upgrades/refit" method="post" style="margin-top: 10px;"
-                  onsubmit="return confirm('Refit your ship as a <?= htmlspecialchars($opt['name']) ?> for <?= number_format($opt['cost']) ?> credits?');">
+                  onsubmit="return confirm('Refit your ship as a <?= htmlspecialchars($opt['name']) ?> for <?= number_format($opt['cost']) ?> credits?<?= !empty($opt['trim']['levels']) ? ' Levels above its limits are sold back for ' . number_format((int)$opt['trim']['refund']) . ' credits.' : '' ?>');">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <input type="hidden" name="ship_type" value="<?= htmlspecialchars($opt['type']) ?>">
                 <button type="submit" class="btn" style="width: 100%;"

@@ -102,6 +102,7 @@ class Services
         $s['winConditions']->setGate($s['stellarGate']);
         $npcs->setModifiers($modifiers);
         $s['pressService'] = $press = new PressService($db, $npcs, $config);
+        $s['shipClassCaps'] = new \BNT\Services\ShipClassCaps($db, $config, $press);
         $s['protectionService'] = $protection = new ProtectionService($db, $protRules, $ship, $press, $config);
         $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
         $s['milestoneService'] = new MilestoneService($db, $config);

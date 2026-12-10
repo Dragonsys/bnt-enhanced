@@ -30,6 +30,14 @@ class SchedulerTasks
         $this->salvage = $salvage;
     }
 
+    private ?\BNT\Services\ShipClassCaps $classCaps = null;
+
+    /** Per-class upgrade caps (#84): sells back levels above a class's caps with the fighter degradation task. */
+    public function setClassCaps(\BNT\Services\ShipClassCaps $caps): void
+    {
+        $this->classCaps = $caps;
+    }
+
     /** Server-wide events (turn surge, harvest season). */
     public function setEvents(\BNT\Services\EventService $events): void
     {
@@ -336,8 +344,11 @@ class SchedulerTasks
 
         $wrecks = $this->salvage?->clearExpired() ?? 0;
 
+        $trimmed = $this->classCaps?->trimAll() ?? 0;
+
         return "Degraded $count fighter deployments" . ($rogue > 0 ? ", cleared $rogue rogue defences" : '')
-            . ($wrecks > 0 ? ", cleared $wrecks expired salvage" : '');
+            . ($wrecks > 0 ? ", cleared $wrecks expired salvage" : '')
+            . ($trimmed > 0 ? ", brought $trimmed ships within their class limits" : '');
     }
 
     /**

@@ -76,9 +76,11 @@ final class ShipEditor
             }
             $new['sector'] = $sector;
         }
+        // Each class has its own highest level per component (issue #84).
+        $class = ShipType::isValid((string)($new['ship_type'] ?? '')) ? (string)$new['ship_type'] : (string)$ship['ship_type'];
         foreach (Upgrade::getComponents() as $col => $info) {
             if (array_key_exists($col, $input)) {
-                $new[$col] = $this->whole($input[$col], $info['name'] . ' level', 0, self::LEVEL_MAX, $errors);
+                $new[$col] = $this->whole($input[$col], $info['name'] . ' level', 0, ShipType::cap($class, $col, $this->config), $errors);
             }
         }
         foreach (self::CARGO as $col => $label) {

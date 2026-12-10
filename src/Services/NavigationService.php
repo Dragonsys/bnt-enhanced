@@ -178,13 +178,13 @@ class NavigationService
         $sectors = [];
         if ($dist) {
             $ids = '{' . implode(',', array_keys($dist)) . '}';
-            $sensors = (int)($ship['sensors'] ?? 0);
+            $sensors = \BNT\Models\ShipType::effectiveSensors($ship);   // a Seeker sees further into cloaks, a Phantom hides deeper
             $rows = $this->db->fetchAll(
                 "SELECT u.sector_id, u.sector_name, u.port_type, u.is_starbase, u.beacon, u.zone_id,
                         COALESCE(z.is_federation, FALSE) AS federation,
                         (SELECT COUNT(*) FROM planets p WHERE p.sector_id = u.sector_id) AS planets,
                         (SELECT COUNT(*) FROM ships s WHERE s.sector = u.sector_id AND s.ship_destroyed = FALSE
-                            AND s.on_planet = FALSE AND s.ship_id <> :me AND COALESCE(s.cloak, 0) <= :sensors) AS ships,
+                            AND s.on_planet = FALSE AND s.ship_id <> :me AND " . \BNT\Models\ShipType::effectiveCloakSql('s') . " <= :sensors) AS ships,
                         EXISTS (SELECT 1 FROM sector_defence d WHERE d.sector_id = u.sector_id AND d.quantity > 0) AS defended,
                         (SELECT COUNT(*) FROM links l WHERE l.link_start = u.sector_id) AS links
                  FROM universe u LEFT JOIN zones z ON z.zone_id = u.zone_id

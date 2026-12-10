@@ -2,7 +2,7 @@
 
 A ground-up rewrite of the classic browser game [BlackNova Traders](https://sourceforge.net/projects/blacknova/): a
 multiplayer space trading and combat game where captains trade between ports, settle planets, build fleets and
-alliances, and fight for control of the galaxy. It runs on PHP 8.1+ and PostgreSQL with no third-party dependencies,
+alliances, and fight for control of the galaxy. It runs on PHP 8.4+ and PostgreSQL 16+ with no third-party dependencies,
 and keeps the original's gameplay while adding a great deal of its own.
 
 ## What's new over the original
@@ -34,7 +34,7 @@ and keeps the original's gameplay while adding a great deal of its own.
 - **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, about 70
   gameplay settings, bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin
   panel. [Admin Guide](docs/ADMIN_GUIDE.md).
-- **Modern and secure.** PHP 8.1 with strict types, PostgreSQL with foreign keys and transactions, bcrypt passwords,
+- **Modern and secure.** PHP 8.4 with strict types, PostgreSQL with foreign keys and transactions, bcrypt passwords,
   prepared statements everywhere, CSRF and XSS protection, a responsive layout, and a test suite.
 
 [docs/BLACKNOVA_FEATURE_COMPARISON.md](docs/BLACKNOVA_FEATURE_COMPARISON.md) compares this version with the original,
@@ -42,7 +42,7 @@ feature by feature. The game modes started from the design in [docs/GAME_MODES.m
 
 ## Quick start
 
-You need PHP 8.1+ with `pdo_pgsql` and `mbstring`, PostgreSQL 12+, and a web server pointed at `public/`.
+You need PHP 8.4+ with `pdo_pgsql` and `mbstring`, PostgreSQL 16+, and a web server pointed at `public/`.
 
 1. Create an empty PostgreSQL database.
 2. Open the game in a browser: it sends you to the installer at **`/setup/`**. It asks for the database details and an

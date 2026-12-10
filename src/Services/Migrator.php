@@ -26,6 +26,10 @@ class Migrator
         'add_schema_migrations', 'add_realspace', 'add_ring_tier', 'add_ironman', 'add_rogue_defences', 'add_salvage', 'add_smuggling_detection', 'add_customs_stops', 'add_customs_dropoff', 'add_rounds', 'add_hall_of_fame', 'add_citadel', 'add_xenobe_swarm', 'add_cold_war', 'add_pirate_havens', 'add_asymmetric_factions', 'add_last_stand', 'add_ascension', 'add_request_metrics', 'add_turn_credit', 'add_message_deletes', 'fix_no_planets_in_sector_1', 'add_ship_refit', 'add_scarcity', 'add_ship_classes',
     ];
 
+    /** The oldest PostgreSQL the game supports (server_version_num), and how it is shown. */
+    public const MIN_POSTGRES = 160000;
+    public const MIN_POSTGRES_NAME = 'PostgreSQL 16';
+
     /** Advisory lock key, so two admins clicking at once cannot run the same file twice in parallel. */
     private const LOCK = 7341502;
 
@@ -149,6 +153,32 @@ class Migrator
         return '';
     }
 
+    /** The database server's version, e.g. "16.4", or null when it cannot be read. */
+    public function serverVersion(): ?string
+    {
+        try {
+            $v = $this->db->fetchOne('SHOW server_version');
+        } catch (\Throwable) {
+            return null;
+        }
+        return $v ? trim((string)preg_replace('/\s.*/', '', (string)($v['server_version'] ?? ''))) : null;
+    }
+
+    /** Why this PostgreSQL server is too old for the game, or null when it is new enough (or cannot be read). */
+    public function serverTooOld(): ?string
+    {
+        try {
+            $num = (int)($this->db->fetchOne('SHOW server_version_num')['server_version_num'] ?? 0);
+        } catch (\Throwable) {
+            return null;
+        }
+        if ($num <= 0 || $num >= self::MIN_POSTGRES) {
+            return null;
+        }
+        return 'This database runs PostgreSQL ' . ($this->serverVersion() ?? (string)$num) . '; the game needs '
+            . self::MIN_POSTGRES_NAME . ' or newer. Upgrade the database server first (docs/INSTALL.md).';
+    }
+
     // ------------------------------------------------------------------ actions
 
     /**
@@ -158,6 +188,9 @@ class Migrator
      */
     public function install(): array
     {
+        if (($old = $this->serverTooOld()) !== null) {
+            return ['success' => false, 'error' => $old];
+        }
         $pdo = $this->db->getConnection();
         try {
             $pdo->beginTransaction();
@@ -188,6 +221,9 @@ class Migrator
      */
     public function migrate(?string $only = null): array
     {
+        if (($old = $this->serverTooOld()) !== null) {
+            return ['success' => false, 'results' => [], 'error' => $old];
+        }
         $pdo = $this->db->getConnection();
         $this->ensureTrackingTable();
         $files = $this->files();

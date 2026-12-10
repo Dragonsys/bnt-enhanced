@@ -1,6 +1,6 @@
 # Development
 
-How the code is laid out, how to add to it, and how to test it. Plain PHP 8.1 and PostgreSQL: no framework, no
+How the code is laid out, how to add to it, and how to test it. Plain PHP 8.4 and PostgreSQL 16: no framework, no
 Composer, no third-party packages.
 
 - [Directory structure](#directory-structure)
@@ -189,9 +189,9 @@ On GitHub, `.github/workflows/check.yml` runs on every push to `main` and `dev` 
 
 | Job | What it checks |
 |-----|----------------|
-| **Lint** | `php -l` on every PHP file with PHP 8.1 (the oldest supported) and 8.4; every JSON file with `jq`; the JavaScript with `node --check` and `node --test tests/` |
+| **Lint** | `php -l` on every PHP file with PHP 8.4 (the oldest supported), 8.5 and 8.6; every JSON file with `jq`; the JavaScript with `node --check` and `node --test tests/` |
 | **PHPStan** | Static analysis at level 0 (`phpstan.neon.dist`): unknown classes, functions and methods, wrong argument counts, undefined variables. Run it locally with `phpstan analyse` |
-| **Tests** | `php tests/run.php` on PHP 8.1 against PostgreSQL 16; fails if the database tests were skipped |
+| **Tests** | `php tests/run.php` on PHP 8.4, 8.5 and 8.6, each against PostgreSQL 16 (the oldest supported); fails if the database tests were skipped |
 | **SonarQube Cloud** | Bugs, security hotspots, code smells and duplication, with a quality gate on new code. Test coverage is not measured, so `sonar.coverage.exclusions` leaves every file out of the coverage condition. Runs once the `SONAR_TOKEN` repository secret is set (`sonar-project.properties`); skipped until then |
 
 To set up SonarQube Cloud for a fork: sign in at [sonarcloud.io](https://sonarcloud.io) with GitHub, import the repository,

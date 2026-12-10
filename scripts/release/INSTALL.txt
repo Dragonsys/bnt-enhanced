@@ -18,8 +18,8 @@ It should print "bnt-enhanced-{VERSION}.zip: OK".
 
 You need
 --------
-- PHP 8.1 or newer, with pdo_pgsql, mbstring and zlib (and openssl for email over TLS)
-- PostgreSQL 12 or newer, with an empty database and a user that owns it
+- PHP 8.4 or newer, with pdo_pgsql, mbstring and zlib (and openssl for email over TLS)
+- PostgreSQL 16 or newer, with an empty database and a user that owns it
 - A web server that sends requests for missing files to public/index.php (Apache with mod_rewrite, nginx, or
   Synology Web Station)
 

@@ -181,6 +181,11 @@ something changes before you confirm (another captain trades there, say), it is 
 Under **What to keep** you set how much of each commodity to leave aboard: by default all your energy is kept, since it
 powers your shields and beams. Colonists are never sold. At a Super-Port, pick what to refill with.
 
+**Scarcity rounds.** With the Scarcity modifier, ports restock more slowly and each port can trade only so many
+units this round, what you buy and what you sell together. The port page shows how much it has left; a port at its
+limit trades nothing more until the next round. Ports in Federation space have the smallest limits, ports in the War
+Zone the largest.
+
 **Colonists, fighters and torpedoes.** Any port or starbase loads colonists into your holds (for your planets) and
 unloads them; starbases sell fighters and torpedoes.
 

@@ -10,6 +10,7 @@ declare(strict_types=1);
  *       [--salvage-percent=35] [--salvage-claim-minutes=30] [--salvage-hours=48]
  *       [--no-living-galaxy] [--npc-population=100] [--npc-llm]   (Living Galaxy is on unless npc.enabled is false)
  *       [--smuggling | --no-smuggling]   (Smuggling follows contraband.enabled unless given)
+ *       [--scarcity] [--quota-min=200000] [--quota-max=800000] [--restock-percent=50]   (Scarcity: port trade limits)
  *       [--mode=standard|blitz|...] [--variant=KEY] [--round-hours=N] [--set=SETTING=VALUE ...]   (game mode; settings as in config/game_modes.php)
  *   php scripts/create_universe.php 1000 200 --reset=keep_players   (new map; accounts kept, ships moved to sector 1)
  *   php scripts/create_universe.php 1000 200 --reset=wipe_all       (new game: every account deleted)
@@ -58,6 +59,10 @@ foreach ($argv as $a) {
         $modifiers['smuggling'] = 1;
     } elseif ($a === '--no-smuggling') {
         $modifiers['smuggling'] = 0;
+    } elseif ($a === '--scarcity') {
+        $modifiers['scarcity'] = 1;
+    } elseif (preg_match('/^--(quota-min|quota-max|restock-percent)=(.*)$/', $a, $m)) {
+        $modifiers['scarcity_' . str_replace('-', '_', $m[1])] = $m[2];
     } elseif (str_starts_with($a, '--mode=')) {
         $round['mode'] = substr($a, 7);
     } elseif (str_starts_with($a, '--variant=')) {

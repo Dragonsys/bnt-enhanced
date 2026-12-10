@@ -58,9 +58,13 @@ final class QuickTradeService
         $sold = [];
         $earned = 0;
         $freed = 0;
+        // Scarcity: sales and the purchase together stay within what the port can still trade this round.
+        $quotaLeft = TradeService::quotaLeft($sector);
+        $left = $quotaLeft ?? PHP_INT_MAX;
         foreach ($buys as $c) {
-            $amount = max(0, (int)$ship["ship_$c"] - (int)($keep[$c] ?? 0));
+            $amount = min($left, max(0, (int)$ship["ship_$c"] - (int)($keep[$c] ?? 0)));
             if ($amount > 0) {
+                $left -= $amount;
                 $credits = $amount * (int)$prices[$c]['sell'];
                 $sold[] = ['commodity' => $c, 'amount' => $amount, 'unit_price' => (int)$prices[$c]['sell'], 'credits' => $credits];
                 $earned += $credits;
@@ -79,6 +83,9 @@ final class QuickTradeService
             $unit = (int)$prices[$choice]['buy'];
             $amount = min($free, $stock);
             $limit = $amount === 0 ? ($free === 0 ? 'holds' : 'stock') : ($free <= $stock ? 'holds' : 'stock');
+            if ($left < $amount) {
+                [$amount, $limit] = [$left, 'quota'];
+            }
             $affordable = $this->mostAffordable($ship, $unit, $amount, $creditsAfterSales);
             if ($affordable < $amount) {
                 [$amount, $limit] = [$affordable, 'credits'];
@@ -93,6 +100,7 @@ final class QuickTradeService
             'success' => true, 'sector' => (int)$sector['sector_id'], 'port_type' => $type, 'keep' => $keep,
             'sell' => $sold, 'buy' => $bought, 'buy_choices' => count($sells) > 1 ? $sells : [], 'buy_choice' => $choice, 'buy_limited_by' => $choice === null ? null : $limit,
             'earned' => $earned, 'spent' => $spent, 'profit' => $earned - $spent, 'credits_after' => $creditsAfterSales - $spent,
+            'quota_left' => $quotaLeft,
             'nothing_to_do' => $sold === [] && $bought === null,
         ];
         // Ties the confirmation to what the captain was shown.

@@ -298,6 +298,24 @@ Contraband (Void Relics) can be bought and sold at black markets this round. On 
 - *Seized evidence.* Contraband taken from kills and wrecks is ignored by customs. Lawful captains (anyone, when
   alignment is off) can hand it in at a starbase's customs drop-off for credits and alignment.
 
+### Scarcity
+
+Trading gets harder this round: ports restock more slowly, and each port can trade only so many units, bought and
+sold together, until the next round.
+
+- *Options.* The smallest and largest port limit (default 200,000 and 800,000 units) and restocking as a percentage of
+  the normal rate (default 50%). On the command line: `--scarcity`, `--quota-min=N`, `--quota-max=N` and
+  `--restock-percent=N`.
+- *Each port's limit* is drawn at random between the two numbers when the universe is created, then multiplied by its
+  zone: Federation space 0.5, the Free Trade Zone 0.75, the Neutral Zone 1 and the War Zone 1.5
+  (`modifiers.scarcity.zone_weights`). Safe ports run dry first; remote and dangerous ones trade longest.
+- *Trading.* Every unit bought from or sold to a port counts. A trade larger than what is left is refused ("This
+  port can trade only N more units this round"), and a port at its limit trades nothing more this round. The port page
+  shows what is left; the API's sector data has `trade_quota` and `trade_used`.
+- *Sell all and refill, trade routes and NPC traders* trade only what a port has left, and NPC traders skip ports
+  that have reached their limit.
+- *Defaults* are under `modifiers.scarcity.*`.
+
 ### Sudden Death / Ironman
 
 Losing your ship knocks you out. Escape pods and emergency warp drives are not sold or carried; ships kept from the last

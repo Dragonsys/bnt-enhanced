@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
 
 ### Added
+- **Scarcity modifier** - a new universe modifier on Admin -> Universe: ports restock more slowly (50% of the normal
+  rate by default) and each port can trade only so many units this round, bought and sold together. Each port draws
+  its limit at random between two numbers the admin sets (200,000-800,000 units by default), weighted by its zone:
+  Federation space half, the Free Trade Zone three quarters, the War Zone one and a half. A trade larger than what is
+  left is refused (`PORT_QUOTA`); the port page shows what is left. Sell all and refill, trade routes and NPC traders
+  stay within the limits, and NPC traders skip ports that have reached theirs. Migration `add_scarcity` adds
+  `universe.trade_quota` and `trade_used`; on the command line `--scarcity`. (#76)
 - **Sell all and refill at ports** - the port page has a **Sell All and Refill** box: one order that sells
   everything the port buys and fills the empty holds with what it sells, at the normal prices and rules (Trading skill,
   alignment prices, port stock). It shows each sale, the purchase and the profit before you confirm, and runs all or

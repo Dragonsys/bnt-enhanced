@@ -63,6 +63,20 @@ class TradeService
         };
     }
 
+    /** Units this port can still trade this round (Scarcity), or null when it has no limit. */
+    public static function quotaLeft(array $sector): ?int
+    {
+        $quota = $sector['trade_quota'] ?? null;
+        return $quota === null ? null : max(0, (int)$quota - (int)($sector['trade_used'] ?? 0));
+    }
+
+    /** The refusal for a trade of $amount units at a port with $left units of its limit left. */
+    public static function quotaRefusal(int $left): string
+    {
+        return $left === 0 ? 'This port has reached its trade limit for this round'
+            : sprintf('This port can trade only %s more units this round', number_format($left));
+    }
+
     public static function holds(int $hullLevel, string $shipType): int
     {
         return ShipType::getCargoCapacity($shipType, (int)round(pow(1.5, $hullLevel) * 100));
@@ -178,6 +192,10 @@ class TradeService
                 throw new TradeRefused($refusal, 'SERVICE_REFUSED');
             }
             $portType = $sector['port_type'];
+            $quotaLeft = self::quotaLeft($sector);
+            if ($quotaLeft !== null && $amount > $quotaLeft) {
+                throw new TradeRefused(self::quotaRefusal($quotaLeft), 'PORT_QUOTA');
+            }
             if ($action === 'buy' && !in_array($commodity, self::portSells($portType), true)) {
                 throw new TradeRefused(ucfirst($portType) . ' ports do not sell ' . $commodity, 'PORT_WONT_SELL');
             }
@@ -221,6 +239,10 @@ class TradeService
                     ['c' => $earn, 'a' => $amount, 'id' => $shipId]);
                 $delta = $earn;
                 $message = "Sold $amount $commodity for $earn credits";
+            }
+            if ($quotaLeft !== null) {
+                $this->db->execute('UPDATE universe SET trade_used = trade_used + :a WHERE sector_id = :s',
+                    ['a' => $amount, 's' => (int)$sector['sector_id']]);
             }
             $traded = abs($delta);
             $this->db->execute('UPDATE ships SET trade_volume = trade_volume + :t WHERE ship_id = :id', ['t' => $traded, 'id' => $shipId]);

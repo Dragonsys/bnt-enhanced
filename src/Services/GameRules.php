@@ -187,6 +187,16 @@ class GameRules
                 $config['coop']['ceasefire_left'] = $left;
             }
         }
+        // Scarcity: ports restock at restock_percent of the normal rate.
+        $scarcity = is_array($round['modifiers'] ?? null) ? ($round['modifiers']['scarcity'] ?? null) : null;
+        if (is_array($scarcity)) {
+            $f = max(0, min(100, (int)($scarcity['restock_percent'] ?? 50))) / 100;
+            foreach (($config['trading'] ?? []) as $commodity => $t) {
+                if (is_array($t) && isset($t['regeneration_rate'])) {
+                    $config['trading'][$commodity]['regeneration_rate'] = $t['regeneration_rate'] * $f;
+                }
+            }
+        }
         $m = (float)($round['settings']['production_multiplier'] ?? 1.0);
         if ($m != 1.0) {
             if (isset($config['planet_economy']['production_rate'])) {

@@ -113,6 +113,60 @@ ob_start();
     </div>
 </div>
 
+<?php if (!empty($refill)): ?>
+<div id="refill" style="margin: 20px 0; padding: 15px 20px; background: rgba(46, 204, 113, 0.08); border-left: 4px solid #2ecc71; border-radius: 5px;">
+    <h3 style="margin: 0 0 10px 0;">Sell All and Refill</h3>
+    <?php if ($refill['nothing_to_do']): ?>
+    <p style="margin: 0 0 10px 0; color: #bbb;">Nothing to sell or buy here right now, with what you keep.</p>
+    <?php else: ?>
+    <table style="margin-bottom: 10px; border-collapse: collapse; min-width: 340px;">
+        <caption style="text-align: left; color: #bbb; padding-bottom: 5px;">One order at today's prices: all of it happens or none of it.</caption>
+        <tbody>
+        <?php foreach ($refill['sell'] as $s): ?>
+        <tr><th scope="row" style="text-align: left; font-weight: normal; padding: 2px 12px 2px 0;">Sell <?= number_format($s['amount']) ?> <?= htmlspecialchars($s['commodity']) ?></th>
+            <td style="text-align: right; padding: 2px 12px;">@ <?= number_format($s['unit_price']) ?></td>
+            <td style="text-align: right; color: #2ecc71;">+<?= number_format($s['credits']) ?></td></tr>
+        <?php endforeach; ?>
+        <?php if ($refill['buy'] !== null): ?>
+        <tr><th scope="row" style="text-align: left; font-weight: normal; padding: 2px 12px 2px 0;">Buy <?= number_format($refill['buy']['amount']) ?> <?= htmlspecialchars($refill['buy']['commodity']) ?>
+            <small style="color: #999;">(as much as your <?= ['holds' => 'free holds', 'stock' => 'the port\'s stock', 'credits' => 'credits'][$refill['buy_limited_by']] ?? 'free holds' ?> allow)</small></th>
+            <td style="text-align: right; padding: 2px 12px;">@ <?= number_format($refill['buy']['unit_price'], 2) ?></td>
+            <td style="text-align: right; color: #e74c3c;">-<?= number_format($refill['buy']['credits']) ?></td></tr>
+        <?php endif; ?>
+        <tr><th scope="row" style="text-align: left; padding: 2px 12px 2px 0;"><?= $refill['profit'] >= 0 ? 'Profit' : 'Spent' ?></th><td></td>
+            <td style="text-align: right; font-weight: bold;"><?= number_format(abs($refill['profit'])) ?> cr</td></tr>
+        </tbody>
+    </table>
+    <form action="/port/refill" method="post" style="margin-bottom: 10px;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <input type="hidden" name="expect" value="<?= htmlspecialchars($refill['signature']) ?>">
+        <button type="submit" class="btn btn-primary">Sell all and refill</button>
+    </form>
+    <?php endif; ?>
+    <details>
+        <summary style="cursor: pointer; color: #3498db;">What to keep<?= $refill['buy_choices'] !== [] ? ' and refill with' : '' ?></summary>
+        <form action="/port/refill-keep" method="post" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-top: 10px;">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <?php foreach ($refill['keep'] as $c => $k): ?>
+            <label style="display: flex; flex-direction: column; font-size: 12px; color: #bbb;">Keep <?= htmlspecialchars($c) ?>
+                <input type="number" name="keep[<?= htmlspecialchars($c) ?>]" value="<?= (int)$k ?>" min="0" style="width: 110px;"></label>
+            <?php endforeach; ?>
+            <?php if ($refill['buy_choices'] !== []): ?>
+            <label style="display: flex; flex-direction: column; font-size: 12px; color: #bbb;">Refill with
+                <select name="buy">
+                    <option value="">nothing</option>
+                    <?php foreach ($refill['buy_choices'] as $c): ?>
+                    <option value="<?= htmlspecialchars($c) ?>" <?= $refill['buy_choice'] === $c ? 'selected' : '' ?>><?= htmlspecialchars($c) ?></option>
+                    <?php endforeach; ?>
+                </select></label>
+            <?php endif; ?>
+            <button type="submit" class="btn">Update preview</button>
+        </form>
+        <p style="font-size: 12px; color: #999; margin: 8px 0 0 0;">By default all your energy is kept (it powers shields and beams). Colonists are never sold.</p>
+    </details>
+</div>
+<?php endif; ?>
+
 <h3>Trading</h3>
 
 <table>

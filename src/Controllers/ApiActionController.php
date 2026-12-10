@@ -43,6 +43,40 @@ class ApiActionController extends ApiBaseController
         $this->gate = $gate;
     }
 
+    private ?\BNT\Services\QuickTradeService $quickTrade = null;
+
+    public function setQuickTrade(\BNT\Services\QuickTradeService $quickTrade): void
+    {
+        $this->quickTrade = $quickTrade;
+    }
+
+    /** GET /game/port/refill?keep[energy]=500&buy=ore: what "sell all and refill" would do here, without trading. */
+    public function refillPlan(): void
+    {
+        $ship = $this->requireAuth();
+        $keep = \BNT\Services\QuickTradeService::keepFrom($ship, $_GET['keep'] ?? null);
+        $plan = $this->quickTrade->plan($ship, $keep, isset($_GET['buy']) ? (string)$_GET['buy'] : null);
+        if (!$plan['success']) {
+            $this->respond($plan);
+            return;
+        }
+        ApiResponse::success(['plan' => $plan]);
+    }
+
+    /** POST /game/port/refill {keep?, buy?, expect?}: sell everything the port buys and refill, all or nothing. */
+    public function refill(): void
+    {
+        $ship = $this->requireAuth();
+        $b = $this->body();
+        $keep = \BNT\Services\QuickTradeService::keepFrom($ship, $b['keep'] ?? null);
+        $result = $this->quickTrade->execute((int)$ship['ship_id'], $keep, isset($b['buy']) ? (string)$b['buy'] : null,
+            isset($b['expect']) ? (string)$b['expect'] : null);
+        if ($result['success']) {
+            $result['data'] = ['plan' => $result['plan'], 'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id']))];
+        }
+        $this->respond($result);
+    }
+
     /** POST /game/planet/:id/gate - start the next tier of the planet's Stellar Gate (Cold War) */
     public function planetGate(int $planetId): void
     {

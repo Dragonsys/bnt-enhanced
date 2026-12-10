@@ -60,6 +60,56 @@ class PortController
         return $sector !== null && ($sector['port_type'] !== 'none' || !empty($sector['is_starbase']));
     }
 
+    private const REFILL_KEY = 'refill_keep';
+
+    private ?\BNT\Services\QuickTradeService $quickTrade = null;
+
+    public function setQuickTrade(\BNT\Services\QuickTradeService $quickTrade): void
+    {
+        $this->quickTrade = $quickTrade;
+    }
+
+    /** The keep amounts and refill choice this player last set (session), with the defaults filled in. */
+    private function refillSettings(array $ship): array
+    {
+        $saved = $this->session->get(self::REFILL_KEY);
+        $saved = is_array($saved) ? $saved : [];
+        return [\BNT\Services\QuickTradeService::keepFrom($ship, $saved['keep'] ?? null), $saved['buy'] ?? null];
+    }
+
+    /** POST /port/refill-keep: remember what to keep and what to refill with, then show the new preview. */
+    public function refillKeep(): void
+    {
+        $ship = $this->requireAuth();
+        if ($this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set(self::REFILL_KEY, [
+                'keep' => \BNT\Services\QuickTradeService::keepFrom($ship, $_POST['keep'] ?? null),
+                'buy' => isset($_POST['buy']) && $_POST['buy'] !== '' ? (string)$_POST['buy'] : null,
+            ]);
+        } else {
+            $this->session->set('error', 'Invalid request');
+        }
+        header('Location: /port#refill');
+        exit;
+    }
+
+    /** POST /port/refill: carry out the preview the player confirmed (refused if anything changed since). */
+    public function refill(): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->quickTrade === null) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /port');
+            exit;
+        }
+        $ship = $this->shipModel->find((int)$ship['ship_id']);
+        [$keep, $buy] = $this->refillSettings($ship);
+        $result = $this->quickTrade->execute((int)$ship['ship_id'], $keep, $buy, (string)($_POST['expect'] ?? ''));
+        $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
+        header('Location: /port' . ($result['success'] ? '' : '#refill'));
+        exit;
+    }
+
     public function show(): void
     {
         $ship = $this->requireAuth();
@@ -139,6 +189,13 @@ class PortController
             ];
         }
 
+        $refill = null;
+        if ($this->quickTrade !== null && $refusal === null) {
+            [$keep, $buy] = $this->refillSettings($ship);
+            $refill = $this->quickTrade->plan($ship, $keep, $buy);
+            $refill = $refill['success'] ? $refill : null;
+        }
+
         $rumourOffers = $this->rumours && $this->rumours->enabled() ? $this->rumours->offers($ship) : null;
         $devices = $isStarbase && $this->devices ? $this->devices->catalogue($ship) : [];
 
@@ -148,7 +205,7 @@ class PortController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'portType', 'prices', 'maxHolds', 'usedHolds', 'freeHolds', 'maxFighters', 'maxTorps', 'isStarbase', 'upgradeInfo', 'refusal', 'fineQuote', 'dropOff', 'blackMarket', 'rumourOffers', 'devices', 'session', 'title', 'showHeader', 'config'));
+        extract(compact('ship', 'sector', 'portType', 'prices', 'maxHolds', 'usedHolds', 'freeHolds', 'maxFighters', 'maxTorps', 'isStarbase', 'upgradeInfo', 'refusal', 'fineQuote', 'dropOff', 'blackMarket', 'refill', 'rumourOffers', 'devices', 'session', 'title', 'showHeader', 'config'));
 
         ob_start();
         include __DIR__ . '/../Views/port.php';

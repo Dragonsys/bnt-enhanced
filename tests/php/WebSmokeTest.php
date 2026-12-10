@@ -538,6 +538,26 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/upgrades'), 'refit wait', ['refitted as a Merchant', 'next refit is possible at', 'Refit as Balanced']);
     }
 
+    public function testSellAllAndRefillAtAPort(): void
+    {
+        $me = $this->makePlayer('Hauler', ['sector' => 3, 'hull' => 5, 'credits' => 1000000, 'ship_organics' => 100, 'ship_energy' => 200]);
+        $this->login($me);
+        $page = $this->web('GET', '/port');
+        $this->assertPage($page, 'refill preview', ['Sell All and Refill', 'Sell 100 organics', 'Buy ', 'name="expect"', 'Keep energy']);
+        // Keep 30 organics, then confirm the new preview.
+        $this->web('POST', '/port/refill-keep', ['csrf_token' => $this->csrf('/port'), 'keep' => ['organics' => '30', 'energy' => '200']]);
+        $page = $this->web('GET', '/port');
+        $this->assertPage($page, 'refill with a keep amount', ['Sell 70 organics']);
+        preg_match('/name="expect" value="([0-9a-f]+)"/', $page['body'], $m);
+        $this->web('POST', '/port/refill', ['csrf_token' => $this->csrf('/port'), 'expect' => $m[1]]);
+        $ship = $this->ship($me);
+        $this->assertSame([30, 200], [(int)$ship['ship_organics'], (int)$ship['ship_energy']]);
+        $this->assertTrue((int)$ship['ship_ore'] > 0, 'the holds were refilled with ore');
+        // A stale preview is refused.
+        $this->web('POST', '/port/refill', ['csrf_token' => $this->csrf('/port'), 'expect' => $m[1]]);
+        $this->assertSame((int)$ship['credits'], (int)$this->ship($me)['credits']);
+    }
+
     public function testMainReturnsToThePortOrPlanetYouAreAt(): void
     {
         $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");

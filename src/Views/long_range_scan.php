@@ -18,7 +18,7 @@ ob_start();
     <h3>Scan from sector <?= (int)$scan['origin'] ?></h3>
     <p style="color:#95a5a6;">
         <?= count($scan['sectors']) ?> sectors within <?= (int)$scan['range'] ?> jumps ·
-        taken <?= htmlspecialchars(date('M j, H:i', strtotime($scan['at']))) ?>
+        taken <?= htmlspecialchars(date('M j, H:i', strtotime($scan['at']))) ?> (<?= htmlspecialchars(\BNT\Services\KnownPorts::ago($scan['at'])) ?>)
         <?= (int)$scan['origin'] !== (int)$ship['sector'] ? ' · <span style="color:#e67e22;">you have moved since</span>' : '' ?>
     </p>
     <?php if (!$scan['sectors']): ?>
@@ -37,7 +37,9 @@ ob_start();
                     <?php if ($s['federation']): ?><br><small style="color:#2ecc71;">Federation space</small><?php endif; ?>
                     <?php if ($s['beacon'] !== ''): ?><br><small title="Beacon">📡 <?= htmlspecialchars($s['beacon']) ?></small><?php endif; ?>
                 </td>
-                <td><?= $s['starbase'] ? '<span style="color:#2ecc71;">Starbase</span>' : ($s['port_type'] !== 'none' ? htmlspecialchars(ucfirst($s['port_type'])) : '-') ?></td>
+                <td><?= $s['starbase'] ? '<span style="color:#2ecc71;">Starbase</span>' : ($s['port_type'] !== 'none' ? htmlspecialchars(ucfirst($s['port_type'])) : '-') ?>
+                    <?php if ($s['port_type'] !== 'none' || $s['starbase']): ?><br><small style="color:<?= !empty($s['prices_stale']) ? '#7f8c8d' : '#95a5a6' ?>;"><?= !empty($s['prices_ago'])
+                        ? '<a href="/known-ports#port-' . (int)$s['sector_id'] . '">your prices ' . htmlspecialchars($s['prices_ago']) . '</a>' : 'no prices yet' ?></small><?php endif; ?></td>
                 <td><?= $s['planets'] ?: '-' ?></td>
                 <td><?= $s['ships'] ? '<strong>' . $s['ships'] . '</strong>' : '-' ?></td>
                 <td><?= $s['defended'] ? '<span style="color:#e74c3c;">Yes</span>' : '-' ?></td>

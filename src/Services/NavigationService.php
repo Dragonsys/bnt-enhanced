@@ -210,6 +210,14 @@ class NavigationService
                     $this->trade?->recordKnownPort($shipId, $id, (string)$r['port_type']);
                 }
             }
+            // The scan shows port types; the prices are only what this ship saw when it last docked (issue #88).
+            $known = $this->trade?->knownPorts()?->bySector($shipId, array_keys($sectors)) ?? [];
+            foreach ($sectors as $id => $s) {
+                $k = $known[$id] ?? null;
+                $sectors[$id]['prices_seen_at'] = $k && $k['priced_at'] !== null ? date('c', (int)strtotime($k['priced_at'])) : null;
+                $sectors[$id]['prices_ago'] = $k && $k['priced_at'] !== null ? $k['priced_ago'] : null;
+                $sectors[$id]['prices_stale'] = $k['stale'] ?? false;
+            }
             uasort($sectors, fn($a, $b) => [$a['jumps'], $a['sector_id']] <=> [$b['jumps'], $b['sector_id']]);
         }
         return ['success' => true, 'origin' => (int)$ship['sector'], 'range' => $range, 'turns_used' => $cost,

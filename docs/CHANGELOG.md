@@ -16,6 +16,13 @@ Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
   automatic checks and the full test suite now run on PHP 8.4, 8.5 and 8.6, the tests against PostgreSQL 16. (#108)
 
 ### Added
+- **Known ports, with how old the prices are** - each ship now remembers the prices and stock it saw at a port when
+  it last docked there or traded, and when. **Ports** in the menu lists every port your ship has seen with those prices
+  and their age ("14m ago"); ports seen only from a distance show "never docked". The long-range scan, the galaxy map
+  and the trade routes page show how old your prices are for each port, and the port in your own sector is marked live.
+  Prices older than `known_ports.stale_hours` (24 by default, in config/local.php) are greyed out. The API has
+  `GET /api/v1/game/known-ports`, and the long-range scan gives `prices_seen_at` per sector; NPC captains see the same
+  ages. Migration `add_port_snapshots`. (#88)
 - **Ship class limits and two new classes** - each ship class now has its own highest level per component instead of
   50 for everyone: 50 where the class is strong, 35-45 on its weak spots (a Scout's hull and armour stop at 35, a
   Warship's cloak at 35, a Balanced ship at 45 on everything). The Upgrades page shows each limit ("12 of 35"), buying

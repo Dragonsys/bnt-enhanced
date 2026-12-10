@@ -280,6 +280,12 @@ class GameController
             'type_multiplier' => (float)\BNT\Models\ShipType::getInfo((string)$ship['ship_type'])['turn_cost_multiplier'],
             'turns' => (int)$ship['turns'],
         ] : null;
+        // How old this ship's saved prices are for each port it knows (issue #88); the map shows them per sector.
+        $galaxy['known'] = [];
+        foreach ($this->trade?->knownPorts()?->forShip((int)$ship['ship_id']) ?? [] as $k) {
+            $galaxy['known'][$k['sector_id']] = ['priced' => $k['priced_at'] !== null ? $k['priced_ago'] : null,
+                'seen' => $k['seen_ago'], 'stale' => $k['stale']];
+        }
         $currentSector = (int)$ship['sector'];
         $selectedId = max(1, (int)($_GET['sector'] ?? $currentSector));
         $sectorsById = array_column($galaxy['sectors'], null, 'id');
@@ -288,6 +294,20 @@ class GameController
         $linkedIds = array_map(static fn(array $link): int => (int)$link['sector_id'], $links);
         $session = $this->session;
         include __DIR__ . '/../Views/galaxy.php';
+    }
+
+    /** Known ports: the prices and stock this ship saw at each port, with their age (issue #88). */
+    public function knownPorts(): void
+    {
+        $ship = $this->requireAuth();
+        $known = $this->trade?->knownPorts();
+        $ports = $this->trade?->knownPortsLive($ship) ?? [];   // your own sector's port shows live prices
+        $staleHours = $known?->staleHours() ?? 0;
+        $session = $this->session;
+        $title = 'Known Ports - BlackNova Traders';
+        $showHeader = true;
+        extract(compact('ship', 'ports', 'staleHours', 'session', 'title', 'showHeader'));
+        include __DIR__ . '/../Views/known_ports.php';
     }
 
     public function scan(): void

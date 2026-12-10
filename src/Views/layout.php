@@ -457,6 +457,7 @@
                 <a href="/scan">Scan</a>
                 <a href="/galaxy">Galaxy</a>
                 <a href="/traderoutes">Routes</a>
+                <a href="/known-ports">Ports</a>
                 <a href="/devices">Devices</a>
                 <a href="/combat">Combat</a>
                 <a href="/defenses">Defenses</a>

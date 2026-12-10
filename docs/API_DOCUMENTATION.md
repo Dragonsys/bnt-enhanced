@@ -278,6 +278,15 @@ With contraband on board in a policed sector, the response's `movement.contraban
 
 ---
 
+#### GET `/api/v1/game/known-ports`
+
+The ports this ship has seen, most recently priced first: `data.known_ports` = `[{sector_id, name, port_type, starbase,
+seen_at, priced_at, prices, stale, live}]`, plus `stale_hours` and `current_sector`. `seen_at` is when the ship last saw the
+port at all (arriving, a scan); `prices` (`{ore: {buy, sell, stock}, ...}`, the prices as shown to this ship: `buy` is
+what it pays, `sell` what it receives, 0 when the port does not trade that way) and `priced_at` are from the last time
+it docked there or traded, or null if it never has. `stale` is true when `priced_at` is older than `stale_hours`.
+Prices change as other ships trade; the port in `current_sector` shows its live prices instead (`live` true).
+
 #### GET `/api/v1/game/scan`
 
 Get detailed sector scan information.
@@ -728,7 +737,7 @@ payments. They show up in the normal port, alignment and fine responses while th
 | `POST /api/v1/game/navigation/go/:sector` | Fly it: `{arrived, stopped_because, sector, turns_used, path, steps, ship}`. `stopped_because` is `arrived`, `already_there`, `defences`, `hostile_ship`, `insufficient_turns`, `defences_block_protected` or `destroyed`; each step carries its `mine` and `fighter` results |
 | `GET /api/v1/game/navigation/realspace/:sector` | Price a realspace jump straight to the sector, moves nothing: `jump` = `{target, distance, speed, turns_needed, turns_available, enough_turns, scoop_energy}`. `distance` and `speed` (per turn) are in light-years; turns = ceil(distance / speed), times the ship type's turn cost and `realspace.cost_multiplier`, at least 1; speed = `realspace.base_speed` x `realspace.engine_factor` ^ engines. 404 `SECTOR_NOT_FOUND`, 400 `ALREADY_THERE`, 403 `REALSPACE_DISABLED` |
 | `POST /api/v1/game/navigation/realspace/:sector` | Jump there: `{arrived, destroyed, destroyed_by, sector, distance, turns_used, mine, fighter, fuel_scooped, fuel_burned, drifting, contraband, ship}`. All turns are paid up front (400 `INSUFFICIENT_TURNS` otherwise, nothing spent); arrival is the same as a warp jump (mines, sector fighters, inspections, protected ships turned back with `DEFENCES_BLOCK_PROTECTED`). A fuel scoop gathers `realspace.scoop_energy_per_ly` energy per light-year, up to free holds |
-| `POST /api/v1/game/scan/long-range` | Costs `navigation.lrscan_turns` (1). `scan` = `{origin, range, turns_used, at, sectors: [{sector_id, name, jumps, port_type, starbase, federation, planets, ships, defended, links, beacon}]}`, nearest first. Ships cloaked beyond your sensors are not counted. 400 `INSUFFICIENT_TURNS`, 403 `LRSCAN_DISABLED` |
+| `POST /api/v1/game/scan/long-range` | Costs `navigation.lrscan_turns` (1). `scan` = `{origin, range, turns_used, at, sectors: [{sector_id, name, jumps, port_type, starbase, federation, planets, ships, defended, links, beacon, prices_seen_at, prices_ago, prices_stale}]}`, nearest first; `prices_seen_at` is when this ship last saw that port's prices (`GET /api/v1/game/known-ports`), or null. Ships cloaked beyond your sensors are not counted. 400 `INSUFFICIENT_TURNS`, 403 `LRSCAN_DISABLED` |
 
 ### GET `/api/v1/game/team`  ·  team treasury
 Your team (`"team": null` if you are not in one), its members and its treasury:

@@ -4,7 +4,9 @@ $endLabel = function (array $r, string $p): string {
     $sector = '<strong>' . (int)$r[$p . '_sector'] . '</strong> ';
     return !empty($r[$p . '_planet_id'])
         ? $sector . '🪐 ' . htmlspecialchars((string)$r[$p . '_planet_name'])
-        : $sector . htmlspecialchars(ucfirst((string)$r[$p . '_port']));
+        : $sector . htmlspecialchars(ucfirst((string)$r[$p . '_port']))
+            . (!empty($r[$p . '_prices_ago']) ? ' <small style="color:' . (!empty($r[$p . '_prices_stale']) ? '#7f8c8d' : '#95a5a6') . ';">(prices '
+                . htmlspecialchars((string)$r[$p . '_prices_ago']) . ')</small>' : '');
 };
 $csrf = htmlspecialchars($session->getCsrfToken());
 $here = (int)$ship['sector'];

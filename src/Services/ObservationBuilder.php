@@ -80,7 +80,7 @@ class ObservationBuilder
         $lines[] = 'LINKS: ' . ($links ? implode(', ', $links) : 'none');
         $known = $this->knownPorts((int)$ship['ship_id'], $sectorId);
         if ($known) {
-            $lines[] = 'KNOWN PORTS (what each sells / buys; use find_trade for prices): ' . implode(' ; ', $known);
+            $lines[] = 'KNOWN PORTS (what each sells / buys, and the prices you last saw there with their age; use find_trade for current prices): ' . implode(' ; ', $known);
         }
 
         // Ships here
@@ -161,7 +161,7 @@ class ObservationBuilder
     private function knownPorts(int $shipId, int $sectorId): array
     {
         $rows = $this->db->fetchAll(
-            "SELECT k.sector_id, u.port_type FROM ship_known_ports k JOIN universe u ON u.sector_id = k.sector_id
+            "SELECT k.sector_id, u.port_type, k.seen_at, k.prices, k.priced_at FROM ship_known_ports k JOIN universe u ON u.sector_id = k.sector_id
              WHERE k.ship_id = :ship AND k.sector_id <> :here AND u.port_type <> 'none'
              ORDER BY (EXISTS (SELECT 1 FROM links l WHERE l.link_start = :here2 AND l.link_dest = k.sector_id)) DESC, k.seen_at DESC
              LIMIT " . self::KNOWN_PORTS_SHOWN,
@@ -169,8 +169,14 @@ class ObservationBuilder
         );
         $out = [];
         foreach ($rows as $r) {
-            $out[] = sprintf('[sector %d] %s sells %s, buys %s', (int)$r['sector_id'], strtoupper($r['port_type']),
+            $line = sprintf('[sector %d] %s sells %s, buys %s', (int)$r['sector_id'], strtoupper($r['port_type']),
                 implode('+', TradeService::portSells($r['port_type'])), implode('+', TradeService::portBuys($r['port_type'])));
+            // What this ship saw there, and how long ago (issue #88): old prices may have changed.
+            $line .= $r['priced_at'] !== null
+                ? '; prices you saw ' . KnownPorts::ago((string)$r['priced_at']) . ': '
+                    . KnownPorts::summary(json_decode((string)$r['prices'], true) ?: null)
+                : '; seen ' . KnownPorts::ago((string)$r['seen_at']) . ', prices unknown';
+            $out[] = $line;
         }
         return $out;
     }

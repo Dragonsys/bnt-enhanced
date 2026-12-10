@@ -31,6 +31,75 @@ class TradeService
     ) {}
 
     private ?EventService $events = null;
+    private ?KnownPorts $known = null;
+
+    /** Per-ship price snapshots (issue #88). */
+    public function setKnownPorts(KnownPorts $known): void
+    {
+        $this->known = $known;
+    }
+
+    public function knownPorts(): ?KnownPorts
+    {
+        return $this->known;
+    }
+
+    /**
+     * Save the prices and stock this ship sees at the port in $sectorId, as the port shows them to it (its trading
+     * bonus and the starbase's alignment price included). Called when it docks and after each trade.
+     */
+    public function snapshotPort(array $ship, int $sectorId): void
+    {
+        $prices = $this->portPricesFor($ship, $sectorId);
+        if ($prices === null) {
+            return;
+        }
+        if ($this->known === null) {
+            $this->recordKnownPort((int)$ship['ship_id'], $sectorId);
+            return;
+        }
+        $this->known->record((int)$ship['ship_id'], $sectorId, $prices);
+    }
+
+    /**
+     * The port's prices in $sectorId right now, as it shows them to this ship (trading bonus and starbase alignment
+     * price included), or null when there is no trading port there.
+     */
+    public function portPricesFor(array $ship, int $sectorId): ?array
+    {
+        $sector = $this->db->fetchOne('SELECT * FROM universe WHERE sector_id = :s', ['s' => $sectorId]);
+        if (!$sector || in_array((string)$sector['port_type'], ['none', 'special'], true)) {
+            return null;
+        }
+        $prices = $this->prices($sector, $this->bonusFor($ship));
+        foreach ($prices as $c => $pr) {
+            if ($pr['buy'] > 0) {
+                $prices[$c]['buy'] = $this->adjustPurchase($pr['buy'], $ship);
+            }
+        }
+        return $prices;
+    }
+
+    /**
+     * This ship's known ports, with the port in its own sector showing live prices instead of the saved ones
+     * ('live' => true): the Known Ports page and the API use it.
+     */
+    public function knownPortsLive(array $ship): array
+    {
+        $rows = $this->known?->forShip((int)$ship['ship_id']) ?? [];
+        $here = (int)$ship['sector'];
+        foreach ($rows as $i => $k) {
+            $rows[$i]['live'] = false;
+            if ($k['sector_id'] === $here && ($live = $this->portPricesFor($ship, $here)) !== null) {
+                $snap = [];
+                foreach ($live as $c => $pr) {
+                    $snap[$c] = ['buy' => (int)$pr['buy'], 'sell' => (int)$pr['sell'], 'stock' => (int)$pr['stock']];
+                }
+                $rows[$i] = ['prices' => $snap, 'stale' => false, 'live' => true] + $rows[$i];
+            }
+        }
+        return $rows;
+    }
 
     /** Server-wide events (a trade boom raises what ports pay). */
     public function setEvents(EventService $events): void
@@ -251,7 +320,7 @@ class TradeService
                 $this->skills->awardSkillPoints($shipId, $points);
             }
             $this->alignment->recordTrade($shipId, $traded);
-            $this->recordKnownPort($shipId, (int)$sector['sector_id'], $portType);
+            $this->snapshotPort($ship, (int)$sector['sector_id']);   // the prices after this trade (issue #88)
             if ($own) {
                 $pdo->commit();
             }

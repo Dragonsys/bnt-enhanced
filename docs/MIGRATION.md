@@ -15,7 +15,7 @@ securely hashed, so they cannot be carried over.
 
 ### PHP Version
 - **Old**: PHP 4/5 with register_globals
-- **New**: PHP 8.1+ with modern features
+- **New**: PHP 8.4+ with modern features
 
 ### Database
 - **Old**: MySQL with ADOdb abstraction layer
@@ -332,7 +332,7 @@ The new version should be significantly faster:
 1. **Native PDO** vs ADOdb abstraction layer
 2. **Prepared statement caching** by PostgreSQL
 3. **Efficient indexes** on foreign keys
-4. **Modern PHP 8.1 JIT** compiler
+4. **Modern PHP 8.4 JIT** compiler
 5. **No register_globals** overhead
 6. **Proper opcache** utilization
 

@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
+Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
+
+### Breaking
+- **PHP 8.4 and PostgreSQL 16 are now the minimums** (were PHP 8.1 and PostgreSQL 12). The game refuses to start on an
+  older PHP; setup and Admin -> Database refuse to install or migrate on an older PostgreSQL and say why, and
+  Admin -> Database shows both versions. Upgrade PHP and the database server before installing this version. The
+  automatic checks and the full test suite now run on PHP 8.4, 8.5 and 8.6, the tests against PostgreSQL 16. (#108)
 
 ### Added
 - **Ship class limits and two new classes** - each ship class now has its own highest level per component instead of

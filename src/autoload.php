@@ -7,8 +7,8 @@ declare(strict_types=1);
  * Replaces Composer; include this file once from every entry point.
  */
 
-if (PHP_VERSION_ID < 80100) {
-    throw new \RuntimeException('BlackNova Traders requires PHP 8.1 or newer; this is PHP ' . PHP_VERSION . '.');
+if (PHP_VERSION_ID < 80400) {
+    throw new \RuntimeException('BlackNova Traders requires PHP 8.4 or newer; this is PHP ' . PHP_VERSION . '.');
 }
 
 spl_autoload_register(static function (string $class): void {

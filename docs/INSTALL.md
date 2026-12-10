@@ -19,14 +19,14 @@ needs no terminal on the server (shared hosting, a NAS), and the **command line*
 
 ## Requirements
 
-- **PHP 8.1 or newer** with these extensions:
+- **PHP 8.4 or newer** with these extensions:
   - `pdo_pgsql`, the PostgreSQL driver;
   - `mbstring`;
   - `zlib`, for backups;
   - `openssl`, for SMTP over TLS;
   - `curl`, only for the optional LLM NPCs (in the web server's PHP, which runs the LLM worker from webcron, and in
     the command-line PHP if you run `bin/` scripts).
-- **PostgreSQL 12 or newer.**
+- **PostgreSQL 16 or newer.**
 - **A web server** that sends every request for a missing file to `public/index.php`. Apache with `mod_rewrite`,
   nginx, Synology Web Station (with its Apache back end; see [step 4](#4-point-the-web-server-at-public)) and PHP's
   built-in server all work.
@@ -192,7 +192,7 @@ server {
 2. **Create a Web Portal** for it in Web Station:
    - the document root is the **project folder** (`web/bnt`), not `public`;
    - the back-end server is **Apache 2.4**, so the `.htaccess` files are read;
-   - the PHP 8.1+ profile has `pdo_pgsql` ticked, and `display_errors` off.
+   - the PHP 8.4+ profile has `pdo_pgsql` ticked, and `display_errors` off.
 
    The project's own `.htaccess` then serves every request from `public/`. Nothing outside it (`.git`, `config/`,
    `src/`) can be reached: those addresses get the game's 404 page.

@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 /**
- * LLM NPC worker, for servers with a shell: a long-running PHP 8.1 CLI process (systemd), or cron every minute with
+ * LLM NPC worker, for servers with a shell: a long-running PHP 8.4 CLI process (systemd), or cron every minute with
  * --once. Without a shell, webcron runs the same worker as the llm_worker task (src/NpcAgent/LlmWorkerTask.php).
  *
  * Settings come from the game, like the web pages: the OpenRouter key, model and budgets from Admin -> NPCs -> Global,

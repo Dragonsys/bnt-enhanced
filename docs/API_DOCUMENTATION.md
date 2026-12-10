@@ -520,13 +520,15 @@ All are authenticated and rate limited. Request bodies are JSON.
 Buy or sell at the port in your sector. Body: `{"commodity": "ore|organics|goods|energy", "action": "buy|sell", "amount": 100}`.
 Starbase prices reflect alignment (Paragon -5%, Outlaw +15% on purchases); Pirates are refused (`SERVICE_REFUSED`, 403).
 `commodity` may also be `contraband` (black-market sectors only, when enabled): each deal costs alignment; errors `NOT_BLACKMARKET`, `CONTRABAND_CAP`, `MARKET_FULL`, `CONTRABAND_DISABLED`.
-Errors: `NO_PORT`, `PORT_WONT_SELL`, `PORT_WONT_BUY`, `PORT_STOCK`, `INSUFFICIENT_CREDITS`, `NO_CARGO_SPACE`, `INVALID_TRADE`.
+Errors: `NO_PORT`, `PORT_WONT_SELL`, `PORT_WONT_BUY`, `PORT_STOCK`, `INSUFFICIENT_CREDITS`, `NO_CARGO_SPACE`, `INVALID_TRADE`,
+`PORT_QUOTA` (Scarcity rounds: the port can trade only `trade_quota - trade_used` more units this round, bought and sold
+together; both are in the sector data of `GET /api/v1/game/scan`, and `trade_quota` is null when there is no limit).
 
 ### GET `/api/v1/game/port/refill`  ·  POST `/api/v1/game/port/refill`
 "Sell all and refill": sell everything the port buys and fill the empty holds with what it sells, in one all-or-nothing
 order at the normal prices. GET (query `keep[ore]=0&keep[energy]=500&buy=goods`) only plans it: `data.plan` =
 `{sector, port_type, keep, sell: [{commodity, amount, unit_price, credits}], buy: {commodity, amount, unit_price, credits}|null,
-buy_choices, buy_choice, buy_limited_by: holds|stock|credits|null, earned, spent, profit, credits_after, nothing_to_do, signature}`.
+buy_choices, buy_choice, buy_limited_by: holds|stock|credits|quota|null, earned, spent, profit, credits_after, quota_left, nothing_to_do, signature}` (`quota_left`: what the port can still trade in a Scarcity round, else null).
 POST `{"keep": {"energy": 500}, "buy": "goods", "expect": "<signature>"}` carries it out and returns `data.plan` and the
 ship. `keep` is how much of each commodity stays aboard (default: no ore, organics or goods, and all the ship's energy);
 `buy` is only needed at a Super-Port, which sells all four. With `expect`, the order is refused with `PLAN_CHANGED` when

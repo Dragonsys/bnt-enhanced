@@ -449,6 +449,24 @@ class UniverseGenerator
         // Smuggling switches contraband trading for the round. Black markets are marked either way (closed when off);
         // contraband held from an earlier round stays in the holds and can be sold again in a round with Smuggling.
         $this->contraband?->setRoundSwitch(isset($modifiers['smuggling']));
+        // Scarcity: every trading port draws its trade limit for the round (bought plus sold, in units) at random,
+        // weighted by its zone; without it ports trade without a limit.
+        $this->db->execute('UPDATE universe SET trade_quota = NULL, trade_used = 0');
+        if (isset($modifiers['scarcity'])) {
+            $s = $modifiers['scarcity'];
+            $weights = $this->config['modifiers']['scarcity']['zone_weights'] ?? [1 => 1.0, 2 => 0.5, 3 => 0.75, 4 => 1.5];
+            $case = 'CASE';
+            $params = ['lo' => (int)$s['quota_min'], 'span' => (int)$s['quota_max'] - (int)$s['quota_min']];
+            foreach ($weights as $zoneId => $w) {
+                $case .= ' WHEN zone_id = ' . (int)$zoneId . ' THEN ' . (float)$w;
+            }
+            $case .= ' ELSE 1.0 END';
+            $this->db->execute(
+                "UPDATE universe SET trade_quota = GREATEST(1, ROUND((:lo + random() * :span) * $case))
+                 WHERE port_type IN ('ore', 'organics', 'goods', 'energy', 'super')",
+                $params
+            );
+        }
         if (isset($modifiers['ironman'])) {
             // Ironman: escape pods and emergency warp drives are not allowed, so ships kept from the last round lose them.
             $this->db->execute('UPDATE ships SET dev_escapepod = FALSE, dev_emerwarp = 0');

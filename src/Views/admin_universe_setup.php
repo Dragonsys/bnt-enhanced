@@ -34,6 +34,22 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . ' are bought and sold at black markets. Starbase inspectors, Federation scanners and police ships find them by chance and'
         . ' stop the ship at customs (submit, bribe or flee); shielded cargo holds hide some, and seized cargo can be handed in at'
         . ' starbases. With alignment on, every deal costs alignment. Unticked, black markets are closed this round.</p>';
+    $scarcity = $st['modifiers']['scarcity'] ?? null;
+    $scarcityDefaults = $config['modifiers']['scarcity'] ?? [];
+    $scarcityValue = fn(string $k, int $def): int => (int)($scarcity[$k] ?? ($scarcityDefaults[$k] ?? $def));
+    $scarcityFields = '<label><input type="checkbox" name="modifiers[scarcity]" value="1"' . ($scarcity ? ' checked' : '') . '> <strong>Scarcity</strong></label>'
+        . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">Ports restock more slowly, and each port can trade only so'
+        . ' many units this round, bought and sold together. Each port draws its limit at random between the two numbers, times'
+        . ' its zone: Federation space half, the Free Trade Zone three quarters, the War Zone one and a half. A port that reaches'
+        . ' its limit stops trading until the next round.</p>'
+        . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 0 0 12px 22px;">'
+        . '<label>Smallest port limit (units)<br><input type="number" name="modifiers[scarcity_quota_min]" min="1000" max="100000000" value="'
+        . $scarcityValue('quota_min', 200000) . '" style="width: 130px;"></label>'
+        . '<label>Largest port limit (units)<br><input type="number" name="modifiers[scarcity_quota_max]" min="1000" max="100000000" value="'
+        . $scarcityValue('quota_max', 800000) . '" style="width: 130px;"></label>'
+        . '<label>Restocking (% of normal)<br><input type="number" name="modifiers[scarcity_restock_percent]" min="0" max="100" value="'
+        . $scarcityValue('restock_percent', 50) . '" style="width: 100px;"></label>'
+        . '</div>';
     $current = $st['modifiers']['ironman'] ?? null;
     $penalty = $current['death_penalty'] ?? ($ironmanDefaults['death_penalty'] ?? 'cooldown_reset');
     $penalties = '';
@@ -44,6 +60,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . '<legend>Modifiers</legend>'
         . $galaxyFields
         . $smugglingFields
+        . $scarcityFields
         . '<label><input type="checkbox" name="modifiers[ironman]" value="1"' . ($current ? ' checked' : '') . '> <strong>Sudden Death / Ironman</strong></label>'
         . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">No escape pods or emergency warp drives (ships kept from the last round lose them).'
         . ' A destroyed player is knocked out and every planet they owned turns derelict: no owner and no production, its defences'

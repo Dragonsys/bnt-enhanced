@@ -35,6 +35,9 @@ class AgentService
         $rows = [];
         foreach ($this->db->fetchAll('SELECT * FROM universe WHERE sector_id = ANY(CAST(:ids AS INT[]))',
             ['ids' => '{' . implode(',', $candidates) . '}']) as $r) {
+            if (TradeService::quotaLeft($r) === 0) {
+                continue;
+            }
             $rows[(int)$r['sector_id']] = ['row' => $r, 'prices' => $this->trade->prices($r, $this->trade->bonusFor($ship))];
         }
         $holds = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']);

@@ -456,7 +456,8 @@ class TradeRouteService
         $sector = $this->db->fetchOne('SELECT * FROM universe WHERE sector_id = :s', ['s' => (int)$ship['sector']]);
         $unit = (int)$this->trade->prices($sector, $this->trade->bonusFor($ship))[$commodity]['buy'];
         $free = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
-        $amount = $unit > 0 ? min($free, (int)$sector["port_$commodity"], intdiv((int)$ship['credits'], $unit)) : 0;
+        $amount = $unit > 0 ? min($free, (int)$sector["port_$commodity"], intdiv((int)$ship['credits'], $unit),
+            TradeService::quotaLeft($sector) ?? PHP_INT_MAX) : 0;
         for ($try = 0; $try < 3 && $amount > 0; $try++) {
             $r = $this->trade->trade($shipId, $commodity, 'buy', $amount);
             if ($r['success']) {
@@ -539,6 +540,12 @@ class TradeRouteService
         if ($have <= 0) {
             return;
         }
+        // Scarcity: sell what the port can still take this round.
+        $sector = $this->db->fetchOne('SELECT trade_quota, trade_used FROM universe WHERE sector_id = :s', ['s' => (int)$ship['sector']]);
+        $left = $sector ? TradeService::quotaLeft($sector) : null;
+        if ($left !== null) {
+            $have = min($have, max(1, $left));
+        }
         $r = $this->trade->trade($shipId, $commodity, 'sell', $have);
         $out['trades'][] = ['sector' => (int)$ship['sector'], 'action' => 'sell', 'commodity' => $commodity,
             'amount' => $r['success'] ? $have : 0, 'credits' => $r['credits_delta'] ?? 0, 'error' => $r['success'] ? null : $r['error']];
@@ -559,9 +566,11 @@ class TradeRouteService
             return $carried;
         }
         $free = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
-        $amount = min($free, (int)$sector["port_$commodity"], intdiv((int)$ship['credits'], $unit));
+        $quotaLeft = TradeService::quotaLeft($sector);
+        $amount = min($free, (int)$sector["port_$commodity"], intdiv((int)$ship['credits'], $unit), $quotaLeft ?? PHP_INT_MAX);
         if ($amount <= 0) {
             $out['note'] = match (true) {
+                $quotaLeft === 0 => TradeService::quotaRefusal(0),
                 $free <= 0 => 'Your cargo holds are full',
                 (int)$sector["port_$commodity"] <= 0 => "The port is out of $commodity",
                 default => "Not enough credits to buy $commodity",

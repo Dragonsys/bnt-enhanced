@@ -499,6 +499,15 @@ $config = [
             'salvage_claim_minutes' => 30, // the ship that destroyed it has the first claim for this long
             'salvage_hours' => 48,         // unclaimed salvage disappears after this
         ],
+        // Scarcity: ports restock more slowly and each one can trade only so many units (bought plus sold) this round.
+        // Each port draws its limit at random between quota_min and quota_max at universe creation, times its zone's
+        // weight (zone_id => factor: Federation smallest, War Zone largest).
+        'scarcity' => [
+            'quota_min' => 200000,
+            'quota_max' => 800000,
+            'restock_percent' => 50,       // port restocking at this percent of the normal rate (trading.*.regeneration_rate)
+            'zone_weights' => [1 => 1.0, 2 => 0.5, 3 => 0.75, 4 => 1.5],
+        ],
         // Living Galaxy: the NPC factions run this round (sets npc.enabled and npc.llm_enabled at create/reset).
         'living_galaxy' => [
             'population_percent' => 100,   // NPCs per faction: count_per_1000 x this / 100 (25-400)

@@ -232,7 +232,8 @@ class NpcScriptedBrain
             $sector = $this->db->fetchOne('SELECT * FROM universe WHERE sector_id = :s', ['s' => (int)$ship['sector']]);
             $unit = max(1, $this->trade->prices($sector, $this->trade->bonusFor($ship))[$commodity]['buy']);
             $space = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
-            $amount = min($space, intdiv((int)$ship['credits'], $unit), (int)$sector["port_$commodity"]);
+            $amount = min($space, intdiv((int)$ship['credits'], $unit), (int)$sector["port_$commodity"],
+                TradeService::quotaLeft($sector) ?? PHP_INT_MAX);
             if ($amount <= 0) {
                 $this->npcs->replaceState($shipId, 'trader', ['phase' => 'plan']);
                 return ['buy:nothing', true];
@@ -247,6 +248,12 @@ class NpcScriptedBrain
             return $this->travel($ship, (int)$route['b'], 'trader');
         }
         $have = (int)$ship["ship_$commodity"];
+        // Scarcity: sell only what the port can still take this round (the rest is sold on a later trip).
+        $here = $this->db->fetchOne('SELECT trade_quota, trade_used FROM universe WHERE sector_id = :s', ['s' => (int)$ship['sector']]);
+        $left = $here ? TradeService::quotaLeft($here) : null;
+        if ($left !== null) {
+            $have = min($have, $left);
+        }
         if ($have > 0) {
             $r = $this->trade->trade($shipId, $commodity, 'sell', $have);
             $this->npcs->replaceState($shipId, 'trader', ['phase' => 'plan']);

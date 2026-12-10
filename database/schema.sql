@@ -1117,4 +1117,9 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_recipient BOOLEAN NOT N
 -- Ship refit (identical to database/migrations/add_ship_refit.sql): when the ship last changed its ship type at a
 -- starbase, for the wait between refits (starbase.refit_cooldown_hours).
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS refit_at TIMESTAMP;
+
+-- Scarcity modifier (identical to database/migrations/add_scarcity.sql): each port's trade limit for the round, in
+-- units bought plus sold (NULL = no limit), and what it has traded so far.
+ALTER TABLE universe ADD COLUMN IF NOT EXISTS trade_quota BIGINT;
+ALTER TABLE universe ADD COLUMN IF NOT EXISTS trade_used BIGINT NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_messages_from ON messages(from_id);

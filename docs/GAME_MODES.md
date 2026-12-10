@@ -183,6 +183,13 @@ Its own modifier (decision 7), usable with or without Alignment & Bounties.
   - **Last seen** sector and time for Wanted ships, shown on the bounty board.
   - **Customs drop-off** at starbases: Lawful players turn in seized contraband for credits and alignment (with Alignment & Bounties; without it, anyone can turn it in for credits).
 
+### Scarcity
+Ports restock more slowly and each port can trade only so many units per round (issue #76).
+- **Exists:** port restocking (`trading.*.regeneration_rate`), which the modifier scales by `restock_percent`.
+- **Added:** `universe.trade_quota` and `trade_used`. At creation each trading port draws a limit between
+  `quota_min` and `quota_max`, times its zone's weight (Federation 0.5, Free Trade 0.75, Neutral 1, War Zone 1.5).
+  Units bought and sold both count. Trades, sell all and refill, trade routes and NPC traders stay within it.
+
 ### Sudden Death / Ironman
 - Escape pods and emergency warp are not sold at starbases, and new ships start without them.
 - When a player's ship is destroyed, the admin's choice for the round decides what happens to the player (decision 2):

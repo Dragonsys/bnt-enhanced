@@ -129,7 +129,7 @@ ob_start();
         <?php endforeach; ?>
         <?php if ($refill['buy'] !== null): ?>
         <tr><th scope="row" style="text-align: left; font-weight: normal; padding: 2px 12px 2px 0;">Buy <?= number_format($refill['buy']['amount']) ?> <?= htmlspecialchars($refill['buy']['commodity']) ?>
-            <small style="color: #999;">(as much as your <?= ['holds' => 'free holds', 'stock' => 'the port\'s stock', 'credits' => 'credits'][$refill['buy_limited_by']] ?? 'free holds' ?> allow)</small></th>
+            <small style="color: #999;">(as much as your <?= ['holds' => 'free holds', 'stock' => 'the port\'s stock', 'credits' => 'credits', 'quota' => 'the port\'s trade limit'][$refill['buy_limited_by']] ?? 'free holds' ?> allow)</small></th>
             <td style="text-align: right; padding: 2px 12px;">@ <?= number_format($refill['buy']['unit_price'], 2) ?></td>
             <td style="text-align: right; color: #e74c3c;">-<?= number_format($refill['buy']['credits']) ?></td></tr>
         <?php endif; ?>
@@ -167,7 +167,15 @@ ob_start();
 </div>
 <?php endif; ?>
 
+<?php $quotaLeft = \BNT\Services\TradeService::quotaLeft($sector); ?>
 <h3>Trading</h3>
+<?php if ($quotaLeft !== null): ?>
+<p style="margin: -5px 0 12px 0; color: <?= $quotaLeft === 0 ? '#e74c3c' : '#f39c12' ?>;">
+    <strong>Scarcity:</strong>
+    <?= $quotaLeft === 0 ? 'this port has reached its trade limit for this round.'
+        : 'this port can trade ' . number_format($quotaLeft) . ' more units this round (of ' . number_format((int)$sector['trade_quota']) . ', bought and sold together).' ?>
+</p>
+<?php endif; ?>
 
 <table>
     <thead>

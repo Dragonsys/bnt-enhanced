@@ -212,6 +212,18 @@ class ApiGameController
      * GET /api/v1/game/scan
      * Get detailed sector scan
      */
+    /** GET /api/v1/game/known-ports: the prices and stock this ship saw at each port, with timestamps (issue #88). */
+    public function knownPorts(): void
+    {
+        $ship = $this->requireAuth();
+        $known = $this->trade?->knownPorts();
+        ApiResponse::success([
+            'known_ports' => array_map([\BNT\Services\KnownPorts::class, 'forApi'], $this->trade?->knownPortsLive($ship) ?? []),
+            'stale_hours' => $known?->staleHours() ?? 0,
+            'current_sector' => (int)$ship['sector'],
+        ]);
+    }
+
     public function scan(): void
     {
         $ship = $this->requireAuth();

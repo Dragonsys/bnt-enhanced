@@ -29,6 +29,23 @@ final class TopologyTest extends DbTestCase
 
     public function testConcentricRings(): void
     {
+        // Port chances of 100% in the inner ring and 0% on the rim, so the share of ports per ring is exact (with the
+        // defaults, 70% vs 35% over 40 inner sectors, a random map now and then missed the margin).
+        $saved = self::$config;
+        self::$config['topology']['rings']['port_pct'] = [1 => 100, 2 => 57, 3 => 0];
+        self::$svc = \BNT\Core\Services::create(self::$config, self::$db);
+        try {
+            $this->concentricRings();
+        } finally {
+            self::$config = $saved;
+            self::$svc = \BNT\Core\Services::create(self::$config, self::$db);
+        }
+        $pct = self::$config['topology']['rings']['port_pct'];
+        $this->assertTrue($pct[1] > $pct[3], 'by default ports are commoner in the core than on the rim');
+    }
+
+    private function concentricRings(): void
+    {
         $this->db()->execute('TRUNCATE universe, links, planets RESTART IDENTITY CASCADE');
         $r = $this->gen()->create(400, 20, 'concentric_rings');
         $this->assertTrue($r['success'], $r['error'] ?? '');
@@ -55,9 +72,10 @@ final class TopologyTest extends DbTestCase
         $this->assertTrue($one >= 6 && $one <= 8, "sector 1 links to 6-8 inner sectors, got $one");
         $this->assertSame(0, $this->count('SELECT COUNT(*) AS c FROM links l JOIN universe u ON u.sector_id = l.link_dest WHERE l.link_start = 1 AND u.ring_tier <> 1'));
 
-        // Ports are commoner in the core than on the rim.
+        // Each ring gets its own port chance: every inner sector has a port, no rim sector does.
         $share = fn(int $t) => (float)$this->db()->fetchOne("SELECT AVG((port_type <> 'none')::int) AS p FROM universe WHERE ring_tier = :t", ['t' => $t])['p'];
-        $this->assertTrue($share(1) > $share(3) + 0.15, sprintf('ports: inner %.2f, rim %.2f', $share(1), $share(3)));
+        // (A few rim sectors may still get a port later, from features placed after the ring chances, such as starbases.)
+        $this->assertTrue($share(1) >= 0.99 && $share(3) <= 0.1, sprintf('ports: inner %.2f, rim %.2f', $share(1), $share(3)));
 
         // Sector 1: the Super-Port, a full starbase in Federation space.
         $one = $this->db()->fetchOne('SELECT * FROM universe WHERE sector_id = 1');

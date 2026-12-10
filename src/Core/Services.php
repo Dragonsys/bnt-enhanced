@@ -128,6 +128,8 @@ class Services
         $s['universeGenerator']->setFactions($factions);
         $s['winConditions']->setFactions($factions);
         $trade->setEvents($gameEvents);
+        $s['knownPorts'] = $knownPorts = new \BNT\Services\KnownPorts($db, $config);
+        $trade->setKnownPorts($knownPorts);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);
         $s['combatService'] = $combatService = new CombatService($db, $ship, $universe, $planet, $combat, $attackLog,

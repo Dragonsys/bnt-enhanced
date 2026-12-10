@@ -640,6 +640,8 @@ CREATE TABLE IF NOT EXISTS ship_known_ports (
   ship_id   INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
   sector_id INTEGER NOT NULL,
   seen_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  prices    JSONB NULL,          -- prices and stock as this ship last saw them when docked or trading (issue #88)
+  priced_at TIMESTAMPTZ NULL,    -- when those prices were seen
   PRIMARY KEY (ship_id, sector_id)
 );
 

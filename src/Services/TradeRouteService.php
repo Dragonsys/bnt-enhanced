@@ -85,7 +85,14 @@ class TradeRouteService
         );
         $type = (string)$ship['ship_type'];
         $credit = (int)($ship['turn_credit'] ?? 0);
+        $known = $this->trade->knownPorts()?->bySector((int)$ship['ship_id'],
+            array_merge(array_column($rows, 'source_sector'), array_column($rows, 'dest_sector'))) ?? [];
         foreach ($rows as &$r) {
+            foreach (['source', 'dest'] as $end) {   // how old this ship's prices are at each port end (issue #88)
+                $k = $known[(int)$r[$end . '_sector']] ?? null;
+                $r[$end . '_prices_ago'] = $k && $k['priced_at'] !== null && empty($r[$end . '_planet_id']) ? $k['priced_ago'] : null;
+                $r[$end . '_prices_stale'] = $k['stale'] ?? false;
+            }
             $r['move_type'] = $this->isRealspace($r) ? 'realspace' : 'warp';
             $r['at_endpoint'] = in_array((int)$ship['sector'], [(int)$r['source_sector'], (int)$r['dest_sector']], true);
             if ($r['move_type'] === 'realspace') {

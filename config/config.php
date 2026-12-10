@@ -625,6 +625,12 @@ $config = [
         'max_planets_per_sector' => 5,  // a genesis torpedo cannot add a planet past this
         'planet_name_max_length' => 40, // characters in a genesis planet's name
     ],
+    // Known ports (issue #88): each ship remembers the prices and stock it saw when it last docked at a port. Saved
+    // prices older than this many hours are marked stale (greyed out); 0 never marks them stale.
+    'known_ports' => [
+        'stale_hours' => 24,
+    ],
+
     'trading' => [
         'ore' => [
             'price' => 11,           // Base price

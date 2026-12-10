@@ -74,6 +74,14 @@
         offsetX = width / 2 - node.x * scale; offsetY = height / 2 - node.y * scale;
         requestDraw();
     }
+    /** How old this ship's saved prices are for a port (issue #88); the current sector's port is live. */
+    function knownText(id, node, known, current) {
+        if (node.port === 'none') return '';
+        if (id === current) return 'Live prices at the port: you are here.';
+        if (known && known.priced) return `Your prices from ${known.priced}${known.stale ? ' (old)' : ''}.`;
+        if (known) return `Seen ${known.seen}; no prices yet (dock there to see them).`;
+        return 'Not visited yet.';
+    }
     function select(id, focus = false) {
         const node = graph.byId.get(id);
         if (!node) { feedback.textContent = 'That sector does not exist.'; return false; }
@@ -81,6 +89,8 @@
         document.getElementById('map-sector-label').textContent = `SECTOR ${id}`;
         document.getElementById('map-sector-name').textContent = node.name;
         document.getElementById('map-sector-kind').textContent = node.starbase ? 'Protected starbase' : node.port === 'none' ? 'Empty space' : `${node.port} port`;
+        const knownEl = document.getElementById('map-sector-known');
+        if (knownEl) knownEl.textContent = knownText(id, node, (data.known || {})[id], data.current);
         const canMove = outgoingCurrent.has(id) && id !== data.current;
         const routes = (graph.outgoing.get(id) || []).length;
         document.getElementById('map-route-note').textContent = (id === data.current ? 'You are here. ' : canMove ? 'Direct warp link from your sector. ' : 'No direct outgoing link from your sector. ') + `${routes} outgoing routes.`;

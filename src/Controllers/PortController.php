@@ -152,7 +152,7 @@ class PortController
                 }
             }
             $refusal = $this->tradeService->starbaseRefusal($ship);
-            $this->tradeService->recordKnownPort((int)$ship['ship_id'], (int)$ship['sector'], $portType);
+            $this->tradeService->snapshotPort($ship, (int)$ship['sector']);   // remember these prices (issue #88)
             if ($isStarbase && $this->alignment && $this->alignment->enabled()) {
                 $fineQuote = $this->alignment->quoteFine($ship);
             }

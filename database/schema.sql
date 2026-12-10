@@ -730,6 +730,8 @@ ALTER TABLE ships
   ADD COLUMN IF NOT EXISTS interview_opt_out       BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS turns_full_reminder     BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS turns_full_notified     BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS upgrade_target_component TEXT NULL,
+  ADD COLUMN IF NOT EXISTS upgrade_target_level    INTEGER NULL,
   ADD COLUMN IF NOT EXISTS signup_ip               TEXT NULL,
   ADD COLUMN IF NOT EXISTS signup_device           TEXT NULL;
 

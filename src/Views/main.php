@@ -149,6 +149,12 @@ ob_start();
 
 <?php include __DIR__ . '/turn_cap_notice.php'; ?>
 
+<?php if (!empty($upgradeTarget)): ?>
+<div class="alert <?= $upgradeTarget['ready'] ? 'alert-success' : 'alert-info' ?>" id="upgrade-target" style="margin-bottom: 20px;">
+    🎯 Saving for <?= htmlspecialchars(\BNT\Services\UpgradeTarget::describe($upgradeTarget)) ?> <a href="/upgrades">Upgrades &rarr;</a>
+</div>
+<?php endif; ?>
+
 <div class="stat-grid">
     <div class="stat-card">
         <div class="stat-label">Turns</div>

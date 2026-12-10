@@ -64,6 +64,13 @@ class GameController
         $this->salvage = $salvage;
     }
 
+    private ?\BNT\Services\UpgradeTarget $upgradeTarget = null;
+
+    public function setUpgradeTarget(\BNT\Services\UpgradeTarget $target): void
+    {
+        $this->upgradeTarget = $target;
+    }
+
     private ?\BNT\Services\TurnCap $turnCap = null;
 
     public function setTurnCap(\BNT\Services\TurnCap $turnCap): void
@@ -217,7 +224,7 @@ class GameController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship)]);
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship), 'upgradeTarget' => $this->upgradeTarget?->forShip($ship)]);
         
         ob_start();
         include __DIR__ . '/../Views/main.php';

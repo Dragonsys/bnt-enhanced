@@ -16,6 +16,12 @@ Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
   automatic checks and the full test suite now run on PHP 8.4, 8.5 and 8.6, the tests against PostgreSQL 16. (#108)
 
 ### Added
+- **Saved upgrade target** - each component card on the Upgrades page has a **Save for level** box: pick the level
+  you are saving for, and the Upgrades and main pages show what it costs from where you are (with your Engineering
+  discount and the starbase's alignment prices), your credits and the credits still needed, or that you can buy it
+  now. One target per ship; it clears itself once the component reaches it, and **Clear target** removes it. API:
+  `GET` and `POST /api/v1/game/upgrade-target`, and `upgrade_target` in `GET /api/v1/game/status`. Migration
+  `add_upgrade_target`. (#94)
 - **A warning before your turns are full** - new turns stop at the most a ship can bank, so a captain who was away
   lost them without a word. The main and Status pages now show a notice once stored turns reach 90% of the cap
   ("Turns are nearly full: 2,300 of 2,500, full in about 3 h") and a red one at the cap ("new turns are being lost"),

@@ -108,6 +108,10 @@ in the box next to **Upgrade** or **Downgrade** to buy or sell several levels at
 buying it on its own, and the card shows how many you can afford. A component goes up to your ship type's limit for
 it (see Level limits above; 50 at most).
 
+Saving up for something big? Enter the level in a card's **Save for level** box and press **Set target**. The
+Upgrades and Main pages then show what it costs from your current level and how many credits you still need, and
+say when you can afford it. You can keep one target at a time; it clears itself once you reach it.
+
 At a starbase you can also buy fighters and torpedoes (as many as your computer and torpedo launchers hold), and
 devices.
 

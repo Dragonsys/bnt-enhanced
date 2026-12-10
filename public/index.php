@@ -187,6 +187,7 @@ $gameController = new GameController($shipModel, $universeModel, $planetModel, $
 $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
 $gameController->setTurnCap($turnCap);
+$gameController->setUpgradeTarget($upgradeTarget);
 $gameController->setContraband($contrabandService);
 $gameController->setGameRules($gameRules);
 $roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, $session, $config, $winConditions, $ruleNotices);
@@ -201,6 +202,7 @@ $messageController = new MessageController($shipModel, $messageModel, $session, 
 $rankingController = new RankingController($rankingModel, $shipModel, $session, $config, $alignmentService);
 $helpController = new \BNT\Controllers\HelpController($session, $shipModel, $config);
 $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillModel, $session, $config, $tradeService);
+$upgradeController->setUpgradeTarget($upgradeTarget);
 $playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService);
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
 $attackLogController = new AttackLogController($shipModel, $attackLogModel, $session, $config);
@@ -222,6 +224,7 @@ $apiGameController = new ApiGameController($shipModel, $universeModel, $planetMo
     $movementService, $alignmentService, $tradeService, $deviceService);
 $apiGameController->setSalvage($salvageService);
 $apiGameController->setTurnCap($turnCap);
+$apiGameController->setUpgradeTarget($upgradeTarget);
 $apiGameController->setContraband($contrabandService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
     $messagingService, $alignmentService, $bountyService, $apiMiddleware, $config);
@@ -366,6 +369,7 @@ $router->get('/upgrades', fn() => $upgradeController->index());
 $router->post('/upgrades/upgrade', fn() => $upgradeController->upgrade());
 $router->post('/upgrades/downgrade', fn() => $upgradeController->downgrade());
 $router->post('/upgrades/refit', fn() => $upgradeController->refit());
+$router->post('/upgrades/target', fn() => $upgradeController->target());
 
 $router->get('/player/search', fn() => $playerInfoController->search());
 $router->get('/player/:id', fn($id) => $playerInfoController->show((int)$id));
@@ -512,6 +516,8 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/planet/:id/share', fn($id) => $apiActionController->planetShare((int)$id));
     $router->post('/api/v1/game/planet/:id/gate', fn($id) => $apiActionController->planetGate((int)$id));
     $router->post('/api/v1/game/upgrade/:component', fn($component) => $apiActionController->upgrade($component));
+    $router->get('/api/v1/game/upgrade-target', fn() => $apiGameController->upgradeTarget());
+    $router->post('/api/v1/game/upgrade-target', fn() => $apiGameController->setUpgradeTargetFromApi());
     $router->get('/api/v1/game/refit', fn() => $apiActionController->refitOptions());
     $router->post('/api/v1/game/refit', fn() => $apiActionController->refit());
     $router->get('/api/v1/game/messages', fn() => $apiActionController->messagesIndex());

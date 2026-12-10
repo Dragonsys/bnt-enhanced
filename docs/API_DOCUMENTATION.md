@@ -348,7 +348,8 @@ Get ship status and statistics.
       "full_in": "3 h 20 min",
       "warning_pct": 90,
       "reminder": false
-    }
+    },
+    "upgrade_target": null
   }
 }
 ```
@@ -682,6 +683,14 @@ Buy upgrade levels (`hull`, `engines`, `power`, `computer`, `sensors`, `beams`, 
 own. `data.upgrade` has `old_level`, `new_level`, `levels` and `cost`. Starbase sectors only (`NOT_STARBASE`, 403); Pirates
 are refused (`SERVICE_REFUSED`, 403); an unknown component is `INVALID_COMPONENT`; going past the ship class's limit for
 that component (35-50, see the Player Guide) is `MAX_LEVEL` (400, with `details.max_level`); too few credits or a level count out of range is `UPGRADE_FAILED` (400).
+
+### GET `/api/v1/game/upgrade-target`  ·  POST `/api/v1/game/upgrade-target`
+The component level this ship is saving for. GET returns `data.upgrade_target` = `{component, name, icon, current, level,
+levels, cost, credits, needed, ready}` or null; `cost` is what the levels from `current` to `level` cost together at a
+starbase (Engineering discount and alignment prices), `needed` the credits still missing and `ready` true once you can
+afford it. A target the ship has reached clears itself. POST `{"component": "hull", "level": 20}` sets it (one per
+ship; errors `INVALID_COMPONENT`, `TARGET_REACHED` for a level at or below the current one, `MAX_LEVEL` past the ship
+class's limit), and `{"clear": true}` removes it. `GET /api/v1/game/status` includes the same `upgrade_target`.
 
 ### GET `/api/v1/game/refit`  ·  POST `/api/v1/game/refit`
 GET lists the ship types this ship can be refitted as: `data.refit` = `{current, current_name, current_holds, used_holds,

@@ -223,6 +223,8 @@ $apiGameController->setContraband($contrabandService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
     $messagingService, $alignmentService, $bountyService, $apiMiddleware, $config);
 $apiActionController->setStellarGate($stellarGate);
+$apiActionController->setQuickTrade($quickTradeService);
+$portController->setQuickTrade($quickTradeService);
 $planetController->setStellarGate($stellarGate);
 $apiAgentController = new ApiAgentController($shipModel, $observationBuilder, $movementService, $agentService, $apiMiddleware, $config,
     $db, $newsService, $rumourService);
@@ -275,6 +277,8 @@ $router->post('/leave', fn() => $gameController->leavePlanet());
 
 $router->get('/port', fn() => $portController->show());
 $router->post('/port/trade', fn() => $portController->trade());
+$router->post('/port/refill', fn() => $portController->refill());
+$router->post('/port/refill-keep', fn() => $portController->refillKeep());
 $router->post('/port/colonists', fn() => $portController->colonists());
 $router->post('/port/purchase', fn() => $portController->purchase());
 $router->post('/port/purchase-device', fn() => $portController->purchaseDevice());
@@ -470,6 +474,8 @@ $router->post('/api/v1/salvage/:id/claim', fn($id) => $apiGameController->claimS
 $router->post('/api/v1/customs/:choice', fn($choice) => $apiGameController->customs((string)$choice));
 if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/port/trade', fn() => $apiActionController->trade());
+    $router->get('/api/v1/game/port/refill', fn() => $apiActionController->refillPlan());
+    $router->post('/api/v1/game/port/refill', fn() => $apiActionController->refill());
     $router->get('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->index());
     $router->post('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->create());
     $router->post('/api/v1/game/traderoutes/:id/run', fn($id) => $apiTradeRouteController->run((int)$id));

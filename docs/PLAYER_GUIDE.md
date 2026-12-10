@@ -174,6 +174,13 @@ Prices follow the port's stock: a well-stocked product is cheap, a product the p
 restock over time. On the Concentric Rings map, sector 1 is a **Super-Port** that sells all four, always full, and
 buys nothing. Your Trading skill improves every price.
 
+**Sell all and refill.** The port page's **Sell All and Refill** box does a whole stop in one click: it sells
+everything the port buys and fills your empty holds with what it sells, as much as your holds, the port's stock and
+your credits allow. It shows the sales, the purchase and the profit first, and happens all at once or not at all; if
+something changes before you confirm (another captain trades there, say), it is refused and shows the new numbers.
+Under **What to keep** you set how much of each commodity to leave aboard: by default all your energy is kept, since it
+powers your shields and beams. Colonists are never sold. At a Super-Port, pick what to refill with.
+
 **Colonists, fighters and torpedoes.** Any port or starbase loads colonists into your holds (for your planets) and
 unloads them; starbases sell fighters and torpedoes.
 

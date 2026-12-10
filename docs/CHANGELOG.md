@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
 
 ### Added
+- **Sell all and refill at ports** - the port page has a **Sell All and Refill** box: one order that sells
+  everything the port buys and fills the empty holds with what it sells, at the normal prices and rules (Trading skill,
+  alignment prices, port stock). It shows each sale, the purchase and the profit before you confirm, and runs all or
+  nothing; if prices, stock or your cargo change before you confirm, it is refused so you can check the new numbers.
+  "What to keep" sets an amount of each commodity to leave in the holds (all your energy by default); at a Super-Port you
+  pick what to refill with. API: `GET` and `POST /api/v1/game/port/refill`. (#90)
 - **Ship refit at starbases** - the Upgrades page has a **Refit: Change Ship Type** section: at a starbase the shipyard
   rebuilds your ship as another ship type (Scout, Merchant, Warship or Balanced) for 100,000 credits plus 10,000 per total
   ship level, at the starbase's alignment prices. Component levels, cargo and devices stay; your cargo must fit the new

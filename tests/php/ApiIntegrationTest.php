@@ -481,6 +481,24 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame("Grudge: Vex.\nFind him.", $this->svc('npcService')->profile($nid)['notebook']);
     }
 
+    public function testRefillEndpoints(): void
+    {
+        [$a, $ta] = $this->player('Hauler', ['sector' => 3, 'hull' => 5, 'credits' => 1000000, 'ship_goods' => 80, 'ship_organics' => 0, 'ship_ore' => 0, 'ship_energy' => 100]);
+        $r = $this->http('GET', '/api/v1/game/port/refill', $ta);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $plan = $r['json']['data']['plan'];
+        $this->assertSame([['goods', 80]], array_map(fn($s) => [$s['commodity'], $s['amount']], $plan['sell']));
+        $this->assertSame('ore', $plan['buy']['commodity']);
+        $r = $this->http('POST', '/api/v1/game/port/refill', $ta, ['keep' => ['energy' => 100], 'expect' => $plan['signature']]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(0, (int)$this->ship($a)['ship_goods']);
+        $this->assertSame($plan['buy']['amount'], (int)$this->ship($a)['ship_ore']);
+        $r = $this->http('POST', '/api/v1/game/port/refill', $ta, ['expect' => $plan['signature']]);
+        $this->assertSame('PLAN_CHANGED', $r['json']['error']['code']);
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $a]);
+        $this->assertSame('NO_PORT', $this->http('GET', '/api/v1/game/port/refill', $ta)['json']['error']['code']);
+    }
+
     public function testRefitEndpoints(): void
     {
         [$a, $ta] = $this->player('Refitter', ['sector' => 1, 'credits' => 5000000, 'hull' => 5]);

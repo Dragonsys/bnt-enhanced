@@ -135,10 +135,10 @@
             <h4 style="margin: 0 0 5px 0; color: #ecf0f1;"><?= $opt['icon'] ?> <?= htmlspecialchars($opt['name']) ?></h4>
             <p style="color: #95a5a6; font-size: 13px; margin: 0 0 10px 0;"><?= htmlspecialchars($opt['description']) ?></p>
             <table style="width: 100%; font-size: 13px; color: #bdc3c7;">
-                <tr><td>Cargo holds</td><td style="text-align: right;"><?= number_format($opt['holds']) ?> (<?= $pct((float)$opt['cargo_multiplier']) ?>)</td></tr>
-                <tr><td>Turns per jump</td><td style="text-align: right;"><?= $pct((float)$opt['turn_cost_multiplier']) ?></td></tr>
-                <tr><td>Combat damage</td><td style="text-align: right;"><?= $pct((float)$opt['combat_multiplier']) ?></td></tr>
-                <tr><td>Armour and shields</td><td style="text-align: right;"><?= $pct((float)$opt['defense_multiplier']) ?></td></tr>
+                <tr><th scope="row" style="text-align: left; font-weight: normal;">Cargo holds</th><td style="text-align: right;"><?= number_format($opt['holds']) ?> (<?= $pct((float)$opt['cargo_multiplier']) ?>)</td></tr>
+                <tr><th scope="row" style="text-align: left; font-weight: normal;">Turns per jump</th><td style="text-align: right;"><?= $pct((float)$opt['turn_cost_multiplier']) ?></td></tr>
+                <tr><th scope="row" style="text-align: left; font-weight: normal;">Combat damage</th><td style="text-align: right;"><?= $pct((float)$opt['combat_multiplier']) ?></td></tr>
+                <tr><th scope="row" style="text-align: left; font-weight: normal;">Armour and shields</th><td style="text-align: right;"><?= $pct((float)$opt['defense_multiplier']) ?></td></tr>
             </table>
             <form action="/upgrades/refit" method="post" style="margin-top: 10px;"
                   onsubmit="return confirm('Refit your ship as a <?= htmlspecialchars($opt['name']) ?> for <?= number_format($opt['cost']) ?> credits?');">

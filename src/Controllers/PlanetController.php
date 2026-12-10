@@ -488,11 +488,21 @@ class PlanetController
     /**
      * View all player's planets
      */
+    private ?\BNT\Services\PlanetTriageService $triage = null;
+
+    public function setTriage(\BNT\Services\PlanetTriageService $triage): void
+    {
+        $this->triage = $triage;
+    }
+
     public function listPlanets(): void
     {
         $ship = $this->requireAuth();
 
         $planets = $this->planetModel->getPlayerPlanets((int)$ship['ship_id']);
+        // The triage table: what needs attention, filtered and sorted from the query string.
+        $triage = $this->triage?->triage((int)$ship['ship_id'], isset($_GET['filter']) ? (string)$_GET['filter'] : null,
+            (string)($_GET['sort'] ?? 'name'), (string)($_GET['dir'] ?? 'asc'));
 
         // Calculate totals
         $totals = [
@@ -522,7 +532,7 @@ class PlanetController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'planets', 'totals', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'planets', 'triage', 'totals', 'session', 'title', 'showHeader'));
 
         ob_start();
         include __DIR__ . '/../Views/planets.php';

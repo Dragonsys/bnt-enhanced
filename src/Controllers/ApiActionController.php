@@ -43,6 +43,21 @@ class ApiActionController extends ApiBaseController
         $this->gate = $gate;
     }
 
+    private ?\BNT\Services\PlanetTriageService $planetTriage = null;
+
+    public function setPlanetTriage(\BNT\Services\PlanetTriageService $triage): void
+    {
+        $this->planetTriage = $triage;
+    }
+
+    /** GET /game/planets?filter=idle&sort=storage&dir=desc: the planet triage table (own and team-shared planets). */
+    public function planets(): void
+    {
+        $ship = $this->requireAuth();
+        ApiResponse::success($this->planetTriage->triage((int)$ship['ship_id'], isset($_GET['filter']) ? (string)$_GET['filter'] : null,
+            (string)($_GET['sort'] ?? 'name'), (string)($_GET['dir'] ?? 'asc')));
+    }
+
     private ?\BNT\Services\QuickTradeService $quickTrade = null;
 
     public function setQuickTrade(\BNT\Services\QuickTradeService $quickTrade): void

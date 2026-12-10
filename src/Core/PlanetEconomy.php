@@ -19,7 +19,17 @@ class PlanetEconomy
         'based_credit_limit' => 100000000000,
     ];
 
+    /** What each resource costs to make (production points per unit) and the most a planet stores. */
+    public const STOCK = ['ore' => [1, 100000000], 'organics' => [1, 100000000], 'goods' => [1, 100000000],
+        'energy' => [1, 1000000000], 'fighters' => [10, 1000000], 'torps' => [20, 1000000]];
+
     private array $settings;
+
+    /** The settings in use, defaults filled in. */
+    public function settings(): array
+    {
+        return $this->settings;
+    }
 
     public function __construct(array $settings = [])
     {
@@ -49,9 +59,7 @@ class PlanetEconomy
 
         // Preserve existing production allocations and unit costs.
         $production = floor($population * $this->settings['production_rate']);
-        foreach (['ore' => [1, 100000000], 'organics' => [1, 100000000],
-                  'goods' => [1, 100000000], 'energy' => [1, 1000000000],
-                  'fighters' => [10, 1000000], 'torps' => [20, 1000000]] as $resource => [$cost, $stockLimit]) {
+        foreach (self::STOCK as $resource => [$cost, $stockLimit]) {
             $allocation = $planet[$resource === 'torps' ? 'prod_torp' : 'prod_' . $resource];
             $amount = (int)floor($production * max(0, min(100, (float)$allocation)) / 100 / $cost);
             $next[$resource] = $this->addWithinLimit((int)$planet[$resource], $amount, $stockLimit);

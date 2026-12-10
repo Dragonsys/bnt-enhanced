@@ -527,6 +527,17 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(1, (int)$ship['skill_points'], 'reaching hull 5 earns a skill point');
     }
 
+    public function testRefitChangesShipTypeAtAStarbase(): void
+    {
+        $this->db()->execute('UPDATE universe SET is_starbase = TRUE WHERE sector_id = 1');
+        $me = $this->makePlayer('Shipwright', ['sector' => 1, 'credits' => 5000000, 'hull' => 5]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/upgrades'), 'refit section', ['Refit: Change Ship Type', 'Refit as Merchant', 'Refit as Warship']);
+        $this->web('POST', '/upgrades/refit', ['csrf_token' => $this->csrf('/upgrades'), 'ship_type' => 'merchant']);
+        $this->assertSame('merchant', $this->ship($me)['ship_type']);
+        $this->assertPage($this->web('GET', '/upgrades'), 'refit wait', ['refitted as a Merchant', 'next refit is possible at', 'Refit as Balanced']);
+    }
+
     public function testMainReturnsToThePortOrPlanetYouAreAt(): void
     {
         $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");

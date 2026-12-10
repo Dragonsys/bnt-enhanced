@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
 
 ### Added
+- **Ship refit at starbases** - the Upgrades page has a **Refit: Change Ship Type** section: at a starbase the shipyard
+  rebuilds your ship as another ship type (Scout, Merchant, Warship or Balanced) for 100,000 credits plus 10,000 per total
+  ship level, at the starbase's alignment prices. Component levels, cargo and devices stay; your cargo must fit the new
+  holds, and a ship can be refitted once every 24 hours. Each option shows its holds, turn cost, damage and defence, and
+  why it cannot be bought yet. Admin -> Settings -> Starbase prices sets the price, the price per level and the wait (0 =
+  none). API: `GET` and `POST /api/v1/game/refit`. (#75)
 - **Approve rumour lines in bulk** - Admin -> Rumours has a checkbox on every flavour line (and one in the header to tick
   them all) with **Approve selected** and **Retire selected**, plus **Approve all pending (N)**. That button approves only the
   pending lines the page showed, so a line the Courier submits while you read is not approved unseen. Retired lines cannot be

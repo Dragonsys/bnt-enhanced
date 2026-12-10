@@ -58,6 +58,7 @@ class UpgradeController
             'ship' => $ship,
             'atStarbase' => $this->tradeService === null || $this->tradeService->isAtStarbase($ship),
             'upgradeInfo' => $upgradeInfo,
+            'refit' => $this->tradeService?->refitOptions($ship),
             'totalLevel' => $totalLevel,
             'session' => $this->session,
             'title' => 'Ship Upgrades',
@@ -178,6 +179,28 @@ class UpgradeController
         }
 
         header('Location: /upgrades');
+        exit;
+    }
+
+    /** Refit the ship as another ship type (at a starbase, for the refit price). */
+    public function refit(): void
+    {
+        $playerId = $this->session->isLoggedIn() ? $this->session->getUserId() : null;
+        if (!$playerId) {
+            header('Location: /');
+            exit;
+        }
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /upgrades#refit');
+            exit;
+        }
+        $ship = $this->shipModel->find($playerId);
+        $result = $ship && $this->tradeService !== null
+            ? $this->tradeService->refit($ship, (string)($_POST['ship_type'] ?? ''))
+            : ['success' => false, 'error' => 'Ship not found'];
+        $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
+        header('Location: /upgrades#refit');
         exit;
     }
 

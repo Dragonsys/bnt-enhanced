@@ -58,6 +58,9 @@ final class GameSettings
             'starbase.beacon_price' => ['int', 'Space beacon', 0, 1000000000000],
             'starbase.genesis_price' => ['int', 'Genesis torpedo', 0, 1000000000000],
             'starbase.max_hull_level' => ['int', 'Ships with hull above this level are towed out of sector 1', 0, 100],
+            'starbase.refit_price' => ['int', 'Ship refit (change of ship type): base price', 0, 1000000000000],
+            'starbase.refit_price_per_level' => ['int', 'Ship refit: price per total ship level', 0, 1000000000],
+            'starbase.refit_cooldown_hours' => ['int', 'Ship refit: hours before the next one (0 = none)', 0, 8760],
         ],
         'Bank' => [
             'ibank.interest' => ['pct', 'Interest on deposits, per tick', 0, 10],

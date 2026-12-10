@@ -150,6 +150,24 @@ class ApiActionController extends ApiBaseController
         $this->respond($result);
     }
 
+    /** GET /game/refit: the ship types this ship can be refitted as, with the price and why each cannot be bought now. */
+    public function refitOptions(): void
+    {
+        $ship = $this->requireAuth();
+        ApiResponse::success(['refit' => $this->trade->refitOptions($ship)]);
+    }
+
+    /** POST /game/refit  {ship_type}: refit the ship as another ship type at a starbase. */
+    public function refit(): void
+    {
+        $ship = $this->requireAuth();
+        $result = $this->trade->refit($ship, (string)($this->body()['ship_type'] ?? ''));
+        if ($result['success']) {
+            $result['data'] = ['refit' => $result['refit'], 'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id']))];
+        }
+        $this->respond($result);
+    }
+
     /** GET /game/messages */
     public function messagesIndex(): void
     {

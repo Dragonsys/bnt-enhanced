@@ -317,6 +317,120 @@ class TradeService
             $result['component'], $result['old_level'], $result['new_level'], number_format($result['cost'])), 'result' => $result];
     }
 
+    /** Refit settings: [base price, price per total ship level, hours between refits]. */
+    public function refitTerms(): array
+    {
+        $s = $this->config['starbase'] ?? [];
+        return [max(0, (int)($s['refit_price'] ?? 100000)), max(0, (int)($s['refit_price_per_level'] ?? 10000)),
+            max(0, (int)($s['refit_cooldown_hours'] ?? 24))];
+    }
+
+    /** What a refit to another ship type costs this ship here: the base price plus the per-level price, at the starbase's alignment prices. */
+    public function refitCost(array $ship): int
+    {
+        [$base, $perLevel] = $this->refitTerms();
+        return $this->adjustPurchase($base + $perLevel * Upgrade::calculateShipLevel($ship), $ship);
+    }
+
+    /** When the ship may refit again (Y-m-d H:i:s), or null when it may now. */
+    public function refitReadyAt(array $ship): ?string
+    {
+        [, , $hours] = $this->refitTerms();
+        if ($hours === 0 || empty($ship['refit_at'])) {
+            return null;
+        }
+        $row = $this->db->fetchOne(
+            "SELECT to_char(CAST(:at AS TIMESTAMP) + make_interval(hours => :h), 'YYYY-MM-DD HH24:MI:SS') AS ready,
+                    CAST(:at2 AS TIMESTAMP) + make_interval(hours => :h2) > now() AS waiting",
+            ['at' => $ship['refit_at'], 'h' => $hours, 'at2' => $ship['refit_at'], 'h2' => $hours]
+        );
+        return $row && $row['waiting'] ? (string)$row['ready'] : null;
+    }
+
+    /**
+     * The other ship types this ship could be refitted as, with what each changes, its price, and why it cannot be
+     * bought right now (null when it can). Used by the Upgrades page and GET /api/v1/game/refit.
+     */
+    public function refitOptions(array $ship): array
+    {
+        $current = (string)($ship['ship_type'] ?? ShipType::BALANCED);
+        $atStarbase = $this->isAtStarbase($ship);
+        $refused = $atStarbase ? $this->starbaseRefusal($ship) : null;
+        $readyAt = $this->refitReadyAt($ship);
+        $cost = $this->refitCost($ship);
+        $used = self::usedHolds($ship);
+        $options = [];
+        foreach (ShipType::TYPES as $type) {
+            if ($type === $current) {
+                continue;
+            }
+            $info = ShipType::getInfo($type);
+            $holds = self::holds((int)$ship['hull'], $type);
+            $options[$type] = [
+                'type' => $type, 'name' => $info['name'], 'description' => $info['description'], 'icon' => $info['icon'],
+                'cargo_multiplier' => $info['cargo_multiplier'], 'turn_cost_multiplier' => $info['turn_cost_multiplier'],
+                'combat_multiplier' => $info['combat_multiplier'], 'defense_multiplier' => $info['defense_multiplier'],
+                'holds' => $holds, 'cost' => $cost,
+                'blocked' => $this->refitBlocked($ship, $type, $cost, $used, $holds, $atStarbase, $refused, $readyAt)[0] ?? null,
+            ];
+        }
+        return ['current' => $current, 'current_name' => ShipType::getInfo($current)['name'],
+            'current_holds' => self::holds((int)$ship['hull'], $current), 'used_holds' => $used,
+            'at_starbase' => $atStarbase, 'cost' => $cost, 'ready_at' => $readyAt, 'options' => $options];
+    }
+
+    /** Why this refit cannot happen now, as [message, code], or null when it can. */
+    private function refitBlocked(array $ship, string $type, int $cost, int $used, int $holds, bool $atStarbase, ?string $refused, ?string $readyAt): ?array
+    {
+        $name = ShipType::getInfo($type)['name'];
+        return match (true) {
+            !$atStarbase => ['Ships are refitted at a starbase', 'NOT_STARBASE'],
+            $refused !== null => [$refused, 'SERVICE_REFUSED'],
+            $readyAt !== null => ["Your ship was refitted recently; the shipyard can refit it again at $readyAt", 'REFIT_COOLDOWN'],
+            $used > $holds => [sprintf('Your cargo (%s units) does not fit a %s\'s holds (%s): sell or unload some first',
+                number_format($used), $name, number_format($holds)), 'CARGO_TOO_LARGE'],
+            (int)$ship['credits'] < $cost => [sprintf('A refit costs %s credits; you have %s', number_format($cost), number_format((int)$ship['credits'])), 'INSUFFICIENT_CREDITS'],
+            default => null,
+        };
+    }
+
+    /** Refit the ship as another ship type at a starbase, for the refit price (all checks again inside one guarded UPDATE). */
+    public function refit(array $ship, string $type): array
+    {
+        if (!ShipType::isValid($type)) {
+            return $this->fail('Unknown ship type', 'INVALID_SHIP_TYPE');
+        }
+        $current = (string)($ship['ship_type'] ?? ShipType::BALANCED);
+        if ($type === $current) {
+            return $this->fail('Your ship is already a ' . ShipType::getInfo($type)['name'], 'SAME_SHIP_TYPE');
+        }
+        $atStarbase = $this->isAtStarbase($ship);
+        $cost = $this->refitCost($ship);
+        $holds = self::holds((int)$ship['hull'], $type);
+        if ($why = $this->refitBlocked($ship, $type, $cost, self::usedHolds($ship), $holds, $atStarbase,
+            $atStarbase ? $this->starbaseRefusal($ship) : null, $this->refitReadyAt($ship))) {
+            return $this->fail($why[0], $why[1]);
+        }
+        [, , $hours] = $this->refitTerms();
+        // Guarded: a second click, a trade or a purchase in between cannot spend the credits twice or overfill the holds.
+        $done = $this->db->fetchOne(
+            'UPDATE ships SET ship_type = :type, credits = credits - :cost, refit_at = now()
+             WHERE ship_id = :id AND ship_type = :old AND credits >= :cost2
+               AND COALESCE(ship_ore, 0) + COALESCE(ship_organics, 0) + COALESCE(ship_goods, 0) + COALESCE(ship_energy, 0)
+                   + COALESCE(ship_colonists, 0) + COALESCE(ship_contraband, 0) <= :holds
+               AND (refit_at IS NULL OR :hours = 0 OR refit_at <= now() - make_interval(hours => :hours2))
+             RETURNING ship_id',
+            ['type' => $type, 'cost' => $cost, 'id' => (int)$ship['ship_id'], 'old' => $current, 'cost2' => $cost,
+             'holds' => $holds, 'hours' => $hours, 'hours2' => $hours]
+        );
+        if (!$done) {
+            return $this->fail('Your ship changed during the refit; please try again', 'REFIT_CHANGED');
+        }
+        $name = ShipType::getInfo($type)['name'];
+        return ['success' => true, 'message' => sprintf('Your ship was refitted as a %s for %s credits', $name, number_format($cost)),
+            'refit' => ['from' => $current, 'to' => $type, 'cost' => $cost, 'holds' => $holds]];
+    }
+
     private function fail(string $error, string $code): array
     {
         return ['success' => false, 'error' => $error, 'code' => $code];

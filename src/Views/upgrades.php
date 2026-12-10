@@ -115,6 +115,49 @@
     <?php endforeach; ?>
 </div>
 
+<?php if (!empty($refit)): ?>
+<?php $pct = fn(float $m): string => round($m * 100) . '%'; ?>
+<div id="refit" style="margin-top: 10px; padding: 20px; background: rgba(15, 76, 117, 0.2); border-radius: 8px;">
+    <h3 style="color: #3498db; margin: 0 0 8px 0;">Refit: Change Ship Type</h3>
+    <p style="color: #e0e0e0; margin: 0 0 15px 0; font-size: 14px;">
+        Your ship is a <strong><?= htmlspecialchars($refit['current_name']) ?></strong>
+        (cargo holds <?= number_format($refit['current_holds']) ?>, <?= number_format($refit['used_holds']) ?> in use).
+        The starbase shipyard can refit it as another type for
+        <strong style="color: #f39c12;"><?= number_format($refit['cost']) ?> credits</strong>; component levels, cargo
+        and devices stay as they are. Your cargo must fit the new holds.
+        <?php if ($refit['ready_at'] !== null): ?>
+        <br><span style="color: #f39c12;">Your ship was refitted recently; the next refit is possible at <?= htmlspecialchars($refit['ready_at']) ?>.</span>
+        <?php endif; ?>
+    </p>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 15px;">
+        <?php foreach ($refit['options'] as $opt): ?>
+        <div style="background: rgba(15, 76, 117, 0.3); padding: 15px; border-radius: 8px; border: 1px solid rgba(52, 152, 219, 0.3);">
+            <h4 style="margin: 0 0 5px 0; color: #ecf0f1;"><?= $opt['icon'] ?> <?= htmlspecialchars($opt['name']) ?></h4>
+            <p style="color: #95a5a6; font-size: 13px; margin: 0 0 10px 0;"><?= htmlspecialchars($opt['description']) ?></p>
+            <table style="width: 100%; font-size: 13px; color: #bdc3c7;">
+                <tr><th scope="row" style="text-align: left; font-weight: normal;">Cargo holds</th><td style="text-align: right;"><?= number_format($opt['holds']) ?> (<?= $pct((float)$opt['cargo_multiplier']) ?>)</td></tr>
+                <tr><th scope="row" style="text-align: left; font-weight: normal;">Turns per jump</th><td style="text-align: right;"><?= $pct((float)$opt['turn_cost_multiplier']) ?></td></tr>
+                <tr><th scope="row" style="text-align: left; font-weight: normal;">Combat damage</th><td style="text-align: right;"><?= $pct((float)$opt['combat_multiplier']) ?></td></tr>
+                <tr><th scope="row" style="text-align: left; font-weight: normal;">Armour and shields</th><td style="text-align: right;"><?= $pct((float)$opt['defense_multiplier']) ?></td></tr>
+            </table>
+            <form action="/upgrades/refit" method="post" style="margin-top: 10px;"
+                  onsubmit="return confirm('Refit your ship as a <?= htmlspecialchars($opt['name']) ?> for <?= number_format($opt['cost']) ?> credits?');">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                <input type="hidden" name="ship_type" value="<?= htmlspecialchars($opt['type']) ?>">
+                <button type="submit" class="btn" style="width: 100%;"
+                    <?= $opt['blocked'] !== null ? 'disabled title="' . htmlspecialchars($opt['blocked']) . '"' : '' ?>>
+                    Refit as <?= htmlspecialchars($opt['name']) ?>
+                </button>
+                <?php if ($opt['blocked'] !== null && $refit['at_starbase']): ?>
+                <small style="display: block; color: #e67e22; margin-top: 5px;"><?= htmlspecialchars($opt['blocked']) ?></small>
+                <?php endif; ?>
+            </form>
+        </div>
+        <?php endforeach; ?>
+    </div>
+</div>
+<?php endif; ?>
+
 <div style="margin-top: 30px; padding: 20px; background: rgba(15, 76, 117, 0.2); border-radius: 8px;">
     <h3 style="color: #3498db; margin-bottom: 15px;">Component Details</h3>
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;">

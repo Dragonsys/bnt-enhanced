@@ -1,6 +1,6 @@
 # Game artwork and galaxy map
 
-Artwork generated using the built-in image-generation tool. WebP files preserve the source alpha channels and are served locally from `public/assets/art/`. The six subject images are transparent; the nebula is opaque. No external image service is needed at runtime.
+Artwork generated using the built-in image-generation tool. WebP files preserve the source alpha channels and are served locally from `public/assets/art/`. The eight subject images are transparent; the nebula is opaque. The Phantom and Seeker pictures (issue #117) were generated separately and converted to WebP at the same 1254×1254 size. No external image service is needed at runtime.
 
 ## Prompt set
 

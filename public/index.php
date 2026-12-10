@@ -186,6 +186,7 @@ $adminToolsController = new \BNT\Controllers\AdminToolsController($db, $session,
 $gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService, $deviceService);
 $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
+$gameController->setTurnCap($turnCap);
 $gameController->setContraband($contrabandService);
 $gameController->setGameRules($gameRules);
 $roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, $session, $config, $winConditions, $ruleNotices);
@@ -220,6 +221,7 @@ $apiAuthController->setFactions($asymmetricFactions);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
     $movementService, $alignmentService, $tradeService, $deviceService);
 $apiGameController->setSalvage($salvageService);
+$apiGameController->setTurnCap($turnCap);
 $apiGameController->setContraband($contrabandService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
     $messagingService, $alignmentService, $bountyService, $apiMiddleware, $config);
@@ -304,6 +306,7 @@ $router->post('/devices/genesis', fn() => $deviceController->genesis());
 
 $router->post('/protection/opt-out', fn() => $contentWebController->optOut());
 $router->post('/settings/interviews', fn() => $contentWebController->interviews());
+$router->post('/settings/turn-reminder', fn() => $contentWebController->turnReminder($turnCap));
 $router->post('/rumours/buy', fn() => $contentWebController->rumourBuy());
 
 $router->get('/alignment', fn() => $alignmentController->show());
@@ -524,6 +527,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/rumours/buy', fn() => $apiContentController->rumourBuy());
     $router->get('/api/v1/game/rumours/log', fn() => $apiContentController->rumourLog());
     $router->post('/api/v1/game/settings/interviews', fn() => $apiContentController->interviews());
+    $router->post('/api/v1/game/settings/turn-reminder', fn() => $apiGameController->turnReminder());
 
     // API Routes - NPC agent (NPC accounts only)
     $router->get('/api/v1/agent/observation', fn() => $apiAgentController->observation());

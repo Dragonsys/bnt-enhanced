@@ -16,6 +16,13 @@ Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
   automatic checks and the full test suite now run on PHP 8.4, 8.5 and 8.6, the tests against PostgreSQL 16. (#108)
 
 ### Added
+- **A warning before your turns are full** - new turns stop at the most a ship can bank, so a captain who was away
+  lost them without a word. The main and Status pages now show a notice once stored turns reach 90% of the cap
+  ("Turns are nearly full: 2,300 of 2,500, full in about 3 h") and a red one at the cap ("new turns are being lost"),
+  and the Turns box says how long until full. A **Turns-full reminder** on the Status page (off by default) sends one
+  inbox message each time the bank fills. The share is `game.turn_warning_pct` (Admin -> Settings -> Turns). API: a
+  `turns` block in `GET /api/v1/game/status` and `POST /api/v1/game/settings/turn-reminder`. Migration
+  `add_turn_reminder`. (#91)
 - **Known ports, with how old the prices are** - each ship now remembers the prices and stock it saw at a port when
   it last docked there or traded, and when. **Ports** in the menu lists every port your ship has seen with those prices
   and their age ("14m ago"); ports seen only from a distance show "never docked". The long-range scan, the galaxy map

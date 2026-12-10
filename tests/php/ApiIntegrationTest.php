@@ -102,6 +102,21 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(404, $this->http('POST', "/api/v1/salvage/$id/claim", $tk)['status'], 'scooped clean');
     }
 
+    /** Issue #91: the status endpoint reports the turn cap and the time until full; the reminder is switched by the API. */
+    public function testStatusReportsTheTurnCap(): void
+    {
+        $max = (int)self::$config["game"]["max_turns"];
+        [$id, $tok] = $this->player("Banker", ["sector" => 5, "turns" => $max]);
+        $turns = $this->http("GET", "/api/v1/game/status", $tok)["json"]["data"]["turns"];
+        $this->assertSame([$max, $max, "full", null, false], [$turns["turns"], $turns["max"], $turns["state"], $turns["minutes_to_full"], $turns["reminder"]]);
+
+        $r = $this->http("POST", "/api/v1/game/settings/turn-reminder", $tok, ["on" => true]);
+        $this->assertSame(200, $r["status"], json_encode($r["json"]));
+        $this->db()->execute("UPDATE ships SET turns = 0 WHERE ship_id = :id", ["id" => $id]);
+        $turns = $this->http("GET", "/api/v1/game/status", $tok)["json"]["data"]["turns"];
+        $this->assertSame(["ok", true], [$turns["state"], $turns["reminder"]]);
+        $this->assertTrue($turns["minutes_to_full"] > 0);
+    }
     public function testCustomsStopBlocksMovingUntilAnswered(): void
     {
         [$id, $tok] = $this->player('Stopped', ['sector' => 5, 'turns' => 100, 'credits' => 40000]);

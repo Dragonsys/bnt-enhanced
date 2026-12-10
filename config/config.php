@@ -61,6 +61,7 @@ $config = [
         // Point it at your own public repository if you run a modified version.
         'source_url' => $env('SOURCE_URL', 'game.source_url') ?: 'https://github.com/Dragonsys/bnt-enhanced',
         'max_turns' => 2500,
+        'turn_warning_pct' => 90,   // main and status pages warn when stored turns reach this share of max_turns (issue #91)
         'start_turns' => 1200,
         'start_credits' => 1000,
         'start_energy' => 100,

@@ -44,6 +44,7 @@ final class GameSettings
         ],
         'Turns' => [
             'game.max_turns' => ['int', 'Most turns a ship can bank', 1, 1000000],
+            'game.turn_warning_pct' => ['int', 'Warn players when stored turns reach this % of the most they can bank', 1, 100],
             'scheduler.turns' => ['int', 'Turns added every 2 minutes', 0, 1000],
         ],
         'Starbase prices' => [

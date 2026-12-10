@@ -64,6 +64,13 @@ class GameController
         $this->salvage = $salvage;
     }
 
+    private ?\BNT\Services\TurnCap $turnCap = null;
+
+    public function setTurnCap(\BNT\Services\TurnCap $turnCap): void
+    {
+        $this->turnCap = $turnCap;
+    }
+
     private ?\BNT\Services\GameRules $gameRules = null;
 
     public function setGameRules(\BNT\Services\GameRules $rules): void
@@ -210,7 +217,7 @@ class GameController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship)]);
         
         ob_start();
         include __DIR__ . '/../Views/main.php';
@@ -477,7 +484,8 @@ class GameController
         $protectionProgress = $this->protection && $this->protection->enabled() ? $this->protection->progress($ship) : null;
         $rumourLog = $this->rumours && $this->rumours->enabled() ? $this->rumours->log((int)$ship['ship_id'], 20) : [];
         $session = $this->session;
-        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session');
+        $turnCap = $this->turnCap?->status($ship);
+        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session', 'turnCap');
 
         ob_start();
         include __DIR__ . '/../Views/status.php';

@@ -103,6 +103,7 @@ Page loads never call an LLM; see `docs/ALIGNMENT_AND_NPCS.md`.
 
 | Task | Interval | Work |
 | --- | --- | --- |
+| `turns_full_reminder` | 2 min | Sends one inbox message to each captain who asked for it when their stored turns reach `game.max_turns` |
 | `tow_large_ships` | 2 min | Tows ships with a hull above `starbase.max_hull_level` (5) out of sector 1 (not in Citadel Control rounds) |
 | `random_events` | 60 min | Random events (see [PLAYER_GUIDE.md](PLAYER_GUIDE.md)) |
 | `milestone_news` | 30 min | News for lifetime trade milestones |

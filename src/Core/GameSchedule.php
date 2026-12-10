@@ -41,6 +41,9 @@ final class GameSchedule
         $milestones = $services['milestoneService'];
 
         $scheduler->registerTask('turn_generation', [$tasks, 'generateTurns'], 2);
+        if (isset($services['turnCap'])) {
+            $scheduler->registerTask('turns_full_reminder', [$services['turnCap'], 'remind'], 2);
+        }
         $scheduler->registerTask('port_production', [$tasks, 'portProduction'], 2);
         $scheduler->registerTask('planet_production', [$tasks, 'planetProduction'], $config['scheduler']['planets']);
         $scheduler->registerTask('igb_interest', [$tasks, 'igbInterest'], 2);

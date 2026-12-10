@@ -338,10 +338,24 @@ Get ship status and statistics.
       "fighters": 100,
       "torps": 100
     },
-    "score": 5000
+    "score": 5000,
+    "turns": {
+      "turns": 2300,
+      "max": 2500,
+      "pct": 92,
+      "state": "near",
+      "minutes_to_full": 200,
+      "full_in": "3 h 20 min",
+      "warning_pct": 90,
+      "reminder": false
+    }
   }
 }
 ```
+
+`turns.state` is `ok`, `near` (at or above `warning_pct` of the cap) or `full` (new turns are being lost);
+`minutes_to_full` is null when full. `reminder` is the opt-in inbox message when the bank fills, switched with
+`POST /api/v1/game/settings/turn-reminder` `{"on": true|false}`.
 
 ---
 
@@ -776,6 +790,7 @@ flagged `npc: true` with their faction; whether an LLM drives them is never expo
 | `POST /api/v1/game/protection/opt-out` | Give up protection permanently |
 | `GET /api/v1/game/news?source=journalist` | Courier stories (`source` omitted = all; `limit`; `type` = `combat`, `milestones`, `events` or `federation` filters by kind; milestone items have `news_type` `trade_milestone`, `player_milestone` or `team_milestone`) |
 | `POST /api/v1/game/settings/interviews` | `{"opt_out": true|false}` interview requests |
+| `POST /api/v1/game/settings/turn-reminder` | `{"on": true|false}` an inbox message when your stored turns are full |
 | `GET /api/v1/game/rumours` | Offers at the current port (tiers, prices, bought today) |
 | `POST /api/v1/game/rumours/buy` | `{"tier": "tavern"|"informant"}`; 429 `RUMOUR_LIMIT` at the daily port limit |
 | `GET /api/v1/game/rumours/log` | Your purchases, with truth revealed once expired |

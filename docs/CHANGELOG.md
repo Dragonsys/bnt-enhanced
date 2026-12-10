@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
 
 ### Added
+- **The round's rules where they matter** - a page affected by the round's mode or modifiers shows the rule at the
+  top, for example the Cold War ceasefire or Xenobe Swarm's no-fighting rule on Combat and Defenses, Sudden Death /
+  Ironman's rules on Combat and Devices, higher upgrade prices on Upgrades, Pirate Havens' Infamy rules on Port and
+  Combat, the Smuggling scan odds on Devices and Scarcity on Port. Main warns a captain standing in Citadel Control's
+  contested sector, and a smuggler which linked sectors are scanned and at what odds. The Round page, linked from the front page, lists
+  every rule this round and where it is shown; `GET /api/v1/game/round` returns them as `rules`. (#95)
 - **Planet triage table** - the Planets page has a **Planet Triage** table: every planet you own with its sector,
   colonists, production per tick, stock of each commodity, credits, fighters, torpedoes, base, how full its fullest store
   is and when it was last attacked. Click a heading to sort; the checks along the top show only the planets with idle

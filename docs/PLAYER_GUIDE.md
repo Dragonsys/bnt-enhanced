@@ -316,7 +316,9 @@ in the last 5 minutes). Search for captains by name.
 ## Rounds and winning
 
 The game is played in **rounds**. The **Round** page shows the mode, the time left, how to win and the team standings;
-the main page shows your progress. When a round ends, the winning team and the top 10 go to the **Hall of Fame** and
+the main page shows your progress. When the mode or a modifier changes a rule, the page it applies to says so at the
+top (for example the ceasefire on Combat, or the scan odds on Main when you carry contraband), and the Round page lists
+every rule in force. When a round ends, the winning team and the top 10 go to the **Hall of Fame** and
 the game is locked until the next round starts. Each mode, map layout and modifier is explained in
 [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md).
 

@@ -416,7 +416,10 @@ Land on a planet.
 #### GET `/api/v1/game/round` · GET `/api/v1/game/hall-of-fame`
 No token needed. `game/round` describes the current round: `round_id`, `mode`, `label`, `variant`, `tagline`,
 `description`, `win`, `win_condition`, `layout`, `layout_label`, `modifiers`, `state`, `started_at` and the rest of
-`GameRules::summary()`, plus `results` once the round is over (else null). `game/hall-of-fame` returns `{entries}`:
+`GameRules::summary()`, plus `results` once the round is over (else null), and `rules`: the mode and modifier rules in
+force, each `{key, pages, text}`, where `pages` lists the web pages that show it (`main`, `combat`, `defenses`,
+`devices`, `upgrades`, `port`, `planet`). Rules that depend on your ship (the contested sector, contraband scan odds)
+are shown only on the web. `game/hall-of-fame` returns `{entries}`:
 every finished round's winner and final top 10.
 
 ---

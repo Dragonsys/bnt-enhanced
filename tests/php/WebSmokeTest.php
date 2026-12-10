@@ -414,6 +414,7 @@ class WebSmokeTest extends DbTestCase
         $help = $this->web('GET', '/help');
         $this->assertPage($help, 'guest help', ['Player Guide', 'id="getting-started"', 'href="#combat"', 'Front page']);
         $this->assertContains('href="/help"', $this->web('GET', '/')['body'], 'the front page links to the guide');
+        $this->assertContains('href="/round"', $this->web('GET', '/')['body'], 'and to the round and its rules');
 
         $rank = $this->web('GET', '/ranking');
         $this->assertPage($rank, 'guest rankings', ['Public Pilot', 'Sign in or sign up', 'Front page']);
@@ -1315,6 +1316,18 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(['xenobe_last_stand', 5], [$round['game_mode'], json_decode($round['settings'], true)['wave_size']]);
         $this->assertSame(5, count(json_decode((string)$round['swarm_core'], true)));
         $this->assertPage($this->web('GET', '/round'), 'last stand round page', ['This Round: Xenobe Swarm: Last Stand', 'The last stand', 'No wave has come in yet']);
+    }
+
+    public function testTheRoundsRulesAreShownWhereTheyApply(): void
+    {
+        $me = $this->makePlayer('Diplomat', ['sector' => 3]);
+        \BNT\Services\GameRules::startRound($this->db(), 'cold_war', ['round_hours' => 720, 'ceasefire_percent' => 50, 'upgrade_cost_percent' => 200], 'random_web', []);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/combat'), 'combat rules', ['data-rule="no_pvp"', 'ceasefire holds for another', 'All the rules this round']);
+        $this->assertPage($this->web('GET', '/upgrades'), 'upgrade rules', ['data-rule="upgrade_prices"', 'Ship upgrades cost 200% of the normal price this round.']);
+        $this->assertNotContains('rule-notices', $this->web('GET', '/messages')['body']);
+        $this->assertNotContains('data-rule="upgrade_prices"', $this->web('GET', '/combat')['body']);
+        $this->assertPage($this->web('GET', '/round'), 'round rules', ['Rules this round', '(shown on Combat, Defenses)', '(shown on Upgrades)']);
     }
 
     public function testEndingTheRoundLocksTheGameAndShowsTheResults(): void

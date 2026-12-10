@@ -21,7 +21,8 @@ class RoundController
         private GameRules $rules,
         private Session $session,
         private array $config,
-        private ?WinConditions $win = null
+        private ?WinConditions $win = null,
+        private ?\BNT\Services\RuleNotices $notices = null
     ) {}
 
     /** GET /round: the round, its countdown, and its results once it is over (live standings for signed-in players). */
@@ -31,6 +32,7 @@ class RoundController
         $round = $this->rules->summary();
         $results = $round['over'] && $round['round_id'] !== null ? $this->win?->results($round['round_id']) : null;
         $standings = $ship && !$round['over'] && $round['round_id'] !== null && $this->win ? $this->win->standings(WinConditions::TOP) : [];
+        $round['rules'] = $this->notices?->all() ?? [];
         $this->render('round', 'This Round', compact('ship', 'round', 'results', 'standings'));
     }
 
@@ -39,6 +41,8 @@ class RoundController
     {
         $round = $this->rules->summary();
         $round['results'] = $round['over'] && $round['round_id'] !== null ? $this->win?->results($round['round_id']) : null;
+        // The mode and modifier rules in force, each with the pages it is shown on (RuleNotices::PAGES).
+        $round['rules'] = $this->notices?->all() ?? [];
         ApiResponse::success($round);
     }
 

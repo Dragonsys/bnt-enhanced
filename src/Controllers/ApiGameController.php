@@ -32,6 +32,23 @@ class ApiGameController
         private ?\BNT\Services\DeviceService $devices = null
     ) {}
 
+    private ?\BNT\Services\TurnCap $turnCap = null;
+
+    public function setTurnCap(\BNT\Services\TurnCap $turnCap): void
+    {
+        $this->turnCap = $turnCap;
+    }
+
+    /** POST /api/v1/game/settings/turn-reminder  {on: bool} (issue #91) */
+    public function turnReminder(): void
+    {
+        $ship = $this->requireAuth();
+        $input = json_decode((string)file_get_contents('php://input'), true) ?: $_POST;
+        $on = filter_var($input['on'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $this->turnCap?->setReminder((int)$ship['ship_id'], $on);
+        ApiResponse::success(['turns_full_reminder' => $on]);
+    }
+
     private ?\BNT\Services\SalvageService $salvage = null;
 
     public function setSalvage(\BNT\Services\SalvageService $salvage): void
@@ -287,7 +304,8 @@ class ApiGameController
                 'fighters' => $maxFighters,
                 'torps' => $maxTorps
             ],
-            'score' => $score
+            'score' => $score,
+            'turns' => ($this->turnCap?->status($ship) ?? []) + ['reminder' => (bool)($ship['turns_full_reminder'] ?? false)],
         ]);
     }
     

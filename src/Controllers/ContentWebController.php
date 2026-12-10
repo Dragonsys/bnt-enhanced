@@ -61,6 +61,17 @@ class ContentWebController
         exit;
     }
 
+    /** POST /settings/turn-reminder: the opt-in inbox message when stored turns are full (issue #91). */
+    public function turnReminder(\BNT\Services\TurnCap $turnCap): void
+    {
+        $ship = $this->ship('/status');
+        $on = ($_POST['on'] ?? '') === '1';
+        $turnCap->setReminder((int)$ship['ship_id'], $on);
+        $this->session->set('message', $on ? 'You will get an inbox message when your turns are full.' : 'The turns-full reminder is off.');
+        header('Location: /status');
+        exit;
+    }
+
     public function rumourBuy(): void
     {
         $ship = $this->ship('/port');

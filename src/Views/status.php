@@ -53,6 +53,8 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
     </div>
 </div>
 
+<?php include __DIR__ . '/turn_cap_notice.php'; ?>
+
 <div class="stat-grid">
     <div class="stat-card">
         <div class="stat-label">Score</div>
@@ -65,6 +67,7 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
     <div class="stat-card">
         <div class="stat-label">Turns</div>
         <div class="stat-value"><?= number_format($ship['turns']) ?></div>
+        <?php if (isset($turnCap)): ?><small style="color:#95a5a6;">of <?= number_format($turnCap['max']) ?><?= $turnCap['state'] === 'full' ? ', full' : ($turnCap['full_in'] !== null ? ', full in ' . htmlspecialchars($turnCap['full_in']) : '') ?></small><?php endif; ?>
     </div>
     <div class="stat-card">
         <div class="stat-label">Sector</div>
@@ -236,6 +239,18 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
 </div>
 
 <?php if (!empty($session)): ?>
+<div style="margin-top: 30px;" id="turn-reminder">
+    <h3>Turns-full reminder</h3>
+    <form method="POST" action="/settings/turn-reminder" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <?php $reminderOn = !empty($ship['turns_full_reminder']); ?>
+        <span><?= $reminderOn ? 'You get an inbox message when your turns are full.' : 'No message is sent when your turns are full.' ?></span>
+        <input type="hidden" name="on" value="<?= $reminderOn ? '0' : '1' ?>">
+        <button class="btn" type="submit"><?= $reminderOn ? 'Turn the reminder off' : 'Remind me when my turns are full' ?></button>
+    </form>
+    <small style="color:#7f8c8d;">One message each time your stored turns reach the most a ship can bank.</small>
+</div>
+
 <div style="margin-top: 30px;">
     <h3>Courier interviews</h3>
     <form method="POST" action="/settings/interviews" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">

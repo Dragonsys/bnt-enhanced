@@ -34,7 +34,9 @@ you back there instead: press **Exit Port** or **Leave Planet** to return to the
 
 Turns are the game's clock: moving, long-range scans and fighting cost them (trading at a port and the ordinary scan
 do not), and new ones arrive every two minutes up to a maximum you can bank, as long as you have signed in within the
-last 30 days.
+last 30 days. Turns that arrive while the bank is full are lost, so the Main and Status pages warn you when it is
+nearly full and say how long until it is; the **Turns-full reminder** on the Status page also sends you an inbox
+message when it fills.
 
 ## Your ship
 

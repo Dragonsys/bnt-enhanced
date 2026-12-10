@@ -105,6 +105,7 @@ class Services
         $s['shipClassCaps'] = new \BNT\Services\ShipClassCaps($db, $config, $press);
         $s['protectionService'] = $protection = new ProtectionService($db, $protRules, $ship, $press, $config);
         $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
+        $s['turnCap'] = new \BNT\Services\TurnCap($db, $config, $gameEvents, $press);
         $s['milestoneService'] = new MilestoneService($db, $config);
         $s['teamTreasuryService'] = new TeamTreasuryService($db, $config);
         $s['banService'] = new \BNT\Services\BanService($db);

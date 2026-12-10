@@ -110,6 +110,27 @@ class WebSmokeTest extends DbTestCase
         }
     }
 
+    /** Issue #91: the stored-turns warning on the main and status pages, and the opt-in reminder switch. */
+    public function testTurnsWarningAndReminderSwitch(): void
+    {
+        $max = (int)self::$config["game"]["max_turns"];
+        $me = $this->makePlayer("Banker", ["sector" => 5, "turns" => $max]);
+        $this->login($me);
+        $full = "Turns are full (" . number_format($max) . " of " . number_format($max) . ")";
+        $this->assertPage($this->web("GET", "/main"), "main, turns full", [$full, "id=\"turn-cap-notice\""]);
+        $status = $this->web("GET", "/status");
+        $this->assertPage($status, "status, turns full", [$full, "Remind me when my turns are full"]);
+
+        $r = $this->web("POST", "/settings/turn-reminder", ["csrf_token" => $this->csrf("/status"), "on" => "1"]);
+        $this->assertSame("/status", $r["location"]);
+        $this->assertTrue((bool)$this->ship($me)["turns_full_reminder"]);
+        $this->assertPage($this->web("GET", "/status"), "status, reminder on", ["Turn the reminder off"]);
+
+        $this->db()->execute("UPDATE ships SET turns = 10 WHERE ship_id = :id", ["id" => $me]);
+        $main = $this->web("GET", "/main");
+        $this->assertPage($main, "main, few turns", ["of " . number_format($max) . ", full in"]);
+        $this->assertNotContains("id=\"turn-cap-notice\"", $main["body"], "no notice below the warning share");
+    }
     public function testPlayerPagesRenderWithAlignmentInformation(): void
     {
         $me = $this->makePlayer('Skipper', ['sector' => 5]);

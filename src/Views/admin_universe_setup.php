@@ -50,6 +50,22 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . '<label>Restocking (% of normal)<br><input type="number" name="modifiers[scarcity_restock_percent]" min="0" max="100" value="'
         . $scarcityValue('restock_percent', 50) . '" style="width: 100px;"></label>'
         . '</div>';
+    $wreck = $st['modifiers']['wreck_fields'] ?? null;
+    $wreckDefaults = $config['modifiers']['wreck_fields'] ?? [];
+    $wreckValue = fn(string $k, int $def): int => (int)($wreck[$k] ?? ($wreckDefaults[$k] ?? $def));
+    $wreckFields = '<label><input type="checkbox" name="modifiers[wreck_fields]" value="1"' . ($wreck ? ' checked' : '') . '> <strong>Wreck Fields</strong></label>'
+        . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">Every destroyed ship (NPCs too) leaves a wreck where it died,'
+        . ' holding a share of its cargo plus that share of what its upgrades and devices cost, as credits. Its captain keeps'
+        . ' their credits. The ship that destroyed it has the first claim, then anyone in the sector may scoop it for a turn.'
+        . ' With Sudden Death / Ironman also on, Ironman\'s salvage settings apply instead.</p>'
+        . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 0 0 12px 22px;">'
+        . '<label>Share in the wreck (%)<br><input type="number" name="modifiers[wreck_fields_percent]" min="1" max="100" value="'
+        . $wreckValue('percent', 35) . '" style="width: 90px;"></label>'
+        . '<label>First claim (minutes)<br><input type="number" name="modifiers[wreck_fields_claim_minutes]" min="0" max="1440" value="'
+        . $wreckValue('claim_minutes', 30) . '" style="width: 90px;"></label>'
+        . '<label>Wrecks last (hours)<br><input type="number" name="modifiers[wreck_fields_hours]" min="1" max="720" value="'
+        . $wreckValue('hours', 48) . '" style="width: 90px;"></label>'
+        . '</div>';
     $fuel = $st['modifiers']['fuel_starved'] ?? null;
     $fuelDefaults = $config['modifiers']['fuel_starved'] ?? [];
     $fuelValue = fn(string $k, int $def): int => (int)($fuel[$k] ?? ($fuelDefaults[$k] ?? $def));
@@ -75,6 +91,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . $smugglingFields
         . $scarcityFields
         . $fuelFields
+        . $wreckFields
         . '<label><input type="checkbox" name="modifiers[ironman]" value="1"' . ($current ? ' checked' : '') . '> <strong>Sudden Death / Ironman</strong></label>'
         . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">No escape pods or emergency warp drives (ships kept from the last round lose them).'
         . ' A destroyed player is knocked out and every planet they owned turns derelict: no owner and no production, its defences'

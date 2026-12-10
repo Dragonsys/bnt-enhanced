@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
 
 ### Added
+- **Wreck Fields modifier** - salvage in any round, a new universe modifier on Admin -> Universe: every destroyed ship
+  (NPCs too) leaves a wreck where it died, holding a share of its cargo plus that share of what its upgrades and devices
+  cost, as credits (35% by default). Its captain keeps their credits, as in any normal round. The ship that destroyed it
+  has the first claim (30 minutes by default), then anyone in the sector may scoop it for a turn from the Salvage list on
+  the main page or with `POST /api/v1/salvage/{id}/claim`; wrecks last 48 hours by default. The three numbers are set
+  per round. With Sudden Death / Ironman also on, Ironman's own salvage settings apply. Combat shows the rule. On the
+  command line `--wreck-fields`, `--wreck-percent=N`, `--wreck-claim-minutes=N` and `--wreck-hours=N`. (#77)
 - **Fuel-Starved modifier** - a new universe modifier on Admin -> Universe: every warp jump burns energy from the hold
   (10 by default), and a realspace jump burns that much for every turn it costs, so captains carry fuel and refuel at
   ports that sell energy. A ship without enough energy is never stranded: it drifts, and the jump costs three times the

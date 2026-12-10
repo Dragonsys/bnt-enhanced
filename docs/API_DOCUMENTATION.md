@@ -435,7 +435,7 @@ for Lawful ships: returns `{units, credits, alignment, ship}`; 403 `NOT_LAWFUL`,
 
 #### POST `/api/v1/salvage/:id/claim`
 
-Sudden Death / Ironman: scoop a wreck in your sector (costs 1 turn). `GET /api/v1/game/scan` lists the sector's
+Sudden Death / Ironman or Wreck Fields rounds: scoop a wreck in your sector (costs 1 turn). `GET /api/v1/game/scan` lists the sector's
 salvage under `salvage`, each with `salvage_id`, its contents, `claim_ship_id`, `claim_until` and `can_claim`.
 Credits are taken in full; cargo as far as your free holds allow (contraband up to its carry cap); the rest stays.
 

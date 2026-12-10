@@ -190,6 +190,13 @@ Ports restock more slowly and each port can trade only so many units per round (
   `quota_min` and `quota_max`, times its zone's weight (Federation 0.5, Free Trade 0.75, Neutral 1, War Zone 1.5).
   Units bought and sold both count. Trades, sell all and refill, trade routes and NPC traders stay within it.
 
+### Wreck Fields
+Salvage in any round (issue #77; the "Scrapyards" idea).
+- **Exists:** Ironman salvage (`SalvageService`, the `salvage` table, the Salvage list and the claim endpoint).
+- **Added:** a per-round modifier with `percent`, `claim_minutes` and `hours`. Every destroyed ship drops a wreck
+  holding that share of its cargo and of its upgrade and device value (as credits). Unlike Ironman, the ship's own
+  credits stay with its captain. With Ironman on as well, Ironman's salvage settings apply and only one wreck drops.
+
 ### Fuel-Starved
 Jumps burn energy from the hold (issue #83).
 - **Exists:** ship energy as cargo, bought and sold at energy ports; the fuel scoop device.

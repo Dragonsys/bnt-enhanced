@@ -24,7 +24,7 @@ class SchedulerTasks
         $this->ironman = $ironman;
     }
 
-    /** Sudden Death / Ironman: clears expired salvage with the fighter degradation task. */
+    /** Salvage (Ironman or Wreck Fields): clears expired wrecks with the fighter degradation task. */
     public function setSalvage(\BNT\Services\SalvageService $salvage): void
     {
         $this->salvage = $salvage;

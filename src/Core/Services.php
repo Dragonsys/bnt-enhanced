@@ -81,7 +81,14 @@ class Services
         $s['ironmanService'] = $ironman = new \BNT\Services\IronmanService($db, $modifiers, $config);
         $s['salvageService'] = $salvage = new \BNT\Services\SalvageService($db, $modifiers, $config);
         $ironman->setSalvage($salvage);
-        $combat->setOnDestroyed([$ironman, 'shipDestroyed']);
+        // Ironman handles its own salvage; Wreck Fields (#77) drops salvage in any other round.
+        $combat->setOnDestroyed(function (int $shipId, ?int $killerId) use ($ironman, $salvage): void {
+            if ($ironman->enabled()) {
+                $ironman->shipDestroyed($shipId, $killerId);
+            } else {
+                $salvage->drop($shipId, $killerId);
+            }
+        });
         $s['attackLogModel'] = $attackLog = new AttackLog($db, $rules);
         $s['npcSettings'] = $settings = new NpcSettings($db, $config);
         $s['npcEvents'] = $events = new NpcEvents($db);

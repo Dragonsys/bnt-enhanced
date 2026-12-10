@@ -99,7 +99,7 @@ class GameController
         exit;
     }
 
-    /** POST /salvage/:id/claim: Ironman, scoop a wreck in this sector (1 turn). */
+    /** POST /salvage/:id/claim: scoop a wreck in this sector (1 turn; Ironman or Wreck Fields). */
     public function claimSalvage(int $salvageId): void
     {
         $ship = $this->requireAuth();

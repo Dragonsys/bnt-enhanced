@@ -16,7 +16,7 @@ class UniverseModifiers
 {
     public const KEY = 'universe.modifiers';
     public const LABELS = ['living_galaxy' => 'Living Galaxy', 'smuggling' => 'Smuggling', 'ironman' => 'Sudden Death / Ironman',
-        'scarcity' => 'Scarcity', 'fuel_starved' => 'Fuel-Starved'];
+        'scarcity' => 'Scarcity', 'fuel_starved' => 'Fuel-Starved', 'wreck_fields' => 'Wreck Fields'];
     public const DEATH_PENALTIES = [
         'cooldown_reset' => 'Start over after a cooldown',
         'permadeath_spectator' => 'Out for the rest of the round (spectator)',
@@ -42,6 +42,12 @@ class UniverseModifiers
     public function scarcity(): ?array
     {
         return $this->active()['scarcity'] ?? null;
+    }
+
+    /** Wreck Fields settings when the modifier is on (percent, claim_minutes, hours), else null. */
+    public function wreckFields(): ?array
+    {
+        return $this->active()['wreck_fields'] ?? null;
     }
 
     /** Fuel-Starved settings when the modifier is on (energy_per_jump, drift_multiplier), else null. */
@@ -109,6 +115,20 @@ class UniverseModifiers
             }
             $mods['fuel_starved'] = $f;
         }
+        if (!empty($input['wreck_fields'])) {
+            $d = $config['modifiers']['wreck_fields'] ?? [];
+            $w = [];
+            foreach (['percent' => [1, 100, 35, 'Wrecks must hold 1 to 100 percent of the ship'],
+                      'claim_minutes' => [0, 1440, 30, 'The first claim on a wreck must last 0 to 1440 minutes'],
+                      'hours' => [1, 720, 48, 'Wrecks must last 1 to 720 hours']] as $key => [$min, $max, $def, $error]) {
+                $v = $input['wreck_fields_' . $key] ?? ($d[$key] ?? $def);
+                if (!is_numeric($v) || (int)$v < $min || (int)$v > $max) {
+                    return ['success' => false, 'error' => $error, 'code' => 'INVALID_MODIFIER'];
+                }
+                $w[$key] = (int)$v;
+            }
+            $mods['wreck_fields'] = $w;
+        }
         if (!empty($input['ironman'])) {
             $defaults = $config['modifiers']['ironman'] ?? [];
             $penalty = (string)($input['ironman_death_penalty'] ?? ($defaults['death_penalty'] ?? 'cooldown_reset'));
@@ -154,6 +174,11 @@ class UniverseModifiers
             $s = $mods['scarcity'];
             $parts[] = self::LABELS['scarcity'] . ' (port trade limits ' . number_format((int)$s['quota_min']) . '-'
                 . number_format((int)$s['quota_max']) . ' units by zone; restock ' . (int)$s['restock_percent'] . '%)';
+        }
+        if (isset($mods['wreck_fields'])) {
+            $w = $mods['wreck_fields'];
+            $parts[] = self::LABELS['wreck_fields'] . ' (' . (int)$w['percent'] . '% of cargo and parts; first claim '
+                . (int)$w['claim_minutes'] . ' min; wrecks last ' . (int)$w['hours'] . ' h' . (isset($mods['ironman']) ? '; Ironman salvage applies' : '') . ')';
         }
         if (isset($mods['fuel_starved'])) {
             $f = $mods['fuel_starved'];

@@ -320,6 +320,20 @@ sold together, until the next round.
   that have reached their limit.
 - *Defaults* are under `modifiers.scarcity.*`.
 
+### Wreck Fields
+
+Big battles leave something behind: every destroyed ship, NPCs included, drops a wreck that others can scoop.
+
+- *Options.* The share in the wreck (default 35%), the first-claim time (default 30 minutes) and how long wrecks last
+  (default 48 hours). On the command line: `--wreck-fields`, `--wreck-percent=N`, `--wreck-claim-minutes=N` and
+  `--wreck-hours=N`.
+- *What a wreck holds:* that share of the ship's cargo (ore, organics, goods, energy, colonists, contraband) plus that
+  share of what its upgrades and devices cost, as credits. The captain keeps their own credits.
+- *Claiming* works as in Ironman: the ship that destroyed it (or the owner of the defences or planet that did) first,
+  then anyone in the sector, from the Salvage list on the main page or `POST /api/v1/salvage/{id}/claim`, for 1 turn.
+- *With Ironman* also on, Ironman's salvage settings apply (its wrecks hold credits too) and one wreck drops per ship.
+- *Defaults* are under `modifiers.wreck_fields.*`.
+
 ### Fuel-Starved
 
 Energy becomes fuel: every jump burns some, so captains plan their trips around energy ports.

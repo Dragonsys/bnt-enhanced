@@ -32,7 +32,7 @@ Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
   extra levels back as part of the refit (the refit section shows what and for how much). Two new classes:
   **Phantom** (stealth: its cloak counts 5 levels higher against sensors, for long-range scans, escaping attacks and
   contraband scans; 80% holds, weak in a fight, a little faster) and **Seeker** (detection: its sensors count 5
-  levels higher against cloaks). Migration `add_ship_classes` allows the two new types. (#84)
+  levels higher against cloaks). Migration `add_ship_classes` allows the two new types. (#84) Both have their own ship pictures on the main and status pages. (#117)
 - **Wreck Fields modifier** - salvage in any round, a new universe modifier on Admin -> Universe: every destroyed ship
   (NPCs too) leaves a wreck where it died, holding a share of its cargo plus that share of what its upgrades and devices
   cost, as credits (35% by default). Its captain keeps their credits, as in any normal round. The ship that destroyed it

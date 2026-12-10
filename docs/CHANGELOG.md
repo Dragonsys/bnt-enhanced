@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Work toward 2.3.0 on the `dev` branch (`src/Version.php`: `2.3.0-dev`).
 
 ### Added
+- **Planet triage table** - the Planets page has a **Planet Triage** table: every planet you own with its sector,
+  colonists, production per tick, stock of each commodity, credits, fighters, torpedoes, base, how full its fullest store
+  is and when it was last attacked. Click a heading to sort; the checks along the top show only the planets with idle
+  production (part of the mix goes to a full store), storage nearly full (95% or more, credits against the credit
+  limit), starving colonists, no fighters or torpedoes, no base, or an attack in the last 24 hours, with a count for
+  each. Planets your teammates share with the team are listed separately. API: `GET /api/v1/game/planets` with
+  `filter`, `sort` and `dir`. (#93)
 - **Scarcity modifier** - a new universe modifier on Admin -> Universe: ports restock more slowly (50% of the normal
   rate by default) and each port can trade only so many units this round, bought and sold together. Each port draws
   its limit at random between two numbers the admin sets (200,000-800,000 units by default), weighted by its zone:

@@ -558,6 +558,19 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame((int)$ship['credits'], (int)$this->ship($me)['credits']);
     }
 
+    public function testMyPlanetsTriageTableFiltersAndSorts(): void
+    {
+        $me = $this->makePlayer('Steward', ['sector' => 2]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, colonists, ore, fighters, torps, base) VALUES
+            ('Clogged', 3, :a, 100000, 100000000, 50, 5, TRUE), ('Bare', 4, :b, 2000, 0, 0, 0, FALSE)", ['a' => $me, 'b' => $me]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/planets'), 'planet triage', ['Planet Triage', 'Idle production (1)', 'No base (1)', 'Clogged', 'Bare',
+            'What the checks mean', 'aria-sort="ascending"']);
+        $page = $this->web('GET', '/planets?filter=undefended&sort=colonists&dir=desc');
+        $this->assertPage($page, 'filtered triage', ['Bare', 'aria-sort="descending"']);
+        $this->assertFalse(str_contains($page['body'], '/planet/manage/' . (int)$this->db()->fetchOne("SELECT planet_id FROM planets WHERE planet_name = 'Clogged'")['planet_id']), 'the filter hides Clogged');
+    }
+
     public function testMainReturnsToThePortOrPlanetYouAreAt(): void
     {
         $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");

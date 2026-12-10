@@ -231,7 +231,13 @@ food. Move goods, colonists, fighters, torpedoes and credits between your ship a
 raises the planet's credit limit (from 10 million to 100 billion) and its defences (500 beams instead of 100, and
 much heavier return fire), and an attacker must knock it out before the planet can be captured.
 
-**Sharing.** "Share with your team" lets teammates use the planet as a trade-route end.
+**Sharing.** "Share with your team" lets teammates use the planet as a trade-route end, and lists it under Team
+Planets on your teammates' Planets page.
+
+**Planet Triage.** The **Planets** page lists all your planets in one table you can sort by any column, with checks
+along the top that show only the planets needing attention: **idle production** (part of the production mix goes to a
+store that is already full, so it is wasted), **storage nearly full** (95% or more, credits counted against the credit
+limit), **starving** colonists, **no fighters or torpedoes**, **no base**, and **attacked** in the last 24 hours.
 
 ## Combat
 

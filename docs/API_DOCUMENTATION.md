@@ -334,6 +334,21 @@ Get ship status and statistics.
 
 ---
 
+#### GET `/api/v1/game/planets`
+
+The planet triage table: every planet you own (`planets`) and the ones teammates share with your team
+(`team_planets`, with `owner_name`). Optional query parameters: `filter` (`idle`, `storage`, `starving`, `undefended`,
+`no_base`, `attacked`), `sort` (`name`, `sector`, `colonists`, `production`, `idle`, `storage`, `fighters`, `torps`,
+`credits`, `attacked`) and `dir` (`asc` or `desc`); unknown values fall back to all planets, by name, ascending.
+
+Each row has `planet_id`, `name`, `sector`, `colonists`, `production` (points per tick), `production_mix`,
+`idle_percent` (the share of the mix going to a full store), `food_needed`, `ore`, `organics`, `goods`, `energy`,
+`credits`, `credit_limit`, `fighters`, `torps`, `base`, `storage_percent` and `fullest` (the fullest store),
+`attacked_at` (last planet attack in 24 hours, or null) and `flags` (the checks it fails). `counts` gives how many of
+your own planets fail each check; `filter`, `sort` and `dir` echo what was used.
+
+---
+
 #### GET `/api/v1/game/planet/:id`
 
 Get planet information.

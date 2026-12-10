@@ -225,6 +225,8 @@ $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $
 $apiActionController->setStellarGate($stellarGate);
 $apiActionController->setQuickTrade($quickTradeService);
 $portController->setQuickTrade($quickTradeService);
+$planetController->setTriage($planetTriageService);
+$apiActionController->setPlanetTriage($planetTriageService);
 $planetController->setStellarGate($stellarGate);
 $apiAgentController = new ApiAgentController($shipModel, $observationBuilder, $movementService, $agentService, $apiMiddleware, $config,
     $db, $newsService, $rumourService);
@@ -499,6 +501,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/attack/planet/:id', fn($id) => $apiActionController->attackPlanet((int)$id));
     $router->post('/api/v1/game/bomb/planet/:id', fn($id) => $apiActionController->bombPlanet((int)$id));
     $router->post('/api/v1/game/defences', fn() => $apiActionController->defences());
+    $router->get('/api/v1/game/planets', fn() => $apiActionController->planets());
     $router->post('/api/v1/game/planet/:id/transfer', fn($id) => $apiActionController->planetTransfer((int)$id));
     $router->post('/api/v1/game/planet/:id/share', fn($id) => $apiActionController->planetShare((int)$id));
     $router->post('/api/v1/game/planet/:id/gate', fn($id) => $apiActionController->planetGate((int)$id));

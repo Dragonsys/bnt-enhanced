@@ -481,6 +481,23 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame("Grudge: Vex.\nFind him.", $this->svc('npcService')->profile($nid)['notebook']);
     }
 
+    public function testPlanetTriageEndpoint(): void
+    {
+        [$a, $ta] = $this->player('Steward', ['sector' => 2]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, colonists, fighters, torps, base) VALUES
+            ('Keep', 3, :a, 50000, 10, 1, TRUE), ('Bare', 4, :b, 1000, 0, 0, FALSE)", ['a' => $a, 'b' => $a]);
+        $r = $this->http('GET', '/api/v1/game/planets', $ta);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $d = $r['json']['data'];
+        $this->assertSame(['Bare', 'Keep'], array_column($d['planets'], 'name'));
+        $this->assertSame(1, $d['counts']['undefended']);
+        $this->assertSame([], $d['team_planets']);
+        $d = $this->http('GET', '/api/v1/game/planets?filter=undefended&sort=colonists&dir=desc', $ta)['json']['data'];
+        $this->assertSame(['Bare'], array_column($d['planets'], 'name'));
+        $this->assertSame(['undefended', 'colonists', 'desc'], [$d['filter'], $d['sort'], $d['dir']]);
+        $this->assertSame(401, $this->http('GET', '/api/v1/game/planets', '')['status']);
+    }
+
     public function testRefillEndpoints(): void
     {
         [$a, $ta] = $this->player('Hauler', ['sector' => 3, 'hull' => 5, 'credits' => 1000000, 'ship_goods' => 80, 'ship_organics' => 0, 'ship_ore' => 0, 'ship_energy' => 100]);

@@ -34,7 +34,7 @@ needs no terminal on the server (shared hosting, a NAS), and the **command line*
 There are no third-party PHP packages and Composer is not needed: classes load through `src/autoload.php`.
 
 On Debian or Ubuntu, `sudo apt install php-pgsql php-mbstring` installs the driver and mbstring. Use the packages that
-match your PHP version, for example `php8.2-pgsql`. Check that the driver is there:
+match your PHP version, for example `php8.4-pgsql`. Check that the driver is there:
 
 ```bash
 php -r 'var_export(PDO::getAvailableDrivers());'   # must include 'pgsql'
@@ -373,6 +373,68 @@ for the sending domain so the messages are not marked as spam.
 
 Read [CHANGELOG.md](CHANGELOG.md) for what changed. Moving from the original PHP/MySQL BlackNova is covered in
 [MIGRATION.md](MIGRATION.md): there is no database import, so start with a fresh database.
+
+### Upgrading from 2.2.0 to 3.0.0
+
+3.0.0 is the first release with breaking changes. Read this before you start.
+
+**1. Check the server first.** 3.0.0 needs **PHP 8.4 or newer** and **PostgreSQL 16 or newer** (2.2.0 ran on PHP 8.1
+and PostgreSQL 12). On an older PHP the game does not start: pages fail with a server error, and the PHP error log
+says "BlackNova Traders requires PHP 8.4 or newer". On an older PostgreSQL, Admin -> Database refuses to apply the updates and says why. Admin ->
+Database on 2.2.0 does not show the versions, so check them on the server (`php -v`, and `SELECT version();` in
+PostgreSQL) or ask your host. Upgrade PHP and PostgreSQL first, while 2.2.0 is still running (2.2.0 was checked on PHP 8.4
+and tested on PostgreSQL 16).
+
+**2. Tell the players.** Post an announcement (Admin -> Announcements) a day or so ahead: the game will be down for a
+short while, and some ships will lose upgrade levels (see step 6).
+
+**3. Back up.** Admin -> Backups -> Make a backup, and download it.
+
+**4. Turn on maintenance mode** (Admin -> Maintenance). Game pages and the API answer "under maintenance", and the
+scheduled tasks pause, while the admin pages keep working. This keeps players and the scheduler away from the database
+between the new code going in and the updates being applied.
+
+**5. Install 3.0.0 and apply the updates.** Copy the release over the old folder as in [Upgrading](#upgrading) above,
+then open **Admin -> Database** and **Apply**. Seven updates are pending, all applied in one go:
+
+| Update | What it does |
+|---|---|
+| `fix_no_planets_in_sector_1` | Moves any planet in sector 1 to a random sector outside Federation space and starbases, with any ship landed on it, then stops new ones there |
+| `add_ship_refit` | Ship refit at starbases (the wait between refits) |
+| `add_scarcity` | Port trade limits for the Scarcity modifier |
+| `add_ship_classes` | Allows the two new ship classes, Phantom and Seeker |
+| `add_port_snapshots` | Saved port prices and their age (Known Ports, route ranking) |
+| `add_turn_reminder` | The opt-in "your turns are full" message |
+| `add_upgrade_target` | The saved upgrade target |
+
+None of them deletes data, and each can be run again safely.
+
+**6. Turn maintenance mode off.** Within about 6 minutes the scheduler brings every ship within its new **ship class
+limits**: each class now stops at 35 to 50 per component instead of 50 for everyone (a Scout's hull and armour at 35,
+a Warship's cloak at 35, a Balanced ship at 45 on everything). Levels above a limit are sold back at the usual half
+refund, and the captain gets an inbox message saying what was sold and for how much. To raise a limit (up to 50), set it
+under `ship_types.caps` in `config/local.php` before you turn maintenance off; the example above `ship_types` in
+`config/config.php` shows how.
+
+**Nothing else to do.** There is one new scheduled task (`turns_full_reminder`), which runs with the others, so cron
+and webcron stay as they are. Every new setting has a default, and `config/local.php` keeps working unchanged.
+
+**What players will notice:**
+- Ship class limits, shown on the Upgrades page ("12 of 35"), and two new classes: **Phantom** (stealth) and **Seeker**
+  (detection), each with its own ship picture.
+- Ship refit at starbases, to change a ship's class.
+- Port prices are remembered with their age (Known Ports), and the Trade Routes page ranks loops by credits per turn
+  from those prices.
+- A warning before stored turns are full, with an optional inbox reminder.
+- A saved upgrade target showing the credits still needed, and buying or selling several upgrade levels at once.
+- Sell All and Refill at ports, the Planet Triage table, unread messages that stand out, and the round's rules shown on
+  the pages they affect.
+- New universe modifiers for future rounds: Scarcity, Wreck Fields and Fuel-Starved (Admin -> Universe).
+
+The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+**If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
+2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.
 
 ## Production checklist
 

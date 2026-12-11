@@ -102,6 +102,20 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(404, $this->http('POST', "/api/v1/salvage/$id/claim", $tk)['status'], 'scooped clean');
     }
 
+    /** Issue #94: the upgrade target through the API. */
+    public function testUpgradeTargetEndpoints(): void
+    {
+        [$id, $tok] = $this->player("Saver", ["sector" => 1, "hull" => 10, "credits" => 1000]);
+        $this->assertNull($this->http("GET", "/api/v1/game/upgrade-target", $tok)["json"]["data"]["upgrade_target"]);
+        $r = $this->http("POST", "/api/v1/game/upgrade-target", $tok, ["component" => "hull", "level" => 9]);
+        $this->assertSame([400, "TARGET_REACHED"], [$r["status"], $r["json"]["error"]["code"]]);
+        $r = $this->http("POST", "/api/v1/game/upgrade-target", $tok, ["component" => "hull", "level" => 12]);
+        $this->assertSame(200, $r["status"], json_encode($r["json"]));
+        $t = $this->http("GET", "/api/v1/game/status", $tok)["json"]["data"]["upgrade_target"];
+        $this->assertSame(["hull", 12, 2, 1000], [$t["component"], $t["level"], $t["levels"], $t["credits"]]);
+        $this->http("POST", "/api/v1/game/upgrade-target", $tok, ["clear" => true]);
+        $this->assertNull($this->http("GET", "/api/v1/game/upgrade-target", $tok)["json"]["data"]["upgrade_target"]);
+    }
     /** Issue #91: the status endpoint reports the turn cap and the time until full; the reminder is switched by the API. */
     public function testStatusReportsTheTurnCap(): void
     {

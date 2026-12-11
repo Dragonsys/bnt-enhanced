@@ -20,6 +20,13 @@ class UpgradeController
         private ?TradeService $tradeService = null
     ) {}
 
+    private ?\BNT\Services\UpgradeTarget $upgradeTarget = null;
+
+    public function setUpgradeTarget(\BNT\Services\UpgradeTarget $target): void
+    {
+        $this->upgradeTarget = $target;
+    }
+
     /**
      * Display ship upgrades page
      */
@@ -59,6 +66,7 @@ class UpgradeController
             'atStarbase' => $this->tradeService === null || $this->tradeService->isAtStarbase($ship),
             'upgradeInfo' => $upgradeInfo,
             'refit' => $this->tradeService?->refitOptions($ship),
+            'target' => $this->upgradeTarget?->forShip($ship),
             'totalLevel' => $totalLevel,
             'session' => $this->session,
             'title' => 'Ship Upgrades',
@@ -119,6 +127,32 @@ class UpgradeController
             $this->session->set('error', $result['error'] ?? 'Upgrade failed');
         }
 
+        header('Location: /upgrades');
+        exit;
+    }
+
+    /** POST /upgrades/target: save the component level the captain is saving for, or clear it (issue #94). */
+    public function target(): void
+    {
+        $playerId = $this->session->isLoggedIn() ? $this->session->getUserId() : null;
+        if (!$playerId) {
+            header('Location: /');
+            exit;
+        }
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->upgradeTarget === null) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /upgrades');
+            exit;
+        }
+        $ship = $this->shipModel->find($playerId);
+        if (($_POST['clear'] ?? '') === '1') {
+            $this->upgradeTarget->clear((int)$ship['ship_id']);
+            $this->session->set('message', 'Upgrade target cleared.');
+        } else {
+            $r = $this->upgradeTarget->set($ship, (string)($_POST['component'] ?? ''), (int)($_POST['level'] ?? 0));
+            $this->session->set($r['success'] ? 'message' : 'error',
+                $r['success'] ? 'Saving for ' . \BNT\Services\UpgradeTarget::describe($r['target']) : $r['error']);
+        }
         header('Location: /upgrades');
         exit;
     }

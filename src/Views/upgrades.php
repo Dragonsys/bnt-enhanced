@@ -28,6 +28,17 @@
     </p>
 </div>
 
+<?php if (!empty($target)): ?>
+<div class="alert <?= $target['ready'] ? 'alert-success' : 'alert-info' ?>" id="upgrade-target" style="margin-bottom: 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <span>🎯 Saving for <?= htmlspecialchars(\BNT\Services\UpgradeTarget::describe($target)) ?></span>
+    <form method="post" action="/upgrades/target" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <input type="hidden" name="clear" value="1">
+        <button class="btn" type="submit">Clear target</button>
+    </form>
+</div>
+<?php endif; ?>
+
 <?php if (!$atStarbase): ?>
 <div class="alert alert-error" style="margin-bottom: 20px;">Upgrades are bought and sold at a starbase, such as sector 1. You can check the prices here.</div>
 <?php endif; ?>
@@ -111,6 +122,17 @@
                 </button>
             </form>
         </div>
+        <?php if (!$info['maxed']): ?>
+        <form action="/upgrades/target" method="post" style="display: flex; gap: 6px; align-items: center; margin-top: 10px; font-size: 13px; color: #95a5a6;">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <input type="hidden" name="component" value="<?= htmlspecialchars($info['key']) ?>">
+            <label for="target-<?= htmlspecialchars($info['key']) ?>">Save for level</label>
+            <?php $isTarget = !empty($target) && $target['component'] === $info['key']; ?>
+            <input id="target-<?= htmlspecialchars($info['key']) ?>" type="number" name="level" min="<?= $info['current_level'] + 1 ?>" max="<?= (int)$info['max_level'] ?>"
+                   value="<?= $isTarget ? (int)$target['level'] : $info['current_level'] + 1 ?>" style="width: 60px;">
+            <button type="submit" class="btn" style="padding: 4px 10px;"><?= $isTarget ? 'Change target' : 'Set target' ?></button>
+        </form>
+        <?php endif; ?>
     </div>
     <?php endforeach; ?>
 </div>

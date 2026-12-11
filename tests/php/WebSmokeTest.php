@@ -110,6 +110,20 @@ class WebSmokeTest extends DbTestCase
         }
     }
 
+    /** Issue #94: setting an upgrade target on the Upgrades page; the main page shows the credits still needed. */
+    public function testUpgradeTargetOnUpgradesAndMain(): void
+    {
+        $me = $this->makePlayer("Saver", ["sector" => 1, "hull" => 10, "credits" => 1000]);
+        $this->login($me);
+        $this->assertPage($this->web("GET", "/upgrades"), "upgrades", ["Save for level", "Set target"]);
+        $r = $this->web("POST", "/upgrades/target", ["csrf_token" => $this->csrf("/upgrades"), "component" => "hull", "level" => "12"]);
+        $this->assertSame("/upgrades", $r["location"]);
+        $this->assertPage($this->web("GET", "/upgrades"), "upgrades, target set", ["id=\"upgrade-target\"", "Hull level 12 (2 more levels)", "Clear target", "Change target"]);
+        $this->assertPage($this->web("GET", "/main"), "main, target", ["Saving for Hull level 12", "You have 1,000"]);
+
+        $this->web("POST", "/upgrades/target", ["csrf_token" => $this->csrf("/upgrades"), "clear" => "1"]);
+        $this->assertNotContains("id=\"upgrade-target\"", $this->web("GET", "/main")["body"]);
+    }
     /** Issue #91: the stored-turns warning on the main and status pages, and the opt-in reminder switch. */
     public function testTurnsWarningAndReminderSwitch(): void
     {

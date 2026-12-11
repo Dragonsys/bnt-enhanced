@@ -32,6 +32,37 @@ class ApiGameController
         private ?\BNT\Services\DeviceService $devices = null
     ) {}
 
+    private ?\BNT\Services\UpgradeTarget $upgradeTarget = null;
+
+    public function setUpgradeTarget(\BNT\Services\UpgradeTarget $target): void
+    {
+        $this->upgradeTarget = $target;
+    }
+
+    /** GET /api/v1/game/upgrade-target (issue #94): the saved target with its price, or null. */
+    public function upgradeTarget(): void
+    {
+        $ship = $this->requireAuth();
+        ApiResponse::success(['upgrade_target' => $this->upgradeTarget?->forShip($this->shipModel->find((int)$ship['ship_id']))]);
+    }
+
+    /** POST /api/v1/game/upgrade-target  {component, level} sets it; {clear: true} clears it. */
+    public function setUpgradeTargetFromApi(): void
+    {
+        $ship = $this->shipModel->find((int)$this->requireAuth()['ship_id']);
+        $input = json_decode((string)file_get_contents('php://input'), true) ?: $_POST;
+        if (filter_var($input['clear'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $this->upgradeTarget?->clear((int)$ship['ship_id']);
+            ApiResponse::success(['upgrade_target' => null]);
+        }
+        $r = $this->upgradeTarget?->set($ship, (string)($input['component'] ?? ''), (int)($input['level'] ?? 0))
+            ?? ['success' => false, 'error' => 'Not available', 'code' => 'UNAVAILABLE'];
+        if (!$r['success']) {
+            ApiResponse::error($r['error'], $r['code'], 400);
+        }
+        ApiResponse::success(['upgrade_target' => $r['target']]);
+    }
+
     private ?\BNT\Services\TurnCap $turnCap = null;
 
     public function setTurnCap(\BNT\Services\TurnCap $turnCap): void
@@ -306,6 +337,7 @@ class ApiGameController
             ],
             'score' => $score,
             'turns' => ($this->turnCap?->status($ship) ?? []) + ['reminder' => (bool)($ship['turns_full_reminder'] ?? false)],
+            'upgrade_target' => $this->upgradeTarget?->forShip($ship),
         ]);
     }
     

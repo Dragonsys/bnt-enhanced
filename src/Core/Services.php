@@ -160,7 +160,9 @@ class Services
         $s['npcTasks'] = new NpcSchedulerTasks($db, $config, $settings, $npcs, $brain, $control, $monitor, $police, $alignment, $graph);
         $s['messagingService'] = new MessagingService($db, $filter, $events, $config);
         $s['planetTransferService'] = new PlanetTransferService($db);
+        $s['routeRanking'] = $ranking = new \BNT\Services\RouteRanking($config, $graph, $knownPorts, $ironman);
         $s['agentService'] = new AgentService($db, $trade, $graph, $config);
+        $s['agentService']->setRanking($ranking);
         $s['contentValidator'] = $validator = new ContentValidator($filter, $config);
         $s['rumourService'] = $rumours = new RumourService($db, $graph, $protection, $validator, $config);
         $s['newsService'] = $news = new NewsService($db, $validator, $filter, $press, $protection, $config);

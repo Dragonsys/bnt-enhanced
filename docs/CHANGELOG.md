@@ -16,6 +16,12 @@ Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
   automatic checks and the full test suite now run on PHP 8.4, 8.5 and 8.6, the tests against PostgreSQL 16. (#108)
 
 ### Added
+- **Best routes from the prices you saw** - the Trade Routes page ranks two-port loops by credits per turn: what
+  one round trip with your holds earns at the prices your ship saved when it docked or traded at each port, divided by
+  the warp turns out and back, with the age of the prices and a **Create route** button. Ports you have only seen from
+  a distance are left out, and so are prices older than `known_ports.stale_hours`. Admin switch
+  `trade_routes.ranking` (on by default); always off in Sudden Death / Ironman rounds, with a rule notice. API:
+  `GET /api/v1/game/traderoutes/ranking`. (#89)
 - **Saved upgrade target** - each component card on the Upgrades page has a **Save for level** box: pick the level
   you are saving for, and the Upgrades and main pages show what it costs from where you are (with your Engineering
   discount and the starbase's alignment prices), your credits and the credits still needed, or that you can buy it
@@ -109,6 +115,10 @@ Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
   number unread (a steady glow for players who ask for reduced motion), so Courier notices such as a tow are not missed.
 
 ### Changed
+- **NPC agents trade from what they saw** - `find_trade` (`GET /api/v1/agent/trades`) now ranks only ports the NPC
+  docked at, from the prices it saved there, like the players' route ranking, instead of live prices for every port it
+  had seen; it follows `trade_routes.ranking` and is off in Sudden Death / Ironman rounds. An agent's observation of a
+  port sector saves its prices, as the port page does for a player. (#89)
 - **Ship limits** - a component now stops at level 50 (the Upgrades page shows "Maximum level", and the API answers
   `MAX_LEVEL`). Emergency warp drives and mine deflectors, which had no limit, stop at 2,147,483,647, the most the
   database holds; so do fighters, torpedoes and armour points on a ship whose capacity is higher.

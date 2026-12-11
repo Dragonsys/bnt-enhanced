@@ -54,7 +54,7 @@ class RuleNoticesTest extends DbTestCase
             'fuel_starved' => ['energy_per_jump' => 15, 'drift_multiplier' => 4],
         ]);
         $rules = array_column($n->all(), null, 'key');
-        $this->assertSame(['no_pvp', 'ironman', 'salvage', 'upgrade_prices', 'fuel_starved', 'scarcity'], array_keys($rules));
+        $this->assertSame(['no_pvp', 'ironman_ranking', 'ironman', 'salvage', 'upgrade_prices', 'fuel_starved', 'scarcity'], array_keys($rules));
         $this->assertContains('uses 15 energy', $rules['fuel_starved']['text']);
         $this->assertContains('takes 4 times as many turns', $rules['fuel_starved']['text']);
         $this->assertContains('ceasefire holds for another', $rules['no_pvp']['text']);
@@ -65,13 +65,14 @@ class RuleNoticesTest extends DbTestCase
 
         $this->assertSame(['no_pvp', 'ironman', 'salvage'], $this->keys($n->forPage('combat', ['sector' => 3])));
         $this->assertSame(['ironman', 'fuel_starved'], $this->keys($n->forPage('devices', ['sector' => 3])));
+        $this->assertSame(['ironman_ranking'], $this->keys($n->forPage('traderoutes', ['sector' => 3])));
         $this->assertSame(['upgrade_prices'], $this->keys($n->forPage('upgrades', ['sector' => 3])));
         $this->assertSame(['fuel_starved', 'scarcity'], $this->keys($n->forPage('port', ['sector' => 3])));
         $this->assertSame(['fuel_starved'], $this->keys($n->forPage('main', ['sector' => 3])));
 
         $n = $this->round('pirate_bounty_target', [], ['ironman' => ['death_penalty' => 'permadeath_spectator', 'salvage_percent' => 0]]);
         $rules = array_column($n->all(), null, 'key');
-        $this->assertSame(['ironman', 'infamy_trade', 'infamy_piracy'], array_keys($rules));
+        $this->assertSame(['ironman_ranking', 'ironman', 'infamy_trade', 'infamy_piracy'], array_keys($rules));
         $this->assertContains('is out for the rest of the round', $rules['ironman']['text']);
         $this->assertContains('raises the price on your head', $rules['infamy_piracy']['text']);
 

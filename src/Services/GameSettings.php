@@ -28,6 +28,7 @@ final class GameSettings
             'combat.sofa_enabled' => ['bool', 'SOFA planet bombing'],
             'teams.treasury_enabled' => ['bool', 'Team treasury'],
             'trade_routes.team_planets' => ['bool', 'Team planets as trade route ends'],
+            'trade_routes.ranking' => ['bool', 'Rank trade routes from the prices players saw (always off in Sudden Death / Ironman)'],
             'milestones.enabled' => ['bool', 'Milestone news'],
             'rumours.enabled' => ['bool', 'Rumours at ports'],
             'rumours.require_line_approval' => ['bool', 'New rumour lines wait for an admin'],

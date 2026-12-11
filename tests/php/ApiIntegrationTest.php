@@ -102,6 +102,23 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(404, $this->http('POST', "/api/v1/salvage/$id/claim", $tk)['status'], 'scooped clean');
     }
 
+    /** Issue #89: the route ranking through the API. */
+    public function testRouteRankingEndpoint(): void
+    {
+        [$id, $tok] = $this->player("Planner", ["sector" => 3, "hull" => 0]);
+        $snap = function (int $id, int $sector, array $prices): void {
+            $this->db()->execute("INSERT INTO ship_known_ports (ship_id, sector_id, seen_at, prices, priced_at) VALUES (:s, :sec, now(), CAST(:p AS JSONB), now())
+                ON CONFLICT (ship_id, sector_id) DO UPDATE SET prices = EXCLUDED.prices, priced_at = now()", ["s" => $id, "sec" => $sector, "p" => json_encode($prices)]);
+        };
+        $snap($id, 3, ["ore" => ["buy" => 10, "sell" => 0, "stock" => 5000], "goods" => ["buy" => 0, "sell" => 50, "stock" => 0]]);
+        $snap($id, 4, ["goods" => ["buy" => 20, "sell" => 0, "stock" => 5000], "ore" => ["buy" => 0, "sell" => 30, "stock" => 0]]);
+        $r = $this->http("GET", "/api/v1/game/traderoutes/ranking", $tok);
+        $this->assertSame(200, $r["status"], json_encode($r["json"]));
+        $d = $r["json"]["data"];
+        $this->assertSame([true, 2, 3, 4, 5000], [$d["enabled"], $d["ports"], $d["routes"][0]["source"], $d["routes"][0]["dest"], $d["routes"][0]["profit"]]);
+        $this->assertTrue(str_contains($d["routes"][0]["prices_at"], "T"), "ISO date");
+    }
+
     /** Issue #94: the upgrade target through the API. */
     public function testUpgradeTargetEndpoints(): void
     {
@@ -464,14 +481,17 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(200, $r['status']);
         $this->assertSame([], $r['json']['data']['trades'], 'nothing discovered yet');
         $this->assertSame(422, $this->http('GET', '/api/v1/agent/trades?max_hops=11', $npc)['status']);
-        // Visit an ore port (3) and a port that buys ore (4 organics), then ask again.
+        // Visit an ore port (3) and a port that buys ore (4 organics), then ask again. Only ports whose prices the NPC
+        // saw in its own sector count (issue #89): a scan of sector 5 next door gives no prices.
         $this->http('GET', '/api/v1/game/scan', $npc);
+        $this->http('GET', '/api/v1/agent/observation', $npc);
         $this->http('POST', '/api/v1/game/move/4', $npc);
+        $this->http('GET', '/api/v1/agent/observation', $npc);
         $r = $this->http('GET', '/api/v1/agent/trades?max_hops=6', $npc);
         $trades = $r['json']['data']['trades'];
         $this->assertTrue(count($trades) > 0, json_encode($r['json']));
         foreach ($trades as $t) {
-            $this->assertTrue(in_array($t['buy_sector'], [3, 4, 5], true) && in_array($t['sell_sector'], [3, 4, 5], true), 'only discovered ports (3, 4 and 5 via the scan)');
+            $this->assertTrue(in_array($t['buy_sector'], [3, 4], true) && in_array($t['sell_sector'], [3, 4], true), 'only ports whose prices it saw (3 and 4)');
             $this->assertGreaterThan(0, $t['profit_per_unit']);
         }
         $this->assertTrue(!in_array(7, array_column($trades, 'buy_sector'), true));

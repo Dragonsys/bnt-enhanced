@@ -18,7 +18,7 @@ final class RuleNotices
 {
     /** Page key => label, for the pages that show notices. */
     public const PAGES = ['main' => 'Main', 'combat' => 'Combat', 'defenses' => 'Defenses', 'devices' => 'Devices',
-        'upgrades' => 'Upgrades', 'port' => 'Port', 'planet' => 'Planet'];
+        'upgrades' => 'Upgrades', 'port' => 'Port', 'planet' => 'Planet', 'traderoutes' => 'Trade routes'];
 
     /** Set by public/index.php so the layout can show the current page's notices (like EventService::$banner). */
     public static ?self $current = null;
@@ -75,6 +75,7 @@ final class RuleNotices
             $death = ($i['death_penalty'] ?? 'cooldown_reset') === 'permadeath_spectator'
                 ? 'is out for the rest of the round'
                 : ((int)($i['cooldown_hours'] ?? 24) > 0 ? 'starts over after ' . GameRules::timeLeft((int)$i['cooldown_hours'] * 3600) : 'starts over at once');
+            $out[] = $this->rule('ironman_ranking', ['traderoutes'], 'Sudden Death / Ironman: the route ranking is off this round. Plan your routes from your known ports.');
             $out[] = $this->rule('ironman', ['combat', 'devices'], 'Sudden Death / Ironman: escape pods and emergency warp drives do not work this round. '
                 . "A destroyed captain $death, their planets turn derelict and their sector defences turn on everyone.");
             $salvage = (int)($i['salvage_percent'] ?? 0);

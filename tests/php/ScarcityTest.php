@@ -101,12 +101,10 @@ class ScarcityTest extends DbTestCase
         $this->assertTrue($this->svc('quickTradeService')->execute($a, QuickTradeService::defaultKeep($ship))['success']);
         $this->assertSame(0, TradeService::quotaLeft($this->db()->fetchOne('SELECT * FROM universe WHERE sector_id = 3')));
 
-        // The NPC trade finder skips a port that cannot trade any more.
-        $this->db()->execute('INSERT INTO ship_known_ports (ship_id, sector_id) VALUES (:a, 3), (:a2, 4), (:a3, 5) ON CONFLICT DO NOTHING', ['a' => $a, 'a2' => $a, 'a3' => $a]);
+        // The NPC trade finder works from saved prices only (issue #89): ports known by sight alone give nothing.
+        $this->db()->execute('INSERT INTO ship_known_ports (ship_id, sector_id) VALUES (:a2, 4), (:a3, 5) ON CONFLICT DO NOTHING', ['a2' => $a, 'a3' => $a]);
         $found = $this->svc('agentService')->findTrades($this->ship($a), 5);
-        foreach ($found['trades'] as $tr) {
-            $this->assertTrue($tr['buy_sector'] !== 3 && $tr['sell_sector'] !== 3, 'sector 3 is used up');
-        }
+        $this->assertSame([], $found['trades']);
 
         // A trade route buys only what the port can still trade.
         $this->db()->execute('UPDATE universe SET trade_quota = 25, trade_used = 0 WHERE sector_id = 4');

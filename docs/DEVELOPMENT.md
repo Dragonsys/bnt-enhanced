@@ -10,6 +10,7 @@ Composer, no third-party packages.
 - [Timed tasks](#timed-tasks)
 - [The API](#the-api)
 - [Tests](#tests)
+- [Continuous integration](#continuous-integration)
 - [Contributing](#contributing)
 
 ## Directory structure
@@ -38,7 +39,8 @@ bnt/
 │   ├── .htaccess            # Apache rewriting
 │   └── assets/              # art, CSS and JavaScript
 ├── scripts/                 # command-line tools: init_db.sh, create_universe.php, backup.php,
-│                            #   build_release.php, set_admin_password.php, npc_spawn.php, npc_simulate.php
+│                            #   build_release.php, set_admin_password.php, npc_spawn.php, npc_simulate.php,
+│                            #   make_favicon.php, release/ (the package's INSTALL.txt)
 │                            #   and one-off repair/migration scripts
 ├── src/
 │   ├── autoload.php         # PSR-4 autoloader for the BNT\ namespace
@@ -55,7 +57,10 @@ bnt/
 └── tests/
     ├── run.php              # the test runner
     ├── php/                 # *Test.php test classes, TestCase and DbTestCase
-    ├── fixtures/            # hostile strings for the prompt-injection tests
+    ├── fixtures/            # hostile strings for the prompt-injection tests; schema-2.2.0.sql and
+    │                        #   migrations-2.2.0.txt for the upgrade test (never edit them)
+    ├── galaxy.test.js       # the galaxy map's JavaScript (node --test, run in CI)
+    ├── test_*.py            # older Python integration tests (python3 -m unittest discover -s tests); not run in CI
     └── mock_openrouter.php, mock_smtp.php
 ```
 
@@ -192,7 +197,7 @@ On GitHub, `.github/workflows/check.yml` runs on every push to `main` and `dev` 
 
 | Job | What it checks |
 |-----|----------------|
-| **Lint** | `php -l` on every PHP file with PHP 8.4 (the oldest supported), 8.5 and 8.6; every JSON file with `jq`; the JavaScript with `node --check` and `node --test tests/` |
+| **Lint** | `php -l` on every PHP file with PHP 8.4 (the oldest supported), 8.5 and 8.6; every JSON file with `jq`; the JavaScript with `node --check` and `node --test tests/*.test.js` (on the PHP 8.6 job) |
 | **PHPStan** | Static analysis at level 0 (`phpstan.neon.dist`): unknown classes, functions and methods, wrong argument counts, undefined variables. Run it locally with `phpstan analyse` |
 | **Tests** | `php tests/run.php` on PHP 8.4, 8.5 and 8.6, each against PostgreSQL 16 (the oldest supported); fails if the database tests were skipped |
 | **SonarQube Cloud** | Bugs, security hotspots, code smells and duplication, with a quality gate on new code. Test coverage is not measured, so `sonar.coverage.exclusions` leaves every file out of the coverage condition. Runs once the `SONAR_TOKEN` repository secret is set (`sonar-project.properties`); skipped until then |
@@ -208,13 +213,13 @@ can be seeded so `scripts/npc_simulate.php --seed` and the tests replay), or, fo
 `sonar.issue.ignore.multicriteria` in `sonar-project.properties` with its reason. Never edit a migration that has
 been released to change a finding: servers record each migration's checksum.
 
-**Form fields** need a label a screen reader can read: a `<label for="...">` pointing at the field's `id`, the field
-inside its `<label>`, or an `aria-label` when there is no visible label. A field a loop repeats gets a page-unique id
-from `BNT\Core\Html::fieldId('name')`.
-
 None of these files is in the release zip.
 
 ## Contributing
+
+**Form fields** need a label a screen reader can read: a `<label for="...">` pointing at the field's `id`, the field
+inside its `<label>`, or an `aria-label` when there is no visible label. A field a loop repeats gets a page-unique id
+from `BNT\Core\Html::fieldId('name')`.
 
 1. Fork the repository and create a branch from `dev` (not `main`, which only gets releases; see [VERSIONING.md](VERSIONING.md#branches)).
 2. Follow PSR-12, with `declare(strict_types=1)` and type declarations on every method.

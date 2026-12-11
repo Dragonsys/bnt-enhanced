@@ -5,11 +5,11 @@
 The game's version is set in one place, [`src/Version.php`](../src/Version.php):
 
 ```php
-public const CURRENT = '2.3.0-dev';
+public const CURRENT = '3.1.0-dev';
 ```
 
 Everything else reads it from there:
-- the footer on every page ("BlackNova Traders 2.3.0-dev", next to its "Source code" link);
+- the footer on every page ("BlackNova Traders 3.1.0-dev", next to its "Source code" link);
 - Admin -> Dashboard;
 - backups (`game_version` in a backup's header);
 - the update check;
@@ -45,7 +45,7 @@ Game rules and balance (prices, damage, turn costs) are not part of the API. Cha
 When MAJOR goes up, MINOR and PATCH go back to 0 (2.4.1 -> 3.0.0); when MINOR goes up, PATCH goes back to 0 (2.1.3 -> 2.2.0).
 
 Each entry in the CHANGELOG's `[Unreleased]` section sits under a heading that says which kind it is:
-- **Removed**, or anything else that breaks the public API: MAJOR;
+- **Breaking** or **Removed**, or anything else that breaks the public API: MAJOR;
 - **Added**, **Changed** or **Deprecated**: MINOR (unless they break something);
 - **Fixed** or **Security**: PATCH.
 

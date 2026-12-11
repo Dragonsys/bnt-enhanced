@@ -12,8 +12,9 @@ and keeps the original's gameplay while adding a great deal of its own.
   against waves), Cold War (a Stellar Gate or an upgrade race under a ceasefire), Pirate Havens (Infamy or the biggest
   bounty) and Asymmetric Factions (Empire against Rebels). Teams win, rounds end, and the winners and top 10 go to a
   Hall of Fame.
-- **Four map layouts and three universe modifiers.** Random Web, Concentric Rings, The Gauntlet and Dead-End Tycoon;
-  Living Galaxy, Smuggling and Sudden Death / Ironman (knock-outs, derelict planets, rogue defences and salvage).
+- **Four map layouts and six universe modifiers.** Random Web, Concentric Rings, The Gauntlet and Dead-End Tycoon;
+  Living Galaxy, Smuggling, Sudden Death / Ironman (knock-outs, derelict planets, rogue defences and salvage),
+  Scarcity (ports with trade limits), Fuel-Starved (jumps burn energy) and Wreck Fields (salvage in any round).
   [Details](docs/ROUNDS_AND_MODES.md).
 - **Ship classes and character skills.** Scout, Merchant, Warship, Balanced, Phantom (stealth) or Seeker (detection),
   with their own cargo, combat, escape, starting resources and upgrade limits; Trading, Combat, Engineering and Leadership skills earned through play.
@@ -31,7 +32,7 @@ and keeps the original's gameplay while adding a great deal of its own.
 - **A galaxy map**, with sectors at real positions in space, and a navigation computer with autopilot.
 - **A REST API** (`/api/v1`) for every game action, with token login and rate limits, built for a mobile app.
   [API documentation](docs/API_DOCUMENTATION.md).
-- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, about 70
+- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, about 60
   gameplay settings, bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin
   panel. [Admin Guide](docs/ADMIN_GUIDE.md).
 - **Modern and secure.** PHP 8.4 with strict types, PostgreSQL with foreign keys and transactions, bcrypt passwords,

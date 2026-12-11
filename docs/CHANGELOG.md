@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
+## [3.0.0] - 2026-12-11
+
+Upgrading from 2.2.0: read [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300) first. It needs PHP
+8.4 and PostgreSQL 16, seven database updates (Admin -> Database), and it sells back ship levels above the new class
+limits.
 
 ### Breaking
 - **PHP 8.4 and PostgreSQL 16 are now the minimums** (were PHP 8.1 and PostgreSQL 12). The game refuses to start on an
@@ -94,7 +98,7 @@ Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
   "What to keep" sets an amount of each commodity to leave in the holds (all your energy by default); at a Super-Port you
   pick what to refill with. API: `GET` and `POST /api/v1/game/port/refill`. (#90)
 - **Ship refit at starbases** - the Upgrades page has a **Refit: Change Ship Type** section: at a starbase the shipyard
-  rebuilds your ship as another ship type (Scout, Merchant, Warship or Balanced) for 100,000 credits plus 10,000 per total
+  rebuilds your ship as another ship type (Scout, Merchant, Warship, Balanced, Phantom or Seeker) for 100,000 credits plus 10,000 per total
   ship level, at the starbase's alignment prices. Component levels, cargo and devices stay; your cargo must fit the new
   holds, and a ship can be refitted once every 24 hours. Each option shows its holds, turn cost, damage and defence, and
   why it cannot be bought yet. Admin -> Settings -> Starbase prices sets the price, the price per level and the wait (0 =
@@ -115,13 +119,16 @@ Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
 - **Unread messages stand out** - while a player has unread messages, the menu's **Messages** link glows red with the
   number unread (a steady glow for players who ask for reduced motion), so Courier notices such as a tow are not missed.
 
+- **Upgrade test from 2.2.0** - the test suite builds a 2.2.0 database with a player on it, applies every update since
+  and checks the result matches a fresh install, column for column. (#123)
+
 ### Changed
 - **NPC agents trade from what they saw** - `find_trade` (`GET /api/v1/agent/trades`) now ranks only ports the NPC
   docked at, from the prices it saved there, like the players' route ranking, instead of live prices for every port it
   had seen; it follows `trade_routes.ranking` and is off in Sudden Death / Ironman rounds. An agent's observation of a
   port sector saves its prices, as the port page does for a player. (#89)
-- **Ship limits** - a component now stops at level 50 (the Upgrades page shows "Maximum level", and the API answers
-  `MAX_LEVEL`). Emergency warp drives and mine deflectors, which had no limit, stop at 2,147,483,647, the most the
+- **Ship limits** - no component goes past level 50 (each class's own limit, 35-50, is under Added; the Upgrades page
+  shows the limit, and the API answers `MAX_LEVEL` with the limit in `error.details.max_level`). Emergency warp drives and mine deflectors, which had no limit, stop at 2,147,483,647, the most the
   database holds; so do fighters, torpedoes and armour points on a ship whose capacity is higher.
 
 ### Fixed

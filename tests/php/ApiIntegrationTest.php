@@ -267,9 +267,10 @@ class ApiIntegrationTest extends DbTestCase
         $ok = $this->http('GET', '/api/v1/game/alignment', $tok);
         $this->assertSame(200, $ok['status']);
         $this->assertSame('60', $ok['headers']['x-ratelimit-limit'] ?? null, '60 requests per minute for players');
-        // Drain this token's bucket.
+        // Drain this token's bucket, 30 seconds deep: it refills one token a second, so a slow test machine whose next
+        // request comes a second later must still find it empty.
         $key = hash('sha256', $tok);
-        $this->db()->execute('UPDATE api_rate_buckets SET tokens = 0, updated_at = clock_timestamp() WHERE bucket_key = :k', ['k' => $key]);
+        $this->db()->execute('UPDATE api_rate_buckets SET tokens = -30, updated_at = clock_timestamp() WHERE bucket_key = :k', ['k' => $key]);
         $limited = $this->http('GET', '/api/v1/game/alignment', $tok);
         $this->assertSame(429, $limited['status']);
         $this->assertTrue(isset($limited['headers']['retry-after']) && (int)$limited['headers']['retry-after'] >= 1, 'Retry-After header');
@@ -596,6 +597,12 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame([1, 4, 3], [$r['json']['data']['upgrade']['old_level'], $r['json']['data']['upgrade']['new_level'], $r['json']['data']['upgrade']['levels']]);
         $this->assertSame(400, $this->http('POST', '/api/v1/game/upgrade/hull', $ta, ['levels' => 0])['status'], 'levels must be 1 to 100');
         $this->assertSame(4, (int)$this->ship($a)['hull']);
+        // Past the class limit: MAX_LEVEL, with the limit in the error's details.
+        $cap = \BNT\Models\ShipType::cap('balanced', 'hull', self::$config);
+        $this->db()->execute('UPDATE ships SET hull = :c WHERE ship_id = :id', ['c' => $cap, 'id' => $a]);
+        $r = $this->http('POST', '/api/v1/game/upgrade/hull', $ta);
+        $this->assertSame(['MAX_LEVEL', $cap], [$r['json']['error']['code'] ?? null, $r['json']['error']['details']['max_level'] ?? null], json_encode($r['json']));
+        $this->db()->execute('UPDATE ships SET hull = 4 WHERE ship_id = :id', ['id' => $a]);
         $this->db()->execute('UPDATE ships SET sector = 5 WHERE ship_id = :id', ['id' => $a]);
         $r = $this->http('POST', '/api/v1/game/upgrade/hull', $ta);
         $this->assertSame(403, $r['status']);

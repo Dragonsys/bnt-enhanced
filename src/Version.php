@@ -13,7 +13,7 @@ namespace BNT;
 final class Version
 {
     /** MAJOR.MINOR.PATCH, with -dev while working toward the next release (docs/VERSIONING.md). */
-    public const CURRENT = '3.0.0-dev';
+    public const CURRENT = '3.0.0';
 
     public const NAME = 'BlackNova Traders';
 

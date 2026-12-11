@@ -284,7 +284,7 @@ Admins may want `computer_players_join_humans` off on a busy server, where recru
 1. **Foundation:** preset file, `rounds` table, `GameRules`, the form fields on Admin -> Universe, the win-condition handler with round lock, Hall of Fame and results page, and the Standard and Blitz modes. The Living Galaxy, Alignment & Bounties and Smuggling modifiers as switches on the existing systems.
 2. **Topologies:** Concentric Rings, The Gauntlet and Dead-End Tycoon in `UniverseGenerator`, with the reachability tests.
 3. **Modes,** one PR each: Citadel Control, Xenobe Swarm, Cold War, Pirate Havens, Asymmetric Factions.
-4. **Modifiers:** Ironman, then the smuggling additions.
+4. **Modifiers:** Ironman, then the smuggling additions; later Scarcity, Fuel-Starved and Wreck Fields (all built).
 5. **Computer players:** the `player` archetype and its admin page, then the whole-game strategy one area at a time (trading and upgrades, planets, combat, teams), then LLM chat.
 
 ## Open questions

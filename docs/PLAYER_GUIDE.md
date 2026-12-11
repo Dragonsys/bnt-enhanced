@@ -69,7 +69,9 @@ message when it fills.
 | Cloak | 50 | 40 | 35 | 45 | 50 | 40 |
 
 The server's admin may change these. If a limit is lowered below what your ship has, the shipyard sells the extra
-levels back at the usual half refund and sends you a message saying what was sold.
+levels back at the usual half refund and sends you a message saying what was sold. Energy, fighters, torpedoes and
+armour points the lower levels cannot hold are removed too, and the message says so; cargo stays, but you cannot load
+more until it fits.
 
 - **Cloak / sensors**: a Phantom's cloak counts 5 levels higher wherever it is set against sensors (hiding from
   long-range scans, slipping away from an attacker, dodging contraband scans); a Seeker's sensors count 5 levels higher
@@ -83,8 +85,8 @@ levels back at the usual half refund and sends you a message saying what was sol
   yours is higher you get away. A cloak better than the attacker's sensors also lets you slip away.
 - **Turn cost** scales warp jumps and realspace jumps (below). Turns are whole numbers, so on a warp jump you pay
   whole turns and the part of a turn you paid but did not use is kept for your next jump: a Scout pays 1 turn for
-  every 2 jumps (1 turn, then a free jump), a Merchant 6 turns for every 5 jumps and a Warship 3 turns for every 2
-  (2 turns, then 1). You need enough turns for what the next jump charges, so a Warship with 1 turn left may be stuck.
+  every 2 jumps (1 turn, then a free jump), a Merchant 6 turns for every 5 jumps, a Phantom 4 turns for every 5, Balanced and Seeker 1 turn a jump, and a
+  Warship 3 turns for every 2 (2 turns, then 1). You need enough turns for what the next jump charges, so a Warship with 1 turn left may be stuck.
   The navigation computer and trade routes show the turns a trip will really cost.
 - Starting credits and turns are for a Standard round. Other modes set a Balanced ship's starting values and scale the
   other types by the same ratio, capped at the round's maximum turns.
@@ -94,7 +96,8 @@ page lists the other types with their holds and costs. A refit costs 100,000 cre
 level (the sum of your component levels), at the starbase's alignment prices, and can be done once every 24 hours (the
 admin may change these). Your upgrades, cargo and devices stay, except levels above the new type's limits, which are
 sold back at the half refund as part of the refit (the section shows what and for how much). The cargo must fit the new type's holds: a Merchant
-full of ore has to sell some before becoming a Warship. Starting bonuses are not given again.
+full of ore has to sell some before becoming a Warship. In the same way, the energy, fighters, torpedoes and armour
+points must fit the levels left after the sell-back, or the refit is refused until you use or sell some. Starting bonuses are not given again.
 
 New players do well with Balanced or Merchant; Warships want a fight; Scouts reward careful play.
 
@@ -103,7 +106,9 @@ New players do well with Balanced or Merchant; Warships want a fight; Scouts rew
 At a starbase (Upgrades in the menu) you can raise ten components: **hull** (cargo holds), **engines** (realspace speed
 and escape), **power** (energy capacity), **computer**, **sensors** (long-range scan reach and seeing through cloaks),
 **beams**, **torpedo launchers**, **shields**, **armour** and **cloak**. Each level costs 1.5 times the last
-(1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half its list price. Type a number
+(1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half its list price, as long as
+what that component limits still fits the lower level (hull limits cargo, power energy, computer fighters, torpedo
+launchers torpedoes, armour armour points): sell, unload or use the extra first. Type a number
 in the box next to **Upgrade** or **Downgrade** to buy or sell several levels at once (up to 100); each costs the same as
 buying it on its own, and the card shows how many you can afford. A component goes up to your ship type's limit for
 it (see Level limits above; 50 at most).
@@ -188,7 +193,7 @@ deployed. Ships whose cloak beats your sensors do not show up.
 
 **Sector 1 towing.** Large ships (hull over 5, or the level your server sets) are towed out of sector 1 by the
 Federation every few minutes, to a neighbouring sector. A message from the Galactic Courier in your inbox says where
-your ship went.
+your ship went. Sector 1 never holds a planet.
 
 ## Trading
 
@@ -231,7 +236,8 @@ nothing in these rounds. Main, Port and Devices remind you of the rule.
 **Colonists, fighters and torpedoes.** Any port or starbase loads colonists into your holds (for your planets) and
 unloads them; starbases sell fighters and torpedoes.
 
-**Starbases** are ports in protected sectors that also sell upgrades and devices. Prices depend on your alignment.
+**Starbases** are ports in protected sectors that also sell upgrades and devices. Prices depend on your alignment:
+Paragons pay 5% less (the server may set more, never above 15%), Outlaws 15% more, and Pirates are turned away.
 
 **Rumours.** When the server has rumours on, at a port you can listen to tavern talk (1 turn and 1,000 credits) or pay
 an informant (1 turn and 10,000 credits; prices vary by zone), up to 3 a port each day, for a tip about the galaxy. Tips are true, stale or false by design.
@@ -253,7 +259,7 @@ make a profit.
 **Best routes from the prices you saw.** Below your routes, the page ranks loops between two ports by credits per
 turn for one round trip with your holds, using the prices your ship saved when it docked or traded there (shown with
 their age, so they may have changed since). Only ports you visited count: ports seen from a distance have no prices,
-and prices older than a day (the game's setting) are left out, so dock at more ports to find better loops. **Create
+prices older than a day (the game's setting) are left out, and only your 60 most recently priced ports are compared, so dock at more ports to find better loops. **Create
 route** saves a loop as a route. Some games switch the ranking off, and it is always off in Sudden Death / Ironman
 rounds.
 

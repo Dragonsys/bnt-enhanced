@@ -49,7 +49,7 @@ The scheduler handles the following tasks:
 ### Port Production
 - **Interval**: Every 2 minutes
 - **Function**: Ports generate commodities
-- **Details**: Each port type refills its own product (ore, organics, goods, energy) by `regeneration_rate` of the gap to its `limit` per run, whatever it has imported. Each commodity it buys is consumed by `consumption_rate` of the stock it holds. The two rates are equal (0.5%), so a product recovers as fast as an import drains. Stock never exceeds the per-commodity `limit` (100,000; energy 200,000) and anything above it is clamped on the next run. Settings: `trading.*` in `config/config.php`.
+- **Details**: Each port type refills its own product (ore, organics, goods, energy) by `regeneration_rate` of the gap to its `limit` per run, whatever it has imported. Each commodity it buys is consumed by `consumption_rate` of the stock it holds. The two rates are equal (0.5%), so a product recovers as fast as an import drains. Stock never exceeds the per-commodity `limit` (100,000; energy 200,000) and anything above it is clamped on the next run. Settings: `trading.*` in `config/config.php`. In a Scarcity round, ports restock at `modifiers.scarcity.restock_percent` (50%) of that rate.
 - **Method**: `SchedulerTasks::portProduction()`
 
 ### Planet Production
@@ -80,8 +80,8 @@ The scheduler handles the following tasks:
 
 ### Fighter Degradation
 - **Interval**: Every 6 minutes
-- **Function**: Deployed fighters decay over time
-- **Details**: 1% degradation per cycle to prevent indefinite fighter deployments
+- **Function**: Deployed fighters decay over time, and the ship class limits are enforced
+- **Details**: 1% degradation per cycle to prevent indefinite fighter deployments. The same run clears rogue defences and expired wrecks (Ironman and Wreck Fields), and sells back player ship levels above their class limits at the half refund, removing what the lower levels cannot hold and telling the captain by inbox message (`ShipClassCaps::trimAll()`)
 - **Method**: `SchedulerTasks::degradeFighters()`
 
 ### Alignment and NPC tasks
@@ -104,7 +104,7 @@ Page loads never call an LLM; see `docs/ALIGNMENT_AND_NPCS.md`.
 | Task | Interval | Work |
 | --- | --- | --- |
 | `turns_full_reminder` | 2 min | Sends one inbox message to each captain who asked for it when their stored turns reach `game.max_turns` |
-| `tow_large_ships` | 2 min | Tows ships with a hull above `starbase.max_hull_level` (5) out of sector 1 (not in Citadel Control rounds) |
+| `tow_large_ships` | 2 min | Tows ships with a hull above `starbase.max_hull_level` (5) out of sector 1 (not in Citadel Control rounds), and tells each towed captain where it went by inbox message |
 | `random_events` | 60 min | Random events (see [PLAYER_GUIDE.md](PLAYER_GUIDE.md)) |
 | `milestone_news` | 30 min | News for lifetime trade milestones |
 | `round_check` | 1 min | Checks the round's win condition ([ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md)) |
@@ -172,11 +172,11 @@ If the web installer saved the settings in `config/local.php`, the cron job read
 
 **Synology DSM:** the simplest way is [cron with curl](#cron-with-curl-no-command-line-php) below: the tasks then run in Web Station's PHP, so none of the following is needed. To run `bin/scheduler.php` itself: Control Panel -> Task Scheduler -> Create -> Scheduled Task -> User-defined script. User: **root** (another user can't read `config/local.php`: the log shows "Failed opening required .../config/local.php"); Schedule: daily, every 1 minute; Task Settings -> Run command:
 ```
-cd /volume1/web/bnt && /usr/local/bin/php83 bin/scheduler.php --quiet
+cd /volume1/web/bnt && /usr/local/bin/php84 bin/scheduler.php --quiet
 ```
-- **Use the Web Station PHP package's binary** (`/usr/local/bin/php81`, `php82`, `php83`, ...; `ls /usr/local/bin/php*`). Plain `php` is DSM's own PHP, which has no PostgreSQL driver ("could not find driver"). The extensions ticked in a Web Station profile don't apply to the command line; check with `/usr/local/bin/php83 -m | grep -E 'pdo_pgsql|mbstring'`, and if one is missing, add `-d extension=pdo_pgsql.so` (or the full path of the `.so` file) after the binary.
-- **PostgreSQL in a container** (Container Manager): the host name the web site uses, such as `database`, only resolves inside Docker's network, so the task fails with "could not translate host name". Publish the container's port to the NAS (in a Project's YAML, `ports: ["127.0.0.1:5432:5432"]` keeps it off the LAN; `docker ps` shows what is published) and point only the task at it: `cd /volume1/web/bnt && DB_HOST=127.0.0.1 DB_PORT=5432 /usr/local/bin/php83 bin/scheduler.php --quiet`. The other settings still come from `config/local.php`. If PostgreSQL then answers "no pg_hba.conf entry for host \"127.0.0.1\"", add `host  bnt  bnt  127.0.0.1/32  scram-sha-256` to the file `docker exec database psql -U postgres -tAc "SHOW hba_file"` names, and reload with `docker exec database psql -U postgres -c "SELECT pg_reload_conf()"`.
-- Without `config/local.php`, put all the `DB_*` variables before the binary, as in `DB_NAME=blacknova DB_USER=bnt DB_PASS=secret /usr/local/bin/php83 bin/scheduler.php --quiet`.
+- **Use the Web Station PHP package's binary** (`/usr/local/bin/php84`, `php85`, ...; the game needs PHP 8.4 or newer; `ls /usr/local/bin/php*`). Plain `php` is DSM's own PHP, which has no PostgreSQL driver ("could not find driver"). The extensions ticked in a Web Station profile don't apply to the command line; check with `/usr/local/bin/php84 -m | grep -E 'pdo_pgsql|mbstring'`, and if one is missing, add `-d extension=pdo_pgsql.so` (or the full path of the `.so` file) after the binary.
+- **PostgreSQL in a container** (Container Manager): the host name the web site uses, such as `database`, only resolves inside Docker's network, so the task fails with "could not translate host name". Publish the container's port to the NAS (in a Project's YAML, `ports: ["127.0.0.1:5432:5432"]` keeps it off the LAN; `docker ps` shows what is published) and point only the task at it: `cd /volume1/web/bnt && DB_HOST=127.0.0.1 DB_PORT=5432 /usr/local/bin/php84 bin/scheduler.php --quiet`. The other settings still come from `config/local.php`. If PostgreSQL then answers "no pg_hba.conf entry for host \"127.0.0.1\"", add `host  bnt  bnt  127.0.0.1/32  scram-sha-256` to the file `docker exec database psql -U postgres -tAc "SHOW hba_file"` names, and reload with `docker exec database psql -U postgres -c "SELECT pg_reload_conf()"`.
+- Without `config/local.php`, put all the `DB_*` variables before the binary, as in `DB_NAME=blacknova DB_USER=bnt DB_PASS=secret /usr/local/bin/php84 bin/scheduler.php --quiet`.
 - Check it with `--list` in place of `--quiet`: it shows when cron last ran.
 
 **Once cron is running**, turn off the page-load runs so page loads stop doing the work. Either add this to `config/local.php` (inside the `return [ ... ];`, next to `'database'`), which deploys never overwrite:
@@ -471,7 +471,8 @@ and warns about food shortages.
 
 ## Upgrade an existing database
 
-Back up your database, then use your own connection details:
+Back up your database (Admin -> Backups), then open **Admin -> Database** and apply the pending migrations; that
+includes `add_planet_economy_news`. From a shell, if you prefer, with your own connection details:
 
 ```bash
 psql -h localhost -U bnt -d blacknova -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/add_planet_economy_news.sql

@@ -19,7 +19,7 @@ securely hashed, so they cannot be carried over.
 
 ### Database
 - **Old**: MySQL with ADOdb abstraction layer
-- **New**: PostgreSQL with native PDO
+- **New**: PostgreSQL 16+ with native PDO
 
 ### Security
 - **Old**: SQL injection vulnerabilities, plain-text passwords, no CSRF protection

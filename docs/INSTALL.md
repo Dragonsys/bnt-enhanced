@@ -177,7 +177,7 @@ server {
 
     location ~ \.php$ {
         try_files $uri /index.php?$query_string;   # /webcron.php has no file of its own: index.php answers it
-        fastcgi_pass unix:/var/run/php/php8.2-fpm.sock;   # your PHP-FPM socket
+        fastcgi_pass unix:/var/run/php/php8.4-fpm.sock;   # your PHP-FPM socket
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         include fastcgi_params;
     }
@@ -268,7 +268,7 @@ universe yet it shows **Create the universe**, where you choose:
 
 - **game mode** and its settings (round length, starting turns and credits, production, the mode's target);
 - **map layout**;
-- **modifiers** (Living Galaxy, Smuggling, Sudden Death / Ironman);
+- **modifiers** (Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity, Fuel-Starved, Wreck Fields);
 - number of **sectors** and **planets** (default 1,000 and 200; up to 5,000 sectors, config `game.sector_max`).
 
 Creating it takes a few seconds and starts round 1. The admin dashboard reminds you while there is no universe.
@@ -290,6 +290,9 @@ The options match the browser form; the comment at the top of the script lists t
 | `--no-living-galaxy`, `--npc-population=N`, `--npc-llm` | on, 100%, off | Living Galaxy (on unless `npc.enabled` is false); population 25-400%; LLM-controlled NPCs |
 | `--smuggling`, `--no-smuggling` | `contraband.enabled` | Smuggling |
 | `--ironman[=cooldown_reset\|permadeath_spectator]` | off | Sudden Death / Ironman, with `--cooldown-hours=24`, `--rogue-hours=24`, `--salvage-percent=35`, `--salvage-claim-minutes=30`, `--salvage-hours=48` |
+| `--scarcity` | off | Scarcity, with `--quota-min=200000`, `--quota-max=800000`, `--restock-percent=50` |
+| `--fuel-starved` | off | Fuel-Starved, with `--energy-per-jump=10`, `--drift-multiplier=3` |
+| `--wreck-fields` | off | Wreck Fields, with `--wreck-percent=35`, `--wreck-claim-minutes=30`, `--wreck-hours=48` |
 | `--reset=keep_players`, `--reset=wipe_all` | | Rebuild an existing universe (below) |
 
 **Starting over** is on the same page: reset the universe and either keep the players (a new map; accounts, ships,
@@ -317,7 +320,7 @@ each task does.
 
 ## 8. Play
 
-Open the game's address. New players sign up on the front page (email, password, captain's name and one of four ship
+Open the game's address. New players sign up on the front page (email, password, captain's name and one of six ship
 types) and start in sector 1. The admin panel is at `/admin`.
 
 ## Outgoing email
@@ -411,14 +414,16 @@ then open **Admin -> Database** and **Apply**. Seven updates are pending, all ap
 None of them deletes data, and each can be run again safely.
 
 **6. Turn maintenance mode off.** Within about 6 minutes the scheduler brings every ship within its new **ship class
-limits**: each class now stops at 35 to 50 per component instead of 50 for everyone (a Scout's hull and armour at 35,
+limits** (if the round is over, when the next round starts: the scheduler is held between rounds): each class now stops at 35 to 50 per component instead of 50 for everyone (a Scout's hull and armour at 35,
 a Warship's cloak at 35, a Balanced ship at 45 on everything). Levels above a limit are sold back at the usual half
 refund, and the captain gets an inbox message saying what was sold and for how much. To raise a limit (up to 50), set it
 under `ship_types.caps` in `config/local.php` before you turn maintenance off; the example above `ship_types` in
 `config/config.php` shows how.
 
 **Nothing else to do.** There is one new scheduled task (`turns_full_reminder`), which runs with the others, so cron
-and webcron stay as they are. Every new setting has a default, and `config/local.php` keeps working unchanged.
+and webcron stay as they are. Every new setting has a default, and `config/local.php` keeps working unchanged. The new
+settings are on Admin -> Settings, except `ship_types.caps`, `known_ports.stale_hours` and the new modifiers' defaults,
+which go in `config/local.php` ([ADMIN_GUIDE.md](ADMIN_GUIDE.md#settings-and-configuration)).
 
 #### What changes for existing players
 
@@ -427,7 +432,8 @@ credits, cargo, planets, teams, trade routes and skills stay as they were.
 
 - **Ship levels above the new class limits are sold back.** Each class now stops at 35 to 50 per component (the
   Upgrades page shows the limit, "12 of 35"), and every level above it is sold back at the usual half refund, within
-  about 6 minutes of maintenance being switched off. The captain gets an inbox message listing what was sold and for
+  about 6 minutes of maintenance being switched off (or of the next round starting, if the round is over). Energy,
+  fighters, torpedoes and armour points the lower levels cannot hold go with them. The captain gets an inbox message listing what was sold and for
   how much. Levels within the limits are not touched.
 - **The refunds can be very large.** Each level costs half as much again as the one before, so the highest levels
   are by far the most expensive: a ship cut from level 48 to 45 on all ten components gets back about 2 trillion

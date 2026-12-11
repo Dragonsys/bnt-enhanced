@@ -48,7 +48,8 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
 * "Same message as today's safe-zone block": blocked FedSpace attacks return the existing text
   *"Combat is not allowed in starbase sectors"* (`AlignmentRules::SAFE_ZONE_MESSAGE`).
 * The starbase surcharge/discount applies to what a ship **pays** at a starbase (commodities, equipment,
-  devices, upgrades). Selling is unaffected. Pirates are refused all starbase services.
+  devices, upgrades): Paragons 5% off (`starbase_paragon_discount_pct`, capped at 15% so that buying upgrade levels and
+  selling them back at half price can never pay), Outlaws 15% more (`starbase_outlaw_surcharge_pct`). Selling is unaffected. Pirates are refused all starbase services.
 
 ## FedSpace, Wanted, bounties, police
 
@@ -93,6 +94,10 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
 * Scripted tick: `npc_scripted_tick` runs at most 25 NPCs and 200 ms per run (least recently run first) and never
   starts an action with less than `scripted_tick_margin_ms` left. Pathfinding is BFS over a cached graph rebuilt
   every 10 minutes, depth 20.
+* Round modifiers: in a Scarcity round scripted traders keep within each port's trade limit and skip ports that have
+  reached it; in a Fuel-Starved round they keep a reserve of 20 jumps' energy, top it up at ports that sell energy and
+  never sell it. An NPC docking at a port saves its prices like a player, and `find_trade` ranks only those saved
+  prices (empty, with a note, when `trade_routes.ranking` is off or in Sudden Death / Ironman).
 * Fallback: an LLM NPC runs scripted when `npc.llm_enabled` is off, its daily or the global budget is spent, three
   OpenRouter calls in a row failed, or the worker's heartbeat is older than 15 minutes. The worker retries a
   failing NPC after a 30-minute cool-down.
@@ -218,7 +223,7 @@ A rare, very valuable, illegal trade good. Off by default (`contraband.enabled` 
   `contraband_buy` / `contraband_sell`). It never earns the +1 per 10,000 credits trading bonus.
 * **Risk:** arriving somewhere watched gets your hold scanned. Each scan finds the cargo by chance
   (`contraband.detection`: starbase 90%, FedSpace 60%, a Federation Police ship in the sector you arrive in 50%), less
-  3% per cloak level (`cloak_per_level`), never below 10% (`min_chance`). FedSpace scans run with or without
+  3% per cloak level (`cloak_per_level`; a Phantom's cloak counts 5 levels higher), never below 10% (`min_chance`). FedSpace scans run with or without
   Alignment & Bounties.
 * **Customs:** a player whose cargo is found is stopped: no moving (warp, multi-jump or realspace) and no contraband
   dealing until they answer on the main page or `POST /api/v1/customs/{submit|bribe|flee}` (the scan shows

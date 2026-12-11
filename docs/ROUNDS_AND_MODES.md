@@ -389,4 +389,7 @@ of its cargo and credits, plus that share of what its upgrades and devices cost,
 - *Expiry.* Unclaimed salvage disappears after 48 hours.
 
 Kill credits and bounties are paid as before. The cooldown, rogue time and the three salvage numbers are set per round.
-Defaults are under `modifiers.ironman.*`.
+Defaults are under `modifiers.ironman.*`. On the command line: `--ironman` (or `--ironman=permadeath_spectator`),
+`--cooldown-hours=N`, `--rogue-hours=N`, `--salvage-percent=N`, `--salvage-claim-minutes=N` and `--salvage-hours=N`.
+
+The Trade Routes page's route ranking is off in Ironman rounds, and the page says so.

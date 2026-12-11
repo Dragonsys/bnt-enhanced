@@ -243,7 +243,11 @@ Move to a new sector.
       "sector": 2,
       "turns_used": 1,
       "mine_result": null,
-      "fighter_result": null
+      "fighter_result": null,
+      "contraband": null,
+      "fuel_scooped": 0,
+      "fuel_burned": 0,
+      "drifting": false
     }
   }
 }
@@ -356,7 +360,7 @@ Get ship status and statistics.
 
 `turns.state` is `ok`, `near` (at or above `warning_pct` of the cap) or `full` (new turns are being lost);
 `minutes_to_full` is null when full. `reminder` is the opt-in inbox message when the bank fills, switched with
-`POST /api/v1/game/settings/turn-reminder` `{"on": true|false}`.
+`POST /api/v1/game/settings/turn-reminder` `{"on": true|false}`, which returns `{turns_full_reminder: true|false}`.
 
 ---
 
@@ -444,7 +448,7 @@ No token needed. `game/round` describes the current round: `round_id`, `mode`, `
 `description`, `win`, `win_condition`, `layout`, `layout_label`, `modifiers`, `state`, `started_at` and the rest of
 `GameRules::summary()`, plus `results` once the round is over (else null), and `rules`: the mode and modifier rules in
 force, each `{key, pages, text}`, where `pages` lists the web pages that show it (`main`, `combat`, `defenses`,
-`devices`, `upgrades`, `port`, `planet`). Rules that depend on your ship (the contested sector, contraband scan odds)
+`devices`, `upgrades`, `port`, `planet`, `traderoutes`). Rules that depend on your ship (the contested sector, contraband scan odds)
 are shown only on the web. `game/hall-of-fame` returns `{entries}`:
 every finished round's winner and final top 10.
 
@@ -562,7 +566,7 @@ All are authenticated and rate limited. Request bodies are JSON.
 
 ### POST `/api/v1/game/port/trade`
 Buy or sell at the port in your sector. Body: `{"commodity": "ore|organics|goods|energy", "action": "buy|sell", "amount": 100}`.
-Starbase prices reflect alignment (Paragon -5%, Outlaw +15% on purchases); Pirates are refused (`SERVICE_REFUSED`, 403).
+Starbase prices reflect alignment (by default Paragon -5%, Outlaw +15% on purchases: `alignment.starbase_paragon_discount_pct`, at most 15, and `starbase_outlaw_surcharge_pct`); Pirates are refused (`SERVICE_REFUSED`, 403).
 `commodity` may also be `contraband` (black-market sectors only, when enabled): each deal costs alignment; errors `NOT_BLACKMARKET`, `CONTRABAND_CAP`, `MARKET_FULL`, `CONTRABAND_DISABLED`.
 Errors: `NO_PORT`, `PORT_WONT_SELL`, `PORT_WONT_BUY`, `PORT_STOCK`, `INSUFFICIENT_CREDITS`, `NO_CARGO_SPACE`, `INVALID_TRADE`,
 `PORT_QUOTA` (Scarcity rounds: the port can trade only `trade_quota - trade_used` more units this round, bought and sold
@@ -607,7 +611,8 @@ ends, priced like a realspace jump; no warp path needed). Neither kind scoops fu
   source_port, dest, dest_name, dest_port, outbound, return, hops_out, hops_back, turns, profit, profit_per_turn,
   prices_at, prices_ago, hops_to_start}]}`. `outbound` and `return` are `{commodity, buy, sell, units, profit}` or null
   (empty leg); `prices_at` is the older end's ISO time. Ports only seen from a distance and prices older than
-  `known_ports.stale_hours` are left out. `limit` 1-50. With `trade_routes.ranking` off, or in Sudden Death / Ironman,
+  `known_ports.stale_hours` are left out, and only the `trade_routes.ranking_max_ports` most recently priced ports are
+  compared (60 by default, at most 500). `limit` 1-50. With `trade_routes.ranking` off, or in Sudden Death / Ironman,
   `enabled` is false and `routes` empty.
 - `POST /api/v1/game/traderoutes` - body `{"source": 3, "destination": 5, "name": "optional"}`, returns `route_id`.
   For a planet end give `source_planet` or `destination_planet` (a planet id; its sector is used), and optionally
@@ -654,7 +659,8 @@ and `FEDSPACE_PROTECTED` when the target is Neutral or better in FedSpace, or an
 "Combat is not allowed in starbase sectors"). Other errors: `TARGET_NOT_FOUND`, `TARGET_NOT_IN_SECTOR`
 (`PLANET_NOT_FOUND`, `PLANET_NOT_IN_SECTOR` for planets), `INVALID_TARGET`, `TEAM_MEMBER`, `INSUFFICIENT_TURNS`,
 `FACTION_LOYALTY` (NPCs never attack their own faction), `PVP_OFF`, `PROTECTION_CONFIRM`, `CAPITAL_SHIELDED`,
-`PROTECTED_NO_DEFENCE_WALL`.
+`PROTECTED_NO_DEFENCE_WALL`, and `TARGET_GONE` when another attack destroyed the ship a moment earlier (only the first
+attack is paid for the kill).
 
 ### POST `/api/v1/game/bomb/planet/:id`
 SOFA fighter bombing. Body: `{"fighters": 300, "confirm_end_protection": true}` (both optional; no or 0 fighters launches
@@ -697,17 +703,18 @@ levels, cost, credits, needed, ready}` or null; `cost` is what the levels from `
 starbase (Engineering discount and alignment prices), `needed` the credits still missing and `ready` true once you can
 afford it. A target the ship has reached clears itself. POST `{"component": "hull", "level": 20}` sets it (one per
 ship; errors `INVALID_COMPONENT`, `TARGET_REACHED` for a level at or below the current one, `MAX_LEVEL` past the ship
-class's limit), and `{"clear": true}` removes it. `GET /api/v1/game/status` includes the same `upgrade_target`.
+class's limit; all 400), and `{"clear": true}` removes it (`upgrade_target` is then null). `GET /api/v1/game/status` includes the same `upgrade_target`.
 
 ### GET `/api/v1/game/refit`  ·  POST `/api/v1/game/refit`
 GET lists the ship types this ship can be refitted as: `data.refit` = `{current, current_name, current_holds, used_holds,
-at_starbase, cost, ready_at, options}`, where `options` is keyed by type with `{type, name, description, holds, cost,
+at_starbase, cost, ready_at, options}`, where `options` is keyed by type with `{type, name, description, icon, holds, cost,
 cargo_multiplier, turn_cost_multiplier, combat_multiplier, defense_multiplier, cloak_bonus, sensor_bonus, caps, trim,
 blocked}`; `caps` is the type's level limit per component, `trim` = `{levels: {component: {name, from, to}}, refund}` the
 levels a refit would sell back at the half refund, and `blocked` is why it cannot be bought now, or null. `ready_at` is when the wait between refits ends (null when there is none). POST `{"ship_type":
 "merchant"}` refits the ship and returns `data.refit` = `{from, to, cost, holds, trimmed, refund}` and the ship. Starbase sectors only
 (`NOT_STARBASE`, 403); Pirates are refused (`SERVICE_REFUSED`, 403); other errors (400): `INVALID_SHIP_TYPE`,
-`SAME_SHIP_TYPE`, `REFIT_COOLDOWN`, `CARGO_TOO_LARGE` (sell or unload first), `INSUFFICIENT_CREDITS`, `REFIT_CHANGED` (the
+`SAME_SHIP_TYPE`, `REFIT_COOLDOWN`, `CARGO_TOO_LARGE` (sell or unload first), `LOAD_TOO_LARGE` (the levels the refit
+sells back could not hold the ship's energy, fighters, torpedoes or armour points), `INSUFFICIENT_CREDITS`, `REFIT_CHANGED` (the
 ship changed meanwhile; try again).
 
 ### GET `/api/v1/game/messages`  ·  POST `/api/v1/game/messages`
@@ -933,5 +940,11 @@ curl -X POST https://yourdomain.com/api/v1/game/move/2 \
 
 ## Not in the API yet
 
-The rankings and the IGB (bank) are only on the web pages so far.
+These are only on the web pages so far:
+- the rankings and the IGB (bank);
+- selling upgrade levels back (Downgrade), and buying fighters and torpedoes at a starbase;
+- loading and unloading colonists at a port;
+- skills;
+- colonising planets, their production settings and base building;
+- creating a team, inviting and removing members.
 

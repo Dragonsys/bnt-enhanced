@@ -48,7 +48,8 @@ abstract class ApiBaseController
     {
         if (!($result['success'] ?? false)) {
             $code = (string)($result['code'] ?? 'ACTION_FAILED');
-            ApiResponse::error((string)($result['error'] ?? $result['text'] ?? 'Action failed'), $code, self::STATUS[$code] ?? 400);
+            ApiResponse::error((string)($result['error'] ?? $result['text'] ?? 'Action failed'), $code, self::STATUS[$code] ?? 400,
+                (array)($result['details'] ?? []));
         }
         ApiResponse::success($data + ($result['data'] ?? []), $message ?? ($result['message'] ?? $result['text'] ?? null));
     }

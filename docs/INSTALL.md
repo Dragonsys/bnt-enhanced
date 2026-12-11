@@ -386,7 +386,8 @@ PostgreSQL) or ask your host. Upgrade PHP and PostgreSQL first, while 2.2.0 is s
 and tested on PostgreSQL 16).
 
 **2. Tell the players.** Post an announcement (Admin -> Announcements) a day or so ahead: the game will be down for a
-short while, and some ships will lose upgrade levels (see step 6).
+short while, and ships with levels above their class's new limit will have those levels sold back for credits. The
+list under [What changes for existing players](#what-changes-for-existing-players) below is what to tell them.
 
 **3. Back up.** Admin -> Backups -> Make a backup, and download it.
 
@@ -418,6 +419,31 @@ under `ship_types.caps` in `config/local.php` before you turn maintenance off; t
 
 **Nothing else to do.** There is one new scheduled task (`turns_full_reminder`), which runs with the others, so cron
 and webcron stay as they are. Every new setting has a default, and `config/local.php` keeps working unchanged.
+
+#### What changes for existing players
+
+The upgrade changes some players' ships and planets the moment it goes live. Nothing else in their accounts changes:
+credits, cargo, planets, teams, trade routes and skills stay as they were.
+
+- **Ship levels above the new class limits are sold back.** Each class now stops at 35 to 50 per component (the
+  Upgrades page shows the limit, "12 of 35"), and every level above it is sold back at the usual half refund, within
+  about 6 minutes of maintenance being switched off. The captain gets an inbox message listing what was sold and for
+  how much. Levels within the limits are not touched.
+- **The refunds can be very large.** Each level costs half as much again as the one before, so the highest levels
+  are by far the most expensive: a ship cut from level 48 to 45 on all ten components gets back about 2 trillion
+  credits, and a Scout cut from hull 42 and armour 40 to 35 gets about 33 billion. Those credits can be spent on
+  anything else in the game, such as planets, fighters or a refit into another class. If that would upset the balance
+  of your round, raise the limits in `ship_types.caps` (step 6) before switching maintenance off, and only the levels
+  above your limits are sold back.
+- **The levels cannot be bought back** above the class limit. A captain who wants the old levels can refit at a
+  starbase into a class whose limit is higher for that component.
+- **A planet in sector 1 moves.** Any planet there moves to a random sector outside Federation space and starbases,
+  still owned by the same player, with any ship landed on it.
+- **Known ports start without prices.** Ports a ship knew before the upgrade are kept, but their prices are only saved
+  the next time it docks or trades there, so the route ranking on the Trade Routes page starts empty and fills in as
+  captains visit ports.
+- **New options start off.** The turns-full reminder and the saved upgrade target are each captain's choice, and both
+  start off.
 
 **What players will notice:**
 - Ship class limits, shown on the Upgrades page ("12 of 35"), and two new classes: **Phantom** (stealth) and **Seeker**

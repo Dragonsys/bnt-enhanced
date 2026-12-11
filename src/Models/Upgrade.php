@@ -320,7 +320,7 @@ class Upgrade
         }
 
         $ship = $this->db->fetchOne(
-            "SELECT ship_id, credits, $component FROM ships WHERE ship_id = :ship_id AND ship_destroyed = FALSE",
+            'SELECT * FROM ships WHERE ship_id = :ship_id AND ship_destroyed = FALSE',
             ['ship_id' => $shipId]
         );
         if (!$ship) {
@@ -337,11 +337,17 @@ class Upgrade
 
         $refund = self::downgradeLevelsRefund($currentLevel, $levels, $config);
         $newLevel = $currentLevel - $levels;
+        // What the component limits must still fit at the lower level: no selling the hull out from under the cargo.
+        if ($over = ShipCapacity::overflow($ship, [$component => $newLevel])) {
+            return ['success' => false, 'error' => sprintf('At %s level %d your ship would carry more than it holds (%s): sell, unload or use some first',
+                self::getComponentInfo($component)['name'], $newLevel, ShipCapacity::describeOverflow($over)), 'code' => 'LOAD_TOO_LARGE'];
+        }
+        [$fits, $fitParams] = ShipCapacity::fitsSql($ship, [$component => $newLevel]);
 
         $done = $this->db->execute(
             "UPDATE ships SET $component = :new_level, credits = credits + :refund
-             WHERE ship_id = :ship_id AND $component = :old_level",
-            ['new_level' => $newLevel, 'refund' => $refund, 'ship_id' => $shipId, 'old_level' => $currentLevel]
+             WHERE ship_id = :ship_id AND $component = :old_level$fits",
+            ['new_level' => $newLevel, 'refund' => $refund, 'ship_id' => $shipId, 'old_level' => $currentLevel] + $fitParams
         );
         if (!$done) {
             return ['success' => false, 'error' => 'Your ship changed while ordering; please try again'];

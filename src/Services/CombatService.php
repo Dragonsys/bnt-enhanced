@@ -199,7 +199,10 @@ class CombatService
         $hullPct = (int)min(100, round(100 * $result['defender_damage'] / max(1, (int)$target['armor_pts'])));
 
         if ($result['defender_destroyed']) {
-            $this->combat->destroyShip($targetId, (int)$ship['ship_id']);
+            if (!$this->combat->destroyShip($targetId, (int)$ship['ship_id'])) {
+                // Another attack destroyed it a moment earlier: that one is paid for the kill, not this one.
+                return $this->refuse('Your target was destroyed by someone else first', 'TARGET_GONE');
+            }
             $credits = $this->combat->awardKillCredits((int)$ship['ship_id'], $target);
             $bounty = $this->combat->collectBounty((int)$ship['ship_id'], $targetId);
             $looted = $this->contraband?->lootOnKill((int)$ship['ship_id'], $targetId) ?? 0;

@@ -6,6 +6,7 @@ namespace BNT\Services;
 
 use BNT\Core\Database;
 use BNT\Models\Ship;
+use BNT\Models\ShipCapacity;
 use BNT\Models\ShipType;
 use BNT\Models\Skill;
 use BNT\Models\Universe;
@@ -465,7 +466,8 @@ class TradeService
                 'cloak_bonus' => (int)($info['cloak_bonus'] ?? 0), 'sensor_bonus' => (int)($info['sensor_bonus'] ?? 0),
                 'caps' => ShipType::caps($type, $this->config), 'trim' => $trim,
                 'holds' => $holds, 'cost' => $cost,
-                'blocked' => $this->refitBlocked($ship, $type, $cost, $used, $holds, $atStarbase, $refused, $readyAt)[0] ?? null,
+                'blocked' => ($this->refitBlocked($ship, $type, $cost, $used, $holds, $atStarbase, $refused, $readyAt)
+                    ?? self::refitOverflow($ship, $type, $trim))[0] ?? null,
             ];
         }
         return ['current' => $current, 'current_name' => ShipType::getInfo($current)['name'],
@@ -488,6 +490,22 @@ class TradeService
         };
     }
 
+    /** The levels a refit sells back, except the hull (cargo is checked against the new holds on its own). */
+    private static function trimmedLevels(array $trim): array
+    {
+        $levels = array_map(static fn(array $l): int => (int)$l['to'], $trim['levels']);
+        unset($levels['hull']);
+        return $levels;
+    }
+
+    /** Why the levels a refit sells back could not hold the ship's energy, fighters, torpedoes or armour, or null. */
+    private static function refitOverflow(array $ship, string $type, array $trim): ?array
+    {
+        $over = ShipCapacity::overflow($ship, self::trimmedLevels($trim));
+        return $over ? [sprintf('At a %s\'s limits your ship would carry more than it holds (%s): sell or use some first',
+            ShipType::getInfo($type)['name'], ShipCapacity::describeOverflow($over)), 'LOAD_TOO_LARGE'] : null;
+    }
+
     /** Refit the ship as another ship type at a starbase, for the refit price (all checks again inside one guarded UPDATE). */
     public function refit(array $ship, string $type): array
     {
@@ -507,6 +525,10 @@ class TradeService
             $atStarbase ? $this->starbaseRefusal($ship) : null, $this->refitReadyAt($ship))) {
             return $this->fail($why[0], $why[1]);
         }
+        if ($why = self::refitOverflow($ship, $type, $trim)) {
+            return $this->fail($why[0], $why[1]);
+        }
+        [$fits, $fitParams] = ShipCapacity::fitsSql($ship, self::trimmedLevels($trim));
         [, , $hours] = $this->refitTerms();
         $set = '';
         $guard = '';
@@ -524,9 +546,9 @@ class TradeService
              WHERE ship_id = :id AND ship_type = :old AND credits >= :cost2$guard
                AND COALESCE(ship_ore, 0) + COALESCE(ship_organics, 0) + COALESCE(ship_goods, 0) + COALESCE(ship_energy, 0)
                    + COALESCE(ship_colonists, 0) + COALESCE(ship_contraband, 0) <= :holds
-               AND (refit_at IS NULL OR :hours = 0 OR refit_at <= now() - make_interval(hours => :hours2))
+               AND (refit_at IS NULL OR :hours = 0 OR refit_at <= now() - make_interval(hours => :hours2))$fits
              RETURNING ship_id",
-            $params
+            $params + $fitParams
         );
         if (!$done) {
             return $this->fail('Your ship changed during the refit; please try again', 'REFIT_CHANGED');

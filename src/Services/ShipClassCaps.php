@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BNT\Services;
 
 use BNT\Core\Database;
+use BNT\Models\ShipCapacity;
 use BNT\Models\ShipType;
 use BNT\Models\Upgrade;
 
@@ -75,6 +76,13 @@ final class ShipClassCaps
                 $params["to_$component"] = $l['to'];
                 $params["from_$component"] = $l['from'];
             }
+            // What the lower levels can no longer hold goes too (security review, #125): no keeping a Warship's torpedoes.
+            $newLevels = array_map(static fn(array $l): int => (int)$l['to'], $plan['levels']);
+            $over = ShipCapacity::overflow($ship, $newLevels);
+            unset($over['holds']);   // cargo stays; the captain sells it, and buys no more until it fits
+            [$clamp, $clampParams] = ShipCapacity::clampSql($ship, $newLevels);
+            $set = array_merge($set, $clamp);
+            $params += $clampParams;
             // Guarded: a purchase or refit in between leaves the ship for the next run.
             $ok = $this->db->fetchOne(
                 'UPDATE ships SET ' . implode(', ', $set) . ' WHERE ship_id = :id AND ship_type = :type AND '
@@ -89,7 +97,8 @@ final class ShipClassCaps
             $this->press?->notify((int)$ship['ship_id'], 'Your ship was brought within its class limits',
                 "Each ship class now has its own highest level per component. Your $class was above it, so the shipyard sold "
                 . 'the extra levels back at the usual half refund: ' . self::describe($plan) . '. You received '
-                . number_format($plan['refund']) . ' credits.');
+                . number_format($plan['refund']) . ' credits.'
+                . ($over ? ' What the lower levels cannot hold was removed: ' . ShipCapacity::describeOverflow($over) . '.' : ''));
         }
         return $done;
     }

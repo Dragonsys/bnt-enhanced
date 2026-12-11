@@ -244,11 +244,16 @@ class AlignmentRules
         return max(1, min((int)$this->config('police_max_per_offender', 5), $n));
     }
 
+    /** The largest Paragon starbase discount the setting may give. */
+    public const MAX_PARAGON_DISCOUNT_PCT = 15.0;
+
     /** Multiplier applied to starbase prices (Paragon discount, Outlaw surcharge). */
     public function starbasePriceFactor(int $alignment): float
     {
         return match ($this->tier($alignment)) {
-            self::PARAGON => 1.0 - (float)$this->config('starbase_paragon_discount_pct', 5) / 100,
+            // At most 15%: with the 40% engineering discount a level still costs more than the half refund it sells for,
+            // so buying and selling levels back cannot make money (security review, issue #125).
+            self::PARAGON => 1.0 - max(0.0, min(self::MAX_PARAGON_DISCOUNT_PCT, (float)$this->config('starbase_paragon_discount_pct', 5))) / 100,
             self::OUTLAW => 1.0 + (float)$this->config('starbase_outlaw_surcharge_pct', 15) / 100,
             default => 1.0,
         };

@@ -130,6 +130,53 @@ $fmtCredits = fn(int $n): string => ($n >= 0 ? '+' : '-') . number_format(abs($n
 </div>
 <?php endif; ?>
 
+<?php if (isset($ranking)): ?>
+<h3 id="ranking">Best routes from the prices you saw</h3>
+<?php if (!$ranking['enabled']): ?>
+<p style="color:#95a5a6;"><?= htmlspecialchars((string)$ranking['off_reason']) ?> Use your <a href="/known-ports">known ports</a> to plan routes yourself.</p>
+<?php else: ?>
+<p style="color:#95a5a6; margin-bottom: 10px;">
+    Ranked by credits per turn for one round trip with your <?= number_format($holds) ?> holds, from the prices your ship saved
+    when it docked or traded at each port. Prices may have changed since; ports you have only seen from a distance are not
+    included, and neither are prices older than <?= (int)$ranking['stale_hours'] ?> hours<?= $ranking['stale'] > 0 ? ' (' . (int)$ranking['stale'] . ' port' . ($ranking['stale'] === 1 ? '' : 's') . ' left out)' : '' ?>.
+</p>
+<?php if (!$ranking['routes']): ?>
+<p style="color:#95a5a6;">No profitable loop yet among the <?= (int)$ranking['ports'] ?> port<?= $ranking['ports'] === 1 ? '' : 's' ?> with fresh prices. Dock at more ports to learn their prices.</p>
+<?php else: ?>
+<div style="overflow-x:auto; margin-bottom: 25px;">
+<table>
+    <thead><tr><th>Ports</th><th>Out</th><th>Back</th><th>Turns</th><th>Per trip</th><th>Per turn</th><th>Prices</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($ranking['routes'] as $rr): ?>
+    <?php $legText = fn(?array $l): string => $l === null ? 'empty' : htmlspecialchars(ucfirst($l['commodity'])) . ' ' . number_format($l['buy']) . ' &rarr; ' . number_format($l['sell']); ?>
+        <tr>
+            <td><strong><?= (int)$rr['source'] ?></strong> <?= htmlspecialchars(ucfirst($rr['source_port'])) ?> &harr; <strong><?= (int)$rr['dest'] ?></strong> <?= htmlspecialchars(ucfirst($rr['dest_port'])) ?></td>
+            <td><?= $legText($rr['outbound']) ?></td>
+            <td><?= $legText($rr['return']) ?></td>
+            <td><?= (int)$rr['turns'] ?></td>
+            <td><?= number_format($rr['profit']) ?></td>
+            <td><strong><?= number_format($rr['profit_per_turn']) ?></strong></td>
+            <td><small style="color:#95a5a6;"><?= htmlspecialchars($rr['prices_ago']) ?></small></td>
+            <td>
+                <?php if (count($routes) < $maxRoutes): ?>
+                <form method="POST" action="/traderoutes" style="display:inline;">
+                    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+                    <input type="hidden" name="source" value="<?= (int)$rr['source'] ?>">
+                    <input type="hidden" name="destination" value="<?= (int)$rr['dest'] ?>">
+                    <input type="hidden" name="source_planet" value=""><input type="hidden" name="destination_planet" value="">
+                    <button type="submit" class="btn" style="padding: 4px 10px;">Create route</button>
+                </form>
+                <?php endif; ?>
+            </td>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+</div>
+<?php endif; ?>
+<?php endif; ?>
+<?php endif; ?>
+
 <?php if (count($routes) < $maxRoutes): ?>
 <?php
 $planetSelect = function (string $name) use ($planets): string {

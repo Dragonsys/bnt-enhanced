@@ -20,6 +20,23 @@ class ApiTradeRouteController extends ApiBaseController
         $this->middleware = $middleware;
     }
 
+    private ?\BNT\Services\RouteRanking $ranking = null;
+
+    public function setRanking(\BNT\Services\RouteRanking $ranking): void
+    {
+        $this->ranking = $ranking;
+    }
+
+    /** GET /game/traderoutes/ranking (issue #89): two-port loops by credits per turn, from this ship's saved prices. */
+    public function ranking(): void
+    {
+        $ship = $this->requireAuth();
+        $r = $this->ranking?->rank($ship, max(1, min(50, (int)($_GET['limit'] ?? 10))))
+            ?? ['enabled' => false, 'off_reason' => 'Not available', 'routes' => []];
+        $r['routes'] = array_map([\BNT\Services\RouteRanking::class, 'forApi'], $r['routes']);
+        ApiResponse::success($r);
+    }
+
     /** GET /game/traderoutes */
     public function index(): void
     {

@@ -194,6 +194,7 @@ $roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, 
 $gameController->setRealspace($realspaceService);
 $portController = new PortController($shipModel, $universeModel, $skillModel, $session, $config, $tradeService, $alignmentService, $contrabandService, $rumourService, $deviceService);
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);
+$tradeRouteController->setRanking($routeRanking);
 $deviceController = new DeviceController($shipModel, $universeModel, $deviceService, $session, $config);
 $combatController = new CombatController($shipModel, $universeModel, $planetModel, $combatModel, $attackLogModel, $skillModel, $session, $config, $combatService, $alignmentService);
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
@@ -241,6 +242,7 @@ $contentAdminController = new ContentAdminController($db, $newsService, $rumourS
 $passwordResetController = new PasswordResetController($passwordResetService, $session, $adminAuth);
 $apiPasswordController = new ApiPasswordController($passwordResetService);
 $apiTradeRouteController = new ApiTradeRouteController($shipModel, $tradeRouteService, $apiMiddleware);
+$apiTradeRouteController->setRanking($routeRanking);
 $apiDeviceController = new ApiDeviceController($shipModel, $deviceService, $apiMiddleware);
 $eventController = new EventController($shipModel, $eventService, $session, $adminAuth, $config);
 $apiEventController = new ApiEventController($eventService, $apiMiddleware);
@@ -489,6 +491,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->get('/api/v1/game/port/refill', fn() => $apiActionController->refillPlan());
     $router->post('/api/v1/game/port/refill', fn() => $apiActionController->refill());
     $router->get('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->index());
+    $router->get('/api/v1/game/traderoutes/ranking', fn() => $apiTradeRouteController->ranking());
     $router->post('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->create());
     $router->post('/api/v1/game/traderoutes/:id/run', fn($id) => $apiTradeRouteController->run((int)$id));
     $router->post('/api/v1/game/traderoutes/:id/delete', fn($id) => $apiTradeRouteController->delete((int)$id));

@@ -52,6 +52,8 @@ class ObservationBuilder
         $port = 'none';
         if ($sector && ($sector['port_type'] !== 'none' || $sector['is_starbase'])) {
             $prices = $this->trade->prices($sector, $this->trade->bonusFor($ship));
+            // Seeing the port in its own sector counts as docking: save these prices, as a player's port page does (issue #89).
+            $this->trade->snapshotPort($ship, (int)$sector["sector_id"]);
             $sells = [];
             $buys = [];
             foreach ($prices as $c => $p) {
@@ -80,7 +82,7 @@ class ObservationBuilder
         $lines[] = 'LINKS: ' . ($links ? implode(', ', $links) : 'none');
         $known = $this->knownPorts((int)$ship['ship_id'], $sectorId);
         if ($known) {
-            $lines[] = 'KNOWN PORTS (what each sells / buys, and the prices you last saw there with their age; use find_trade for current prices): ' . implode(' ; ', $known);
+            $lines[] = 'KNOWN PORTS (what each sells / buys, and the prices you last saw there with their age; find_trade ranks trades from these saved prices): ' . implode(' ; ', $known);
         }
 
         // Ships here

@@ -441,6 +441,10 @@ $config = [
         'max_runs_per_request' => 10,   // runs one click (or API call) can make
         'max_hops' => 20,               // longest allowed route in jumps (also capped by npc.max_path_depth)
         'team_planets' => true,         // planets a teammate shares with the team can be route ends
+        // Rank two-port loops by credits per turn on the Trade Routes page, from the prices each ship saved when it docked
+        // (issue #89). Always off in Sudden Death / Ironman rounds. NPC agents' find_trade follows the same switch.
+        'ranking' => true,
+        'ranking_max_ports' => 60,      // the most recently priced ports the ranking compares
     ],
 
     // Navigation computer and long-range scanner (NavigationService).

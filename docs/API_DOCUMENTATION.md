@@ -602,6 +602,13 @@ ends, priced like a realspace jump; no warp path needed). Neither kind scoops fu
   Each end is `{type: "port", sector, port}` or `{type: "planet", sector, planet_id, planet_name}`.
   `planets` lists the planets usable as an end: `[{planet_id, planet_name, sector, shared, owner_name}]`, where `shared`
   marks a teammate's planet.
+- `GET /api/v1/game/traderoutes/ranking?limit=10` - two-port loops by credits per turn, from the prices this ship saved
+  when it docked or traded (issue #89): `{enabled, off_reason, ports, stale, stale_hours, routes: [{source, source_name,
+  source_port, dest, dest_name, dest_port, outbound, return, hops_out, hops_back, turns, profit, profit_per_turn,
+  prices_at, prices_ago, hops_to_start}]}`. `outbound` and `return` are `{commodity, buy, sell, units, profit}` or null
+  (empty leg); `prices_at` is the older end's ISO time. Ports only seen from a distance and prices older than
+  `known_ports.stale_hours` are left out. `limit` 1-50. With `trade_routes.ranking` off, or in Sudden Death / Ironman,
+  `enabled` is false and `routes` empty.
 - `POST /api/v1/game/traderoutes` - body `{"source": 3, "destination": 5, "name": "optional"}`, returns `route_id`.
   For a planet end give `source_planet` or `destination_planet` (a planet id; its sector is used), and optionally
   `"supply": true`. At least one end must be a port. `"move_type": "realspace"` makes a realspace route (default `warp`).
@@ -819,7 +826,7 @@ message "NPC token refused ...".
 | --- | --- |
 | `GET /api/v1/agent/observation` | Compact text observation (<= ~1,500 tokens) plus `last_event_id` and `events`. Player-written strings appear only inside `<<< >>>`. |
 | `POST /api/v1/agent/go_to/:sector` | Server-side pathfinding (max depth `npc.max_path_depth`, at most 20); stops early on mines, fighters or a threatening ship. Returns `{path, steps, stopped_because, sector, turns_used}`; 400 `NO_ROUTE`. |
-| `GET /api/v1/agent/trades?max_hops=n` | Best buy/sell pairs among ports this ship has discovered (`ship_known_ports`). `max_hops` 1-10. |
+| `GET /api/v1/agent/trades?max_hops=n` | Best buy/sell pairs among ports this ship has docked at, from the prices it saved there (`ship_known_ports.prices`, not stale), with `prices_seen`. `max_hops` 1-10. Empty with a `note` when `trade_routes.ranking` is off or in Sudden Death / Ironman. |
 | `GET /api/v1/agent/news/candidates` · `POST /api/v1/agent/news/stories` | Courier (press NPC token only): open story candidates; submit `{candidate_id, headline, body}` or `{candidate_id, fallback: true}`; other NPCs get 403, a rejected story 422 `STORY_REJECTED` with `details.errors` |
 | `GET /api/v1/agent/rumours/pool-status` · `POST /api/v1/agent/rumours/lines` | Courier only: flavour-line pool counts; submit `{lines: [{type, text}]}` for validation |
 | `POST /api/v1/agent/notebook` | `{"text": "..."}` replaces the private notebook (<= 2,000 characters). |

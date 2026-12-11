@@ -110,6 +110,21 @@ class WebSmokeTest extends DbTestCase
         }
     }
 
+    /** Issue #89: the route ranking on the Trade Routes page, from saved prices. */
+    public function testRouteRankingOnTradeRoutes(): void
+    {
+        $me = $this->makePlayer("Planner", ["sector" => 3, "hull" => 0]);
+        $snap = function (int $id, int $sector, array $prices): void {
+            $this->db()->execute("INSERT INTO ship_known_ports (ship_id, sector_id, seen_at, prices, priced_at) VALUES (:s, :sec, now(), CAST(:p AS JSONB), now())
+                ON CONFLICT (ship_id, sector_id) DO UPDATE SET prices = EXCLUDED.prices, priced_at = now()", ["s" => $id, "sec" => $sector, "p" => json_encode($prices)]);
+        };
+        $snap($me, 3, ["ore" => ["buy" => 10, "sell" => 0, "stock" => 5000], "goods" => ["buy" => 0, "sell" => 50, "stock" => 0]]);
+        $snap($me, 4, ["goods" => ["buy" => 20, "sell" => 0, "stock" => 5000], "ore" => ["buy" => 0, "sell" => 30, "stock" => 0]]);
+        $this->login($me);
+        $page = $this->web("GET", "/traderoutes");
+        $this->assertPage($page, "trade routes ranking", ["Best routes from the prices you saw", "Ore 10 &rarr; 30", "Goods 20 &rarr; 50", "5,000"]);
+    }
+
     /** Issue #94: setting an upgrade target on the Upgrades page; the main page shows the credits still needed. */
     public function testUpgradeTargetOnUpgradesAndMain(): void
     {

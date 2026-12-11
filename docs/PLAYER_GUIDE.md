@@ -250,6 +250,13 @@ up to 10 times per click. Each run buys this port's product, flies to the other 
 carries the other product back. Runs stop for sector defences, hostile ships, too few turns, or a load that would not
 make a profit.
 
+**Best routes from the prices you saw.** Below your routes, the page ranks loops between two ports by credits per
+turn for one round trip with your holds, using the prices your ship saved when it docked or traded there (shown with
+their age, so they may have changed since). Only ports you visited count: ports seen from a distance have no prices,
+and prices older than a day (the game's setting) are left out, so dock at more ports to find better loops. **Create
+route** saves a loop as a route. Some games switch the ranking off, and it is always off in Sudden Death / Ironman
+rounds.
+
 - One end can be one of your planets: from the planet a run loads the ore, organics, goods and energy the port buys
   (best price first) and sells them; the way back is empty, or, with "supply the planet", carries the port's product
   to unload there.

@@ -69,6 +69,10 @@ The lock lasts until the admin starts the next round from Admin -> Universe. Adm
 | [Pirate Havens](#pirate-havens) (variants: Infamy, Bounty Target) | 14 days | The first team to 2,500 Infamy, or to 5,000,000 credits of bounty on its heads |
 | [Asymmetric Factions](#asymmetric-factions) | 30 days | The side that captures the enemy Capital |
 
+**Rules where they matter.** `RuleNotices` lists the rules the round's mode and modifiers change, each with the pages
+it is shown on: a notice at the top of that page, the full list on the Round page and in `GET /api/v1/game/round`
+(`rules`). A new mode or modifier adds its rule to `RuleNotices::all()`.
+
 Every mode and variant is an entry in `config/game_modes.php`, where its defaults can be changed. Variants are entries
 with `variant_of`. A mode marked `'available' => false` is listed as coming later; every mode is available today.
 Rounds show the mode with its variant, for example "Xenobe Swarm: Last Stand".
@@ -95,11 +99,12 @@ holds to the end, the team wins. If time runs out first, the highest team score 
 King of the hill on sector 1.
 
 **Sector 1 loses its protection** for the round (`citadel.sector`). It is no longer Federation space, and its starbase
-is no safe zone: ships and planets there can be attacked, sector defences laid, and genesis torpedoes and other
-devices used. The starbase still trades and sells equipment, but large ships are not towed out.
+is no safe zone: ships there can be attacked, sector defences laid, and devices used. Planets are the exception: sector
+1 never holds one, so genesis torpedoes still do not work there. The starbase still trades and sells equipment, but
+large ships are not towed out.
 
-**Who holds it.** At every check, sector 1 is held by the owner of its strongest planet (most fighters, then
-torpedoes). With no owned planet there, the captain with the most sector fighters holds it. The time since the last
+**Who holds it.** At every check, sector 1 is held by the captain with the most sector fighters there (mines do not
+count). The time since the last
 check goes to the holder's team, at most five minutes per check (`citadel_control`). An NPC holder blocks everyone
 without gaining time.
 
@@ -297,6 +302,53 @@ Contraband (Void Relics) can be bought and sold at black markets this round. On 
 - *Seized evidence.* Contraband taken from kills and wrecks is ignored by customs. Lawful captains (anyone, when
   alignment is off) can hand it in at a starbase's customs drop-off for credits and alignment.
 
+### Scarcity
+
+Trading gets harder this round: ports restock more slowly, and each port can trade only so many units, bought and
+sold together, until the next round.
+
+- *Options.* The smallest and largest port limit (default 200,000 and 800,000 units) and restocking as a percentage of
+  the normal rate (default 50%). On the command line: `--scarcity`, `--quota-min=N`, `--quota-max=N` and
+  `--restock-percent=N`.
+- *Each port's limit* is drawn at random between the two numbers when the universe is created, then multiplied by its
+  zone: Federation space 0.5, the Free Trade Zone 0.75, the Neutral Zone 1 and the War Zone 1.5
+  (`modifiers.scarcity.zone_weights`). Safe ports run dry first; remote and dangerous ones trade longest.
+- *Trading.* Every unit bought from or sold to a port counts. A trade larger than what is left is refused ("This
+  port can trade only N more units this round"), and a port at its limit trades nothing more this round. The port page
+  shows what is left; the API's sector data has `trade_quota` and `trade_used`.
+- *Sell all and refill, trade routes and NPC traders* trade only what a port has left, and NPC traders skip ports
+  that have reached their limit.
+- *Defaults* are under `modifiers.scarcity.*`.
+
+### Wreck Fields
+
+Big battles leave something behind: every destroyed ship, NPCs included, drops a wreck that others can scoop.
+
+- *Options.* The share in the wreck (default 35%), the first-claim time (default 30 minutes) and how long wrecks last
+  (default 48 hours). On the command line: `--wreck-fields`, `--wreck-percent=N`, `--wreck-claim-minutes=N` and
+  `--wreck-hours=N`.
+- *What a wreck holds:* that share of the ship's cargo (ore, organics, goods, energy, colonists, contraband) plus that
+  share of what its upgrades and devices cost, as credits. The captain keeps their own credits.
+- *Claiming* works as in Ironman: the ship that destroyed it (or the owner of the defences or planet that did) first,
+  then anyone in the sector, from the Salvage list on the main page or `POST /api/v1/salvage/{id}/claim`, for 1 turn.
+- *With Ironman* also on, Ironman's salvage settings apply (its wrecks hold credits too) and one wreck drops per ship.
+- *Defaults* are under `modifiers.wreck_fields.*`.
+
+### Fuel-Starved
+
+Energy becomes fuel: every jump burns some, so captains plan their trips around energy ports.
+
+- *Options.* The energy a warp jump burns (default 10) and how many times the turns a drifting ship pays (default 3).
+  On the command line: `--fuel-starved`, `--energy-per-jump=N` and `--drift-multiplier=N`.
+- *Warp jumps* burn the set amount from the hold on each hop, multi-hop travel included.
+- *Realspace jumps* burn the set amount for every turn the jump costs.
+- *Drifting.* A ship without enough energy for the jump still makes it, but pays the multiplied turns and burns no
+  energy; with too few turns even for that, the jump is refused (`INSUFFICIENT_TURNS`). Nobody is stranded.
+- *Fuel scoops* gather nothing and are not sold at starbases this round.
+- *Trade routes and NPC traders* keep 20 jumps of fuel aboard: they top it up at ports that sell energy (the purchase
+  shows as a refuel line in the route report) and never sell or unload it.
+- *Defaults* are under `modifiers.fuel_starved.*`.
+
 ### Sudden Death / Ironman
 
 Losing your ship knocks you out. Escape pods and emergency warp drives are not sold or carried; ships kept from the last
@@ -337,4 +389,7 @@ of its cargo and credits, plus that share of what its upgrades and devices cost,
 - *Expiry.* Unclaimed salvage disappears after 48 hours.
 
 Kill credits and bounties are paid as before. The cooldown, rogue time and the three salvage numbers are set per round.
-Defaults are under `modifiers.ironman.*`.
+Defaults are under `modifiers.ironman.*`. On the command line: `--ironman` (or `--ironman=permadeath_spectator`),
+`--cooldown-hours=N`, `--rogue-hours=N`, `--salvage-percent=N`, `--salvage-claim-minutes=N` and `--salvage-hours=N`.
+
+The Trade Routes page's route ranking is off in Ironman rounds, and the page says so.

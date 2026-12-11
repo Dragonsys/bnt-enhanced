@@ -32,6 +32,14 @@ ob_start();
             <p class="space-eyebrow" id="map-sector-label">SECTOR <?= $selected['id'] ?? '—' ?></p>
             <h3 id="map-sector-name"><?= htmlspecialchars($selected['name'] ?? 'No sectors available') ?></h3>
             <p id="map-sector-kind"><?= $selected ? ($selected['starbase'] ? 'Protected starbase' : ($selected['port'] === 'none' ? 'Empty space' : ucfirst($selected['port']) . ' port')) : 'Create a universe to get started.' ?></p>
+            <?php
+            $kn = $selected ? ($galaxy['known'][$selected['id']] ?? null) : null;
+            $knownText = !$selected || $selected['port'] === 'none' ? ''
+                : ($selected['id'] === $currentSector ? 'Live prices at the port: you are here.'
+                : ($kn && $kn['priced'] !== null ? 'Your prices from ' . $kn['priced'] . ($kn['stale'] ? ' (old)' : '') . '.'
+                : ($kn ? 'Seen ' . $kn['seen'] . '; no prices yet (dock there to see them).' : 'Not visited yet.')));
+            ?>
+            <p id="map-sector-known"><?= htmlspecialchars($knownText) ?><?= $kn && $kn['priced'] !== null && $selected['id'] !== $currentSector ? ' <a href="/known-ports#port-' . (int)$selected['id'] . '">Known ports</a>' : '' ?></p>
             <p id="map-route-note"><?= $selected && $selected['id'] === $currentSector ? 'You are here.' : 'Warp directly along an outgoing link, or let the navigation computer plot a course.' ?></p>
         </div>
         <form id="map-move" action="/move/<?= $selected['id'] ?? $currentSector ?>" method="post" <?= !$selected || !in_array($selected['id'], $linkedIds, true) ? 'hidden' : '' ?>>

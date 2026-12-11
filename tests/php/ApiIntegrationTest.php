@@ -102,6 +102,52 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(404, $this->http('POST', "/api/v1/salvage/$id/claim", $tk)['status'], 'scooped clean');
     }
 
+    /** Issue #89: the route ranking through the API. */
+    public function testRouteRankingEndpoint(): void
+    {
+        [$id, $tok] = $this->player("Planner", ["sector" => 3, "hull" => 0]);
+        $snap = function (int $id, int $sector, array $prices): void {
+            $this->db()->execute("INSERT INTO ship_known_ports (ship_id, sector_id, seen_at, prices, priced_at) VALUES (:s, :sec, now(), CAST(:p AS JSONB), now())
+                ON CONFLICT (ship_id, sector_id) DO UPDATE SET prices = EXCLUDED.prices, priced_at = now()", ["s" => $id, "sec" => $sector, "p" => json_encode($prices)]);
+        };
+        $snap($id, 3, ["ore" => ["buy" => 10, "sell" => 0, "stock" => 5000], "goods" => ["buy" => 0, "sell" => 50, "stock" => 0]]);
+        $snap($id, 4, ["goods" => ["buy" => 20, "sell" => 0, "stock" => 5000], "ore" => ["buy" => 0, "sell" => 30, "stock" => 0]]);
+        $r = $this->http("GET", "/api/v1/game/traderoutes/ranking", $tok);
+        $this->assertSame(200, $r["status"], json_encode($r["json"]));
+        $d = $r["json"]["data"];
+        $this->assertSame([true, 2, 3, 4, 5000], [$d["enabled"], $d["ports"], $d["routes"][0]["source"], $d["routes"][0]["dest"], $d["routes"][0]["profit"]]);
+        $this->assertTrue(str_contains($d["routes"][0]["prices_at"], "T"), "ISO date");
+    }
+
+    /** Issue #94: the upgrade target through the API. */
+    public function testUpgradeTargetEndpoints(): void
+    {
+        [$id, $tok] = $this->player("Saver", ["sector" => 1, "hull" => 10, "credits" => 1000]);
+        $this->assertNull($this->http("GET", "/api/v1/game/upgrade-target", $tok)["json"]["data"]["upgrade_target"]);
+        $r = $this->http("POST", "/api/v1/game/upgrade-target", $tok, ["component" => "hull", "level" => 9]);
+        $this->assertSame([400, "TARGET_REACHED"], [$r["status"], $r["json"]["error"]["code"]]);
+        $r = $this->http("POST", "/api/v1/game/upgrade-target", $tok, ["component" => "hull", "level" => 12]);
+        $this->assertSame(200, $r["status"], json_encode($r["json"]));
+        $t = $this->http("GET", "/api/v1/game/status", $tok)["json"]["data"]["upgrade_target"];
+        $this->assertSame(["hull", 12, 2, 1000], [$t["component"], $t["level"], $t["levels"], $t["credits"]]);
+        $this->http("POST", "/api/v1/game/upgrade-target", $tok, ["clear" => true]);
+        $this->assertNull($this->http("GET", "/api/v1/game/upgrade-target", $tok)["json"]["data"]["upgrade_target"]);
+    }
+    /** Issue #91: the status endpoint reports the turn cap and the time until full; the reminder is switched by the API. */
+    public function testStatusReportsTheTurnCap(): void
+    {
+        $max = (int)self::$config["game"]["max_turns"];
+        [$id, $tok] = $this->player("Banker", ["sector" => 5, "turns" => $max]);
+        $turns = $this->http("GET", "/api/v1/game/status", $tok)["json"]["data"]["turns"];
+        $this->assertSame([$max, $max, "full", null, false], [$turns["turns"], $turns["max"], $turns["state"], $turns["minutes_to_full"], $turns["reminder"]]);
+
+        $r = $this->http("POST", "/api/v1/game/settings/turn-reminder", $tok, ["on" => true]);
+        $this->assertSame(200, $r["status"], json_encode($r["json"]));
+        $this->db()->execute("UPDATE ships SET turns = 0 WHERE ship_id = :id", ["id" => $id]);
+        $turns = $this->http("GET", "/api/v1/game/status", $tok)["json"]["data"]["turns"];
+        $this->assertSame(["ok", true], [$turns["state"], $turns["reminder"]]);
+        $this->assertTrue($turns["minutes_to_full"] > 0);
+    }
     public function testCustomsStopBlocksMovingUntilAnswered(): void
     {
         [$id, $tok] = $this->player('Stopped', ['sector' => 5, 'turns' => 100, 'credits' => 40000]);
@@ -193,6 +239,11 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertTrue(in_array('target_score', $keys, true));
         $this->assertNull($d['countdown']);
         $this->assertFalse($d['over']);
+        $this->assertSame([], $d['rules'], 'Blitz changes no rule a page needs to show');
+        \BNT\Services\GameRules::startRound(self::$db, 'xenobe_last_stand', ['round_hours' => 48], 'rings', []);
+        $rules = $this->http('GET', '/api/v1/game/round')['json']['data']['rules'];
+        $this->assertSame([['no_pvp', ['combat', 'defenses']]], array_map(fn($r) => [$r['key'], $r['pages']], $rules));
+        \BNT\Services\GameRules::startRound(self::$db, 'blitz', ['round_hours' => 48, 'target_score' => 100000], 'rings', []);
 
         // Once the round is over, game actions are refused with ROUND_OVER; reading still works.
         [$id, $tok] = $this->player('Alice');
@@ -216,9 +267,10 @@ class ApiIntegrationTest extends DbTestCase
         $ok = $this->http('GET', '/api/v1/game/alignment', $tok);
         $this->assertSame(200, $ok['status']);
         $this->assertSame('60', $ok['headers']['x-ratelimit-limit'] ?? null, '60 requests per minute for players');
-        // Drain this token's bucket.
+        // Drain this token's bucket, 30 seconds deep: it refills one token a second, so a slow test machine whose next
+        // request comes a second later must still find it empty.
         $key = hash('sha256', $tok);
-        $this->db()->execute('UPDATE api_rate_buckets SET tokens = 0, updated_at = clock_timestamp() WHERE bucket_key = :k', ['k' => $key]);
+        $this->db()->execute('UPDATE api_rate_buckets SET tokens = -30, updated_at = clock_timestamp() WHERE bucket_key = :k', ['k' => $key]);
         $limited = $this->http('GET', '/api/v1/game/alignment', $tok);
         $this->assertSame(429, $limited['status']);
         $this->assertTrue(isset($limited['headers']['retry-after']) && (int)$limited['headers']['retry-after'] >= 1, 'Retry-After header');
@@ -430,14 +482,17 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(200, $r['status']);
         $this->assertSame([], $r['json']['data']['trades'], 'nothing discovered yet');
         $this->assertSame(422, $this->http('GET', '/api/v1/agent/trades?max_hops=11', $npc)['status']);
-        // Visit an ore port (3) and a port that buys ore (4 organics), then ask again.
+        // Visit an ore port (3) and a port that buys ore (4 organics), then ask again. Only ports whose prices the NPC
+        // saw in its own sector count (issue #89): a scan of sector 5 next door gives no prices.
         $this->http('GET', '/api/v1/game/scan', $npc);
+        $this->http('GET', '/api/v1/agent/observation', $npc);
         $this->http('POST', '/api/v1/game/move/4', $npc);
+        $this->http('GET', '/api/v1/agent/observation', $npc);
         $r = $this->http('GET', '/api/v1/agent/trades?max_hops=6', $npc);
         $trades = $r['json']['data']['trades'];
         $this->assertTrue(count($trades) > 0, json_encode($r['json']));
         foreach ($trades as $t) {
-            $this->assertTrue(in_array($t['buy_sector'], [3, 4, 5], true) && in_array($t['sell_sector'], [3, 4, 5], true), 'only discovered ports (3, 4 and 5 via the scan)');
+            $this->assertTrue(in_array($t['buy_sector'], [3, 4], true) && in_array($t['sell_sector'], [3, 4], true), 'only ports whose prices it saw (3 and 4)');
             $this->assertGreaterThan(0, $t['profit_per_unit']);
         }
         $this->assertTrue(!in_array(7, array_column($trades, 'buy_sector'), true));
@@ -481,6 +536,55 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame("Grudge: Vex.\nFind him.", $this->svc('npcService')->profile($nid)['notebook']);
     }
 
+    public function testPlanetTriageEndpoint(): void
+    {
+        [$a, $ta] = $this->player('Steward', ['sector' => 2]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, colonists, fighters, torps, base) VALUES
+            ('Keep', 3, :a, 50000, 10, 1, TRUE), ('Bare', 4, :b, 1000, 0, 0, FALSE)", ['a' => $a, 'b' => $a]);
+        $r = $this->http('GET', '/api/v1/game/planets', $ta);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $d = $r['json']['data'];
+        $this->assertSame(['Bare', 'Keep'], array_column($d['planets'], 'name'));
+        $this->assertSame(1, $d['counts']['undefended']);
+        $this->assertSame([], $d['team_planets']);
+        $d = $this->http('GET', '/api/v1/game/planets?filter=undefended&sort=colonists&dir=desc', $ta)['json']['data'];
+        $this->assertSame(['Bare'], array_column($d['planets'], 'name'));
+        $this->assertSame(['undefended', 'colonists', 'desc'], [$d['filter'], $d['sort'], $d['dir']]);
+        $this->assertSame(401, $this->http('GET', '/api/v1/game/planets', '')['status']);
+    }
+
+    public function testRefillEndpoints(): void
+    {
+        [$a, $ta] = $this->player('Hauler', ['sector' => 3, 'hull' => 5, 'credits' => 1000000, 'ship_goods' => 80, 'ship_organics' => 0, 'ship_ore' => 0, 'ship_energy' => 100]);
+        $r = $this->http('GET', '/api/v1/game/port/refill', $ta);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $plan = $r['json']['data']['plan'];
+        $this->assertSame([['goods', 80]], array_map(fn($s) => [$s['commodity'], $s['amount']], $plan['sell']));
+        $this->assertSame('ore', $plan['buy']['commodity']);
+        $r = $this->http('POST', '/api/v1/game/port/refill', $ta, ['keep' => ['energy' => 100], 'expect' => $plan['signature']]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(0, (int)$this->ship($a)['ship_goods']);
+        $this->assertSame($plan['buy']['amount'], (int)$this->ship($a)['ship_ore']);
+        $r = $this->http('POST', '/api/v1/game/port/refill', $ta, ['expect' => $plan['signature']]);
+        $this->assertSame('PLAN_CHANGED', $r['json']['error']['code']);
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $a]);
+        $this->assertSame('NO_PORT', $this->http('GET', '/api/v1/game/port/refill', $ta)['json']['error']['code']);
+    }
+
+    public function testRefitEndpoints(): void
+    {
+        [$a, $ta] = $this->player('Refitter', ['sector' => 1, 'credits' => 5000000, 'hull' => 5]);
+        $r = $this->http('GET', '/api/v1/game/refit', $ta);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(['scout', 'merchant', 'warship', 'phantom', 'seeker'], array_keys($r['json']['data']['refit']['options']));
+        $r = $this->http('POST', '/api/v1/game/refit', $ta, ['ship_type' => 'warship']);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame('warship', $r['json']['data']['ship']['ship_type'] ?? $this->ship($a)['ship_type']);
+        $r = $this->http('POST', '/api/v1/game/refit', $ta, ['ship_type' => 'scout']);
+        $this->assertSame('REFIT_COOLDOWN', $r['json']['error']['code']);
+        $this->assertSame('warship', $this->ship($a)['ship_type']);
+    }
+
     public function testUpgradeAndPlanetTransferEndpoints(): void
     {
         [$a, $ta] = $this->player('Builder', ['sector' => 1, 'credits' => 50000]);
@@ -488,6 +592,17 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(200, $r['status'], json_encode($r['json']));
         $this->assertSame(1, (int)$this->ship($a)['hull']);
         $this->assertSame(400, $this->http('POST', '/api/v1/game/upgrade/warpdrive', $ta)['status']);
+        $r = $this->http('POST', '/api/v1/game/upgrade/hull', $ta, ['levels' => 3]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame([1, 4, 3], [$r['json']['data']['upgrade']['old_level'], $r['json']['data']['upgrade']['new_level'], $r['json']['data']['upgrade']['levels']]);
+        $this->assertSame(400, $this->http('POST', '/api/v1/game/upgrade/hull', $ta, ['levels' => 0])['status'], 'levels must be 1 to 100');
+        $this->assertSame(4, (int)$this->ship($a)['hull']);
+        // Past the class limit: MAX_LEVEL, with the limit in the error's details.
+        $cap = \BNT\Models\ShipType::cap('balanced', 'hull', self::$config);
+        $this->db()->execute('UPDATE ships SET hull = :c WHERE ship_id = :id', ['c' => $cap, 'id' => $a]);
+        $r = $this->http('POST', '/api/v1/game/upgrade/hull', $ta);
+        $this->assertSame(['MAX_LEVEL', $cap], [$r['json']['error']['code'] ?? null, $r['json']['error']['details']['max_level'] ?? null], json_encode($r['json']));
+        $this->db()->execute('UPDATE ships SET hull = 4 WHERE ship_id = :id', ['id' => $a]);
         $this->db()->execute('UPDATE ships SET sector = 5 WHERE ship_id = :id', ['id' => $a]);
         $r = $this->http('POST', '/api/v1/game/upgrade/hull', $ta);
         $this->assertSame(403, $r['status']);

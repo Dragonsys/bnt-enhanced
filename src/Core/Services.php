@@ -81,7 +81,14 @@ class Services
         $s['ironmanService'] = $ironman = new \BNT\Services\IronmanService($db, $modifiers, $config);
         $s['salvageService'] = $salvage = new \BNT\Services\SalvageService($db, $modifiers, $config);
         $ironman->setSalvage($salvage);
-        $combat->setOnDestroyed([$ironman, 'shipDestroyed']);
+        // Ironman handles its own salvage; Wreck Fields (#77) drops salvage in any other round.
+        $combat->setOnDestroyed(function (int $shipId, ?int $killerId) use ($ironman, $salvage): void {
+            if ($ironman->enabled()) {
+                $ironman->shipDestroyed($shipId, $killerId);
+            } else {
+                $salvage->drop($shipId, $killerId);
+            }
+        });
         $s['attackLogModel'] = $attackLog = new AttackLog($db, $rules);
         $s['npcSettings'] = $settings = new NpcSettings($db, $config);
         $s['npcEvents'] = $events = new NpcEvents($db);
@@ -95,8 +102,10 @@ class Services
         $s['winConditions']->setGate($s['stellarGate']);
         $npcs->setModifiers($modifiers);
         $s['pressService'] = $press = new PressService($db, $npcs, $config);
+        $s['shipClassCaps'] = new \BNT\Services\ShipClassCaps($db, $config, $press);
         $s['protectionService'] = $protection = new ProtectionService($db, $protRules, $ship, $press, $config);
         $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
+        $s['turnCap'] = new \BNT\Services\TurnCap($db, $config, $gameEvents, $press);
         $s['milestoneService'] = new MilestoneService($db, $config);
         $s['teamTreasuryService'] = new TeamTreasuryService($db, $config);
         $s['banService'] = new \BNT\Services\BanService($db);
@@ -109,6 +118,9 @@ class Services
         $s['textFilter'] = $filter = new TextFilter($config);
         $s['contrabandService'] = $contraband = new ContrabandService($db, $alignment, $sectors, $config);
         $s['tradeService'] = $trade = new TradeService($db, $ship, $universe, $skill, $alignment, $sectors, $config, $contraband);
+        $s['quickTradeService'] = new \BNT\Services\QuickTradeService($db, $trade);
+        $s['planetTriageService'] = new \BNT\Services\PlanetTriageService($db, $config);
+        $s['ruleNotices'] = new \BNT\Services\RuleNotices($db, $config, $s['gameRules'], $sectors, $contraband);
         $s['realspaceService'] = $realspace = new \BNT\Services\RealspaceService($db, $config);
         $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $serverConfig, $contraband, $graph, $sectors, $realspace);
         $s['universeGenerator']->setNpcSettings($settings);
@@ -117,6 +129,9 @@ class Services
         $s['universeGenerator']->setFactions($factions);
         $s['winConditions']->setFactions($factions);
         $trade->setEvents($gameEvents);
+        $s['knownPorts'] = $knownPorts = new \BNT\Services\KnownPorts($db, $config);
+        $trade->setKnownPorts($knownPorts);
+        $s['upgradeTarget'] = new \BNT\Services\UpgradeTarget($db, $config, $trade);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);
         $s['combatService'] = $combatService = new CombatService($db, $ship, $universe, $planet, $combat, $attackLog,
@@ -131,17 +146,23 @@ class Services
         $s['movementService'] = $movement = new MovementService($db, $ship, $universe, $combat, $alignment,
             $sectors, $trade, $events, $graph, $config, $contraband, $protection, $devices);
         $movement->setRealspace($realspace);
+        $s['fuelStarved'] = $fuel = new \BNT\Services\FuelStarved($db, $modifiers);
+        $movement->setFuel($fuel);
         $s['navigationService'] = new NavigationService($db, $graph, $movement, $ship, $config, $trade, $realspace);
-        $s['tradeRouteService'] = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config, $realspace);
+        $s['tradeRouteService'] = $routes = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config, $realspace);
+        $routes->setFuel($fuel);
         $s['policeService'] = $police = new PoliceService($db, $alignment, $npcs, $graph, $config);
         $s['combatRating'] = $rating = new CombatRating($combat);
         $s['npcBrain'] = $brain = new NpcScriptedBrain($db, $ship, $movement, $trade, $combatService,
             $alignment, $rating, $graph, $npcs, $police, $config, $contraband, $protRules);
         $brain->setRealspace($realspace);
+        $brain->setFuel($fuel);
         $s['npcTasks'] = new NpcSchedulerTasks($db, $config, $settings, $npcs, $brain, $control, $monitor, $police, $alignment, $graph);
         $s['messagingService'] = new MessagingService($db, $filter, $events, $config);
         $s['planetTransferService'] = new PlanetTransferService($db);
+        $s['routeRanking'] = $ranking = new \BNT\Services\RouteRanking($config, $graph, $knownPorts, $ironman);
         $s['agentService'] = new AgentService($db, $trade, $graph, $config);
+        $s['agentService']->setRanking($ranking);
         $s['contentValidator'] = $validator = new ContentValidator($filter, $config);
         $s['rumourService'] = $rumours = new RumourService($db, $graph, $protection, $validator, $config);
         $s['newsService'] = $news = new NewsService($db, $validator, $filter, $press, $protection, $config);

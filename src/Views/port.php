@@ -113,7 +113,69 @@ ob_start();
     </div>
 </div>
 
+<?php if (!empty($refill)): ?>
+<div id="refill" style="margin: 20px 0; padding: 15px 20px; background: rgba(46, 204, 113, 0.08); border-left: 4px solid #2ecc71; border-radius: 5px;">
+    <h3 style="margin: 0 0 10px 0;">Sell All and Refill</h3>
+    <?php if ($refill['nothing_to_do']): ?>
+    <p style="margin: 0 0 10px 0; color: #bbb;">Nothing to sell or buy here right now, with what you keep.</p>
+    <?php else: ?>
+    <table style="margin-bottom: 10px; border-collapse: collapse; min-width: 340px;">
+        <caption style="text-align: left; color: #bbb; padding-bottom: 5px;">One order at today's prices: all of it happens or none of it.</caption>
+        <tbody>
+        <?php foreach ($refill['sell'] as $s): ?>
+        <tr><th scope="row" style="text-align: left; font-weight: normal; padding: 2px 12px 2px 0;">Sell <?= number_format($s['amount']) ?> <?= htmlspecialchars($s['commodity']) ?></th>
+            <td style="text-align: right; padding: 2px 12px;">@ <?= number_format($s['unit_price']) ?></td>
+            <td style="text-align: right; color: #2ecc71;">+<?= number_format($s['credits']) ?></td></tr>
+        <?php endforeach; ?>
+        <?php if ($refill['buy'] !== null): ?>
+        <tr><th scope="row" style="text-align: left; font-weight: normal; padding: 2px 12px 2px 0;">Buy <?= number_format($refill['buy']['amount']) ?> <?= htmlspecialchars($refill['buy']['commodity']) ?>
+            <small style="color: #999;">(as much as your <?= ['holds' => 'free holds', 'stock' => 'the port\'s stock', 'credits' => 'credits', 'quota' => 'the port\'s trade limit'][$refill['buy_limited_by']] ?? 'free holds' ?> allow)</small></th>
+            <td style="text-align: right; padding: 2px 12px;">@ <?= number_format($refill['buy']['unit_price'], 2) ?></td>
+            <td style="text-align: right; color: #e74c3c;">-<?= number_format($refill['buy']['credits']) ?></td></tr>
+        <?php endif; ?>
+        <tr><th scope="row" style="text-align: left; padding: 2px 12px 2px 0;"><?= $refill['profit'] >= 0 ? 'Profit' : 'Spent' ?></th><td></td>
+            <td style="text-align: right; font-weight: bold;"><?= number_format(abs($refill['profit'])) ?> cr</td></tr>
+        </tbody>
+    </table>
+    <form action="/port/refill" method="post" style="margin-bottom: 10px;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <input type="hidden" name="expect" value="<?= htmlspecialchars($refill['signature']) ?>">
+        <button type="submit" class="btn btn-primary">Sell all and refill</button>
+    </form>
+    <?php endif; ?>
+    <details>
+        <summary style="cursor: pointer; color: #3498db;">What to keep<?= $refill['buy_choices'] !== [] ? ' and refill with' : '' ?></summary>
+        <form action="/port/refill-keep" method="post" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-top: 10px;">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <?php foreach ($refill['keep'] as $c => $k): ?>
+            <label style="display: flex; flex-direction: column; font-size: 12px; color: #bbb;">Keep <?= htmlspecialchars($c) ?>
+                <input type="number" name="keep[<?= htmlspecialchars($c) ?>]" value="<?= (int)$k ?>" min="0" style="width: 110px;"></label>
+            <?php endforeach; ?>
+            <?php if ($refill['buy_choices'] !== []): ?>
+            <label style="display: flex; flex-direction: column; font-size: 12px; color: #bbb;">Refill with
+                <select name="buy">
+                    <option value="">nothing</option>
+                    <?php foreach ($refill['buy_choices'] as $c): ?>
+                    <option value="<?= htmlspecialchars($c) ?>" <?= $refill['buy_choice'] === $c ? 'selected' : '' ?>><?= htmlspecialchars($c) ?></option>
+                    <?php endforeach; ?>
+                </select></label>
+            <?php endif; ?>
+            <button type="submit" class="btn">Update preview</button>
+        </form>
+        <p style="font-size: 12px; color: #999; margin: 8px 0 0 0;">By default all your energy is kept (it powers shields and beams). Colonists are never sold.</p>
+    </details>
+</div>
+<?php endif; ?>
+
+<?php $quotaLeft = \BNT\Services\TradeService::quotaLeft($sector); ?>
 <h3>Trading</h3>
+<?php if ($quotaLeft !== null): ?>
+<p style="margin: -5px 0 12px 0; color: <?= $quotaLeft === 0 ? '#e74c3c' : '#f39c12' ?>;">
+    <strong>Scarcity:</strong>
+    <?= $quotaLeft === 0 ? 'this port has reached its trade limit for this round.'
+        : 'this port can trade ' . number_format($quotaLeft) . ' more units this round (of ' . number_format((int)$sector['trade_quota']) . ', bought and sold together).' ?>
+</p>
+<?php endif; ?>
 
 <table>
     <thead>
@@ -152,8 +214,8 @@ ob_start();
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="action" value="buy">
                     <input type="hidden" name="commodity" value="<?= htmlspecialchars($commodity) ?>">
-                    <input aria-label="Units of <?= htmlspecialchars($commodity) ?> to buy" type="number" name="amount" min="1" max="10000" value="100" style="width: 80px; display: inline-block;">
-                    <button type="submit" class="btn">Buy</button>
+                    <input aria-label="Units of <?= htmlspecialchars($commodity) ?> to buy" type="number" name="amount" min="1" max="<?= max(1, min(10000, $freeHolds)) ?>" value="<?= max(1, min(100, $freeHolds)) ?>" style="width: 80px; display: inline-block;" <?= $freeHolds < 1 ? 'disabled' : '' ?>>
+                    <button type="submit" class="btn" <?= $freeHolds < 1 ? 'disabled title="Your cargo holds are full" style="opacity: 0.5; cursor: not-allowed;"' : '' ?>>Buy</button>
                 </form>
                 <?php endif; ?>
 
@@ -195,8 +257,9 @@ ob_start();
                 <input type="hidden" name="action" value="load">
                 <label for="f-amount" style="display: block; margin-bottom: 5px; color: #2ecc71;">Load Colonists from Port</label>
                 <div style="display: flex; gap: 10px; align-items: center;">
-                    <input id="f-amount" type="number" name="amount" min="1" max="<?= min(10000, (int)($sector['port_colonists'] ?? 0)) ?>" value="100" style="width: 100px; display: inline-block;">
-                    <button type="submit" class="btn" style="background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;">Load</button>
+                    <?php $colonistRoom = min(10000, (int)($sector['port_colonists'] ?? 0), $freeHolds); ?>
+                    <input id="f-amount" type="number" name="amount" min="1" max="<?= max(1, $colonistRoom) ?>" value="<?= max(1, min(100, $colonistRoom)) ?>" style="width: 100px; display: inline-block;" <?= $freeHolds < 1 ? 'disabled' : '' ?>>
+                    <button type="submit" class="btn" style="background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;<?= $freeHolds < 1 ? ' opacity: 0.5; cursor: not-allowed;' : '' ?>" <?= $freeHolds < 1 ? 'disabled title="Your cargo holds are full"' : '' ?>>Load</button>
                 </div>
             </form>
             <?php endif; ?>
@@ -238,15 +301,16 @@ ob_start();
             <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 8px;">
                 <strong>Fighters</strong>
                 <div style="margin: 10px 0;">
-                    <div>Your Stock: <?= number_format($ship['ship_fighters']) ?></div>
+                    <div>Your Stock: <?= number_format($ship['ship_fighters']) ?> of <?= number_format($maxFighters) ?></div>
                     <div style="color: #2ecc71;">Price: <?= number_format($config['starbase']['fighter_price'] ?? 50) ?> cr each</div>
                 </div>
                 <form action="/port/purchase" method="post">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="item" value="fighters">
                     <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px;">
-                        <input aria-label="Fighters amount" type="number" name="amount" min="1" max="1000" value="10" style="width: 100px;">
-                        <button type="submit" class="btn">Buy Fighters</button>
+                        <?php $fighterRoom = max(0, $maxFighters - (int)$ship['ship_fighters']); ?>
+                        <input aria-label="Fighters amount" type="number" name="amount" min="1" max="<?= max(1, $fighterRoom) ?>" value="<?= max(1, min(10, $fighterRoom)) ?>" style="width: 100px;" <?= $fighterRoom < 1 ? 'disabled' : '' ?>>
+                        <button type="submit" class="btn" <?= $fighterRoom < 1 ? 'disabled title="Your ship carries all the fighters it can hold" style="opacity: 0.5; cursor: not-allowed;"' : '' ?>>Buy Fighters</button>
                     </div>
                 </form>
             </div>
@@ -254,15 +318,16 @@ ob_start();
             <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 8px;">
                 <strong>Torpedoes</strong>
                 <div style="margin: 10px 0;">
-                    <div>Your Stock: <?= number_format($ship['torps']) ?></div>
+                    <div>Your Stock: <?= number_format($ship['torps']) ?> of <?= number_format($maxTorps) ?></div>
                     <div style="color: #2ecc71;">Price: <?= number_format($config['starbase']['torpedo_price'] ?? 100) ?> cr each</div>
                 </div>
                 <form action="/port/purchase" method="post">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="item" value="torpedoes">
                     <div style="display: flex; gap: 10px; align-items: center; margin-top: 10px;">
-                        <input aria-label="Torpedoes amount" type="number" name="amount" min="1" max="1000" value="10" style="width: 100px;">
-                        <button type="submit" class="btn">Buy Torpedoes</button>
+                        <?php $torpRoom = max(0, $maxTorps - (int)$ship['torps']); ?>
+                        <input aria-label="Torpedoes amount" type="number" name="amount" min="1" max="<?= max(1, $torpRoom) ?>" value="<?= max(1, min(10, $torpRoom)) ?>" style="width: 100px;" <?= $torpRoom < 1 ? 'disabled' : '' ?>>
+                        <button type="submit" class="btn" <?= $torpRoom < 1 ? 'disabled title="Your ship carries all the torpedoes it can hold" style="opacity: 0.5; cursor: not-allowed;"' : '' ?>>Buy Torpedoes</button>
                     </div>
                 </form>
             </div>

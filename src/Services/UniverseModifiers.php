@@ -15,7 +15,8 @@ use BNT\Core\Database;
 class UniverseModifiers
 {
     public const KEY = 'universe.modifiers';
-    public const LABELS = ['living_galaxy' => 'Living Galaxy', 'smuggling' => 'Smuggling', 'ironman' => 'Sudden Death / Ironman'];
+    public const LABELS = ['living_galaxy' => 'Living Galaxy', 'smuggling' => 'Smuggling', 'ironman' => 'Sudden Death / Ironman',
+        'scarcity' => 'Scarcity', 'fuel_starved' => 'Fuel-Starved', 'wreck_fields' => 'Wreck Fields'];
     public const DEATH_PENALTIES = [
         'cooldown_reset' => 'Start over after a cooldown',
         'permadeath_spectator' => 'Out for the rest of the round (spectator)',
@@ -35,6 +36,24 @@ class UniverseModifiers
     public function livingGalaxy(): ?array
     {
         return $this->active()['living_galaxy'] ?? null;
+    }
+
+    /** Scarcity settings when the modifier is on (quota_min, quota_max, restock_percent), else null. */
+    public function scarcity(): ?array
+    {
+        return $this->active()['scarcity'] ?? null;
+    }
+
+    /** Wreck Fields settings when the modifier is on (percent, claim_minutes, hours), else null. */
+    public function wreckFields(): ?array
+    {
+        return $this->active()['wreck_fields'] ?? null;
+    }
+
+    /** Fuel-Starved settings when the modifier is on (energy_per_jump, drift_multiplier), else null. */
+    public function fuelStarved(): ?array
+    {
+        return $this->active()['fuel_starved'] ?? null;
     }
 
     /** Ironman settings when the modifier is on, else null. */
@@ -65,6 +84,50 @@ class UniverseModifiers
         }
         if (!empty($input['smuggling'])) {
             $mods['smuggling'] = [];
+        }
+        if (!empty($input['scarcity'])) {
+            $d = $config['modifiers']['scarcity'] ?? [];
+            $s = [];
+            foreach (['quota_min' => [1000, 100000000, 200000, 'The smallest port trade limit must be 1,000 to 100,000,000 units'],
+                      'quota_max' => [1000, 100000000, 800000, 'The largest port trade limit must be 1,000 to 100,000,000 units'],
+                      'restock_percent' => [0, 100, 50, 'Port restocking must be 0 to 100 percent']] as $key => [$min, $max, $def, $error]) {
+                $v = $input['scarcity_' . $key] ?? ($d[$key] ?? $def);
+                if (!is_numeric($v) || (int)$v < $min || (int)$v > $max) {
+                    return ['success' => false, 'error' => $error, 'code' => 'INVALID_MODIFIER'];
+                }
+                $s[$key] = (int)$v;
+            }
+            if ($s['quota_min'] > $s['quota_max']) {
+                return ['success' => false, 'error' => 'The smallest port trade limit cannot be above the largest', 'code' => 'INVALID_MODIFIER'];
+            }
+            $mods['scarcity'] = $s;
+        }
+        if (!empty($input['fuel_starved'])) {
+            $d = $config['modifiers']['fuel_starved'] ?? [];
+            $f = [];
+            foreach (['energy_per_jump' => [1, 100000, 10, 'The energy a jump burns must be 1 to 100,000'],
+                      'drift_multiplier' => [1, 20, 3, 'Drifting must cost 1 to 20 times the turns']] as $key => [$min, $max, $def, $error]) {
+                $v = $input['fuel_starved_' . $key] ?? ($d[$key] ?? $def);
+                if (!is_numeric($v) || (int)$v < $min || (int)$v > $max) {
+                    return ['success' => false, 'error' => $error, 'code' => 'INVALID_MODIFIER'];
+                }
+                $f[$key] = (int)$v;
+            }
+            $mods['fuel_starved'] = $f;
+        }
+        if (!empty($input['wreck_fields'])) {
+            $d = $config['modifiers']['wreck_fields'] ?? [];
+            $w = [];
+            foreach (['percent' => [1, 100, 35, 'Wrecks must hold 1 to 100 percent of the ship'],
+                      'claim_minutes' => [0, 1440, 30, 'The first claim on a wreck must last 0 to 1440 minutes'],
+                      'hours' => [1, 720, 48, 'Wrecks must last 1 to 720 hours']] as $key => [$min, $max, $def, $error]) {
+                $v = $input['wreck_fields_' . $key] ?? ($d[$key] ?? $def);
+                if (!is_numeric($v) || (int)$v < $min || (int)$v > $max) {
+                    return ['success' => false, 'error' => $error, 'code' => 'INVALID_MODIFIER'];
+                }
+                $w[$key] = (int)$v;
+            }
+            $mods['wreck_fields'] = $w;
         }
         if (!empty($input['ironman'])) {
             $defaults = $config['modifiers']['ironman'] ?? [];
@@ -106,6 +169,21 @@ class UniverseModifiers
         }
         if (isset($mods['smuggling'])) {
             $parts[] = self::LABELS['smuggling'];
+        }
+        if (isset($mods['scarcity'])) {
+            $s = $mods['scarcity'];
+            $parts[] = self::LABELS['scarcity'] . ' (port trade limits ' . number_format((int)$s['quota_min']) . '-'
+                . number_format((int)$s['quota_max']) . ' units by zone; restock ' . (int)$s['restock_percent'] . '%)';
+        }
+        if (isset($mods['wreck_fields'])) {
+            $w = $mods['wreck_fields'];
+            $parts[] = self::LABELS['wreck_fields'] . ' (' . (int)$w['percent'] . '% of cargo and parts; first claim '
+                . (int)$w['claim_minutes'] . ' min; wrecks last ' . (int)$w['hours'] . ' h' . (isset($mods['ironman']) ? '; Ironman salvage applies' : '') . ')';
+        }
+        if (isset($mods['fuel_starved'])) {
+            $f = $mods['fuel_starved'];
+            $parts[] = self::LABELS['fuel_starved'] . ' (' . number_format((int)$f['energy_per_jump']) . ' energy a jump; drifting costs '
+                . (int)$f['drift_multiplier'] . 'x turns)';
         }
         if (isset($mods['ironman'])) {
             $i = $mods['ironman'];

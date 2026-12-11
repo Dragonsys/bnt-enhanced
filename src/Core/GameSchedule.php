@@ -30,11 +30,20 @@ final class GameSchedule
         if (isset($services['salvageService'])) {
             $tasks->setSalvage($services['salvageService']);
         }
+        if (isset($services['pressService'])) {
+            $tasks->setPress($services['pressService']);
+        }
+        if (isset($services['shipClassCaps'])) {
+            $tasks->setClassCaps($services['shipClassCaps']);
+        }
         $npc = $services['npcTasks'];
         $content = $services['contentTasks'];
         $milestones = $services['milestoneService'];
 
         $scheduler->registerTask('turn_generation', [$tasks, 'generateTurns'], 2);
+        if (isset($services['turnCap'])) {
+            $scheduler->registerTask('turns_full_reminder', [$services['turnCap'], 'remind'], 2);
+        }
         $scheduler->registerTask('port_production', [$tasks, 'portProduction'], 2);
         $scheduler->registerTask('planet_production', [$tasks, 'planetProduction'], $config['scheduler']['planets']);
         $scheduler->registerTask('igb_interest', [$tasks, 'igbInterest'], 2);

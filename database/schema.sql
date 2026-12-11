@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS planets (
 
     CONSTRAINT fk_planet_sector FOREIGN KEY (sector_id) REFERENCES universe(sector_id) ON DELETE CASCADE,
     CONSTRAINT fk_planet_owner FOREIGN KEY (owner) REFERENCES ships(ship_id) ON DELETE SET NULL,
+    CONSTRAINT chk_planet_not_sector_1 CHECK (sector_id <> 1),
     CONSTRAINT chk_prod_total CHECK (prod_ore + prod_organics + prod_goods + prod_energy + prod_fighters + prod_torp = 100)
 );
 
@@ -470,7 +471,7 @@ COMMENT ON COLUMN universe.port_colonists IS 'Number of colonists available at t
 -- Different ship classes with unique strengths and weaknesses
 
 ALTER TABLE ships
-ADD COLUMN IF NOT EXISTS ship_type VARCHAR(20) DEFAULT 'balanced' CHECK (ship_type IN ('scout', 'merchant', 'warship', 'balanced'));
+ADD COLUMN IF NOT EXISTS ship_type VARCHAR(20) DEFAULT 'balanced' CHECK (ship_type IN ('scout', 'merchant', 'warship', 'balanced', 'phantom', 'seeker'));
 
 -- Add comment
 COMMENT ON COLUMN ships.ship_type IS 'Ship class: scout (fast/cheap turns), merchant (cargo), warship (combat), balanced (average)';
@@ -639,6 +640,8 @@ CREATE TABLE IF NOT EXISTS ship_known_ports (
   ship_id   INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
   sector_id INTEGER NOT NULL,
   seen_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  prices    JSONB NULL,          -- prices and stock as this ship last saw them when docked or trading (issue #88)
+  priced_at TIMESTAMPTZ NULL,    -- when those prices were seen
   PRIMARY KEY (ship_id, sector_id)
 );
 
@@ -725,6 +728,10 @@ ALTER TABLE ships
   ADD COLUMN IF NOT EXISTS respawn_shield_until    TIMESTAMPTZ NULL,
   ADD COLUMN IF NOT EXISTS last_respawn_shield_at  TIMESTAMPTZ NULL,
   ADD COLUMN IF NOT EXISTS interview_opt_out       BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS turns_full_reminder     BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS turns_full_notified     BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS upgrade_target_component TEXT NULL,
+  ADD COLUMN IF NOT EXISTS upgrade_target_level    INTEGER NULL,
   ADD COLUMN IF NOT EXISTS signup_ip               TEXT NULL,
   ADD COLUMN IF NOT EXISTS signup_device           TEXT NULL;
 
@@ -1112,4 +1119,13 @@ ALTER TABLE ships ADD COLUMN IF NOT EXISTS turn_credit SMALLINT NOT NULL DEFAULT
 -- message from their own list; the row goes once both have.
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_sender BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_by_recipient BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Ship refit (identical to database/migrations/add_ship_refit.sql): when the ship last changed its ship type at a
+-- starbase, for the wait between refits (starbase.refit_cooldown_hours).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS refit_at TIMESTAMP;
+
+-- Scarcity modifier (identical to database/migrations/add_scarcity.sql): each port's trade limit for the round, in
+-- units bought plus sold (NULL = no limit), and what it has traded so far.
+ALTER TABLE universe ADD COLUMN IF NOT EXISTS trade_quota BIGINT;
+ALTER TABLE universe ADD COLUMN IF NOT EXISTS trade_used BIGINT NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_messages_from ON messages(from_id);

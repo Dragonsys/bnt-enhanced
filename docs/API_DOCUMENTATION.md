@@ -109,6 +109,8 @@ Register a new account and receive an API token.
 - `merchant` - Large cargo, slow, weak combat
 - `warship` - Strong combat, expensive, small cargo
 - `balanced` - Average in all aspects (default)
+- `phantom` - Stealth: cloak counts 5 levels higher, small cargo, weak combat
+- `seeker` - Detection: sensors count 5 levels higher, weak combat
 
 **Response (201 Created):**
 ```json
@@ -241,7 +243,11 @@ Move to a new sector.
       "sector": 2,
       "turns_used": 1,
       "mine_result": null,
-      "fighter_result": null
+      "fighter_result": null,
+      "contraband": null,
+      "fuel_scooped": 0,
+      "fuel_burned": 0,
+      "drifting": false
     }
   }
 }
@@ -275,6 +281,15 @@ Move to a new sector.
 With contraband on board in a policed sector, the response's `movement.contraband` reports a customs stop.
 
 ---
+
+#### GET `/api/v1/game/known-ports`
+
+The ports this ship has seen, most recently priced first: `data.known_ports` = `[{sector_id, name, port_type, starbase,
+seen_at, priced_at, prices, stale, live}]`, plus `stale_hours` and `current_sector`. `seen_at` is when the ship last saw the
+port at all (arriving, a scan); `prices` (`{ore: {buy, sell, stock}, ...}`, the prices as shown to this ship: `buy` is
+what it pays, `sell` what it receives, 0 when the port does not trade that way) and `priced_at` are from the last time
+it docked there or traded, or null if it never has. `stale` is true when `priced_at` is older than `stale_hours`.
+Prices change as other ships trade; the port in `current_sector` shows its live prices instead (`live` true).
 
 #### GET `/api/v1/game/scan`
 
@@ -327,10 +342,40 @@ Get ship status and statistics.
       "fighters": 100,
       "torps": 100
     },
-    "score": 5000
+    "score": 5000,
+    "turns": {
+      "turns": 2300,
+      "max": 2500,
+      "pct": 92,
+      "state": "near",
+      "minutes_to_full": 200,
+      "full_in": "3 h 20 min",
+      "warning_pct": 90,
+      "reminder": false
+    },
+    "upgrade_target": null
   }
 }
 ```
+
+`turns.state` is `ok`, `near` (at or above `warning_pct` of the cap) or `full` (new turns are being lost);
+`minutes_to_full` is null when full. `reminder` is the opt-in inbox message when the bank fills, switched with
+`POST /api/v1/game/settings/turn-reminder` `{"on": true|false}`, which returns `{turns_full_reminder: true|false}`.
+
+---
+
+#### GET `/api/v1/game/planets`
+
+The planet triage table: every planet you own (`planets`) and the ones teammates share with your team
+(`team_planets`, with `owner_name`). Optional query parameters: `filter` (`idle`, `storage`, `starving`, `undefended`,
+`no_base`, `attacked`), `sort` (`name`, `sector`, `colonists`, `production`, `idle`, `storage`, `fighters`, `torps`,
+`credits`, `attacked`) and `dir` (`asc` or `desc`); unknown values fall back to all planets, by name, ascending.
+
+Each row has `planet_id`, `name`, `sector`, `colonists`, `production` (points per tick), `production_mix`,
+`idle_percent` (the share of the mix going to a full store), `food_needed`, `ore`, `organics`, `goods`, `energy`,
+`credits`, `credit_limit`, `fighters`, `torps`, `base`, `storage_percent` and `fullest` (the fullest store),
+`attacked_at` (last planet attack in 24 hours, or null) and `flags` (the checks it fails). `counts` gives how many of
+your own planets fail each check; `filter`, `sort` and `dir` echo what was used.
 
 ---
 
@@ -401,7 +446,10 @@ Land on a planet.
 #### GET `/api/v1/game/round` · GET `/api/v1/game/hall-of-fame`
 No token needed. `game/round` describes the current round: `round_id`, `mode`, `label`, `variant`, `tagline`,
 `description`, `win`, `win_condition`, `layout`, `layout_label`, `modifiers`, `state`, `started_at` and the rest of
-`GameRules::summary()`, plus `results` once the round is over (else null). `game/hall-of-fame` returns `{entries}`:
+`GameRules::summary()`, plus `results` once the round is over (else null), and `rules`: the mode and modifier rules in
+force, each `{key, pages, text}`, where `pages` lists the web pages that show it (`main`, `combat`, `defenses`,
+`devices`, `upgrades`, `port`, `planet`, `traderoutes`). Rules that depend on your ship (the contested sector, contraband scan odds)
+are shown only on the web. `game/hall-of-fame` returns `{entries}`:
 every finished round's winner and final top 10.
 
 ---
@@ -417,7 +465,7 @@ for Lawful ships: returns `{units, credits, alignment, ship}`; 403 `NOT_LAWFUL`,
 
 #### POST `/api/v1/salvage/:id/claim`
 
-Sudden Death / Ironman: scoop a wreck in your sector (costs 1 turn). `GET /api/v1/game/scan` lists the sector's
+Sudden Death / Ironman or Wreck Fields rounds: scoop a wreck in your sector (costs 1 turn). `GET /api/v1/game/scan` lists the sector's
 salvage under `salvage`, each with `salvage_id`, its contents, `claim_ship_id`, `claim_until` and `can_claim`.
 Credits are taken in full; cargo as far as your free holds allow (contraband up to its carry cap); the rest stays.
 
@@ -518,9 +566,22 @@ All are authenticated and rate limited. Request bodies are JSON.
 
 ### POST `/api/v1/game/port/trade`
 Buy or sell at the port in your sector. Body: `{"commodity": "ore|organics|goods|energy", "action": "buy|sell", "amount": 100}`.
-Starbase prices reflect alignment (Paragon -5%, Outlaw +15% on purchases); Pirates are refused (`SERVICE_REFUSED`, 403).
+Starbase prices reflect alignment (by default Paragon -5%, Outlaw +15% on purchases: `alignment.starbase_paragon_discount_pct`, at most 15, and `starbase_outlaw_surcharge_pct`); Pirates are refused (`SERVICE_REFUSED`, 403).
 `commodity` may also be `contraband` (black-market sectors only, when enabled): each deal costs alignment; errors `NOT_BLACKMARKET`, `CONTRABAND_CAP`, `MARKET_FULL`, `CONTRABAND_DISABLED`.
-Errors: `NO_PORT`, `PORT_WONT_SELL`, `PORT_WONT_BUY`, `PORT_STOCK`, `INSUFFICIENT_CREDITS`, `NO_CARGO_SPACE`, `INVALID_TRADE`.
+Errors: `NO_PORT`, `PORT_WONT_SELL`, `PORT_WONT_BUY`, `PORT_STOCK`, `INSUFFICIENT_CREDITS`, `NO_CARGO_SPACE`, `INVALID_TRADE`,
+`PORT_QUOTA` (Scarcity rounds: the port can trade only `trade_quota - trade_used` more units this round, bought and sold
+together; both are in the sector data of `GET /api/v1/game/scan`, and `trade_quota` is null when there is no limit).
+
+### GET `/api/v1/game/port/refill`  ·  POST `/api/v1/game/port/refill`
+"Sell all and refill": sell everything the port buys and fill the empty holds with what it sells, in one all-or-nothing
+order at the normal prices. GET (query `keep[ore]=0&keep[energy]=500&buy=goods`) only plans it: `data.plan` =
+`{sector, port_type, keep, sell: [{commodity, amount, unit_price, credits}], buy: {commodity, amount, unit_price, credits}|null,
+buy_choices, buy_choice, buy_limited_by: holds|stock|credits|quota|null, earned, spent, profit, credits_after, quota_left, nothing_to_do, signature}` (`quota_left`: what the port can still trade in a Scarcity round, else null).
+POST `{"keep": {"energy": 500}, "buy": "goods", "expect": "<signature>"}` carries it out and returns `data.plan` and the
+ship. `keep` is how much of each commodity stays aboard (default: no ore, organics or goods, and all the ship's energy);
+`buy` is only needed at a Super-Port, which sells all four. With `expect`, the order is refused with `PLAN_CHANGED` when
+prices, stock or cargo changed since the plan was made. Other errors: `NO_PORT`, `SERVICE_REFUSED` (403),
+`NOTHING_TO_TRADE`, and those of a single trade.
 
 ### Trade routes
 Saved routes, the same as the web `/traderoutes` page. A run trades at the end the ship is at (sells the other
@@ -545,6 +606,14 @@ ends, priced like a realspace jump; no warp path needed). Neither kind scoops fu
   Each end is `{type: "port", sector, port}` or `{type: "planet", sector, planet_id, planet_name}`.
   `planets` lists the planets usable as an end: `[{planet_id, planet_name, sector, shared, owner_name}]`, where `shared`
   marks a teammate's planet.
+- `GET /api/v1/game/traderoutes/ranking?limit=10` - two-port loops by credits per turn, from the prices this ship saved
+  when it docked or traded (issue #89): `{enabled, off_reason, ports, stale, stale_hours, routes: [{source, source_name,
+  source_port, dest, dest_name, dest_port, outbound, return, hops_out, hops_back, turns, profit, profit_per_turn,
+  prices_at, prices_ago, hops_to_start}]}`. `outbound` and `return` are `{commodity, buy, sell, units, profit}` or null
+  (empty leg); `prices_at` is the older end's ISO time. Ports only seen from a distance and prices older than
+  `known_ports.stale_hours` are left out, and only the `trade_routes.ranking_max_ports` most recently priced ports are
+  compared (60 by default, at most 500). `limit` 1-50. With `trade_routes.ranking` off, or in Sudden Death / Ironman,
+  `enabled` is false and `routes` empty.
 - `POST /api/v1/game/traderoutes` - body `{"source": 3, "destination": 5, "name": "optional"}`, returns `route_id`.
   For a planet end give `source_planet` or `destination_planet` (a planet id; its sector is used), and optionally
   `"supply": true`. At least one end must be a port. `"move_type": "realspace"` makes a realspace route (default `warp`).
@@ -576,6 +645,9 @@ The same rules as the port shop and the web `/devices` page.
   `GET /api/v1/game/devices` also returns `genesis_blocked` (null, or `{error, code}`), `max_planets_per_sector` and
   `planet_name_max_length`.
 
+In a Fuel-Starved round, `POST /api/v1/game/move/:sector` reports `movement.fuel_burned` (energy the jump took) and
+`movement.drifting` (true when the ship lacked the energy and paid the multiplied turns instead); the realspace jump
+returns the same two fields.
 With a fuel scoop, `POST /api/v1/game/move/:sector` reports `movement.fuel_scooped` (energy gathered). With a long-range ship
 detector, `GET /api/v1/game/scan` adds `last_ship_seen`: `{sector_id: {character_name, ship_name, time}}` for the current and linked sectors.
 
@@ -587,7 +659,8 @@ and `FEDSPACE_PROTECTED` when the target is Neutral or better in FedSpace, or an
 "Combat is not allowed in starbase sectors"). Other errors: `TARGET_NOT_FOUND`, `TARGET_NOT_IN_SECTOR`
 (`PLANET_NOT_FOUND`, `PLANET_NOT_IN_SECTOR` for planets), `INVALID_TARGET`, `TEAM_MEMBER`, `INSUFFICIENT_TURNS`,
 `FACTION_LOYALTY` (NPCs never attack their own faction), `PVP_OFF`, `PROTECTION_CONFIRM`, `CAPITAL_SHIELDED`,
-`PROTECTED_NO_DEFENCE_WALL`.
+`PROTECTED_NO_DEFENCE_WALL`, and `TARGET_GONE` when another attack destroyed the ship a moment earlier (only the first
+attack is paid for the kill).
 
 ### POST `/api/v1/game/bomb/planet/:id`
 SOFA fighter bombing. Body: `{"fighters": 300, "confirm_end_protection": true}` (both optional; no or 0 fighters launches
@@ -618,9 +691,31 @@ then use it as a trade route end. Returns `{shared, team_id}`. Errors: `PLANET_N
 `NOT_IN_TEAM` (403).
 
 ### POST `/api/v1/game/upgrade/:component`
-Buy one upgrade level (`hull`, `engines`, `power`, `computer`, `sensors`, `beams`, `torp_launchers`, `shields`, `armor`,
-`cloak`). Starbase sectors only (`NOT_STARBASE`, 403); Pirates are refused (`SERVICE_REFUSED`, 403); an unknown
-component is `INVALID_COMPONENT`.
+Buy upgrade levels (`hull`, `engines`, `power`, `computer`, `sensors`, `beams`, `torp_launchers`, `shields`, `armor`,
+`cloak`): one by default, or `{"levels": N}` for 1-100 in one all-or-nothing order, each level priced as if bought on its
+own. `data.upgrade` has `old_level`, `new_level`, `levels` and `cost`. Starbase sectors only (`NOT_STARBASE`, 403); Pirates
+are refused (`SERVICE_REFUSED`, 403); an unknown component is `INVALID_COMPONENT`; going past the ship class's limit for
+that component (35-50, see the Player Guide) is `MAX_LEVEL` (400, with `details.max_level`); too few credits or a level count out of range is `UPGRADE_FAILED` (400).
+
+### GET `/api/v1/game/upgrade-target`  ·  POST `/api/v1/game/upgrade-target`
+The component level this ship is saving for. GET returns `data.upgrade_target` = `{component, name, icon, current, level,
+levels, cost, credits, needed, ready}` or null; `cost` is what the levels from `current` to `level` cost together at a
+starbase (Engineering discount and alignment prices), `needed` the credits still missing and `ready` true once you can
+afford it. A target the ship has reached clears itself. POST `{"component": "hull", "level": 20}` sets it (one per
+ship; errors `INVALID_COMPONENT`, `TARGET_REACHED` for a level at or below the current one, `MAX_LEVEL` past the ship
+class's limit; all 400), and `{"clear": true}` removes it (`upgrade_target` is then null). `GET /api/v1/game/status` includes the same `upgrade_target`.
+
+### GET `/api/v1/game/refit`  ·  POST `/api/v1/game/refit`
+GET lists the ship types this ship can be refitted as: `data.refit` = `{current, current_name, current_holds, used_holds,
+at_starbase, cost, ready_at, options}`, where `options` is keyed by type with `{type, name, description, icon, holds, cost,
+cargo_multiplier, turn_cost_multiplier, combat_multiplier, defense_multiplier, cloak_bonus, sensor_bonus, caps, trim,
+blocked}`; `caps` is the type's level limit per component, `trim` = `{levels: {component: {name, from, to}}, refund}` the
+levels a refit would sell back at the half refund, and `blocked` is why it cannot be bought now, or null. `ready_at` is when the wait between refits ends (null when there is none). POST `{"ship_type":
+"merchant"}` refits the ship and returns `data.refit` = `{from, to, cost, holds, trimmed, refund}` and the ship. Starbase sectors only
+(`NOT_STARBASE`, 403); Pirates are refused (`SERVICE_REFUSED`, 403); other errors (400): `INVALID_SHIP_TYPE`,
+`SAME_SHIP_TYPE`, `REFIT_COOLDOWN`, `CARGO_TOO_LARGE` (sell or unload first), `LOAD_TOO_LARGE` (the levels the refit
+sells back could not hold the ship's energy, fighters, torpedoes or armour points), `INSUFFICIENT_CREDITS`, `REFIT_CHANGED` (the
+ship changed meanwhile; try again).
 
 ### GET `/api/v1/game/messages`  ·  POST `/api/v1/game/messages`
 Read your inbox (`?limit=20`) or send `{"ship_id": 12, "text": "...", "subject": "optional"}`. Players: 30/hour, profanity
@@ -678,8 +773,8 @@ payments. They show up in the normal port, alignment and fine responses while th
 | `GET /api/v1/game/navigation/plot/:sector` | Shortest course, moves nothing: `course` = `{target, path: [{sector_id, name, port_type, starbase, federation}], hops, turns_per_hop, turns_first_hop, turns_needed, turns_available, enough_turns}` (`turns_per_hop` is the ship type's average, e.g. 0.5 for a Scout; `turns_needed` and `turns_first_hop` count the turn credit the ship carries). 404 `SECTOR_NOT_FOUND`, 400 `NO_ROUTE` (more than `navigation.max_hops` jumps) |
 | `POST /api/v1/game/navigation/go/:sector` | Fly it: `{arrived, stopped_because, sector, turns_used, path, steps, ship}`. `stopped_because` is `arrived`, `already_there`, `defences`, `hostile_ship`, `insufficient_turns`, `defences_block_protected` or `destroyed`; each step carries its `mine` and `fighter` results |
 | `GET /api/v1/game/navigation/realspace/:sector` | Price a realspace jump straight to the sector, moves nothing: `jump` = `{target, distance, speed, turns_needed, turns_available, enough_turns, scoop_energy}`. `distance` and `speed` (per turn) are in light-years; turns = ceil(distance / speed), times the ship type's turn cost and `realspace.cost_multiplier`, at least 1; speed = `realspace.base_speed` x `realspace.engine_factor` ^ engines. 404 `SECTOR_NOT_FOUND`, 400 `ALREADY_THERE`, 403 `REALSPACE_DISABLED` |
-| `POST /api/v1/game/navigation/realspace/:sector` | Jump there: `{arrived, destroyed, destroyed_by, sector, distance, turns_used, mine, fighter, fuel_scooped, contraband, ship}`. All turns are paid up front (400 `INSUFFICIENT_TURNS` otherwise, nothing spent); arrival is the same as a warp jump (mines, sector fighters, inspections, protected ships turned back with `DEFENCES_BLOCK_PROTECTED`). A fuel scoop gathers `realspace.scoop_energy_per_ly` energy per light-year, up to free holds |
-| `POST /api/v1/game/scan/long-range` | Costs `navigation.lrscan_turns` (1). `scan` = `{origin, range, turns_used, at, sectors: [{sector_id, name, jumps, port_type, starbase, federation, planets, ships, defended, links, beacon}]}`, nearest first. Ships cloaked beyond your sensors are not counted. 400 `INSUFFICIENT_TURNS`, 403 `LRSCAN_DISABLED` |
+| `POST /api/v1/game/navigation/realspace/:sector` | Jump there: `{arrived, destroyed, destroyed_by, sector, distance, turns_used, mine, fighter, fuel_scooped, fuel_burned, drifting, contraband, ship}`. All turns are paid up front (400 `INSUFFICIENT_TURNS` otherwise, nothing spent); arrival is the same as a warp jump (mines, sector fighters, inspections, protected ships turned back with `DEFENCES_BLOCK_PROTECTED`). A fuel scoop gathers `realspace.scoop_energy_per_ly` energy per light-year, up to free holds |
+| `POST /api/v1/game/scan/long-range` | Costs `navigation.lrscan_turns` (1). `scan` = `{origin, range, turns_used, at, sectors: [{sector_id, name, jumps, port_type, starbase, federation, planets, ships, defended, links, beacon, prices_seen_at, prices_ago, prices_stale}]}`, nearest first; `prices_seen_at` is when this ship last saw that port's prices (`GET /api/v1/game/known-ports`), or null. Ships cloaked beyond your sensors are not counted. 400 `INSUFFICIENT_TURNS`, 403 `LRSCAN_DISABLED` |
 
 ### GET `/api/v1/game/team`  ·  team treasury
 Your team (`"team": null` if you are not in one), its members and its treasury:
@@ -718,6 +813,7 @@ flagged `npc: true` with their faction; whether an LLM drives them is never expo
 | `POST /api/v1/game/protection/opt-out` | Give up protection permanently |
 | `GET /api/v1/game/news?source=journalist` | Courier stories (`source` omitted = all; `limit`; `type` = `combat`, `milestones`, `events` or `federation` filters by kind; milestone items have `news_type` `trade_milestone`, `player_milestone` or `team_milestone`) |
 | `POST /api/v1/game/settings/interviews` | `{"opt_out": true|false}` interview requests |
+| `POST /api/v1/game/settings/turn-reminder` | `{"on": true|false}` an inbox message when your stored turns are full |
 | `GET /api/v1/game/rumours` | Offers at the current port (tiers, prices, bought today) |
 | `POST /api/v1/game/rumours/buy` | `{"tier": "tavern"|"informant"}`; 429 `RUMOUR_LIMIT` at the daily port limit |
 | `GET /api/v1/game/rumours/log` | Your purchases, with truth revealed once expired |
@@ -737,7 +833,7 @@ message "NPC token refused ...".
 | --- | --- |
 | `GET /api/v1/agent/observation` | Compact text observation (<= ~1,500 tokens) plus `last_event_id` and `events`. Player-written strings appear only inside `<<< >>>`. |
 | `POST /api/v1/agent/go_to/:sector` | Server-side pathfinding (max depth `npc.max_path_depth`, at most 20); stops early on mines, fighters or a threatening ship. Returns `{path, steps, stopped_because, sector, turns_used}`; 400 `NO_ROUTE`. |
-| `GET /api/v1/agent/trades?max_hops=n` | Best buy/sell pairs among ports this ship has discovered (`ship_known_ports`). `max_hops` 1-10. |
+| `GET /api/v1/agent/trades?max_hops=n` | Best buy/sell pairs among ports this ship has docked at, from the prices it saved there (`ship_known_ports.prices`, not stale), with `prices_seen`. `max_hops` 1-10. Empty with a `note` when `trade_routes.ranking` is off or in Sudden Death / Ironman. |
 | `GET /api/v1/agent/news/candidates` · `POST /api/v1/agent/news/stories` | Courier (press NPC token only): open story candidates; submit `{candidate_id, headline, body}` or `{candidate_id, fallback: true}`; other NPCs get 403, a rejected story 422 `STORY_REJECTED` with `details.errors` |
 | `GET /api/v1/agent/rumours/pool-status` · `POST /api/v1/agent/rumours/lines` | Courier only: flavour-line pool counts; submit `{lines: [{type, text}]}` for validation |
 | `POST /api/v1/agent/notebook` | `{"text": "..."}` replaces the private notebook (<= 2,000 characters). |
@@ -844,5 +940,11 @@ curl -X POST https://yourdomain.com/api/v1/game/move/2 \
 
 ## Not in the API yet
 
-The rankings and the IGB (bank) are only on the web pages so far.
+These are only on the web pages so far:
+- the rankings and the IGB (bank);
+- selling upgrade levels back (Downgrade), and buying fighters and torpedoes at a starbase;
+- loading and unloading colonists at a port;
+- skills;
+- colonising planets, their production settings and base building;
+- creating a team, inviting and removing members.
 

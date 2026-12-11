@@ -57,7 +57,8 @@ class NavigationService
         $r['arrived'] = !$r['destroyed'];
         $trip = number_format((float)$r['distance'], 1) . ' light-years, ' . number_format((int)$r['turns_used']) . ' turns';
         $r['message'] = $r['destroyed'] ? "Your ship was destroyed arriving in sector $target ($trip)"
-            : "Realspace jump to sector $target ($trip)" . (!empty($r['fuel_scooped']) ? '; your fuel scoop gathered ' . number_format((int)$r['fuel_scooped']) . ' energy' : '');
+            : "Realspace jump to sector $target ($trip)" . (!empty($r['fuel_scooped']) ? '; your fuel scoop gathered ' . number_format((int)$r['fuel_scooped']) . ' energy' : '')
+                . (!empty($r['drifting']) ? '; out of fuel, so you drifted at extra turns' : (!empty($r['fuel_burned']) ? '; it burned ' . number_format((int)$r['fuel_burned']) . ' energy' : ''));
         return $r;
     }
 
@@ -177,13 +178,13 @@ class NavigationService
         $sectors = [];
         if ($dist) {
             $ids = '{' . implode(',', array_keys($dist)) . '}';
-            $sensors = (int)($ship['sensors'] ?? 0);
+            $sensors = \BNT\Models\ShipType::effectiveSensors($ship);   // a Seeker sees further into cloaks, a Phantom hides deeper
             $rows = $this->db->fetchAll(
                 "SELECT u.sector_id, u.sector_name, u.port_type, u.is_starbase, u.beacon, u.zone_id,
                         COALESCE(z.is_federation, FALSE) AS federation,
                         (SELECT COUNT(*) FROM planets p WHERE p.sector_id = u.sector_id) AS planets,
                         (SELECT COUNT(*) FROM ships s WHERE s.sector = u.sector_id AND s.ship_destroyed = FALSE
-                            AND s.on_planet = FALSE AND s.ship_id <> :me AND COALESCE(s.cloak, 0) <= :sensors) AS ships,
+                            AND s.on_planet = FALSE AND s.ship_id <> :me AND " . \BNT\Models\ShipType::effectiveCloakSql('s') . " <= :sensors) AS ships,
                         EXISTS (SELECT 1 FROM sector_defence d WHERE d.sector_id = u.sector_id AND d.quantity > 0) AS defended,
                         (SELECT COUNT(*) FROM links l WHERE l.link_start = u.sector_id) AS links
                  FROM universe u LEFT JOIN zones z ON z.zone_id = u.zone_id
@@ -208,6 +209,14 @@ class NavigationService
                 if ($r['port_type'] !== 'none') {
                     $this->trade?->recordKnownPort($shipId, $id, (string)$r['port_type']);
                 }
+            }
+            // The scan shows port types; the prices are only what this ship saw when it last docked (issue #88).
+            $known = $this->trade?->knownPorts()?->bySector($shipId, array_keys($sectors)) ?? [];
+            foreach ($sectors as $id => $s) {
+                $k = $known[$id] ?? null;
+                $sectors[$id]['prices_seen_at'] = $k && $k['priced_at'] !== null ? date('c', (int)strtotime($k['priced_at'])) : null;
+                $sectors[$id]['prices_ago'] = $k && $k['priced_at'] !== null ? $k['priced_ago'] : null;
+                $sectors[$id]['prices_stale'] = $k['stale'] ?? false;
             }
             uasort($sectors, fn($a, $b) => [$a['jumps'], $a['sector_id']] <=> [$b['jumps'], $b['sector_id']]);
         }

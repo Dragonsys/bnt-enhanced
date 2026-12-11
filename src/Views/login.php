@@ -59,7 +59,9 @@ ob_start();
                     'scout' => ['name' => 'Scout', 'icon' => '🚀', 'desc' => 'Fast & efficient - 50% cheaper turns, 70% cargo'],
                     'merchant' => ['name' => 'Merchant', 'icon' => '🚢', 'desc' => 'Huge cargo - 200% cargo capacity, weak in combat'],
                     'warship' => ['name' => 'Warship', 'icon' => '⚔️', 'desc' => 'Combat focused - 150% damage, expensive turns'],
-                    'balanced' => ['name' => 'Balanced', 'icon' => '🛸', 'desc' => 'Well-rounded - Average in all aspects']
+                    'balanced' => ['name' => 'Balanced', 'icon' => '🛸', 'desc' => 'Well-rounded - Average in all aspects'],
+                    'phantom' => ['name' => 'Phantom', 'icon' => '👻', 'desc' => 'Stealth - cloak counts 5 levels higher, 80% cargo, weak in combat'],
+                    'seeker' => ['name' => 'Seeker', 'icon' => '🔭', 'desc' => 'Detection - sensors count 5 levels higher, sees cloaked ships'],
                 ];
                 foreach ($shipTypes as $type => $info): ?>
                     <label style="display: block; padding: 12px; margin-bottom: 8px; background: rgba(52, 152, 219, 0.1); border: 2px solid rgba(52, 152, 219, 0.3); border-radius: 5px; cursor: pointer; transition: all 0.3s;">
@@ -79,6 +81,7 @@ ob_start();
         <a href="/news" class="btn">Galactic News</a>
         <a href="/ranking" class="btn">View Rankings</a>
         <a href="/help" class="btn">Player Guide</a>
+        <a href="/round" class="btn">This Round</a>
     </div>
 </div>
 

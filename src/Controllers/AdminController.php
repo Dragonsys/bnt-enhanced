@@ -10,6 +10,7 @@ use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Planet;
 use BNT\Models\Team;
+use BNT\Services\ShipEditor;
 
 class AdminController
 {
@@ -198,6 +199,7 @@ class AdminController
             exit;
         }
 
+        $shipHints = (new ShipEditor($this->shipModel->getDb(), $this->config))->hints($player);
         $session = $this->session;
         $config = $this->config;
         $title = 'Edit Player - Admin - BlackNova Traders';
@@ -222,20 +224,90 @@ class AdminController
             exit;
         }
 
+        // Checked before saving (security review, issue #125): text fields as text, numbers within their columns.
+        $text = static fn(string $k): string => is_string($_POST[$k] ?? null) ? trim($_POST[$k]) : '';
+        $whole = static fn(string $k, int $max): int => max(0, min($max, (int)(is_string($_POST[$k] ?? null) ? $_POST[$k] : 0)));
         $updates = [
-            'character_name' => trim($_POST['character_name'] ?? ''),
-            'email' => trim($_POST['email'] ?? ''),
-            'credits' => max(0, (int)($_POST['credits'] ?? 0)),
-            'turns' => max(0, (int)($_POST['turns'] ?? 0)),
-            'ship_fighters' => max(0, (int)($_POST['ship_fighters'] ?? 0)),
-            'ship_energy' => max(0, (int)($_POST['ship_energy'] ?? 0)),
-            'score' => (int)($_POST['score'] ?? 0),
+            'character_name' => $text('character_name'),
+            'email' => $text('email'),
+            'credits' => $whole('credits', PHP_INT_MAX),
+            'turns' => $whole('turns', 2147483647),
+            'score' => max(-2147483648, min(2147483647, (int)(is_string($_POST['score'] ?? null) ? $_POST['score'] : 0))),
         ];
+        $errors = [];
+        if ($updates['character_name'] === '' || mb_strlen($updates['character_name']) > 50) {
+            $errors[] = 'The character name must be 1 to 50 characters';
+        }
+        if (!filter_var($updates['email'], FILTER_VALIDATE_EMAIL) || strlen($updates['email']) > 100) {
+            $errors[] = 'The email address is not valid';
+        }
+        $db = $this->shipModel->getDb();
+        if (!$errors && $db->fetchOne('SELECT 1 FROM ships WHERE ship_id <> :id AND (LOWER(character_name) = LOWER(:n) OR LOWER(email) = LOWER(:e))',
+            ['id' => $shipId, 'n' => $updates['character_name'], 'e' => $updates['email']])) {
+            $errors[] = 'Another player already has that name or email address';
+        }
+        if ($errors) {
+            $this->session->set('error', 'Player not saved. ' . implode('. ', $errors) . '.');
+            header("Location: /admin/players/$shipId/edit");
+            exit;
+        }
 
+        $before = $db->fetchOne('SELECT character_name, email, credits, turns, score FROM ships WHERE ship_id = :id', ['id' => $shipId]);
         $this->shipModel->update($shipId, $updates);
+        $changed = [];
+        foreach ($updates as $k => $v) {
+            if ((string)($before[$k] ?? '') !== (string)$v) {
+                $changed[$k] = [$before[$k] ?? null, $v];
+            }
+        }
+        self::auditLog($shipId, 'player', $changed);
         $this->session->set('message', 'Player updated successfully');
 
         header('Location: /admin/players');
+        exit;
+    }
+
+    /** Write an admin's change to a player or ship to the PHP error log, old and new values, so it can be traced later. */
+    private static function auditLog(int $shipId, string $what, array $changed): void
+    {
+        if (!$changed) {
+            return;
+        }
+        $parts = [];
+        foreach ($changed as $field => [$old, $new]) {
+            // The email address itself stays out of the log.
+            $parts[] = $field === 'email' ? 'email changed' : $field . ': ' . var_export($old, true) . ' -> ' . var_export($new, true);
+        }
+        error_log(sprintf('BNT admin edit: %s of ship %d by admin from %s: %s', $what, $shipId,
+            $_SERVER['REMOTE_ADDR'] ?? 'unknown', implode('; ', $parts)));
+    }
+
+    /**
+     * Save the ship part of the player editor: name, type, sector, component levels, cargo, weapons and devices.
+     * Nothing is saved unless every field is valid and the loads fit the ship at its new levels.
+     */
+    public function updateShip(int $shipId): void
+    {
+        $this->adminAuth->requireAuth();
+        $back = "/admin/players/$shipId/edit";
+
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+            header("Location: $back");
+            exit;
+        }
+
+        $result = (new ShipEditor($this->shipModel->getDb(), $this->config))->apply($shipId, $_POST);
+        $count = count($result['changed']);
+        if (!$result['success']) {
+            $this->session->set('error', 'Ship not saved. ' . implode('. ', $result['errors']) . '.');
+        } elseif ($count === 0) {
+            $this->session->set('message', 'Ship unchanged');
+        } else {
+            self::auditLog($shipId, 'ship', $result['changed']);
+            $this->session->set('message', sprintf('Ship saved (%d field%s changed)', $count, $count === 1 ? '' : 's'));
+        }
+        header("Location: $back#ship");
         exit;
     }
 
@@ -603,6 +675,12 @@ class AdminController
         if (!$sector) {
             $this->session->set('error', 'Sector not found');
             header('Location: /admin/universe');
+            exit;
+        }
+
+        if ($sectorId === 1) {
+            $this->session->set('error', 'Planets cannot be placed in Sector 1');
+            header('Location: /admin/universe/sector/' . $sectorId);
             exit;
         }
 

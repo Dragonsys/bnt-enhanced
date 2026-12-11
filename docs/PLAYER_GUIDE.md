@@ -21,8 +21,8 @@ in. Numbers are the defaults; an admin can change many of them (Admin -> Setting
 
 ## Getting started
 
-Sign up on the front page with an email address, a password and a captain's name, and pick one of four ship types
-(below; the type cannot be changed later). You start in **sector 1**, a Federation starbase where nobody can attack
+Sign up on the front page with an email address, a password and a captain's name, and pick one of six ship types
+(below; a starbase can refit your ship as another type later). You start in **sector 1**, a Federation starbase where nobody can attack
 you. New captains are also covered by **newbie protection** until they have played for a while or grown past a
 quarter of a typical active player's score; it can be given up early on the Status page, and it ends at once if you
 attack anyone or deploy sector defences.
@@ -34,21 +34,48 @@ you back there instead: press **Exit Port** or **Leave Planet** to return to the
 
 Turns are the game's clock: moving, long-range scans and fighting cost them (trading at a port and the ordinary scan
 do not), and new ones arrive every two minutes up to a maximum you can bank, as long as you have signed in within the
-last 30 days.
+last 30 days. Turns that arrive while the bank is full are lost, so the Main and Status pages warn you when it is
+nearly full and say how long until it is; the **Turns-full reminder** on the Status page also sends you an inbox
+message when it fills.
 
 ## Your ship
 
 ### Ship types
 
-| | Scout | Merchant | Warship | Balanced |
-|---|---|---|---|---|
-| Cargo holds | 70% | 200% | 60% | 100% |
-| Damage you deal when attacking | 80% | 60% | 150% | 100% |
-| Damage you take when attacking | ÷0.7 | ÷0.8 | ÷1.4 | normal |
-| Escape (speed) | 150% | 80% | 90% | 100% |
-| Turn cost (warp and realspace) | 50% | 120% | 150% | 100% |
-| Starting credits / turns | 2,000 / 200 | 5,000 / 100 | 1,000 / 150 | 3,000 / 150 |
-| Starting fighters / torpedoes | 10 / 0 | 10 / 0 | 5 / 10 | 10 / 0 |
+| | Scout | Merchant | Warship | Balanced | Phantom | Seeker |
+|---|---|---|---|---|---|---|
+| Cargo holds | 70% | 200% | 60% | 100% | 80% | 100% |
+| Damage you deal when attacking | 80% | 60% | 150% | 100% | 70% | 80% |
+| Damage you take when attacking | ÷0.7 | ÷0.8 | ÷1.4 | normal | ÷0.8 | ÷0.9 |
+| Escape (speed) | 150% | 80% | 90% | 100% | 120% | 100% |
+| Turn cost (warp and realspace) | 50% | 120% | 150% | 100% | 80% | 100% |
+| Cloak / sensors | normal | normal | normal | normal | cloak +5 | sensors +5 |
+| Starting credits / turns | 2,000 / 200 | 5,000 / 100 | 1,000 / 150 | 3,000 / 150 | 2,500 / 175 | 3,000 / 150 |
+| Starting fighters / torpedoes | 10 / 0 | 10 / 0 | 5 / 10 | 10 / 0 | 10 / 0 | 10 / 0 |
+
+**Level limits.** Each type has its own highest level per component (the Upgrades page shows "12 of 35"):
+
+| | Scout | Merchant | Warship | Balanced | Phantom | Seeker |
+|---|---|---|---|---|---|---|
+| Hull | 35 | 50 | 45 | 45 | 35 | 40 |
+| Engines | 50 | 45 | 45 | 45 | 50 | 45 |
+| Power | 45 | 50 | 50 | 45 | 45 | 45 |
+| Computer | 50 | 50 | 45 | 45 | 45 | 50 |
+| Sensors | 50 | 45 | 45 | 45 | 50 | 50 |
+| Beam weapons | 40 | 35 | 50 | 45 | 35 | 40 |
+| Torpedo launchers | 40 | 35 | 50 | 45 | 35 | 40 |
+| Shields | 40 | 45 | 50 | 45 | 40 | 40 |
+| Armour | 35 | 45 | 50 | 45 | 35 | 40 |
+| Cloak | 50 | 40 | 35 | 45 | 50 | 40 |
+
+The server's admin may change these. If a limit is lowered below what your ship has, the shipyard sells the extra
+levels back at the usual half refund and sends you a message saying what was sold. Energy, fighters, torpedoes and
+armour points the lower levels cannot hold are removed too, and the message says so; cargo stays, but you cannot load
+more until it fits.
+
+- **Cloak / sensors**: a Phantom's cloak counts 5 levels higher wherever it is set against sensors (hiding from
+  long-range scans, slipping away from an attacker, dodging contraband scans); a Seeker's sensors count 5 levels higher
+  against cloaks (seeing cloaked ships on long-range scans and stopping them from slipping away).
 
 - **Cargo**: how much you can carry from ports, planets, trade routes and salvage. Holds grow with your hull level;
   colonists and energy take up holds too.
@@ -58,11 +85,19 @@ last 30 days.
   yours is higher you get away. A cloak better than the attacker's sensors also lets you slip away.
 - **Turn cost** scales warp jumps and realspace jumps (below). Turns are whole numbers, so on a warp jump you pay
   whole turns and the part of a turn you paid but did not use is kept for your next jump: a Scout pays 1 turn for
-  every 2 jumps (1 turn, then a free jump), a Merchant 6 turns for every 5 jumps and a Warship 3 turns for every 2
-  (2 turns, then 1). You need enough turns for what the next jump charges, so a Warship with 1 turn left may be stuck.
+  every 2 jumps (1 turn, then a free jump), a Merchant 6 turns for every 5 jumps, a Phantom 4 turns for every 5, Balanced and Seeker 1 turn a jump, and a
+  Warship 3 turns for every 2 (2 turns, then 1). You need enough turns for what the next jump charges, so a Warship with 1 turn left may be stuck.
   The navigation computer and trade routes show the turns a trip will really cost.
 - Starting credits and turns are for a Standard round. Other modes set a Balanced ship's starting values and scale the
   other types by the same ratio, capped at the round's maximum turns.
+
+**Refit.** You can change your ship type later at any starbase: the **Refit: Change Ship Type** section of the Upgrades
+page lists the other types with their holds and costs. A refit costs 100,000 credits plus 10,000 for every total ship
+level (the sum of your component levels), at the starbase's alignment prices, and can be done once every 24 hours (the
+admin may change these). Your upgrades, cargo and devices stay, except levels above the new type's limits, which are
+sold back at the half refund as part of the refit (the section shows what and for how much). The cargo must fit the new type's holds: a Merchant
+full of ore has to sell some before becoming a Warship. In the same way, the energy, fighters, torpedoes and armour
+points must fit the levels left after the sell-back, or the refit is refused until you use or sell some. Starting bonuses are not given again.
 
 New players do well with Balanced or Merchant; Warships want a fight; Scouts reward careful play.
 
@@ -71,9 +106,19 @@ New players do well with Balanced or Merchant; Warships want a fight; Scouts rew
 At a starbase (Upgrades in the menu) you can raise ten components: **hull** (cargo holds), **engines** (realspace speed
 and escape), **power** (energy capacity), **computer**, **sensors** (long-range scan reach and seeing through cloaks),
 **beams**, **torpedo launchers**, **shields**, **armour** and **cloak**. Each level costs 1.5 times the last
-(1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half its list price.
+(1,000 credits x 1.5^level, less your Engineering bonus). A level can be sold back for half its list price, as long as
+what that component limits still fits the lower level (hull limits cargo, power energy, computer fighters, torpedo
+launchers torpedoes, armour armour points): sell, unload or use the extra first. Type a number
+in the box next to **Upgrade** or **Downgrade** to buy or sell several levels at once (up to 100); each costs the same as
+buying it on its own, and the card shows how many you can afford. A component goes up to your ship type's limit for
+it (see Level limits above; 50 at most).
 
-At a starbase you can also buy fighters and torpedoes, and devices.
+Saving up for something big? Enter the level in a card's **Save for level** box and press **Set target**. The
+Upgrades and Main pages then show what it costs from your current level and how many credits you still need, and
+say when you can afford it. You can keep one target at a time; it clears itself once you reach it.
+
+At a starbase you can also buy fighters and torpedoes (as many as your computer and torpedo launchers hold), and
+devices.
 
 ### Devices
 
@@ -89,8 +134,9 @@ Bought at a starbase, used under **Devices** or automatically:
 - **Space beacon**: leaves a message in the current sector.
 - **Warp editor**: creates or destroys a warp link (one way or both) between your sector and another. Neither end may
   be Federation space or a starbase; a sector keeps at least one link out and has at most `game.max_links`.
-- **Genesis torpedo**: creates a new, empty planet you own in the current sector. Not in Federation space, at a
-  starbase, past `devices.max_planets_per_sector` planets, or where someone outside your team has sector defences.
+- **Genesis torpedo**: creates a new, empty planet you own in the current sector. Not in sector 1 (never, in any game
+  mode), in Federation space, at a starbase, past `devices.max_planets_per_sector` planets, or where someone outside
+  your team has sector defences.
 - **Shielded cargo holds** (Smuggling rounds only): each hides 10 units of contraband.
 
 Escape pods and emergency warp drives are not sold in Sudden Death / Ironman rounds, and warp editors not on The
@@ -145,7 +191,9 @@ with good engines, realspace wins. Mines, fighters and inspections wait at the o
 within 2 jumps (one more per 10 sensor levels, up to 4) with its port, planets, ships and whether defences are
 deployed. Ships whose cloak beats your sensors do not show up.
 
-**Sector 1 towing.** Large ships (hull over 5) are towed out of sector 1 by the Federation every few minutes.
+**Sector 1 towing.** Large ships (hull over 5, or the level your server sets) are towed out of sector 1 by the
+Federation every few minutes, to a neighbouring sector. A message from the Galactic Courier in your inbox says where
+your ship went. Sector 1 never holds a planet.
 
 ## Trading
 
@@ -162,10 +210,34 @@ Prices follow the port's stock: a well-stocked product is cheap, a product the p
 restock over time. On the Concentric Rings map, sector 1 is a **Super-Port** that sells all four, always full, and
 buys nothing. Your Trading skill improves every price.
 
+**Sell all and refill.** The port page's **Sell All and Refill** box does a whole stop in one click: it sells
+everything the port buys and fills your empty holds with what it sells, as much as your holds, the port's stock and
+your credits allow. It shows the sales, the purchase and the profit first, and happens all at once or not at all; if
+something changes before you confirm (another captain trades there, say), it is refused and shows the new numbers.
+Under **What to keep** you set how much of each commodity to leave aboard: by default all your energy is kept, since it
+powers your shields and beams. Colonists are never sold. At a Super-Port, pick what to refill with.
+
+**Scarcity rounds.** With the Scarcity modifier, ports restock more slowly and each port can trade only so many
+units this round, what you buy and what you sell together. The port page shows how much it has left; a port at its
+limit trades nothing more until the next round. Ports in Federation space have the smallest limits, ports in the War
+Zone the largest.
+
+**Wreck Fields rounds.** With the Wreck Fields modifier, every destroyed ship leaves a wreck where it died: a share of
+its cargo plus a share of what its upgrades and devices cost, paid as credits. The ship that destroyed it has the first
+claim for a while; after that anyone in the sector can scoop it from the Salvage list on the main page for one turn.
+Credits always fit, cargo as far as your free holds allow, and what doesn't fit stays for the next ship. Losing your
+ship doesn't cost you your credits in these rounds, only the cargo you carried.
+
+**Fuel-Starved rounds.** With the Fuel-Starved modifier, every warp jump burns energy from your hold (10 by default),
+and a realspace jump burns that much for every turn it costs. Buy energy at ports that sell it before a long trip. If
+you run short you are never stuck: your ship drifts, and the jump costs three times the turns. Fuel scoops gather
+nothing in these rounds. Main, Port and Devices remind you of the rule.
+
 **Colonists, fighters and torpedoes.** Any port or starbase loads colonists into your holds (for your planets) and
 unloads them; starbases sell fighters and torpedoes.
 
-**Starbases** are ports in protected sectors that also sell upgrades and devices. Prices depend on your alignment.
+**Starbases** are ports in protected sectors that also sell upgrades and devices. Prices depend on your alignment:
+Paragons pay 5% less (the server may set more, never above 15%), Outlaws 15% more, and Pirates are turned away.
 
 **Rumours.** When the server has rumours on, at a port you can listen to tavern talk (1 turn and 1,000 credits) or pay
 an informant (1 turn and 10,000 credits; prices vary by zone), up to 3 a port each day, for a tip about the galaxy. Tips are true, stale or false by design.
@@ -173,10 +245,23 @@ an informant (1 turn and 10,000 credits; prices vary by zone), up to 3 a port ea
 **Contraband.** In Smuggling rounds, black markets buy and sell Void Relics for big profits, at the risk of customs;
 see [Smuggling](ROUNDS_AND_MODES.md#smuggling).
 
+**Known ports** (Ports in the menu). Your ship remembers the prices and stock it saw at each port the last time it
+docked there or traded, and shows how old they are ("14m ago"): other captains trade too, so old prices may have
+changed. Ports you have only seen from a distance (a scan, or passing through) show "never docked" until you dock.
+Prices older than a day (the admin may change this) are greyed out. The long-range scan, the galaxy map and the trade
+routes page show the same ages; the port in your own sector is always live.
+
 **Trade routes** (Routes in the menu). Save up to 10 routes between two ports that sell different products, and run one
 up to 10 times per click. Each run buys this port's product, flies to the other port and sells it; the next run
 carries the other product back. Runs stop for sector defences, hostile ships, too few turns, or a load that would not
 make a profit.
+
+**Best routes from the prices you saw.** Below your routes, the page ranks loops between two ports by credits per
+turn for one round trip with your holds, using the prices your ship saved when it docked or traded there (shown with
+their age, so they may have changed since). Only ports you visited count: ports seen from a distance have no prices,
+prices older than a day (the game's setting) are left out, and only your 60 most recently priced ports are compared, so dock at more ports to find better loops. **Create
+route** saves a loop as a route. Some games switch the ranking off, and it is always off in Sudden Death / Ironman
+rounds.
 
 - One end can be one of your planets: from the planet a run loads the ore, organics, goods and energy the port buys
   (best price first) and sells them; the way back is empty, or, with "supply the planet", carries the port's product
@@ -207,14 +292,20 @@ food. Move goods, colonists, fighters, torpedoes and credits between your ship a
 raises the planet's credit limit (from 10 million to 100 billion) and its defences (500 beams instead of 100, and
 much heavier return fire), and an attacker must knock it out before the planet can be captured.
 
-**Sharing.** "Share with your team" lets teammates use the planet as a trade-route end.
+**Sharing.** "Share with your team" lets teammates use the planet as a trade-route end, and lists it under Team
+Planets on your teammates' Planets page.
+
+**Planet Triage.** The **Planets** page lists all your planets in one table you can sort by any column, with checks
+along the top that show only the planets needing attention: **idle production** (part of the production mix goes to a
+store that is already full, so it is wasted), **storage nearly full** (95% or more, credits counted against the credit
+limit), **starving** colonists, **no fighters or torpedoes**, **no base**, and **attacked** in the last 24 hours.
 
 ## Combat
 
 **Ships** (Combat in the menu). Attack another ship in your sector for 1 turn. Beams, torpedoes and fighters all count,
 shields absorb damage and armour takes the rest; the ship is destroyed when the damage that gets past its shields
 uses up its remaining armour points (or breaks through what its armour level can stop). The target may escape (above), or fire an emergency warp drive.
-Destroying a ship pays its bounty to a lawful killer and, in Ironman rounds, leaves salvage.
+Destroying a ship pays its bounty to a lawful killer and, in Ironman and Wreck Fields rounds, leaves salvage.
 
 **Planets.** Attacking a planet costs 5 turns. A planet with a base must lose its base first; a planet without one is
 captured when its defences fall. An attack that does not beat the defences ("defenses hold") leaves the base standing. A planet's beams and fighters hit back.
@@ -258,7 +349,8 @@ members'.
 
 ## Messages, news and events
 
-**Messages**: private messages to any captain, with inbox and sent folders. Opening a message marks it read; "mark all
+**Messages**: private messages to any captain, with inbox and sent folders. While you have unread messages, the
+**Messages** link in the menu glows red with the number unread. Opening a message marks it read; "mark all
 read" clears the rest. Deleting removes it from your view only. A message is up to 5,000 characters, passes the
 profanity filter, and you can send 30 an hour (the admin can change that).
 
@@ -285,7 +377,9 @@ in the last 5 minutes). Search for captains by name.
 ## Rounds and winning
 
 The game is played in **rounds**. The **Round** page shows the mode, the time left, how to win and the team standings;
-the main page shows your progress. When a round ends, the winning team and the top 10 go to the **Hall of Fame** and
+the main page shows your progress. When the mode or a modifier changes a rule, the page it applies to says so at the
+top (for example the ceasefire on Combat, or the scan odds on Main when you carry contraband), and the Round page lists
+every rule in force. When a round ends, the winning team and the top 10 go to the **Hall of Fame** and
 the game is locked until the next round starts. Each mode, map layout and modifier is explained in
 [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md).
 

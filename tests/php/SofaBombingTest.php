@@ -140,8 +140,11 @@ class SofaBombingTest extends DbTestCase
         $this->assertSame('TEAM_MEMBER', $this->bomb($bomber, $p)['code']);
         $this->db()->execute('UPDATE ships SET team = 0');
 
-        $sb = $this->planet($owner, ['sector_id' => 1]);
-        $this->db()->execute('UPDATE ships SET sector = 1 WHERE ship_id = :id', ['id' => $bomber]);
+        // A starbase outside sector 1 (sector 1 never holds a planet).
+        $this->db()->execute('UPDATE universe SET is_starbase = TRUE WHERE sector_id = 9');
+        $this->rewire();
+        $sb = $this->planet($owner, ['sector_id' => 9]);
+        $this->db()->execute('UPDATE ships SET sector = 9 WHERE ship_id = :id', ['id' => $bomber]);
         $this->assertSame('STARBASE_NO_COMBAT', $this->bomb($bomber, $sb)['code']);
 
         $this->assertSame(100, (int)$this->ship($bomber)['ship_fighters'], 'no refusal costs fighters');

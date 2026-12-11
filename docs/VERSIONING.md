@@ -5,11 +5,11 @@
 The game's version is set in one place, [`src/Version.php`](../src/Version.php):
 
 ```php
-public const CURRENT = '2.2.0-dev';
+public const CURRENT = '3.1.0-dev';
 ```
 
 Everything else reads it from there:
-- the footer on every page ("BlackNova Traders 2.2.0-dev", next to its "Source code" link);
+- the footer on every page ("BlackNova Traders 3.1.0-dev", next to its "Source code" link);
 - Admin -> Dashboard;
 - backups (`game_version` in a backup's header);
 - the update check;
@@ -45,7 +45,7 @@ Game rules and balance (prices, damage, turn costs) are not part of the API. Cha
 When MAJOR goes up, MINOR and PATCH go back to 0 (2.4.1 -> 3.0.0); when MINOR goes up, PATCH goes back to 0 (2.1.3 -> 2.2.0).
 
 Each entry in the CHANGELOG's `[Unreleased]` section sits under a heading that says which kind it is:
-- **Removed**, or anything else that breaks the public API: MAJOR;
+- **Breaking** or **Removed**, or anything else that breaks the public API: MAJOR;
 - **Added**, **Changed** or **Deprecated**: MINOR (unless they break something);
 - **Fixed** or **Security**: PATCH.
 
@@ -53,7 +53,7 @@ The highest kind among the entries decides the next release.
 
 ### Pre-release versions
 
-Between releases the version carries a `-dev` suffix: `2.2.0-dev`. It is the release the work is heading for, so a copy of `dev` never claims to be a release. A test build for others to try is `-rc.N` (`2.2.0-rc.1`). Precedence, as SemVer defines it: `2.2.0-dev` < `2.2.0-rc.1` < `2.2.0-rc.2` < `2.2.0`.
+Between releases the version carries a `-dev` suffix: `2.3.0-dev`. It is the release the work is heading for, so a copy of `dev` never claims to be a release. A test build for others to try is `-rc.N` (`2.2.0-rc.1`). Precedence, as SemVer defines it: `2.2.0-dev` < `2.2.0-rc.1` < `2.2.0-rc.2` < `2.2.0`.
 
 The `-dev` number follows the changes. It starts at the next MINOR after a release (after 2.1.0: `2.2.0-dev`). It moves up as soon as a change merged into `dev` needs more: to `3.0.0-dev` when something breaking is merged. A release that turns out to have only fixes is released as the next PATCH instead (2.1.1), not 2.2.0.
 

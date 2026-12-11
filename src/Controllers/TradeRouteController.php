@@ -51,6 +51,13 @@ class TradeRouteController
         exit;
     }
 
+    private ?\BNT\Services\RouteRanking $ranking = null;
+
+    public function setRanking(\BNT\Services\RouteRanking $ranking): void
+    {
+        $this->ranking = $ranking;
+    }
+
     public function index(): void
     {
         $ship = $this->requireShip();
@@ -68,8 +75,9 @@ class TradeRouteController
         $title = 'Trade Routes - BlackNova Traders';
         $showHeader = true;
         $config = $this->config;
+        $ranking = $this->ranking?->rank($ship);
 
-        extract(compact('ship', 'routes', 'lastRun', 'turnCost', 'holds', 'maxRoutes', 'maxRuns', 'maxHops', 'planets', 'session', 'title', 'showHeader', 'config'));
+        extract(compact('ship', 'routes', 'lastRun', 'turnCost', 'holds', 'maxRoutes', 'maxRuns', 'maxHops', 'planets', 'session', 'title', 'showHeader', 'config', 'ranking'));
         ob_start();
         include __DIR__ . '/../Views/traderoutes.php';
         $content = ob_get_clean();

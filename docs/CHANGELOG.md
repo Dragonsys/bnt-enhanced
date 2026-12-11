@@ -7,6 +7,166 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-11
+
+Upgrading from 2.2.0: read [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300) first. It needs PHP
+8.4 and PostgreSQL 16, seven database updates (Admin -> Database), and it sells back ship levels above the new class
+limits.
+
+### Breaking
+- **PHP 8.4 and PostgreSQL 16 are now the minimums** (were PHP 8.1 and PostgreSQL 12). The game refuses to start on an
+  older PHP; setup and Admin -> Database refuse to install or migrate on an older PostgreSQL and say why, and
+  Admin -> Database shows both versions. Upgrade PHP and the database server before installing this version, and
+  follow [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300) (#124). The
+  automatic checks and the full test suite now run on PHP 8.4, 8.5 and 8.6, the tests against PostgreSQL 16. (#108)
+
+### Added
+- **Best routes from the prices you saw** - the Trade Routes page ranks two-port loops by credits per turn: what
+  one round trip with your holds earns at the prices your ship saved when it docked or traded at each port, divided by
+  the warp turns out and back, with the age of the prices and a **Create route** button. Ports you have only seen from
+  a distance are left out, and so are prices older than `known_ports.stale_hours`. Admin switch
+  `trade_routes.ranking` (on by default); always off in Sudden Death / Ironman rounds, with a rule notice. API:
+  `GET /api/v1/game/traderoutes/ranking`. (#89)
+- **Saved upgrade target** - each component card on the Upgrades page has a **Save for level** box: pick the level
+  you are saving for, and the Upgrades and main pages show what it costs from where you are (with your Engineering
+  discount and the starbase's alignment prices), your credits and the credits still needed, or that you can buy it
+  now. One target per ship; it clears itself once the component reaches it, and **Clear target** removes it. API:
+  `GET` and `POST /api/v1/game/upgrade-target`, and `upgrade_target` in `GET /api/v1/game/status`. Migration
+  `add_upgrade_target`. (#94)
+- **A warning before your turns are full** - new turns stop at the most a ship can bank, so a captain who was away
+  lost them without a word. The main and Status pages now show a notice once stored turns reach 90% of the cap
+  ("Turns are nearly full: 2,300 of 2,500, full in about 3 h") and a red one at the cap ("new turns are being lost"),
+  and the Turns box says how long until full. A **Turns-full reminder** on the Status page (off by default) sends one
+  inbox message each time the bank fills. The share is `game.turn_warning_pct` (Admin -> Settings -> Turns). API: a
+  `turns` block in `GET /api/v1/game/status` and `POST /api/v1/game/settings/turn-reminder`. Migration
+  `add_turn_reminder`. (#91)
+- **Known ports, with how old the prices are** - each ship now remembers the prices and stock it saw at a port when
+  it last docked there or traded, and when. **Ports** in the menu lists every port your ship has seen with those prices
+  and their age ("14m ago"); ports seen only from a distance show "never docked". The long-range scan, the galaxy map
+  and the trade routes page show how old your prices are for each port, and the port in your own sector is marked live.
+  Prices older than `known_ports.stale_hours` (24 by default, in config/local.php) are greyed out. The API has
+  `GET /api/v1/game/known-ports`, and the long-range scan gives `prices_seen_at` per sector; NPC captains see the same
+  ages. Migration `add_port_snapshots`. (#88)
+- **Ship class limits and two new classes** - each ship class now has its own highest level per component instead of
+  50 for everyone: 50 where the class is strong, 35-45 on its weak spots (a Scout's hull and armour stop at 35, a
+  Warship's cloak at 35, a Balanced ship at 45 on everything). The Upgrades page shows each limit ("12 of 35"), buying
+  past it is refused (`MAX_LEVEL`, with the class's limit), and the admin can change any number under
+  `ship_types.caps` in config/local.php. Levels already above a limit are sold back at the usual half refund by the
+  scheduler, and the captain gets a message saying what was sold; a refit into a class with lower limits sells the
+  extra levels back as part of the refit (the refit section shows what and for how much). Two new classes:
+  **Phantom** (stealth: its cloak counts 5 levels higher against sensors, for long-range scans, escaping attacks and
+  contraband scans; 80% holds, weak in a fight, a little faster) and **Seeker** (detection: its sensors count 5
+  levels higher against cloaks). Migration `add_ship_classes` allows the two new types. (#84) Both have their own ship pictures on the main and status pages. (#117)
+- **Wreck Fields modifier** - salvage in any round, a new universe modifier on Admin -> Universe: every destroyed ship
+  (NPCs too) leaves a wreck where it died, holding a share of its cargo plus that share of what its upgrades and devices
+  cost, as credits (35% by default). Its captain keeps their credits, as in any normal round. The ship that destroyed it
+  has the first claim (30 minutes by default), then anyone in the sector may scoop it for a turn from the Salvage list on
+  the main page or with `POST /api/v1/salvage/{id}/claim`; wrecks last 48 hours by default. The three numbers are set
+  per round. With Sudden Death / Ironman also on, Ironman's own salvage settings apply. Combat shows the rule. On the
+  command line `--wreck-fields`, `--wreck-percent=N`, `--wreck-claim-minutes=N` and `--wreck-hours=N`. (#77)
+- **Fuel-Starved modifier** - a new universe modifier on Admin -> Universe: every warp jump burns energy from the hold
+  (10 by default), and a realspace jump burns that much for every turn it costs, so captains carry fuel and refuel at
+  ports that sell energy. A ship without enough energy is never stranded: it drifts, and the jump costs three times the
+  turns (both numbers set by the admin). Fuel scoops gather nothing and are not sold that round. Trade routes and NPC
+  traders keep a fuel reserve of 20 jumps, topping it up at energy ports and never selling it. Main, Port and Devices
+  show the rule; moves report `fuel_burned` and `drifting` in the API. On the command line `--fuel-starved`,
+  `--energy-per-jump=N` and `--drift-multiplier=N`. (#83)
+- **The round's rules where they matter** - a page affected by the round's mode or modifiers shows the rule at the
+  top, for example the Cold War ceasefire or Xenobe Swarm's no-fighting rule on Combat and Defenses, Sudden Death /
+  Ironman's rules on Combat and Devices, higher upgrade prices on Upgrades, Pirate Havens' Infamy rules on Port and
+  Combat, the Smuggling scan odds on Devices and Scarcity on Port. Main warns a captain standing in Citadel Control's
+  contested sector, and a smuggler which linked sectors are scanned and at what odds. The Round page, linked from the front page, lists
+  every rule this round and where it is shown; `GET /api/v1/game/round` returns them as `rules`. (#95)
+- **Planet triage table** - the Planets page has a **Planet Triage** table: every planet you own with its sector,
+  colonists, production per tick, stock of each commodity, credits, fighters, torpedoes, base, how full its fullest store
+  is and when it was last attacked. Click a heading to sort; the checks along the top show only the planets with idle
+  production (part of the mix goes to a full store), storage nearly full (95% or more, credits against the credit
+  limit), starving colonists, no fighters or torpedoes, no base, or an attack in the last 24 hours, with a count for
+  each. Planets your teammates share with the team are listed separately. API: `GET /api/v1/game/planets` with
+  `filter`, `sort` and `dir`. (#93)
+- **Scarcity modifier** - a new universe modifier on Admin -> Universe: ports restock more slowly (50% of the normal
+  rate by default) and each port can trade only so many units this round, bought and sold together. Each port draws
+  its limit at random between two numbers the admin sets (200,000-800,000 units by default), weighted by its zone:
+  Federation space half, the Free Trade Zone three quarters, the War Zone one and a half. A trade larger than what is
+  left is refused (`PORT_QUOTA`); the port page shows what is left. Sell all and refill, trade routes and NPC traders
+  stay within the limits, and NPC traders skip ports that have reached theirs. Migration `add_scarcity` adds
+  `universe.trade_quota` and `trade_used`; on the command line `--scarcity`. (#76)
+- **Sell all and refill at ports** - the port page has a **Sell All and Refill** box: one order that sells
+  everything the port buys and fills the empty holds with what it sells, at the normal prices and rules (Trading skill,
+  alignment prices, port stock). It shows each sale, the purchase and the profit before you confirm, and runs all or
+  nothing; if prices, stock or your cargo change before you confirm, it is refused so you can check the new numbers.
+  "What to keep" sets an amount of each commodity to leave in the holds (all your energy by default); at a Super-Port you
+  pick what to refill with. API: `GET` and `POST /api/v1/game/port/refill`. (#90)
+- **Ship refit at starbases** - the Upgrades page has a **Refit: Change Ship Type** section: at a starbase the shipyard
+  rebuilds your ship as another ship type (Scout, Merchant, Warship, Balanced, Phantom or Seeker) for 100,000 credits plus 10,000 per total
+  ship level, at the starbase's alignment prices. Component levels, cargo and devices stay; your cargo must fit the new
+  holds, and a ship can be refitted once every 24 hours. Each option shows its holds, turn cost, damage and defence, and
+  why it cannot be bought yet. Admin -> Settings -> Starbase prices sets the price, the price per level and the wait (0 =
+  none). API: `GET` and `POST /api/v1/game/refit`. (#75)
+- **Approve rumour lines in bulk** - Admin -> Rumours has a checkbox on every flavour line (and one in the header to tick
+  them all) with **Approve selected** and **Retire selected**, plus **Approve all pending (N)**. That button approves only the
+  pending lines the page showed, so a line the Courier submits while you read is not approved unseen. Retired lines cannot be
+  approved back, and retiring asks first.
+- **Buy and sell several upgrade levels at once** - each component on the Upgrades page has a level box next to
+  **Upgrade** and **Downgrade**, like the amount box for commodities (up to 100 levels per order). Each level costs what it
+  would on its own, the order is all or nothing ("you can afford N" when it is too much), every fifth level reached still
+  earns a skill point, and the card shows how many levels you can afford. The API takes the same as
+  `POST /api/v1/game/upgrade/:component` with `{"levels": N}`.
+- **Edit a player's ship** - Admin -> Players -> Edit has a **Ship** section for the ship's name, type, sector,
+  component levels, cargo, fighters, torpedoes, armour points and devices. Every value is checked before anything is
+  saved, including that the cargo and weapons fit the ship at its new levels. Fighters and energy moved there from the
+  player form, which let them go past what the ship holds.
+- **Unread messages stand out** - while a player has unread messages, the menu's **Messages** link glows red with the
+  number unread (a steady glow for players who ask for reduced motion), so Courier notices such as a tow are not missed.
+
+- **Upgrade test from 2.2.0** - the test suite builds a 2.2.0 database with a player on it, applies every update since
+  and checks the result matches a fresh install, column for column. (#123)
+
+### Changed
+- **NPC agents trade from what they saw** - `find_trade` (`GET /api/v1/agent/trades`) now ranks only ports the NPC
+  docked at, from the prices it saved there, like the players' route ranking, instead of live prices for every port it
+  had seen; it follows `trade_routes.ranking` and is off in Sudden Death / Ironman rounds. An agent's observation of a
+  port sector saves its prices, as the port page does for a player. (#89)
+- **Ship limits** - no component goes past level 50 (each class's own limit, 35-50, is under Added; the Upgrades page
+  shows the limit, and the API answers `MAX_LEVEL` with the limit in `error.details.max_level`). Emergency warp drives and mine deflectors, which had no limit, stop at 2,147,483,647, the most the
+  database holds; so do fighters, torpedoes and armour points on a ship whose capacity is higher.
+
+### Fixed
+- **Planets in Sector 1** - sector 1 never holds a planet now, in any game mode. Creating a universe could put random
+  planets there, the admin sector editor could add one, and a genesis torpedo worked there in Citadel Control rounds.
+  All three are refused, and the database itself rejects a planet in sector 1 (`chk_planet_not_sector_1`). The
+  `fix_no_planets_in_sector_1` migration (Admin -> Database) moves any planet already there to a random sector outside
+  Federation space and starbases, together with any ship landed on it. In Citadel Control, sector 1 is now held by the
+  captain with the most sector fighters there. (#71)
+- **Fighters and torpedoes past the ship's capacity** - a starbase sold any number of them; it now sells only what the
+  computer and torpedo launchers hold, shows "Your Stock: N of M", and greys out the button when the ship is full.
+- **Buying into full holds** - the port's commodity **Buy** and **Load Colonists** buttons are greyed out when the cargo
+  holds are full (the server already refused the order).
+- **Towed out of Sector 1 without a word** - a ship whose hull is above `starbase.max_hull_level` is towed to a
+  neighbouring sector every few minutes; the player now gets an inbox message saying where it went and why, instead of
+  finding their ship somewhere else.
+- **Upgrade prices on the Upgrades page** - the page showed list prices, while buying took off the Engineering discount
+  and applied the starbase's alignment prices; it now shows what you will actually pay. Two clicks at once can no longer
+  both spend the same credits on an upgrade or sell the same level twice.
+
+### Security
+Fixes from the security review of everything changed since 2.2.0 (#125). No SQL injection, cross-site scripting,
+missing CSRF check or access to another player's data was found; these are the gameplay and robustness holes it found.
+- **One kill, one payout** - two attacks landing on the same ship at the same moment could both destroy it, paying the
+  kill credits and bounty twice and, with Wreck Fields on, dropping two wrecks. A ship is now destroyed once; the
+  second attack is told someone else got there first.
+- **Selling levels out from under the cargo** - selling hull, power, computer, torpedo launcher or armour levels, and
+  refitting to a class with lower limits, are refused while the ship carries more cargo, energy, fighters, torpedoes
+  or armour points than the lower levels hold. The class-limit trim, which cannot ask first, removes what the lower
+  levels cannot hold and says so in its message.
+- **Settings that could break the economy** - `alignment.starbase_paragon_discount_pct` is capped at 15%, so buying
+  levels and selling them back can never make money, and `trade_routes.ranking_max_ports` at 500.
+- **Admin edits** - the player editor checks the name (1-50 characters), email address and that neither is taken,
+  and keeps credits, turns and score within their columns. Every saved change to a player or ship is written to the
+  PHP error log with the old and new values (email addresses are not logged).
+- **Bad form fields** - the Upgrades forms answer an unexpected field (a list instead of text) with an error instead
+  of a server error, and send a signed-out ship back to the start page.
+
 ## [2.2.0] - 2026-12-08
 
 ### Added

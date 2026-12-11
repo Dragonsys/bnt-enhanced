@@ -19,14 +19,14 @@ needs no terminal on the server (shared hosting, a NAS), and the **command line*
 
 ## Requirements
 
-- **PHP 8.1 or newer** with these extensions:
+- **PHP 8.4 or newer** with these extensions:
   - `pdo_pgsql`, the PostgreSQL driver;
   - `mbstring`;
   - `zlib`, for backups;
   - `openssl`, for SMTP over TLS;
   - `curl`, only for the optional LLM NPCs (in the web server's PHP, which runs the LLM worker from webcron, and in
     the command-line PHP if you run `bin/` scripts).
-- **PostgreSQL 12 or newer.**
+- **PostgreSQL 16 or newer.**
 - **A web server** that sends every request for a missing file to `public/index.php`. Apache with `mod_rewrite`,
   nginx, Synology Web Station (with its Apache back end; see [step 4](#4-point-the-web-server-at-public)) and PHP's
   built-in server all work.
@@ -34,7 +34,7 @@ needs no terminal on the server (shared hosting, a NAS), and the **command line*
 There are no third-party PHP packages and Composer is not needed: classes load through `src/autoload.php`.
 
 On Debian or Ubuntu, `sudo apt install php-pgsql php-mbstring` installs the driver and mbstring. Use the packages that
-match your PHP version, for example `php8.2-pgsql`. Check that the driver is there:
+match your PHP version, for example `php8.4-pgsql`. Check that the driver is there:
 
 ```bash
 php -r 'var_export(PDO::getAvailableDrivers());'   # must include 'pgsql'
@@ -177,7 +177,7 @@ server {
 
     location ~ \.php$ {
         try_files $uri /index.php?$query_string;   # /webcron.php has no file of its own: index.php answers it
-        fastcgi_pass unix:/var/run/php/php8.2-fpm.sock;   # your PHP-FPM socket
+        fastcgi_pass unix:/var/run/php/php8.4-fpm.sock;   # your PHP-FPM socket
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         include fastcgi_params;
     }
@@ -192,7 +192,7 @@ server {
 2. **Create a Web Portal** for it in Web Station:
    - the document root is the **project folder** (`web/bnt`), not `public`;
    - the back-end server is **Apache 2.4**, so the `.htaccess` files are read;
-   - the PHP 8.1+ profile has `pdo_pgsql` ticked, and `display_errors` off.
+   - the PHP 8.4+ profile has `pdo_pgsql` ticked, and `display_errors` off.
 
    The project's own `.htaccess` then serves every request from `public/`. Nothing outside it (`.git`, `config/`,
    `src/`) can be reached: those addresses get the game's 404 page.
@@ -268,7 +268,7 @@ universe yet it shows **Create the universe**, where you choose:
 
 - **game mode** and its settings (round length, starting turns and credits, production, the mode's target);
 - **map layout**;
-- **modifiers** (Living Galaxy, Smuggling, Sudden Death / Ironman);
+- **modifiers** (Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity, Fuel-Starved, Wreck Fields);
 - number of **sectors** and **planets** (default 1,000 and 200; up to 5,000 sectors, config `game.sector_max`).
 
 Creating it takes a few seconds and starts round 1. The admin dashboard reminds you while there is no universe.
@@ -290,6 +290,9 @@ The options match the browser form; the comment at the top of the script lists t
 | `--no-living-galaxy`, `--npc-population=N`, `--npc-llm` | on, 100%, off | Living Galaxy (on unless `npc.enabled` is false); population 25-400%; LLM-controlled NPCs |
 | `--smuggling`, `--no-smuggling` | `contraband.enabled` | Smuggling |
 | `--ironman[=cooldown_reset\|permadeath_spectator]` | off | Sudden Death / Ironman, with `--cooldown-hours=24`, `--rogue-hours=24`, `--salvage-percent=35`, `--salvage-claim-minutes=30`, `--salvage-hours=48` |
+| `--scarcity` | off | Scarcity, with `--quota-min=200000`, `--quota-max=800000`, `--restock-percent=50` |
+| `--fuel-starved` | off | Fuel-Starved, with `--energy-per-jump=10`, `--drift-multiplier=3` |
+| `--wreck-fields` | off | Wreck Fields, with `--wreck-percent=35`, `--wreck-claim-minutes=30`, `--wreck-hours=48` |
 | `--reset=keep_players`, `--reset=wipe_all` | | Rebuild an existing universe (below) |
 
 **Starting over** is on the same page: reset the universe and either keep the players (a new map; accounts, ships,
@@ -317,7 +320,7 @@ each task does.
 
 ## 8. Play
 
-Open the game's address. New players sign up on the front page (email, password, captain's name and one of four ship
+Open the game's address. New players sign up on the front page (email, password, captain's name and one of six ship
 types) and start in sector 1. The admin panel is at `/admin`.
 
 ## Outgoing email
@@ -373,6 +376,97 @@ for the sending domain so the messages are not marked as spam.
 
 Read [CHANGELOG.md](CHANGELOG.md) for what changed. Moving from the original PHP/MySQL BlackNova is covered in
 [MIGRATION.md](MIGRATION.md): there is no database import, so start with a fresh database.
+
+### Upgrading from 2.2.0 to 3.0.0
+
+3.0.0 is the first release with breaking changes. Read this before you start.
+
+**1. Check the server first.** 3.0.0 needs **PHP 8.4 or newer** and **PostgreSQL 16 or newer** (2.2.0 ran on PHP 8.1
+and PostgreSQL 12). On an older PHP the game does not start: pages fail with a server error, and the PHP error log
+says "BlackNova Traders requires PHP 8.4 or newer". On an older PostgreSQL, Admin -> Database refuses to apply the updates and says why. Admin ->
+Database on 2.2.0 does not show the versions, so check them on the server (`php -v`, and `SELECT version();` in
+PostgreSQL) or ask your host. Upgrade PHP and PostgreSQL first, while 2.2.0 is still running (2.2.0 was checked on PHP 8.4
+and tested on PostgreSQL 16).
+
+**2. Tell the players.** Post an announcement (Admin -> Announcements) a day or so ahead: the game will be down for a
+short while, and ships with levels above their class's new limit will have those levels sold back for credits. The
+list under [What changes for existing players](#what-changes-for-existing-players) below is what to tell them.
+
+**3. Back up.** Admin -> Backups -> Make a backup, and download it.
+
+**4. Turn on maintenance mode** (Admin -> Maintenance). Game pages and the API answer "under maintenance", and the
+scheduled tasks pause, while the admin pages keep working. This keeps players and the scheduler away from the database
+between the new code going in and the updates being applied.
+
+**5. Install 3.0.0 and apply the updates.** Copy the release over the old folder as in [Upgrading](#upgrading) above,
+then open **Admin -> Database** and **Apply**. Seven updates are pending, all applied in one go:
+
+| Update | What it does |
+|---|---|
+| `fix_no_planets_in_sector_1` | Moves any planet in sector 1 to a random sector outside Federation space and starbases, with any ship landed on it, then stops new ones there |
+| `add_ship_refit` | Ship refit at starbases (the wait between refits) |
+| `add_scarcity` | Port trade limits for the Scarcity modifier |
+| `add_ship_classes` | Allows the two new ship classes, Phantom and Seeker |
+| `add_port_snapshots` | Saved port prices and their age (Known Ports, route ranking) |
+| `add_turn_reminder` | The opt-in "your turns are full" message |
+| `add_upgrade_target` | The saved upgrade target |
+
+None of them deletes data, and each can be run again safely.
+
+**6. Turn maintenance mode off.** Within about 6 minutes the scheduler brings every ship within its new **ship class
+limits** (if the round is over, when the next round starts: the scheduler is held between rounds): each class now stops at 35 to 50 per component instead of 50 for everyone (a Scout's hull and armour at 35,
+a Warship's cloak at 35, a Balanced ship at 45 on everything). Levels above a limit are sold back at the usual half
+refund, and the captain gets an inbox message saying what was sold and for how much. To raise a limit (up to 50), set it
+under `ship_types.caps` in `config/local.php` before you turn maintenance off; the example above `ship_types` in
+`config/config.php` shows how.
+
+**Nothing else to do.** There is one new scheduled task (`turns_full_reminder`), which runs with the others, so cron
+and webcron stay as they are. Every new setting has a default, and `config/local.php` keeps working unchanged. The new
+settings are on Admin -> Settings, except `ship_types.caps`, `known_ports.stale_hours` and the new modifiers' defaults,
+which go in `config/local.php` ([ADMIN_GUIDE.md](ADMIN_GUIDE.md#settings-and-configuration)).
+
+#### What changes for existing players
+
+The upgrade changes some players' ships and planets the moment it goes live. Nothing else in their accounts changes:
+credits, cargo, planets, teams, trade routes and skills stay as they were.
+
+- **Ship levels above the new class limits are sold back.** Each class now stops at 35 to 50 per component (the
+  Upgrades page shows the limit, "12 of 35"), and every level above it is sold back at the usual half refund, within
+  about 6 minutes of maintenance being switched off (or of the next round starting, if the round is over). Energy,
+  fighters, torpedoes and armour points the lower levels cannot hold go with them. The captain gets an inbox message listing what was sold and for
+  how much. Levels within the limits are not touched.
+- **The refunds can be very large.** Each level costs half as much again as the one before, so the highest levels
+  are by far the most expensive: a ship cut from level 48 to 45 on all ten components gets back about 2 trillion
+  credits, and a Scout cut from hull 42 and armour 40 to 35 gets about 33 billion. Those credits can be spent on
+  anything else in the game, such as planets, fighters or a refit into another class. If that would upset the balance
+  of your round, raise the limits in `ship_types.caps` (step 6) before switching maintenance off, and only the levels
+  above your limits are sold back.
+- **The levels cannot be bought back** above the class limit. A captain who wants the old levels can refit at a
+  starbase into a class whose limit is higher for that component.
+- **A planet in sector 1 moves.** Any planet there moves to a random sector outside Federation space and starbases,
+  still owned by the same player, with any ship landed on it.
+- **Known ports start without prices.** Ports a ship knew before the upgrade are kept, but their prices are only saved
+  the next time it docks or trades there, so the route ranking on the Trade Routes page starts empty and fills in as
+  captains visit ports.
+- **New options start off.** The turns-full reminder and the saved upgrade target are each captain's choice, and both
+  start off.
+
+**What players will notice:**
+- Ship class limits, shown on the Upgrades page ("12 of 35"), and two new classes: **Phantom** (stealth) and **Seeker**
+  (detection), each with its own ship picture.
+- Ship refit at starbases, to change a ship's class.
+- Port prices are remembered with their age (Known Ports), and the Trade Routes page ranks loops by credits per turn
+  from those prices.
+- A warning before stored turns are full, with an optional inbox reminder.
+- A saved upgrade target showing the credits still needed, and buying or selling several upgrade levels at once.
+- Sell All and Refill at ports, the Planet Triage table, unread messages that stand out, and the round's rules shown on
+  the pages they affect.
+- New universe modifiers for future rounds: Scarcity, Wreck Fields and Fuel-Starved (Admin -> Universe).
+
+The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+**If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
+2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.
 
 ## Production checklist
 

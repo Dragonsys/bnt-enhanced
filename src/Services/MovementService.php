@@ -34,6 +34,13 @@ class MovementService
     ) {}
 
     private ?RealspaceService $realspace = null;
+    private ?FuelStarved $fuel = null;
+
+    /** Fuel-Starved rounds: jumps burn energy, or drift at extra turns without it (issue #83). */
+    public function setFuel(FuelStarved $fuel): void
+    {
+        $this->fuel = $fuel;
+    }
 
     public function setRealspace(RealspaceService $realspace): void
     {
@@ -50,10 +57,14 @@ class MovementService
     {
         $shipId = (int)$ship['ship_id'];
         // Ship type scales the cost; the part of a turn not used is carried over (ShipType::jumpCharge).
-        $charge = ShipType::jumpCharge((string)$ship['ship_type'], 1, (int)($ship['turn_credit'] ?? 0));
+        // Fuel-Starved: the jump burns energy, or drifts (several jumps' worth of turns) without enough of it.
+        $fuel = $this->fuel?->plan($ship, 1) ?? ['burn' => 0, 'drift' => false];
+        $jumps = $fuel['drift'] ? $this->fuel->driftMultiplier() : 1;
+        $charge = ShipType::jumpCharge((string)$ship['ship_type'], $jumps, (int)($ship['turn_credit'] ?? 0));
         $turnCost = $charge['turns'];
         if ((int)$ship['turns'] < $turnCost) {
-            return ['success' => false, 'error' => 'Not enough turns', 'code' => 'INSUFFICIENT_TURNS'];
+            return ['success' => false, 'error' => $fuel['drift'] ? 'Not enough turns to drift there without fuel (' . $turnCost . ' needed)' : 'Not enough turns',
+                'code' => 'INSUFFICIENT_TURNS'];
         }
         if ($this->contraband?->pendingStop($shipId)) {
             return ['success' => false, 'error' => 'Customs has stopped your ship: submit, bribe or flee first', 'code' => 'CUSTOMS_STOP'];
@@ -68,7 +79,7 @@ class MovementService
                 'error' => 'Hostile defences in that sector block your protected ship. You turn back.'];
         }
 
-        return $this->arrive($ship, $destination, $turnCost, $scoop ? null : 0, $charge['credit']);
+        return $this->arrive($ship, $destination, $turnCost, $scoop ? null : 0, $charge['credit'], $fuel);
     }
 
     /**
@@ -90,15 +101,18 @@ class MovementService
         if (!$quote['success']) {
             return $quote;
         }
-        if (!$quote['enough_turns']) {
+        // Fuel-Starved: the per-jump energy for every turn the jump costs, or drift at several times the turns.
+        $fuel = $this->fuel?->plan($ship, (int)$quote['turns_needed']) ?? ['burn' => 0, 'drift' => false];
+        $turns = $fuel['drift'] ? (int)$quote['turns_needed'] * $this->fuel->driftMultiplier() : (int)$quote['turns_needed'];
+        if ((int)$quote['turns_available'] < $turns) {
             return ['success' => false, 'code' => 'INSUFFICIENT_TURNS',
-                'error' => 'Not enough turns for that jump (' . $quote['turns_needed'] . ' needed, ' . $quote['turns_available'] . ' left)'];
+                'error' => 'Not enough turns for that jump (' . $turns . ' needed' . ($fuel['drift'] ? ' to drift without fuel' : '') . ', ' . $quote['turns_available'] . ' left)'];
         }
         if ($this->protection && $this->protection->isProtected($ship) && $this->protection->hostileDefencesIn($destination, $ship)) {
             return ['success' => false, 'code' => 'DEFENCES_BLOCK_PROTECTED',
                 'error' => 'Hostile defences in that sector block your protected ship. You turn back.'];
         }
-        $out = $this->arrive($ship, $destination, $quote['turns_needed'], $scoop ? $this->realspace->scoopEnergy($quote['distance']) : 0);
+        $out = $this->arrive($ship, $destination, $turns, $scoop ? $this->realspace->scoopEnergy($quote['distance']) : 0, null, $fuel);
         $out['distance'] = $quote['distance'];
         return $out;
     }
@@ -108,10 +122,14 @@ class MovementService
      * fuel scoop amount, 0 = no scooping. $turnCredit: the ship's carried-over part of a turn after a warp jump
      * (null = unchanged).
      */
-    private function arrive(array $ship, int $destination, int $turnCost, ?int $scoopEnergy, ?int $turnCredit = null): array
+    private function arrive(array $ship, int $destination, int $turnCost, ?int $scoopEnergy, ?int $turnCredit = null, ?array $fuel = null): array
     {
         $shipId = (int)$ship['ship_id'];
         $this->shipModel->useTurns($shipId, $turnCost);
+        $burn = (int)($fuel['burn'] ?? 0);
+        if ($burn > 0) {
+            $this->db->execute('UPDATE ships SET ship_energy = GREATEST(0, ship_energy - :e) WHERE ship_id = :id', ['e' => $burn, 'id' => $shipId]);
+        }
         if ($turnCredit !== null) {
             $this->db->execute('UPDATE ships SET turn_credit = :c WHERE ship_id = :id', ['c' => $turnCredit, 'id' => $shipId]);
         }
@@ -123,7 +141,7 @@ class MovementService
         $this->sectors->forget();
 
         $out = ['success' => true, 'turns_used' => $turnCost, 'destroyed' => false, 'destroyed_by' => null,
-            'mine' => null, 'fighter' => null, 'hazard' => false];
+            'mine' => null, 'fighter' => null, 'hazard' => false, 'fuel_burned' => $burn, 'drifting' => !empty($fuel['drift'])];
 
         // Profile before any damage so a defence kill is judged on the victim's prior standing.
         $before = $this->alignment->profile($shipId);
@@ -161,7 +179,8 @@ class MovementService
             }
         }
 
-        $out['fuel_scooped'] = $scoopEnergy === 0 ? 0 : ($this->devices?->scoopFuel($this->shipModel->find($shipId), $scoopEnergy) ?? 0);
+        // Fuel scoops gather nothing in a Fuel-Starved round.
+        $out['fuel_scooped'] = $scoopEnergy === 0 || $this->fuel?->active() ? 0 : ($this->devices?->scoopFuel($this->shipModel->find($shipId), $scoopEnergy) ?? 0);
         $this->trade->recordKnownPort($shipId, $destination);
         $this->noteContacts($shipId, $destination);
         $out['contraband'] = $this->contraband?->inspectArrival($this->shipModel->find($shipId));
@@ -200,7 +219,7 @@ class MovementService
             $turnsUsed += $step['turns_used'];
             $current = $step['ship'];
             $steps[] = ['sector' => $hop, 'mine' => $step['mine'], 'fighter' => $step['fighter'], 'fuel_scooped' => $step['fuel_scooped'] ?? 0,
-                'contraband' => $step['contraband'] ?? null];
+                'fuel_burned' => $step['fuel_burned'] ?? 0, 'drifting' => $step['drifting'] ?? false, 'contraband' => $step['contraband'] ?? null];
             if (!empty($step['contraband'])) {
                 $contraband = $step['contraband'];
             }

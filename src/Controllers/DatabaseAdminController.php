@@ -34,6 +34,8 @@ class DatabaseAdminController
             'pending' => count(array_filter($status, fn($m) => !$m['applied'])),
             'untracked' => $this->migrator->untracked(),
             'results' => $results,
+            'serverVersion' => $this->migrator->serverVersion(),
+            'serverTooOld' => $this->migrator->serverTooOld(),
             'title' => 'Database - Admin',
         ]);
     }

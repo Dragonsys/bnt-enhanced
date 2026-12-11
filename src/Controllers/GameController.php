@@ -64,6 +64,20 @@ class GameController
         $this->salvage = $salvage;
     }
 
+    private ?\BNT\Services\UpgradeTarget $upgradeTarget = null;
+
+    public function setUpgradeTarget(\BNT\Services\UpgradeTarget $target): void
+    {
+        $this->upgradeTarget = $target;
+    }
+
+    private ?\BNT\Services\TurnCap $turnCap = null;
+
+    public function setTurnCap(\BNT\Services\TurnCap $turnCap): void
+    {
+        $this->turnCap = $turnCap;
+    }
+
     private ?\BNT\Services\GameRules $gameRules = null;
 
     public function setGameRules(\BNT\Services\GameRules $rules): void
@@ -99,7 +113,7 @@ class GameController
         exit;
     }
 
-    /** POST /salvage/:id/claim: Ironman, scoop a wreck in this sector (1 turn). */
+    /** POST /salvage/:id/claim: scoop a wreck in this sector (1 turn; Ironman or Wreck Fields). */
     public function claimSalvage(int $salvageId): void
     {
         $ship = $this->requireAuth();
@@ -210,7 +224,7 @@ class GameController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship), 'upgradeTarget' => $this->upgradeTarget?->forShip($ship)]);
         
         ob_start();
         include __DIR__ . '/../Views/main.php';
@@ -248,6 +262,11 @@ class GameController
         if ($messages) {
             $hit = !empty($result['mine']['hit']) || !empty($result['fighter']['attacked']) || in_array($result['contraband']['type'] ?? null, ['stopped', 'confiscated'], true);
             $this->session->set($hit ? 'error' : 'message', implode(' | ', $messages));
+        } elseif (!empty($result['drifting'])) {
+            $this->session->set('error', 'Out of fuel: your ship drifted here for ' . number_format((int)$result['turns_used']) . ' turns. Buy energy at a port to jump at full speed.');
+        } elseif (!empty($result['fuel_burned'])) {
+            $this->session->set('message', 'The jump burned ' . number_format((int)$result['fuel_burned']) . ' energy; '
+                . number_format((int)($result['ship']['ship_energy'] ?? 0)) . ' left in the hold');
         } elseif (!empty($result['fuel_scooped'])) {
             $this->session->set('message', 'Your fuel scoop gathered ' . number_format((int)$result['fuel_scooped']) . ' energy');
         }
@@ -275,6 +294,12 @@ class GameController
             'type_multiplier' => (float)\BNT\Models\ShipType::getInfo((string)$ship['ship_type'])['turn_cost_multiplier'],
             'turns' => (int)$ship['turns'],
         ] : null;
+        // How old this ship's saved prices are for each port it knows (issue #88); the map shows them per sector.
+        $galaxy['known'] = [];
+        foreach ($this->trade?->knownPorts()?->forShip((int)$ship['ship_id']) ?? [] as $k) {
+            $galaxy['known'][$k['sector_id']] = ['priced' => $k['priced_at'] !== null ? $k['priced_ago'] : null,
+                'seen' => $k['seen_ago'], 'stale' => $k['stale']];
+        }
         $currentSector = (int)$ship['sector'];
         $selectedId = max(1, (int)($_GET['sector'] ?? $currentSector));
         $sectorsById = array_column($galaxy['sectors'], null, 'id');
@@ -283,6 +308,20 @@ class GameController
         $linkedIds = array_map(static fn(array $link): int => (int)$link['sector_id'], $links);
         $session = $this->session;
         include __DIR__ . '/../Views/galaxy.php';
+    }
+
+    /** Known ports: the prices and stock this ship saw at each port, with their age (issue #88). */
+    public function knownPorts(): void
+    {
+        $ship = $this->requireAuth();
+        $known = $this->trade?->knownPorts();
+        $ports = $this->trade?->knownPortsLive($ship) ?? [];   // your own sector's port shows live prices
+        $staleHours = $known?->staleHours() ?? 0;
+        $session = $this->session;
+        $title = 'Known Ports - BlackNova Traders';
+        $showHeader = true;
+        extract(compact('ship', 'ports', 'staleHours', 'session', 'title', 'showHeader'));
+        include __DIR__ . '/../Views/known_ports.php';
     }
 
     public function scan(): void
@@ -452,7 +491,8 @@ class GameController
         $protectionProgress = $this->protection && $this->protection->enabled() ? $this->protection->progress($ship) : null;
         $rumourLog = $this->rumours && $this->rumours->enabled() ? $this->rumours->log((int)$ship['ship_id'], 20) : [];
         $session = $this->session;
-        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session');
+        $turnCap = $this->turnCap?->status($ship);
+        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session', 'turnCap');
 
         ob_start();
         include __DIR__ . '/../Views/status.php';

@@ -6,6 +6,7 @@ namespace BNT\Services;
 
 use BNT\Core\Database;
 use BNT\Models\Ship;
+use BNT\Models\ShipCapacity;
 use BNT\Models\ShipType;
 use BNT\Models\Skill;
 use BNT\Models\Universe;
@@ -31,6 +32,75 @@ class TradeService
     ) {}
 
     private ?EventService $events = null;
+    private ?KnownPorts $known = null;
+
+    /** Per-ship price snapshots (issue #88). */
+    public function setKnownPorts(KnownPorts $known): void
+    {
+        $this->known = $known;
+    }
+
+    public function knownPorts(): ?KnownPorts
+    {
+        return $this->known;
+    }
+
+    /**
+     * Save the prices and stock this ship sees at the port in $sectorId, as the port shows them to it (its trading
+     * bonus and the starbase's alignment price included). Called when it docks and after each trade.
+     */
+    public function snapshotPort(array $ship, int $sectorId): void
+    {
+        $prices = $this->portPricesFor($ship, $sectorId);
+        if ($prices === null) {
+            return;
+        }
+        if ($this->known === null) {
+            $this->recordKnownPort((int)$ship['ship_id'], $sectorId);
+            return;
+        }
+        $this->known->record((int)$ship['ship_id'], $sectorId, $prices);
+    }
+
+    /**
+     * The port's prices in $sectorId right now, as it shows them to this ship (trading bonus and starbase alignment
+     * price included), or null when there is no trading port there.
+     */
+    public function portPricesFor(array $ship, int $sectorId): ?array
+    {
+        $sector = $this->db->fetchOne('SELECT * FROM universe WHERE sector_id = :s', ['s' => $sectorId]);
+        if (!$sector || in_array((string)$sector['port_type'], ['none', 'special'], true)) {
+            return null;
+        }
+        $prices = $this->prices($sector, $this->bonusFor($ship));
+        foreach ($prices as $c => $pr) {
+            if ($pr['buy'] > 0) {
+                $prices[$c]['buy'] = $this->adjustPurchase($pr['buy'], $ship);
+            }
+        }
+        return $prices;
+    }
+
+    /**
+     * This ship's known ports, with the port in its own sector showing live prices instead of the saved ones
+     * ('live' => true): the Known Ports page and the API use it.
+     */
+    public function knownPortsLive(array $ship): array
+    {
+        $rows = $this->known?->forShip((int)$ship['ship_id']) ?? [];
+        $here = (int)$ship['sector'];
+        foreach ($rows as $i => $k) {
+            $rows[$i]['live'] = false;
+            if ($k['sector_id'] === $here && ($live = $this->portPricesFor($ship, $here)) !== null) {
+                $snap = [];
+                foreach ($live as $c => $pr) {
+                    $snap[$c] = ['buy' => (int)$pr['buy'], 'sell' => (int)$pr['sell'], 'stock' => (int)$pr['stock']];
+                }
+                $rows[$i] = ['prices' => $snap, 'stale' => false, 'live' => true] + $rows[$i];
+            }
+        }
+        return $rows;
+    }
 
     /** Server-wide events (a trade boom raises what ports pay). */
     public function setEvents(EventService $events): void
@@ -61,6 +131,20 @@ class TradeService
             'energy' => ['ore', 'organics', 'goods'],
             default => [],
         };
+    }
+
+    /** Units this port can still trade this round (Scarcity), or null when it has no limit. */
+    public static function quotaLeft(array $sector): ?int
+    {
+        $quota = $sector['trade_quota'] ?? null;
+        return $quota === null ? null : max(0, (int)$quota - (int)($sector['trade_used'] ?? 0));
+    }
+
+    /** The refusal for a trade of $amount units at a port with $left units of its limit left. */
+    public static function quotaRefusal(int $left): string
+    {
+        return $left === 0 ? 'This port has reached its trade limit for this round'
+            : sprintf('This port can trade only %s more units this round', number_format($left));
     }
 
     public static function holds(int $hullLevel, string $shipType): int
@@ -178,6 +262,10 @@ class TradeService
                 throw new TradeRefused($refusal, 'SERVICE_REFUSED');
             }
             $portType = $sector['port_type'];
+            $quotaLeft = self::quotaLeft($sector);
+            if ($quotaLeft !== null && $amount > $quotaLeft) {
+                throw new TradeRefused(self::quotaRefusal($quotaLeft), 'PORT_QUOTA');
+            }
             if ($action === 'buy' && !in_array($commodity, self::portSells($portType), true)) {
                 throw new TradeRefused(ucfirst($portType) . ' ports do not sell ' . $commodity, 'PORT_WONT_SELL');
             }
@@ -222,6 +310,10 @@ class TradeService
                 $delta = $earn;
                 $message = "Sold $amount $commodity for $earn credits";
             }
+            if ($quotaLeft !== null) {
+                $this->db->execute('UPDATE universe SET trade_used = trade_used + :a WHERE sector_id = :s',
+                    ['a' => $amount, 's' => (int)$sector['sector_id']]);
+            }
             $traded = abs($delta);
             $this->db->execute('UPDATE ships SET trade_volume = trade_volume + :t WHERE ship_id = :id', ['t' => $traded, 'id' => $shipId]);
             $points = (int)floor($traded / 50000);
@@ -229,7 +321,7 @@ class TradeService
                 $this->skills->awardSkillPoints($shipId, $points);
             }
             $this->alignment->recordTrade($shipId, $traded);
-            $this->recordKnownPort($shipId, (int)$sector['sector_id'], $portType);
+            $this->snapshotPort($ship, (int)$sector['sector_id']);   // the prices after this trade (issue #88)
             if ($own) {
                 $pdo->commit();
             }
@@ -267,15 +359,31 @@ class TradeService
     // ------------------------------------------------------------ starbase
 
     /**
-     * Buy exactly one upgrade level. Starbase sector only (API path); web keeps its own page.
+     * What this ship pays for upgrade levels: [engineering discount in percent, starbase alignment price factor].
+     * The Upgrades page shows prices with the same terms the purchase uses.
+     * @return array{0: float, 1: float}
      */
+    public function upgradePriceTerms(array $ship, bool $atStarbase = true): array
+    {
+        $skills = $this->skills->getSkills((int)$ship['ship_id']);
+        $discount = (float)$this->skills->getEngineeringDiscount($skills['engineering']);
+        $factor = ($atStarbase || $this->sectors->isStarbase((int)$ship['sector'])) && $this->alignment->enabled()
+            ? $this->alignment->rules()->starbasePriceFactor((int)$ship['alignment'])
+            : 1.0;
+        return [$discount, (float)$factor];
+    }
+
     /** Upgrades, fighters, devices and the like are only sold at a starbase. */
     public function isAtStarbase(array $ship): bool
     {
         return $this->sectors->isStarbase((int)$ship['sector']);
     }
 
-    public function buyUpgrade(array $ship, string $component, bool $requireStarbase = true): array
+    /**
+     * Buy one or more upgrade levels of a component (all or nothing), at a starbase, with the engineering discount and the
+     * starbase's alignment prices. Used by the Upgrades page and the API.
+     */
+    public function buyUpgrade(array $ship, string $component, bool $requireStarbase = true, int $levels = 1): array
     {
         if ($requireStarbase && !$this->sectors->isStarbase((int)$ship['sector'])) {
             return $this->fail('Upgrades can only be purchased at a starbase', 'NOT_STARBASE');
@@ -286,22 +394,173 @@ class TradeService
         if (!Upgrade::isValidComponent($component)) {
             return $this->fail('Invalid component', 'INVALID_COMPONENT');
         }
-        $skills = $this->skills->getSkills((int)$ship['ship_id']);
-        $discount = $this->skills->getEngineeringDiscount($skills['engineering']);
-        // Alignment price modifier is folded into the percentage discount (negative = surcharge).
-        $factor = $requireStarbase || $this->sectors->isStarbase((int)$ship['sector'])
-            ? ($this->alignment->enabled() ? $this->alignment->rules()->starbasePriceFactor((int)$ship['alignment']) : 1.0)
-            : 1.0;
+        [$discount, $factor] = $this->upgradePriceTerms($ship, $requireStarbase);
         $upgrade = new Upgrade($this->db);
-        $result = $upgrade->upgradeComponent((int)$ship['ship_id'], $component, $this->config, $discount, $factor);
+        $result = $upgrade->upgradeComponent((int)$ship['ship_id'], $component, $this->config, $discount, $factor, $levels);
         if (!$result['success']) {
-            return $this->fail($result['error'] ?? 'Upgrade failed', 'UPGRADE_FAILED') + ['details' => $result];
+            return $this->fail($result['error'] ?? 'Upgrade failed', $result['code'] ?? 'UPGRADE_FAILED') + ['details' => $result];
         }
-        if (($result['new_level'] % 5) === 0) {
-            $this->skills->awardSkillPoints((int)$ship['ship_id'], 1);
+        // One skill point for every fifth level reached, however many levels one order buys.
+        $points = intdiv((int)$result['new_level'], 5) - intdiv((int)$result['old_level'], 5);
+        if ($points > 0) {
+            $this->skills->awardSkillPoints((int)$ship['ship_id'], $points);
         }
         return ['success' => true, 'message' => sprintf('%s upgraded from level %d to %d for %s credits',
             $result['component'], $result['old_level'], $result['new_level'], number_format($result['cost'])), 'result' => $result];
+    }
+
+    /** Refit settings: [base price, price per total ship level, hours between refits]. */
+    public function refitTerms(): array
+    {
+        $s = $this->config['starbase'] ?? [];
+        return [max(0, (int)($s['refit_price'] ?? 100000)), max(0, (int)($s['refit_price_per_level'] ?? 10000)),
+            max(0, (int)($s['refit_cooldown_hours'] ?? 24))];
+    }
+
+    /** What a refit to another ship type costs this ship here: the base price plus the per-level price, at the starbase's alignment prices. */
+    public function refitCost(array $ship): int
+    {
+        [$base, $perLevel] = $this->refitTerms();
+        return $this->adjustPurchase($base + $perLevel * Upgrade::calculateShipLevel($ship), $ship);
+    }
+
+    /** When the ship may refit again (Y-m-d H:i:s), or null when it may now. */
+    public function refitReadyAt(array $ship): ?string
+    {
+        [, , $hours] = $this->refitTerms();
+        if ($hours === 0 || empty($ship['refit_at'])) {
+            return null;
+        }
+        $row = $this->db->fetchOne(
+            "SELECT to_char(CAST(:at AS TIMESTAMP) + make_interval(hours => :h), 'YYYY-MM-DD HH24:MI:SS') AS ready,
+                    CAST(:at2 AS TIMESTAMP) + make_interval(hours => :h2) > now() AS waiting",
+            ['at' => $ship['refit_at'], 'h' => $hours, 'at2' => $ship['refit_at'], 'h2' => $hours]
+        );
+        return $row && $row['waiting'] ? (string)$row['ready'] : null;
+    }
+
+    /**
+     * The other ship types this ship could be refitted as, with what each changes, its price, and why it cannot be
+     * bought right now (null when it can). Used by the Upgrades page and GET /api/v1/game/refit.
+     */
+    public function refitOptions(array $ship): array
+    {
+        $current = (string)($ship['ship_type'] ?? ShipType::BALANCED);
+        $atStarbase = $this->isAtStarbase($ship);
+        $refused = $atStarbase ? $this->starbaseRefusal($ship) : null;
+        $readyAt = $this->refitReadyAt($ship);
+        $cost = $this->refitCost($ship);
+        $used = self::usedHolds($ship);
+        $options = [];
+        foreach (ShipType::TYPES as $type) {
+            if ($type === $current) {
+                continue;
+            }
+            $info = ShipType::getInfo($type);
+            $trim = ShipClassCaps::plan($ship, $type, $this->config);
+            $holds = self::holds((int)($trim['levels']['hull']['to'] ?? $ship['hull']), $type);
+            $options[$type] = [
+                'type' => $type, 'name' => $info['name'], 'description' => $info['description'], 'icon' => $info['icon'],
+                'cargo_multiplier' => $info['cargo_multiplier'], 'turn_cost_multiplier' => $info['turn_cost_multiplier'],
+                'combat_multiplier' => $info['combat_multiplier'], 'defense_multiplier' => $info['defense_multiplier'],
+                'cloak_bonus' => (int)($info['cloak_bonus'] ?? 0), 'sensor_bonus' => (int)($info['sensor_bonus'] ?? 0),
+                'caps' => ShipType::caps($type, $this->config), 'trim' => $trim,
+                'holds' => $holds, 'cost' => $cost,
+                'blocked' => ($this->refitBlocked($ship, $type, $cost, $used, $holds, $atStarbase, $refused, $readyAt)
+                    ?? self::refitOverflow($ship, $type, $trim))[0] ?? null,
+            ];
+        }
+        return ['current' => $current, 'current_name' => ShipType::getInfo($current)['name'],
+            'current_holds' => self::holds((int)$ship['hull'], $current), 'used_holds' => $used,
+            'at_starbase' => $atStarbase, 'cost' => $cost, 'ready_at' => $readyAt, 'options' => $options];
+    }
+
+    /** Why this refit cannot happen now, as [message, code], or null when it can. */
+    private function refitBlocked(array $ship, string $type, int $cost, int $used, int $holds, bool $atStarbase, ?string $refused, ?string $readyAt): ?array
+    {
+        $name = ShipType::getInfo($type)['name'];
+        return match (true) {
+            !$atStarbase => ['Ships are refitted at a starbase', 'NOT_STARBASE'],
+            $refused !== null => [$refused, 'SERVICE_REFUSED'],
+            $readyAt !== null => ["Your ship was refitted recently; the shipyard can refit it again at $readyAt", 'REFIT_COOLDOWN'],
+            $used > $holds => [sprintf('Your cargo (%s units) does not fit a %s\'s holds (%s): sell or unload some first',
+                number_format($used), $name, number_format($holds)), 'CARGO_TOO_LARGE'],
+            (int)$ship['credits'] < $cost => [sprintf('A refit costs %s credits; you have %s', number_format($cost), number_format((int)$ship['credits'])), 'INSUFFICIENT_CREDITS'],
+            default => null,
+        };
+    }
+
+    /** The levels a refit sells back, except the hull (cargo is checked against the new holds on its own). */
+    private static function trimmedLevels(array $trim): array
+    {
+        $levels = array_map(static fn(array $l): int => (int)$l['to'], $trim['levels']);
+        unset($levels['hull']);
+        return $levels;
+    }
+
+    /** Why the levels a refit sells back could not hold the ship's energy, fighters, torpedoes or armour, or null. */
+    private static function refitOverflow(array $ship, string $type, array $trim): ?array
+    {
+        $over = ShipCapacity::overflow($ship, self::trimmedLevels($trim));
+        return $over ? [sprintf('At a %s\'s limits your ship would carry more than it holds (%s): sell or use some first',
+            ShipType::getInfo($type)['name'], ShipCapacity::describeOverflow($over)), 'LOAD_TOO_LARGE'] : null;
+    }
+
+    /** Refit the ship as another ship type at a starbase, for the refit price (all checks again inside one guarded UPDATE). */
+    public function refit(array $ship, string $type): array
+    {
+        if (!ShipType::isValid($type)) {
+            return $this->fail('Unknown ship type', 'INVALID_SHIP_TYPE');
+        }
+        $current = (string)($ship['ship_type'] ?? ShipType::BALANCED);
+        if ($type === $current) {
+            return $this->fail('Your ship is already a ' . ShipType::getInfo($type)['name'], 'SAME_SHIP_TYPE');
+        }
+        $atStarbase = $this->isAtStarbase($ship);
+        $cost = $this->refitCost($ship);
+        // Levels above the new class's caps are sold back at the half refund, as part of the refit (issue #84).
+        $trim = ShipClassCaps::plan($ship, $type, $this->config);
+        $holds = self::holds((int)($trim['levels']['hull']['to'] ?? $ship['hull']), $type);
+        if ($why = $this->refitBlocked($ship, $type, $cost, self::usedHolds($ship), $holds, $atStarbase,
+            $atStarbase ? $this->starbaseRefusal($ship) : null, $this->refitReadyAt($ship))) {
+            return $this->fail($why[0], $why[1]);
+        }
+        if ($why = self::refitOverflow($ship, $type, $trim)) {
+            return $this->fail($why[0], $why[1]);
+        }
+        [$fits, $fitParams] = ShipCapacity::fitsSql($ship, self::trimmedLevels($trim));
+        [, , $hours] = $this->refitTerms();
+        $set = '';
+        $guard = '';
+        $params = ['type' => $type, 'cost' => $cost, 'refund' => $trim['refund'], 'id' => (int)$ship['ship_id'], 'old' => $current,
+            'cost2' => $cost, 'holds' => $holds, 'hours' => $hours, 'hours2' => $hours];
+        foreach ($trim['levels'] as $component => $l) {
+            $set .= ", $component = :to_$component";
+            $guard .= " AND $component = :from_$component";
+            $params["to_$component"] = $l['to'];
+            $params["from_$component"] = $l['from'];
+        }
+        // Guarded: a second click, a trade or a purchase in between cannot spend the credits twice or overfill the holds.
+        $done = $this->db->fetchOne(
+            "UPDATE ships SET ship_type = :type, credits = credits - :cost + :refund, refit_at = now()$set
+             WHERE ship_id = :id AND ship_type = :old AND credits >= :cost2$guard
+               AND COALESCE(ship_ore, 0) + COALESCE(ship_organics, 0) + COALESCE(ship_goods, 0) + COALESCE(ship_energy, 0)
+                   + COALESCE(ship_colonists, 0) + COALESCE(ship_contraband, 0) <= :holds
+               AND (refit_at IS NULL OR :hours = 0 OR refit_at <= now() - make_interval(hours => :hours2))$fits
+             RETURNING ship_id",
+            $params + $fitParams
+        );
+        if (!$done) {
+            return $this->fail('Your ship changed during the refit; please try again', 'REFIT_CHANGED');
+        }
+        $name = ShipType::getInfo($type)['name'];
+        $message = sprintf('Your ship was refitted as a %s for %s credits', $name, number_format($cost));
+        if ($trim['levels']) {
+            $message .= sprintf('. Levels above a %s\'s limits were sold back for %s credits: %s', $name,
+                number_format($trim['refund']), ShipClassCaps::describe($trim));
+        }
+        return ['success' => true, 'message' => $message,
+            'refit' => ['from' => $current, 'to' => $type, 'cost' => $cost, 'holds' => $holds, 'trimmed' => $trim['levels'], 'refund' => $trim['refund']]];
     }
 
     private function fail(string $error, string $code): array

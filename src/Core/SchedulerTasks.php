@@ -24,16 +24,32 @@ class SchedulerTasks
         $this->ironman = $ironman;
     }
 
-    /** Sudden Death / Ironman: clears expired salvage with the fighter degradation task. */
+    /** Salvage (Ironman or Wreck Fields): clears expired wrecks with the fighter degradation task. */
     public function setSalvage(\BNT\Services\SalvageService $salvage): void
     {
         $this->salvage = $salvage;
+    }
+
+    private ?\BNT\Services\ShipClassCaps $classCaps = null;
+
+    /** Per-class upgrade caps (#84): sells back levels above a class's caps with the fighter degradation task. */
+    public function setClassCaps(\BNT\Services\ShipClassCaps $caps): void
+    {
+        $this->classCaps = $caps;
     }
 
     /** Server-wide events (turn surge, harvest season). */
     public function setEvents(\BNT\Services\EventService $events): void
     {
         $this->events = $events;
+    }
+
+    private ?\BNT\Services\PressService $press = null;
+
+    /** Inbox notices to players (a ship towed out of sector 1). */
+    public function setPress(\BNT\Services\PressService $press): void
+    {
+        $this->press = $press;
     }
 
     /**
@@ -328,8 +344,11 @@ class SchedulerTasks
 
         $wrecks = $this->salvage?->clearExpired() ?? 0;
 
+        $trimmed = $this->classCaps?->trimAll() ?? 0;
+
         return "Degraded $count fighter deployments" . ($rogue > 0 ? ", cleared $rogue rogue defences" : '')
-            . ($wrecks > 0 ? ", cleared $wrecks expired salvage" : '');
+            . ($wrecks > 0 ? ", cleared $wrecks expired salvage" : '')
+            . ($trimmed > 0 ? ", brought $trimmed ships within their class limits" : '');
     }
 
     /**
@@ -422,6 +441,19 @@ class SchedulerTasks
                 "INSERT INTO logs (ship_id, log_type, log_data, logged_at) 
                  VALUES (:ship_id, 99, :log_data, NOW())",
                 ['ship_id' => $ship['ship_id'], 'log_data' => $logData]
+            );
+
+            // Tell the player, or the jump looks random.
+            $this->press?->notify(
+                (int)$ship['ship_id'],
+                "Your ship was towed to sector $targetSector",
+                sprintf(
+                    "Federation tugs towed your ship out of Sector 1 to sector %d. Sector 1's starbase only berths ships "
+                    . "with a hull of level %d or less, and yours is level %d. Ships with a bigger hull are towed out "
+                    . "every few minutes. You can still buy upgrades and devices at Sector 1 between tows; to stay "
+                    . "there, sell hull levels on the Upgrades page.",
+                    $targetSector, $maxHullLevel, (int)$ship['hull']
+                )
             );
 
             $towedCount++;

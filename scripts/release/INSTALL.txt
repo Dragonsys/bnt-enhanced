@@ -18,8 +18,8 @@ It should print "bnt-enhanced-{VERSION}.zip: OK".
 
 You need
 --------
-- PHP 8.1 or newer, with pdo_pgsql, mbstring and zlib (and openssl for email over TLS)
-- PostgreSQL 12 or newer, with an empty database and a user that owns it
+- PHP 8.4 or newer, with pdo_pgsql, mbstring and zlib (and openssl for email over TLS)
+- PostgreSQL 16 or newer, with an empty database and a user that owns it
 - A web server that sends requests for missing files to public/index.php (Apache with mod_rewrite, nginx, or
   Synology Web Station)
 
@@ -33,13 +33,18 @@ New install
 3. Open the site in a browser. It sends you to /setup/, which asks for the database connection and an admin
    password, then installs the database and deletes itself.
 4. Sign in at /admin and create the universe (Admin -> Universe).
-5. Run the scheduler from cron every minute (docs/SCHEDULER.md); without cron, page loads run it.
+5. Run the scheduler every minute: from cron, or with no shell at all by fetching /webcron.php?key=... from any
+   cron or monitoring service (docs/SCHEDULER.md). Without either, page loads run it, but LLM-controlled NPCs need one.
 
 Details for each step, nginx and Synology: docs/INSTALL.md.
 
 
 Upgrading from an earlier version
 ---------------------------------
+Upgrading from 2.x to 3.0 needs PHP 8.4 and PostgreSQL 16 or newer: check them before you copy anything, or the site
+stops with a server error. Turn on maintenance mode (Admin -> Maintenance) while you upgrade. The full steps, and what
+changes for players, are in docs/INSTALL.md, "Upgrading from 2.2.0 to 3.0.0".
+
 1. Back up the database: Admin -> Backups, or php scripts/backup.php.
 2. Copy these files over the old ones. Keep your config/local.php (it is not in this package). You may leave out
    public/setup/.
@@ -51,4 +56,5 @@ What changed: docs/CHANGELOG.md. More: docs/INSTALL.md, "Upgrading".
 License
 -------
 BlackNova Traders is free software under the GNU Affero General Public License, version 3 or later (LICENSE).
-If you run a modified copy for others to play, offer them your source code: set SOURCE_URL to it (docs/INSTALL.md).
+If you run a modified copy for others to play, offer them your source code: set game.source_url in
+config/local.php to it, or the SOURCE_URL environment variable (docs/INSTALL.md).

@@ -80,7 +80,7 @@ class Combat
         }
 
         // Defender can escape if cloaked well enough
-        if ($defender['cloak'] > $attacker['sensors']) {
+        if (ShipType::effectiveCloak($defender) > ShipType::effectiveSensors($attacker)) {   // Phantom / Seeker bonuses
             return true;
         }
 
@@ -509,13 +509,14 @@ class Combat
     }
 
     /**
-     * Destroy a ship
+     * Destroy a ship. $killerId: the ship (or owner of the defences or planet) that destroyed it, when known (Ironman
+     * salvage claim). False when the ship was already destroyed: two attacks landing at once destroy it, drop its wreck
+     * and pay for it only once (security review, issue #125).
      */
-    /** $killerId: the ship (or owner of the defences or planet) that destroyed it, when known (Ironman salvage claim). */
     public function destroyShip(int $shipId, ?int $killerId = null): bool
     {
         $done = $this->db->execute(
-            'UPDATE ships SET ship_destroyed = TRUE WHERE ship_id = :id',
+            'UPDATE ships SET ship_destroyed = TRUE WHERE ship_id = :id AND ship_destroyed = FALSE',
             ['id' => $shipId]
         );
         if ($done && $this->onDestroyed) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BNT\Services;
 
 use BNT\Core\Database;
+use BNT\Models\ShipCapacity;
 
 /**
  * Special devices: buying them at a starbase, using space beacons and warp
@@ -78,7 +79,7 @@ class DeviceService
             $owned = $d['kind'] === 'flag' ? (bool)($ship[$d['column']] ?? false) : (int)($ship[$d['column']] ?? 0);
             $max = $this->maxOf($key);
             $price = $this->priceFor($key, $ship);
-            $full = $d['kind'] === 'flag' ? $owned === true : ($max !== null && $owned >= $max);
+            $full = $d['kind'] === 'flag' ? $owned === true : $owned >= $max;
             $unavailable = $this->unavailable($key);
             $out[$key] = [
                 'device' => $key, 'name' => $d['name'], 'description' => $d['description'],
@@ -96,6 +97,9 @@ class DeviceService
      */
     public function unavailable(string $device): ?string
     {
+        if ($device === 'fuel_scoop' && $this->modifiers?->fuelStarved() !== null) {
+            return 'Fuel scoops gather nothing in a Fuel-Starved round';
+        }
         if (($device === 'escape_pod' || $device === 'emergency_warp') && $this->modifiers?->ironman() !== null) {
             return self::DEVICES[$device]['name'] . 's are not allowed in Sudden Death / Ironman';
         }
@@ -116,13 +120,22 @@ class DeviceService
         return $this->trade->adjustPurchase($price, $ship);
     }
 
-    public function maxOf(string $device): ?int
+    public function maxOf(string $device): int
+    {
+        return self::configuredMax($this->config, $device);
+    }
+
+    /**
+     * How many of a device a ship may carry under $config: 1 for a flag device, the configured limit, or for a device
+     * with no limit (emergency warp drives, mine deflectors) the most its INTEGER column holds.
+     */
+    public static function configuredMax(array $config, string $device): int
     {
         $d = self::DEVICES[$device] ?? null;
         if (!$d || $d['kind'] === 'flag') {
             return 1;
         }
-        return $d['max'] === null ? null : (int)($this->config['devices'][$d['max']] ?? 10);
+        return $d['max'] === null ? ShipCapacity::COLUMN_MAX : (int)($config['devices'][$d['max']] ?? 10);
     }
 
     public function beaconMaxLength(): int
@@ -152,8 +165,8 @@ class DeviceService
         if ($d['kind'] === 'flag' && !empty($ship[$col])) {
             return $this->fail('You already have a ' . $d['name'], 'ALREADY_OWNED');
         }
-        if ($d['kind'] === 'count' && $max !== null && (int)($ship[$col] ?? 0) >= $max) {
-            return $this->fail("You can carry at most $max of these", 'DEVICE_LIMIT');
+        if ($d['kind'] === 'count' && (int)($ship[$col] ?? 0) >= $max) {
+            return $this->fail('You can carry at most ' . number_format($max) . ' of these', 'DEVICE_LIMIT');
         }
         $price = $this->priceFor($device, $ship);
         if ((int)$ship['credits'] < $price) {
@@ -167,8 +180,8 @@ class DeviceService
             $params = ['p' => $price, 'p2' => $price, 'id' => (int)$ship['ship_id']];
         } else {
             $sql = "UPDATE ships SET credits = credits - :p, $col = COALESCE($col, 0) + 1
-                    WHERE ship_id = :id AND credits >= :p2" . ($max !== null ? " AND COALESCE($col, 0) < :max" : '');
-            $params = ['p' => $price, 'p2' => $price, 'id' => (int)$ship['ship_id']] + ($max !== null ? ['max' => $max] : []);
+                    WHERE ship_id = :id AND credits >= :p2 AND COALESCE($col, 0) < :max";
+            $params = ['p' => $price, 'p2' => $price, 'id' => (int)$ship['ship_id'], 'max' => $max];
         }
         if (!$this->db->execute($sql, $params)) {
             return $this->fail('Purchase failed: check your credits and devices', 'PURCHASE_FAILED');
@@ -317,6 +330,10 @@ class DeviceService
         $sector = (int)$ship['sector'];
         if ((int)($ship['dev_genesis'] ?? 0) < 1) {
             return ['You have no genesis torpedoes', 'NO_DEVICE'];
+        }
+        if ($sector === 1) {
+            // Sector 1 never holds a planet, in any game mode (Citadel Control included).
+            return ['Planets cannot be created in Sector 1', 'RESTRICTED_SECTOR'];
         }
         if ($why = $this->restricted($sector)) {
             return ["Planets cannot be created $why", 'RESTRICTED_SECTOR'];

@@ -85,7 +85,14 @@ class TradeRouteService
         );
         $type = (string)$ship['ship_type'];
         $credit = (int)($ship['turn_credit'] ?? 0);
+        $known = $this->trade->knownPorts()?->bySector((int)$ship['ship_id'],
+            array_merge(array_column($rows, 'source_sector'), array_column($rows, 'dest_sector'))) ?? [];
         foreach ($rows as &$r) {
+            foreach (['source', 'dest'] as $end) {   // how old this ship's prices are at each port end (issue #88)
+                $k = $known[(int)$r[$end . '_sector']] ?? null;
+                $r[$end . '_prices_ago'] = $k && $k['priced_at'] !== null && empty($r[$end . '_planet_id']) ? $k['priced_ago'] : null;
+                $r[$end . '_prices_stale'] = $k['stale'] ?? false;
+            }
             $r['move_type'] = $this->isRealspace($r) ? 'realspace' : 'warp';
             $r['at_endpoint'] = in_array((int)$ship['sector'], [(int)$r['source_sector'], (int)$r['dest_sector']], true);
             if ($r['move_type'] === 'realspace') {
@@ -401,6 +408,7 @@ class TradeRouteService
             foreach ($t['type'] === 'port' ? [$t['product']] : $this->planetGoods($h['product']) as $c) {
                 $this->sellIfCarried($shipId, $c, $out);
             }
+            $this->refuel($shipId, $out);   // Fuel-Starved: fuel first, then the cargo
             if ($t['type'] === 'port') {
                 if ($this->buyProduct($shipId, $h['product'], $there, $out) === 0) {
                     return $this->stop($out, 'nothing_to_carry', $out['note'] ?? "Could not load any {$h['product']}");
@@ -439,6 +447,7 @@ class TradeRouteService
             foreach ($h['type'] === 'port' ? [$h['product']] : $this->planetGoods($t['product']) as $c) {
                 $this->sellIfCarried($shipId, $c, $out);
             }
+            $this->refuel($shipId, $out);
         } elseif ($supply) {
             if (!$this->usablePlanet($shipId, (int)$t['planet_id'])) {
                 return $this->stop($out, 'planet_lost', "The planet in sector $there is no longer yours or shared with your team");
@@ -456,7 +465,8 @@ class TradeRouteService
         $sector = $this->db->fetchOne('SELECT * FROM universe WHERE sector_id = :s', ['s' => (int)$ship['sector']]);
         $unit = (int)$this->trade->prices($sector, $this->trade->bonusFor($ship))[$commodity]['buy'];
         $free = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
-        $amount = $unit > 0 ? min($free, (int)$sector["port_$commodity"], intdiv((int)$ship['credits'], $unit)) : 0;
+        $amount = $unit > 0 ? min($free, (int)$sector["port_$commodity"], intdiv((int)$ship['credits'], $unit),
+            TradeService::quotaLeft($sector) ?? PHP_INT_MAX) : 0;
         for ($try = 0; $try < 3 && $amount > 0; $try++) {
             $r = $this->trade->trade($shipId, $commodity, 'buy', $amount);
             if ($r['success']) {
@@ -479,7 +489,7 @@ class TradeRouteService
         $this->db->beginTransaction();
         try {
             $ship = $this->db->fetchOne('SELECT sector, ship_' . $commodity . ' AS n FROM ships WHERE ship_id = :id FOR UPDATE', ['id' => $shipId]);
-            $have = (int)($ship['n'] ?? 0);
+            $have = (int)($ship['n'] ?? 0) - $this->keepFor($commodity);
             if ($have > 0 && $this->usablePlanet($shipId, $planetId, true)) {
                 $this->db->execute("UPDATE planets SET $commodity = $commodity + :n WHERE planet_id = :p", ['n' => $have, 'p' => $planetId]);
                 $this->db->execute("UPDATE ships SET ship_$commodity = ship_$commodity - :n WHERE ship_id = :id", ['n' => $have, 'id' => $shipId]);
@@ -532,12 +542,44 @@ class TradeRouteService
         }
         return $loaded;
     }
+    private ?FuelStarved $fuel = null;
+
+    /** Fuel-Starved rounds: routes keep a fuel reserve and top it up at ports that sell energy (issue #83). */
+    public function setFuel(FuelStarved $fuel): void
+    {
+        $this->fuel = $fuel;
+    }
+
+    /** Energy the route keeps aboard as fuel: never sold or unloaded (0 outside Fuel-Starved rounds). */
+    private function keepFor(string $commodity): int
+    {
+        return $commodity === 'energy' ? ($this->fuel?->reserve() ?? 0) : 0;
+    }
+
+    /** Top up the fuel reserve at a port that sells energy, and note the purchase. */
+    private function refuel(int $shipId, array &$out): void
+    {
+        $before = (int)($this->ships->find($shipId)['credits'] ?? 0);
+        $bought = $this->fuel?->topUp($this->trade, $shipId) ?? 0;
+        if ($bought > 0) {
+            $ship = $this->ships->find($shipId);
+            $out['trades'][] = ['sector' => (int)$ship['sector'], 'action' => 'refuel', 'commodity' => 'energy',
+                'amount' => $bought, 'credits' => (int)$ship['credits'] - $before, 'error' => null];
+        }
+    }
+
     private function sellIfCarried(int $shipId, string $commodity, array &$out): void
     {
         $ship = $this->ships->find($shipId);
-        $have = (int)$ship["ship_$commodity"];
+        $have = (int)$ship["ship_$commodity"] - $this->keepFor($commodity);
         if ($have <= 0) {
             return;
+        }
+        // Scarcity: sell what the port can still take this round.
+        $sector = $this->db->fetchOne('SELECT trade_quota, trade_used FROM universe WHERE sector_id = :s', ['s' => (int)$ship['sector']]);
+        $left = $sector ? TradeService::quotaLeft($sector) : null;
+        if ($left !== null) {
+            $have = min($have, max(1, $left));
         }
         $r = $this->trade->trade($shipId, $commodity, 'sell', $have);
         $out['trades'][] = ['sector' => (int)$ship['sector'], 'action' => 'sell', 'commodity' => $commodity,
@@ -559,9 +601,11 @@ class TradeRouteService
             return $carried;
         }
         $free = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']) - TradeService::usedHolds($ship);
-        $amount = min($free, (int)$sector["port_$commodity"], intdiv((int)$ship['credits'], $unit));
+        $quotaLeft = TradeService::quotaLeft($sector);
+        $amount = min($free, (int)$sector["port_$commodity"], intdiv((int)$ship['credits'], $unit), $quotaLeft ?? PHP_INT_MAX);
         if ($amount <= 0) {
             $out['note'] = match (true) {
+                $quotaLeft === 0 => TradeService::quotaRefusal(0),
                 $free <= 0 => 'Your cargo holds are full',
                 (int)$sector["port_$commodity"] <= 0 => "The port is out of $commodity",
                 default => "Not enough credits to buy $commodity",

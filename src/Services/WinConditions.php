@@ -373,12 +373,8 @@ class WinConditions
      */
     public function citadelHolder(int $sector): ?array
     {
+        // The holder is whoever has the most sector fighters there (planets never exist in sector 1).
         $row = $this->db->fetchOne(
-            'SELECT s.ship_id, s.character_name, s.team, s.is_npc, t.team_name FROM planets p JOIN ships s ON s.ship_id = p.owner
-             LEFT JOIN teams t ON t.id = s.team
-             WHERE p.sector_id = :s AND p.owner IS NOT NULL ORDER BY p.fighters DESC, p.torps DESC, p.planet_id LIMIT 1',
-            ['s' => $sector]
-        ) ?? $this->db->fetchOne(
             "SELECT s.ship_id, s.character_name, s.team, s.is_npc, t.team_name FROM sector_defence sd JOIN ships s ON s.ship_id = sd.ship_id
              LEFT JOIN teams t ON t.id = s.team
              WHERE sd.sector_id = :s AND sd.defence_type = 'F' AND sd.quantity > 0 AND sd.rogue_since IS NULL

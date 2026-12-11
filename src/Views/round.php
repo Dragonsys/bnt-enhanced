@@ -25,6 +25,18 @@ $reasons = ['target' => 'held the target score until the countdown ran out', 'ti
     <?php else: ?>Teams win together: a team's score is the sum of its members' scores, and a captain without a team competes alone.<?php endif; ?>
 </div>
 
+<?php if (!empty($round['rules'])): ?>
+<div id="rules" style="margin-bottom: 20px;">
+    <h3>Rules this round</h3>
+    <ul style="margin-left: 20px;">
+        <?php foreach ($round['rules'] as $rule): ?>
+        <li><?= htmlspecialchars($rule['text']) ?>
+            <?php if ($rule['pages']): ?><small style="color: #95a5a6;">(shown on <?= htmlspecialchars(implode(', ', array_map(fn($p) => \BNT\Services\RuleNotices::PAGES[$p] ?? $p, $rule['pages']))) ?>)</small><?php endif; ?></li>
+        <?php endforeach; ?>
+    </ul>
+</div>
+<?php endif; ?>
+
 <?php if ($round['over']): ?>
 <div class="alert alert-success" style="margin-bottom: 20px;">
     <strong>The round is over.</strong>

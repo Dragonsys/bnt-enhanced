@@ -29,7 +29,7 @@ class Tools
             ['go_to', 'Travel to a sector along the shortest route. Stops early at mines, sector fighters or a threatening ship.',
                 ['sector' => $int()], ['sector']],
             ['scan', 'Detailed scan of the current sector: ships, planets, defences, links.', [], []],
-            ['find_trade', 'Best known buy/sell pairs among ports you have discovered, within max_hops.',
+            ['find_trade', 'Best buy/sell pairs among ports you have docked at, within max_hops, from the prices you saw there (they may have changed since).',
                 ['max_hops' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10]], ['max_hops']],
             ['trade', 'Buy or sell a commodity at the port in this sector. "contraband" only trades at black markets and costs alignment.',
                 ['commodity' => ['type' => 'string', 'enum' => [...self::COMMODITIES, 'contraband']], 'action' => ['type' => 'string', 'enum' => ['buy', 'sell']], 'amount' => $int()],

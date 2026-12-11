@@ -134,15 +134,19 @@ class Upgrade
      *
      * @param array $ship Ship data
      * @param array $config Game configuration
+     * @param float $discount Engineering discount in percent, as the purchase applies it
+     * @param float $priceFactor Starbase alignment price factor, as the purchase applies it
      * @return array Array of components with current level, cost, and info
      */
-    public function getUpgradeInfo(array $ship, array $config): array
+    public function getUpgradeInfo(array $ship, array $config, float $discount = 0.0, float $priceFactor = 1.0): array
     {
         $upgradeInfo = [];
 
+        $type = (string)($ship['ship_type'] ?? ShipType::BALANCED);
         foreach (self::COMPONENTS as $key => $info) {
             $currentLevel = (int)($ship[$key] ?? 0);
-            $upgradeCost = self::calculateUpgradeCost($currentLevel, $config);
+            $upgradeCost = (int)self::levelPrice($currentLevel, $config, $discount, $priceFactor);
+            $cap = ShipType::cap($type, $key, $config);
 
             $upgradeInfo[$key] = [
                 'key' => $key,
@@ -152,145 +156,211 @@ class Upgrade
                 'current_level' => $currentLevel,
                 'next_level' => $currentLevel + 1,
                 'upgrade_cost' => $upgradeCost,
-                'can_afford' => $ship['credits'] >= $upgradeCost
+                'max_level' => $cap,
+                'maxed' => $currentLevel >= $cap,
+                'can_afford' => $currentLevel < $cap && $ship['credits'] >= $upgradeCost,
+                'affordable_levels' => self::affordableLevels($currentLevel, (float)$ship['credits'], $config, $discount, $priceFactor, $cap),
             ];
         }
 
         return $upgradeInfo;
     }
 
+    /** The most levels one order can buy or sell, like the 10,000-unit cap on a commodity order. */
+    public const MAX_LEVELS_PER_ORDER = 100;
+
     /**
-     * Upgrade a ship component
+     * The highest level a component can reach. At 50 the next level already costs hundreds of billions of credits,
+     * and fighters, torpedoes and armour points have long reached what their columns hold.
+     */
+    public const MAX_LEVEL = 50;
+
+    /**
+     * The price of one level, bought at $level, after the engineering discount and the starbase alignment factor.
+     * A float, so that a long run of levels at a high level cannot overflow.
+     */
+    public static function levelPrice(int $level, array $config, float $discount = 0.0, float $priceFactor = 1.0): float
+    {
+        $cost = self::calculateUpgradeCost($level, $config);
+        if ($discount > 0) {
+            $cost = max(1, (int)($cost * (1.0 - $discount / 100)));   // engineering skill discount, at least 1 credit
+        }
+        if ($priceFactor !== 1.0) {
+            $cost = max(1, (int)ceil($cost * $priceFactor));          // Paragon discount / Outlaw surcharge
+        }
+        return (float)$cost;
+    }
+
+    /** What $levels levels bought one after another from $currentLevel cost: each priced as if bought on its own. */
+    public static function upgradeLevelsCost(int $currentLevel, int $levels, array $config, float $discount = 0.0, float $priceFactor = 1.0): float
+    {
+        $total = 0.0;
+        for ($i = 0; $i < $levels; $i++) {
+            $total += self::levelPrice($currentLevel + $i, $config, $discount, $priceFactor);
+        }
+        return $total;
+    }
+
+    /** The refund for selling $levels levels from $currentLevel down: half of what each level cost at base price. */
+    public static function downgradeLevelsRefund(int $currentLevel, int $levels, array $config): int
+    {
+        $refund = 0;
+        for ($i = 1; $i <= $levels; $i++) {
+            $refund += (int)round(self::calculateUpgradeCost($currentLevel - $i, $config) / 2);
+        }
+        return $refund;
+    }
+
+    /** How many levels from $currentLevel $credits can pay for, up to one order's limit and the cap (MAX_LEVEL by default). */
+    public static function affordableLevels(int $currentLevel, float $credits, array $config, float $discount = 0.0, float $priceFactor = 1.0, ?int $cap = null): int
+    {
+        $n = 0;
+        $spent = 0.0;
+        $limit = min(self::MAX_LEVELS_PER_ORDER, max(0, ($cap ?? self::MAX_LEVEL) - $currentLevel));
+        while ($n < $limit) {
+            $spent += self::levelPrice($currentLevel + $n, $config, $discount, $priceFactor);
+            if ($spent > $credits) {
+                break;
+            }
+            $n++;
+        }
+        return $n;
+    }
+
+    /**
+     * Upgrade a ship component by one or more levels, all or nothing.
      *
      * @param int $shipId Ship ID
      * @param string $component Component to upgrade
      * @param array $config Game configuration
+     * @param int $levels How many levels to buy (1 to MAX_LEVELS_PER_ORDER)
      * @return array Result with success/error message
      */
-    public function upgradeComponent(int $shipId, string $component, array $config, float $discount = 0.0, float $priceFactor = 1.0): array
+    public function upgradeComponent(int $shipId, string $component, array $config, float $discount = 0.0, float $priceFactor = 1.0, int $levels = 1): array
     {
-        // Validate component
         if (!self::isValidComponent($component)) {
             return ['success' => false, 'error' => 'Invalid component'];
         }
+        if ($levels < 1 || $levels > self::MAX_LEVELS_PER_ORDER) {
+            return ['success' => false, 'error' => 'Choose between 1 and ' . self::MAX_LEVELS_PER_ORDER . ' levels'];
+        }
 
-        // Get current ship state
         $ship = $this->db->fetchOne(
-            "SELECT ship_id, credits, $component FROM ships WHERE ship_id = :ship_id AND ship_destroyed = FALSE",
+            "SELECT ship_id, credits, ship_type, $component FROM ships WHERE ship_id = :ship_id AND ship_destroyed = FALSE",
             ['ship_id' => $shipId]
         );
-
         if (!$ship) {
             return ['success' => false, 'error' => 'Ship not found'];
         }
 
+        // Each class has its own highest level per component (issue #84).
+        $type = (string)($ship['ship_type'] ?? ShipType::BALANCED);
+        $cap = ShipType::cap($type, $component, $config);
         $currentLevel = (int)$ship[$component];
-        $upgradeCost = self::calculateUpgradeCost($currentLevel, $config);
-
-        // Apply engineering skill discount
-        if ($discount > 0) {
-            $upgradeCost = (int)($upgradeCost * (1.0 - $discount / 100));
-            $upgradeCost = max(1, $upgradeCost); // Minimum 1 credit
+        if ($currentLevel + $levels > $cap) {
+            $left = max(0, $cap - $currentLevel);
+            $name = self::COMPONENTS[$component]['name'];
+            $class = ShipType::getInfo($type)['name'];
+            return ['success' => false, 'code' => 'MAX_LEVEL', 'max_level' => $cap,
+                'error' => $left === 0 ? "$name is already at the maximum level for a $class ($cap)"
+                    : sprintf('%s can only go up %d more level%s (maximum %d for a %s)', $name, $left, $left === 1 ? '' : 's', $cap, $class)];
         }
-
-        // Starbase alignment modifier (Paragon discount / Outlaw surcharge)
-        if ($priceFactor !== 1.0) {
-            $upgradeCost = max(1, (int)ceil($upgradeCost * $priceFactor));
-        }
-
-        // Check if player can afford it
-        if ($ship['credits'] < $upgradeCost) {
+        $total = self::upgradeLevelsCost($currentLevel, $levels, $config, $discount, $priceFactor);
+        if ($total > (float)$ship['credits']) {
+            $affordable = self::affordableLevels($currentLevel, (float)$ship['credits'], $config, $discount, $priceFactor, $cap);
             return [
                 'success' => false,
-                'error' => 'Insufficient credits',
-                'cost' => $upgradeCost,
-                'credits' => $ship['credits']
+                'error' => $levels === 1 ? 'Insufficient credits'
+                    : sprintf('Insufficient credits for %d levels (%s credits); you can afford %d', $levels, number_format($total), $affordable),
+                'cost' => (int)$total,
+                'credits' => $ship['credits'],
+                'affordable_levels' => $affordable,
             ];
         }
+        $upgradeCost = (int)$total;
+        $newLevel = $currentLevel + $levels;
 
-        // Perform upgrade
-        $newLevel = $currentLevel + 1;
-        $newCredits = $ship['credits'] - $upgradeCost;
-
-        $this->db->execute(
-            "UPDATE ships SET $component = :new_level, credits = :new_credits WHERE ship_id = :ship_id",
-            [
-                'new_level' => $newLevel,
-                'new_credits' => $newCredits,
-                'ship_id' => $shipId
-            ]
+        // Only if nothing changed since the read: two clicks at once cannot both spend the same credits.
+        $done = $this->db->execute(
+            "UPDATE ships SET $component = :new_level, credits = credits - :cost
+             WHERE ship_id = :ship_id AND $component = :old_level AND credits >= :cost",
+            ['new_level' => $newLevel, 'cost' => $upgradeCost, 'ship_id' => $shipId, 'old_level' => $currentLevel]
         );
-
-        $componentInfo = self::getComponentInfo($component);
+        if (!$done) {
+            return ['success' => false, 'error' => 'Your ship changed while ordering; please try again'];
+        }
 
         return [
             'success' => true,
-            'component' => $componentInfo['name'],
+            'component' => self::getComponentInfo($component)['name'],
             'old_level' => $currentLevel,
             'new_level' => $newLevel,
+            'levels' => $levels,
             'cost' => $upgradeCost,
-            'remaining_credits' => $newCredits
+            'remaining_credits' => (int)$ship['credits'] - $upgradeCost
         ];
     }
 
     /**
-     * Downgrade a ship component (refund half the upgrade cost)
+     * Downgrade a ship component by one or more levels, refunding half of what each level cost.
      *
      * @param int $shipId Ship ID
      * @param string $component Component to downgrade
      * @param array $config Game configuration
+     * @param int $levels How many levels to sell (1 to MAX_LEVELS_PER_ORDER, and no more than the component has)
      * @return array Result with success/error message
      */
-    public function downgradeComponent(int $shipId, string $component, array $config): array
+    public function downgradeComponent(int $shipId, string $component, array $config, int $levels = 1): array
     {
-        // Validate component
         if (!self::isValidComponent($component)) {
             return ['success' => false, 'error' => 'Invalid component'];
         }
+        if ($levels < 1 || $levels > self::MAX_LEVELS_PER_ORDER) {
+            return ['success' => false, 'error' => 'Choose between 1 and ' . self::MAX_LEVELS_PER_ORDER . ' levels'];
+        }
 
-        // Get current ship state
         $ship = $this->db->fetchOne(
-            "SELECT ship_id, credits, $component FROM ships WHERE ship_id = :ship_id AND ship_destroyed = FALSE",
+            'SELECT * FROM ships WHERE ship_id = :ship_id AND ship_destroyed = FALSE',
             ['ship_id' => $shipId]
         );
-
         if (!$ship) {
             return ['success' => false, 'error' => 'Ship not found'];
         }
 
         $currentLevel = (int)$ship[$component];
-
-        // Can't downgrade below level 0
         if ($currentLevel <= 0) {
             return ['success' => false, 'error' => 'Component already at minimum level'];
         }
+        if ($levels > $currentLevel) {
+            return ['success' => false, 'error' => sprintf('Only %d level%s to sell', $currentLevel, $currentLevel === 1 ? '' : 's')];
+        }
 
-        // Calculate refund (half of what it cost to upgrade to this level)
-        $previousLevelCost = self::calculateUpgradeCost($currentLevel - 1, $config);
-        $refund = (int)round($previousLevelCost / 2);
+        $refund = self::downgradeLevelsRefund($currentLevel, $levels, $config);
+        $newLevel = $currentLevel - $levels;
+        // What the component limits must still fit at the lower level: no selling the hull out from under the cargo.
+        if ($over = ShipCapacity::overflow($ship, [$component => $newLevel])) {
+            return ['success' => false, 'error' => sprintf('At %s level %d your ship would carry more than it holds (%s): sell, unload or use some first',
+                self::getComponentInfo($component)['name'], $newLevel, ShipCapacity::describeOverflow($over)), 'code' => 'LOAD_TOO_LARGE'];
+        }
+        [$fits, $fitParams] = ShipCapacity::fitsSql($ship, [$component => $newLevel]);
 
-        // Perform downgrade
-        $newLevel = $currentLevel - 1;
-        $newCredits = $ship['credits'] + $refund;
-
-        $this->db->execute(
-            "UPDATE ships SET $component = :new_level, credits = :new_credits WHERE ship_id = :ship_id",
-            [
-                'new_level' => $newLevel,
-                'new_credits' => $newCredits,
-                'ship_id' => $shipId
-            ]
+        $done = $this->db->execute(
+            "UPDATE ships SET $component = :new_level, credits = credits + :refund
+             WHERE ship_id = :ship_id AND $component = :old_level$fits",
+            ['new_level' => $newLevel, 'refund' => $refund, 'ship_id' => $shipId, 'old_level' => $currentLevel] + $fitParams
         );
-
-        $componentInfo = self::getComponentInfo($component);
+        if (!$done) {
+            return ['success' => false, 'error' => 'Your ship changed while ordering; please try again'];
+        }
 
         return [
             'success' => true,
-            'component' => $componentInfo['name'],
+            'component' => self::getComponentInfo($component)['name'],
             'old_level' => $currentLevel,
             'new_level' => $newLevel,
+            'levels' => $levels,
             'refund' => $refund,
-            'remaining_credits' => $newCredits
+            'remaining_credits' => (int)$ship['credits'] + $refund
         ];
     }
 }

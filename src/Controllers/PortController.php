@@ -8,6 +8,7 @@ use BNT\Core\Session;
 use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Skill;
+use BNT\Models\ShipCapacity;
 use BNT\Models\ShipType;
 use BNT\Models\Upgrade;
 use BNT\Services\AlignmentService;
@@ -59,6 +60,56 @@ class PortController
         return $sector !== null && ($sector['port_type'] !== 'none' || !empty($sector['is_starbase']));
     }
 
+    private const REFILL_KEY = 'refill_keep';
+
+    private ?\BNT\Services\QuickTradeService $quickTrade = null;
+
+    public function setQuickTrade(\BNT\Services\QuickTradeService $quickTrade): void
+    {
+        $this->quickTrade = $quickTrade;
+    }
+
+    /** The keep amounts and refill choice this player last set (session), with the defaults filled in. */
+    private function refillSettings(array $ship): array
+    {
+        $saved = $this->session->get(self::REFILL_KEY);
+        $saved = is_array($saved) ? $saved : [];
+        return [\BNT\Services\QuickTradeService::keepFrom($ship, $saved['keep'] ?? null), $saved['buy'] ?? null];
+    }
+
+    /** POST /port/refill-keep: remember what to keep and what to refill with, then show the new preview. */
+    public function refillKeep(): void
+    {
+        $ship = $this->requireAuth();
+        if ($this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set(self::REFILL_KEY, [
+                'keep' => \BNT\Services\QuickTradeService::keepFrom($ship, $_POST['keep'] ?? null),
+                'buy' => isset($_POST['buy']) && $_POST['buy'] !== '' ? (string)$_POST['buy'] : null,
+            ]);
+        } else {
+            $this->session->set('error', 'Invalid request');
+        }
+        header('Location: /port#refill');
+        exit;
+    }
+
+    /** POST /port/refill: carry out the preview the player confirmed (refused if anything changed since). */
+    public function refill(): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->quickTrade === null) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /port');
+            exit;
+        }
+        $ship = $this->shipModel->find((int)$ship['ship_id']);
+        [$keep, $buy] = $this->refillSettings($ship);
+        $result = $this->quickTrade->execute((int)$ship['ship_id'], $keep, $buy, (string)($_POST['expect'] ?? ''));
+        $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
+        header('Location: /port' . ($result['success'] ? '' : '#refill'));
+        exit;
+    }
+
     public function show(): void
     {
         $ship = $this->requireAuth();
@@ -101,7 +152,7 @@ class PortController
                 }
             }
             $refusal = $this->tradeService->starbaseRefusal($ship);
-            $this->tradeService->recordKnownPort((int)$ship['ship_id'], (int)$ship['sector'], $portType);
+            $this->tradeService->snapshotPort($ship, (int)$ship['sector']);   // remember these prices (issue #88)
             if ($isStarbase && $this->alignment && $this->alignment->enabled()) {
                 $fineQuote = $this->alignment->quoteFine($ship);
             }
@@ -109,9 +160,10 @@ class PortController
 
         // Calculate ship capacity
         $maxHolds = $this->calculateHolds($ship['hull'], $ship['ship_type']);
-        $usedHolds = $ship['ship_ore'] + $ship['ship_organics'] +
-                     $ship['ship_goods'] + $ship['ship_energy'] +
-                     $ship['ship_colonists'];
+        $usedHolds = TradeService::usedHolds($ship);
+        $freeHolds = max(0, $maxHolds - $usedHolds);
+        $maxFighters = ShipCapacity::fighters((int)$ship['computer']);
+        $maxTorps = ShipCapacity::torps((int)$ship['torp_launchers']);
 
         // Get upgrade info if starbase
         $upgradeInfo = null;
@@ -137,6 +189,13 @@ class PortController
             ];
         }
 
+        $refill = null;
+        if ($this->quickTrade !== null && $refusal === null) {
+            [$keep, $buy] = $this->refillSettings($ship);
+            $refill = $this->quickTrade->plan($ship, $keep, $buy);
+            $refill = $refill['success'] ? $refill : null;
+        }
+
         $rumourOffers = $this->rumours && $this->rumours->enabled() ? $this->rumours->offers($ship) : null;
         $devices = $isStarbase && $this->devices ? $this->devices->catalogue($ship) : [];
 
@@ -146,7 +205,7 @@ class PortController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'portType', 'prices', 'maxHolds', 'usedHolds', 'isStarbase', 'upgradeInfo', 'refusal', 'fineQuote', 'dropOff', 'blackMarket', 'rumourOffers', 'devices', 'session', 'title', 'showHeader', 'config'));
+        extract(compact('ship', 'sector', 'portType', 'prices', 'maxHolds', 'usedHolds', 'freeHolds', 'maxFighters', 'maxTorps', 'isStarbase', 'upgradeInfo', 'refusal', 'fineQuote', 'dropOff', 'blackMarket', 'refill', 'rumourOffers', 'devices', 'session', 'title', 'showHeader', 'config'));
 
         ob_start();
         include __DIR__ . '/../Views/port.php';
@@ -479,23 +538,40 @@ class PortController
             ? ($starbaseConfig['fighter_price'] ?? 50)
             : ($starbaseConfig['torpedo_price'] ?? 100);
         
-        $totalCost = $this->tradeService ? $this->tradeService->adjustPurchase($amount * $pricePerUnit, $ship) : $amount * $pricePerUnit;
-
-        if ($ship['credits'] < $totalCost) {
-            $this->session->set('error', "Not enough credits. Need $totalCost credits.");
+        // The ship holds as many fighters as its computer allows and torpedoes as its launchers allow.
+        [$col, $capacity, $label] = $item === 'fighters'
+            ? ['ship_fighters', ShipCapacity::fighters((int)$ship['computer']), 'fighters']
+            : ['torps', ShipCapacity::torps((int)$ship['torp_launchers']), 'torpedoes'];
+        $room = max(0, $capacity - (int)$ship[$col]);
+        if ($room === 0) {
+            $this->session->set('error', 'Your ship already carries all the ' . $label . ' it can hold (' . number_format($capacity) . ')');
+            return;
+        }
+        if ($amount > $room) {
+            $this->session->set('error', 'Your ship has room for only ' . number_format($room) . " more $label");
             return;
         }
 
-        // Update ship
-        $updates = ['credits' => $ship['credits'] - $totalCost];
-        
-        if ($item === 'fighters') {
-            $updates['ship_fighters'] = $ship['ship_fighters'] + $amount;
-        } else {
-            $updates['torps'] = $ship['torps'] + $amount;
+        $totalCost = $this->tradeService ? $this->tradeService->adjustPurchase($amount * $pricePerUnit, $ship) : $amount * $pricePerUnit;
+
+        if ($ship['credits'] < $totalCost) {
+            $this->session->set('error', 'Not enough credits. Need ' . number_format($totalCost) . ' credits.');
+            return;
         }
 
-        $this->shipModel->update((int)$ship['ship_id'], $updates);
+        // One guarded UPDATE, so a double click cannot overspend or overfill the ship.
+        $ok = $this->shipModel->getDb()->execute(
+            $col === 'ship_fighters'
+                ? 'UPDATE ships SET credits = credits - :cost, ship_fighters = ship_fighters + :n
+                   WHERE ship_id = :id AND credits >= :cost2 AND ship_fighters <= CAST(:cap AS BIGINT) - CAST(:n2 AS BIGINT)'
+                : 'UPDATE ships SET credits = credits - :cost, torps = torps + :n
+                   WHERE ship_id = :id AND credits >= :cost2 AND torps <= CAST(:cap AS BIGINT) - CAST(:n2 AS BIGINT)',
+            ['cost' => $totalCost, 'cost2' => $totalCost, 'n' => $amount, 'n2' => $amount, 'cap' => $capacity, 'id' => (int)$ship['ship_id']]
+        );
+        if (!$ok) {
+            $this->session->set('error', 'Your ship changed while buying; please try again');
+            return;
+        }
 
         $itemName = $item === 'fighters' ? 'fighters' : 'torpedoes';
         $this->session->set('message', "Purchased $amount $itemName for " . number_format($totalCost) . " credits");

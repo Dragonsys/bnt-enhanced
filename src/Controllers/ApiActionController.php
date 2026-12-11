@@ -43,6 +43,55 @@ class ApiActionController extends ApiBaseController
         $this->gate = $gate;
     }
 
+    private ?\BNT\Services\PlanetTriageService $planetTriage = null;
+
+    public function setPlanetTriage(\BNT\Services\PlanetTriageService $triage): void
+    {
+        $this->planetTriage = $triage;
+    }
+
+    /** GET /game/planets?filter=idle&sort=storage&dir=desc: the planet triage table (own and team-shared planets). */
+    public function planets(): void
+    {
+        $ship = $this->requireAuth();
+        ApiResponse::success($this->planetTriage->triage((int)$ship['ship_id'], isset($_GET['filter']) ? (string)$_GET['filter'] : null,
+            (string)($_GET['sort'] ?? 'name'), (string)($_GET['dir'] ?? 'asc')));
+    }
+
+    private ?\BNT\Services\QuickTradeService $quickTrade = null;
+
+    public function setQuickTrade(\BNT\Services\QuickTradeService $quickTrade): void
+    {
+        $this->quickTrade = $quickTrade;
+    }
+
+    /** GET /game/port/refill?keep[energy]=500&buy=ore: what "sell all and refill" would do here, without trading. */
+    public function refillPlan(): void
+    {
+        $ship = $this->requireAuth();
+        $keep = \BNT\Services\QuickTradeService::keepFrom($ship, $_GET['keep'] ?? null);
+        $plan = $this->quickTrade->plan($ship, $keep, isset($_GET['buy']) ? (string)$_GET['buy'] : null);
+        if (!$plan['success']) {
+            $this->respond($plan);
+            return;
+        }
+        ApiResponse::success(['plan' => $plan]);
+    }
+
+    /** POST /game/port/refill {keep?, buy?, expect?}: sell everything the port buys and refill, all or nothing. */
+    public function refill(): void
+    {
+        $ship = $this->requireAuth();
+        $b = $this->body();
+        $keep = \BNT\Services\QuickTradeService::keepFrom($ship, $b['keep'] ?? null);
+        $result = $this->quickTrade->execute((int)$ship['ship_id'], $keep, isset($b['buy']) ? (string)$b['buy'] : null,
+            isset($b['expect']) ? (string)$b['expect'] : null);
+        if ($result['success']) {
+            $result['data'] = ['plan' => $result['plan'], 'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id']))];
+        }
+        $this->respond($result);
+    }
+
     /** POST /game/planet/:id/gate - start the next tier of the planet's Stellar Gate (Cold War) */
     public function planetGate(int $planetId): void
     {
@@ -138,13 +187,32 @@ class ApiActionController extends ApiBaseController
         $this->respond((new \BNT\Models\Planet($this->db))->setShared($planetId, (int)$ship['ship_id'], $this->flag('shared')));
     }
 
-    /** POST /game/upgrade/:component */
+    /** POST /game/upgrade/:component  {levels?} (1-100, default 1) */
     public function upgrade(string $component): void
     {
         $ship = $this->requireAuth();
-        $result = $this->trade->buyUpgrade($ship, $component, true);
+        $levels = $this->body()['levels'] ?? 1;
+        $result = $this->trade->buyUpgrade($ship, $component, true, is_numeric($levels) ? (int)$levels : 0);
         if ($result['success']) {
             $result['data'] = ['upgrade' => $result['result'], 'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id']))];
+        }
+        $this->respond($result);
+    }
+
+    /** GET /game/refit: the ship types this ship can be refitted as, with the price and why each cannot be bought now. */
+    public function refitOptions(): void
+    {
+        $ship = $this->requireAuth();
+        ApiResponse::success(['refit' => $this->trade->refitOptions($ship)]);
+    }
+
+    /** POST /game/refit  {ship_type}: refit the ship as another ship type at a starbase. */
+    public function refit(): void
+    {
+        $ship = $this->requireAuth();
+        $result = $this->trade->refit($ship, (string)($this->body()['ship_type'] ?? ''));
+        if ($result['success']) {
+            $result['data'] = ['refit' => $result['refit'], 'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id']))];
         }
         $this->respond($result);
     }

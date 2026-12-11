@@ -32,7 +32,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Bans**, **Announcements**, **Maintenance** | Running a live server (below) |
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
-| **Settings** | About 70 gameplay settings |
+| **Settings** | About 60 gameplay settings |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -41,6 +41,10 @@ finished round, and a signed-in admin can still play to check the game.
 and the current round.
 
 - **Create the universe** (a new server): game mode and its settings, map layout, modifiers, sectors and planets.
+  The modifiers are Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity (each port's trade limit and the
+  restock rate), Fuel-Starved (energy per jump, drift cost) and Wreck Fields (share left in a wreck, first-claim
+  time, how long wrecks last); each one's numbers are set per round on this form
+  ([ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md)).
 - **End the round now** (admin password): the team with the highest score wins, the Hall of Fame entry is written
   and the game is locked until the next round.
 - **Reset the universe** (admin password and `RESET` typed to confirm) builds a new universe and starts a new round:
@@ -51,7 +55,7 @@ and the current round.
 
   A reset cannot be undone: make a backup first.
 - **Sector editor**: open a sector to change its name, zone, port type and stock, beacon, starbase and black-market
-  flags, warp links and unowned planets.
+  flags, warp links and unowned planets. Sector 1 never holds a planet, so its page has no Create Planet form.
 
 The same is possible from a terminal with `scripts/create_universe.php`
 ([INSTALL.md](INSTALL.md#from-the-command-line-1)). Modes, layouts and modifiers are explained in
@@ -67,7 +71,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): about 70 gameplay settings in 12 groups (features, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): about 60 gameplay settings in 12 groups (features, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -79,12 +83,46 @@ A change on Admin -> Settings is stored in the database (`npc_settings`, key `se
 start-up settings go in `config/local.php` (or environment variables). The NPCs' LLM prompts are in
 `config/npc_prompts/`.
 
+Settings added in 3.0.0 on Admin -> Settings: **Features** -> route ranking on the Trade Routes page
+(`trade_routes.ranking`), **Turns** -> when the "turns nearly full" warning shows (`game.turn_warning_pct`, 90%),
+**Starbase prices** -> the refit price, price per ship level and wait between refits (`starbase.refit_price`,
+`starbase.refit_price_per_level`, `starbase.refit_cooldown_hours`).
+
+Some settings are only in `config/local.php`:
+- `ship_types.caps`: the [ship class limits](#ship-class-limits);
+- `known_ports.stale_hours` (24): how old a saved port price may be before the route ranking leaves it out;
+- `trade_routes.ranking_max_ports` (60, at most 500): how many recently priced ports the route ranking compares;
+- `alignment.starbase_paragon_discount_pct` (5, at most 15): above 15 buying levels and selling them back would pay;
+- `modifiers.scarcity`, `modifiers.fuel_starved`, `modifiers.wreck_fields`: the defaults the Universe form starts from.
+
 ## Players and teams
 
 **Players** lists every player account (banned ones are marked); NPC ships are left out and are managed under
 **NPCs**, and the dashboard's player counts and recent activity leave them out too. A player's **Edit** page changes their ship and account,
 adjusts their alignment or clears Wanted (with a log), links to the ban form, and **Create reset link** makes a
 password-reset link to send by hand when the server has no email. **Teams** lists and deletes teams.
+
+The **Ship** section of the Edit page changes the ship itself: its name, type and sector, the ten component levels
+(0 up to the ship class's limit, see [Ship class limits](#ship-class-limits)), cargo, fighters, torpedoes, armour points and devices. Nothing is saved unless every value is a valid whole
+number and the loads fit the ship at its new levels (holds from hull and type, energy from power, fighters from computer,
+torpedoes from the launchers, armour points from armour, none above 2,147,483,647); device counts stay within their
+limits under `devices` in the config, and emergency warp drives and mine deflectors within 2,147,483,647. Only the values that changed are written, and moving a ship to another sector takes it off any
+planet it is on.
+
+The player part of the Edit page checks the captain's name (1-50 characters), the email address and that neither is
+used by another player, and keeps credits, turns and score within what the database holds. **Every saved change to
+a player or a ship is written to the PHP error log** (`BNT admin edit: ...`, with the old and new values and the
+admin's IP address; email addresses are not written), so an edit can be traced later.
+
+### Ship class limits
+
+Each ship class stops at its own highest level per component, between 35 and 50 (a Scout's hull and armour at 35, a
+Warship's cloak at 35, a Balanced ship at 45 on everything; the Upgrades page shows "12 of 35"). To change a limit
+(up to 50), set it under `ship_types.caps` in `config/local.php`, for example `'ship_types' => ['caps' => ['scout' =>
+['hull' => 40]]]`. When a limit is lowered, the scheduler's `fighter_degradation` task sells the levels above it
+back at the usual half refund within about 6 minutes, removes the energy, fighters, torpedoes and armour points the
+lower levels cannot hold, and sends the captain an inbox message. NPC ships are left alone. Between rounds the
+scheduler is held, so this waits for the next round.
 
 ## Bans, announcements and maintenance mode
 
@@ -108,7 +146,8 @@ The NPC factions, the optional LLM worker, the Galactic Courier, rumours and new
 [ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md). In short: **NPCs** lists every NPC with its actions and the LLM's
 decisions; **NPC Controls** holds the global switches, budgets and alerts, and the LLM worker's OpenRouter key, API address
 and token status (with **Issue tokens now**); **NPCs** also has a **Spawn NPCs** form; **News** and **Rumours** are where the
-Courier's articles and rumour lines wait for review when review mode is on; **Protection** overrides newbie
+Courier's articles and rumour lines wait for review when review mode is on (rumour lines can be ticked and approved or
+retired together, or approved all at once with **Approve all pending**); **Protection** overrides newbie
 protection for a player; **Events** controls galactic events (config `events.*`).
 
 ## Server performance
@@ -159,7 +198,9 @@ Exit status: 0 done, 1 failed, 2 wrong usage.
 ## Database upgrades
 
 After installing a new version, open **Admin -> Database** (the dashboard reminds you when migrations are pending) and
-**Apply** the pending migrations; see [INSTALL.md](INSTALL.md#upgrading).
+**Apply** the pending migrations; see [INSTALL.md](INSTALL.md#upgrading). Coming from 2.2.0, follow
+[Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300): new PHP and PostgreSQL minimums, seven
+updates, and ship levels above the new class limits sold back.
 
 The dashboard also says when a newer release has been published on GitHub (the daily update check, with a **Check now**
 button in Game Information). It only tells you; nothing is downloaded. The version this server runs is set in

@@ -20,6 +20,13 @@ class UpgradeController
         private ?TradeService $tradeService = null
     ) {}
 
+    private ?\BNT\Services\UpgradeTarget $upgradeTarget = null;
+
+    public function setUpgradeTarget(\BNT\Services\UpgradeTarget $target): void
+    {
+        $this->upgradeTarget = $target;
+    }
+
     /**
      * Display ship upgrades page
      */
@@ -46,7 +53,9 @@ class UpgradeController
         }
 
         // Get upgrade information for all components
-        $upgradeInfo = $this->upgradeModel->getUpgradeInfo($ship, $this->config);
+        // Prices with the engineering discount and this starbase's alignment prices, as the purchase charges them.
+        [$discount, $factor] = $this->tradeService !== null ? $this->tradeService->upgradePriceTerms($ship, false) : [0.0, 1.0];
+        $upgradeInfo = $this->upgradeModel->getUpgradeInfo($ship, $this->config, $discount, $factor);
 
         // Calculate total ship level
         $totalLevel = Upgrade::calculateShipLevel($ship);
@@ -56,6 +65,8 @@ class UpgradeController
             'ship' => $ship,
             'atStarbase' => $this->tradeService === null || $this->tradeService->isAtStarbase($ship),
             'upgradeInfo' => $upgradeInfo,
+            'refit' => $this->tradeService?->refitOptions($ship),
+            'target' => $this->upgradeTarget?->forShip($ship),
             'totalLevel' => $totalLevel,
             'session' => $this->session,
             'title' => 'Ship Upgrades',
@@ -89,7 +100,7 @@ class UpgradeController
         }
 
         // Get component from POST
-        $component = $_POST['component'] ?? '';
+        $component = self::postString('component');
 
         if (empty($component)) {
             $this->session->set('error', 'Component not specified');
@@ -99,7 +110,11 @@ class UpgradeController
 
         // Upgrades are sold at starbases, as in the API, with the starbase's alignment prices.
         $ship = $this->shipModel->find($playerId);
-        $outcome = $this->tradeService->buyUpgrade($ship, $component, true);
+        if (!$ship) {
+            header('Location: /');
+            exit;
+        }
+        $outcome = $this->tradeService->buyUpgrade($ship, $component, true, self::levels());
         $result = $outcome['success'] ? $outcome['result'] : ($outcome['details'] ?? ['success' => false, 'error' => $outcome['error']]);
         $result['success'] = $outcome['success'];
 
@@ -116,6 +131,43 @@ class UpgradeController
             $this->session->set('error', $result['error'] ?? 'Upgrade failed');
         }
 
+        header('Location: /upgrades');
+        exit;
+    }
+
+    /** A text field from the form; anything else (an array, a missing field) is an empty string, not a TypeError. */
+    private static function postString(string $name): string
+    {
+        $v = $_POST[$name] ?? '';
+        return is_string($v) ? $v : '';
+    }
+
+    /** POST /upgrades/target: save the component level the captain is saving for, or clear it (issue #94). */
+    public function target(): void
+    {
+        $playerId = $this->session->isLoggedIn() ? $this->session->getUserId() : null;
+        if (!$playerId) {
+            header('Location: /');
+            exit;
+        }
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->upgradeTarget === null) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /upgrades');
+            exit;
+        }
+        $ship = $this->shipModel->find($playerId);
+        if (!$ship) {
+            header('Location: /');
+            exit;
+        }
+        if (($_POST['clear'] ?? '') === '1') {
+            $this->upgradeTarget->clear((int)$ship['ship_id']);
+            $this->session->set('message', 'Upgrade target cleared.');
+        } else {
+            $r = $this->upgradeTarget->set($ship, self::postString('component'), (int)($_POST['level'] ?? 0));
+            $this->session->set($r['success'] ? 'message' : 'error',
+                $r['success'] ? 'Saving for ' . \BNT\Services\UpgradeTarget::describe($r['target']) : $r['error']);
+        }
         header('Location: /upgrades');
         exit;
     }
@@ -146,7 +198,7 @@ class UpgradeController
         }
 
         // Get component from POST
-        $component = $_POST['component'] ?? '';
+        $component = self::postString('component');
 
         if (empty($component)) {
             $this->session->set('error', 'Component not specified');
@@ -156,12 +208,16 @@ class UpgradeController
 
         // Selling a level back also happens at a starbase.
         $ship = $this->shipModel->find($playerId);
+        if (!$ship) {
+            header('Location: /');
+            exit;
+        }
         if ($ship && $this->tradeService !== null && !$this->tradeService->isAtStarbase($ship)) {
             $this->session->set('error', 'Upgrades can only be sold back at a starbase');
             header('Location: /upgrades');
             exit;
         }
-        $result = $this->upgradeModel->downgradeComponent($playerId, $component, $this->config);
+        $result = $this->upgradeModel->downgradeComponent($playerId, $component, $this->config, self::levels());
 
         if ($result['success']) {
             $this->session->set('message', sprintf(
@@ -177,6 +233,39 @@ class UpgradeController
 
         header('Location: /upgrades');
         exit;
+    }
+
+    /** Refit the ship as another ship type (at a starbase, for the refit price). */
+    public function refit(): void
+    {
+        $playerId = $this->session->isLoggedIn() ? $this->session->getUserId() : null;
+        if (!$playerId) {
+            header('Location: /');
+            exit;
+        }
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /upgrades#refit');
+            exit;
+        }
+        $ship = $this->shipModel->find($playerId);
+        if (!$ship) {
+            header('Location: /');
+            exit;
+        }
+        $result = $ship && $this->tradeService !== null
+            ? $this->tradeService->refit($ship, self::postString('ship_type'))
+            : ['success' => false, 'error' => 'Ship not found'];
+        $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
+        header('Location: /upgrades#refit');
+        exit;
+    }
+
+    /** The number of levels the form asks for; a blank field means one. */
+    private static function levels(): int
+    {
+        $levels = trim(self::postString('levels'));
+        return $levels === '' ? 1 : (int)$levels;
     }
 
     /**

@@ -28,6 +28,7 @@ final class GameSettings
             'combat.sofa_enabled' => ['bool', 'SOFA planet bombing'],
             'teams.treasury_enabled' => ['bool', 'Team treasury'],
             'trade_routes.team_planets' => ['bool', 'Team planets as trade route ends'],
+            'trade_routes.ranking' => ['bool', 'Rank trade routes from the prices players saw (always off in Sudden Death / Ironman)'],
             'milestones.enabled' => ['bool', 'Milestone news'],
             'rumours.enabled' => ['bool', 'Rumours at ports'],
             'rumours.require_line_approval' => ['bool', 'New rumour lines wait for an admin'],
@@ -44,6 +45,7 @@ final class GameSettings
         ],
         'Turns' => [
             'game.max_turns' => ['int', 'Most turns a ship can bank', 1, 1000000],
+            'game.turn_warning_pct' => ['int', 'Warn players when stored turns reach this % of the most they can bank', 1, 100],
             'scheduler.turns' => ['int', 'Turns added every 2 minutes', 0, 1000],
         ],
         'Starbase prices' => [
@@ -58,6 +60,9 @@ final class GameSettings
             'starbase.beacon_price' => ['int', 'Space beacon', 0, 1000000000000],
             'starbase.genesis_price' => ['int', 'Genesis torpedo', 0, 1000000000000],
             'starbase.max_hull_level' => ['int', 'Ships with hull above this level are towed out of sector 1', 0, 100],
+            'starbase.refit_price' => ['int', 'Ship refit (change of ship type): base price', 0, 1000000000000],
+            'starbase.refit_price_per_level' => ['int', 'Ship refit: price per total ship level', 0, 1000000000],
+            'starbase.refit_cooldown_hours' => ['int', 'Ship refit: hours before the next one (0 = none)', 0, 8760],
         ],
         'Bank' => [
             'ibank.interest' => ['pct', 'Interest on deposits, per tick', 0, 10],

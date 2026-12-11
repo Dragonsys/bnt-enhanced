@@ -2,7 +2,7 @@
 
 A ground-up rewrite of the classic browser game [BlackNova Traders](https://sourceforge.net/projects/blacknova/): a
 multiplayer space trading and combat game where captains trade between ports, settle planets, build fleets and
-alliances, and fight for control of the galaxy. It runs on PHP 8.1+ and PostgreSQL with no third-party dependencies,
+alliances, and fight for control of the galaxy. It runs on PHP 8.4+ and PostgreSQL 16+ with no third-party dependencies,
 and keeps the original's gameplay while adding a great deal of its own.
 
 ## What's new over the original
@@ -12,11 +12,12 @@ and keeps the original's gameplay while adding a great deal of its own.
   against waves), Cold War (a Stellar Gate or an upgrade race under a ceasefire), Pirate Havens (Infamy or the biggest
   bounty) and Asymmetric Factions (Empire against Rebels). Teams win, rounds end, and the winners and top 10 go to a
   Hall of Fame.
-- **Four map layouts and three universe modifiers.** Random Web, Concentric Rings, The Gauntlet and Dead-End Tycoon;
-  Living Galaxy, Smuggling and Sudden Death / Ironman (knock-outs, derelict planets, rogue defences and salvage).
+- **Four map layouts and six universe modifiers.** Random Web, Concentric Rings, The Gauntlet and Dead-End Tycoon;
+  Living Galaxy, Smuggling, Sudden Death / Ironman (knock-outs, derelict planets, rogue defences and salvage),
+  Scarcity (ports with trade limits), Fuel-Starved (jumps burn energy) and Wreck Fields (salvage in any round).
   [Details](docs/ROUNDS_AND_MODES.md).
-- **Ship classes and character skills.** Scout, Merchant, Warship or Balanced, with their own cargo, combat, escape and
-  starting resources; Trading, Combat, Engineering and Leadership skills earned through play.
+- **Ship classes and character skills.** Scout, Merchant, Warship, Balanced, Phantom (stealth) or Seeker (detection),
+  with their own cargo, combat, escape, starting resources and upgrade limits; Trading, Combat, Engineering and Leadership skills earned through play.
   [Player Guide](docs/PLAYER_GUIDE.md#your-ship).
 - **Alignment and Federation law.** Every captain sits between Paragon and Pirate: it decides Federation-space
   protection, starbase prices, Wanted status, fines and whether the Federation Police come hunting. Starbases, newbie
@@ -31,10 +32,10 @@ and keeps the original's gameplay while adding a great deal of its own.
 - **A galaxy map**, with sectors at real positions in space, and a navigation computer with autopilot.
 - **A REST API** (`/api/v1`) for every game action, with token login and rate limits, built for a mobile app.
   [API documentation](docs/API_DOCUMENTATION.md).
-- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, about 70
+- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, about 60
   gameplay settings, bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin
   panel. [Admin Guide](docs/ADMIN_GUIDE.md).
-- **Modern and secure.** PHP 8.1 with strict types, PostgreSQL with foreign keys and transactions, bcrypt passwords,
+- **Modern and secure.** PHP 8.4 with strict types, PostgreSQL with foreign keys and transactions, bcrypt passwords,
   prepared statements everywhere, CSRF and XSS protection, a responsive layout, and a test suite.
 
 [docs/BLACKNOVA_FEATURE_COMPARISON.md](docs/BLACKNOVA_FEATURE_COMPARISON.md) compares this version with the original,
@@ -42,7 +43,7 @@ feature by feature. The game modes started from the design in [docs/GAME_MODES.m
 
 ## Quick start
 
-You need PHP 8.1+ with `pdo_pgsql` and `mbstring`, PostgreSQL 12+, and a web server pointed at `public/`.
+You need PHP 8.4+ with `pdo_pgsql` and `mbstring`, PostgreSQL 16+, and a web server pointed at `public/`.
 
 1. Create an empty PostgreSQL database.
 2. Open the game in a browser: it sends you to the installer at **`/setup/`**. It asks for the database details and an

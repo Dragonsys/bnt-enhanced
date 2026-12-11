@@ -51,6 +51,39 @@ class MigratorTest extends DbTestCase
         }
     }
 
+    public function testAnOldPostgreSqlIsRefusedAndNamed(): void
+    {
+        // The test server is new enough; the version is read and shown.
+        $this->assertNull($this->migrator()->serverTooOld());
+        $this->assertMatchesVersion($this->migrator()->serverVersion());
+
+        // A server reporting PostgreSQL 15 is refused for install and migrate, with the reason (issue #108).
+        $old = new class([]) extends Database {
+            public function fetchOne(string $sql, array $params = []): ?array
+            {
+                return match ($sql) {
+                    'SHOW server_version_num' => ['server_version_num' => '150008'],
+                    'SHOW server_version' => ['server_version' => '15.8 (Debian 15.8-1)'],
+                    default => null,
+                };
+            }
+            public function getConnection(): \PDO
+            {
+                throw new \LogicException('not used');
+            }
+        };
+        $m = new Migrator($old, self::root());
+        $this->assertSame('15.8', $m->serverVersion());
+        $this->assertContains('PostgreSQL 15.8; the game needs PostgreSQL 16 or newer', (string)$m->serverTooOld());
+        $this->assertSame([false, $m->serverTooOld()], [$m->install()['success'], $m->install()['error']]);
+        $this->assertSame([false, []], [$m->migrate()['success'], $m->migrate()['results']]);
+    }
+
+    private function assertMatchesVersion(?string $v): void
+    {
+        $this->assertTrue($v !== null && preg_match('/^\d+(\.\d+)?/', $v) === 1, (string)$v);
+    }
+
     public function testEveryMigrationFileHasAPlaceInTheOrder(): void
     {
         $names = array_map(fn($f) => basename($f, '.sql'), glob(self::root() . '/database/migrations/*.sql'));

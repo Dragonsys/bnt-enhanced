@@ -133,8 +133,8 @@ Each mode lists its preset (recommended topology and modifiers), its win conditi
 - New: the countdown state on the round, banner and news for "countdown started / broken". **Phase 1.**
 
 ### Citadel Control (King of the Hill)
-- Settings: `sector1_safe` off, `tow_large_ships` off, planets may be created in sector 1. Recommended map: Concentric Rings.
-- Win: hold sector 1 for a **cumulative** 24 or 48 hours. Each tick, the controller is the owner of the strongest planet in sector 1, or, with no planet, the player with the most sector fighters there. Team members' time counts for the team.
+- Settings: `sector1_safe` off, `tow_large_ships` off. Planets still cannot exist in sector 1 (issue #71). Recommended map: Concentric Rings.
+- Win: hold sector 1 for a **cumulative** 24 or 48 hours. Each tick, the controller is the player with the most sector fighters there. Team members' time counts for the team.
 - New: `control_minutes` per player and per team; news at 25%, 50%, 75% and 90%; a control bar on the main page.
 
 ### Xenobe Swarm (Co-op: "Extermination")
@@ -182,6 +182,27 @@ Its own modifier (decision 7), usable with or without Alignment & Bounties.
   - Scans by **Federation Police** NPCs sharing the sector, not only at starbases and FedSpace.
   - **Last seen** sector and time for Wanted ships, shown on the bounty board.
   - **Customs drop-off** at starbases: Lawful players turn in seized contraband for credits and alignment (with Alignment & Bounties; without it, anyone can turn it in for credits).
+
+### Scarcity
+Ports restock more slowly and each port can trade only so many units per round (issue #76).
+- **Exists:** port restocking (`trading.*.regeneration_rate`), which the modifier scales by `restock_percent`.
+- **Added:** `universe.trade_quota` and `trade_used`. At creation each trading port draws a limit between
+  `quota_min` and `quota_max`, times its zone's weight (Federation 0.5, Free Trade 0.75, Neutral 1, War Zone 1.5).
+  Units bought and sold both count. Trades, sell all and refill, trade routes and NPC traders stay within it.
+
+### Wreck Fields
+Salvage in any round (issue #77; the "Scrapyards" idea).
+- **Exists:** Ironman salvage (`SalvageService`, the `salvage` table, the Salvage list and the claim endpoint).
+- **Added:** a per-round modifier with `percent`, `claim_minutes` and `hours`. Every destroyed ship drops a wreck
+  holding that share of its cargo and of its upgrade and device value (as credits). Unlike Ironman, the ship's own
+  credits stay with its captain. With Ironman on as well, Ironman's salvage settings apply and only one wreck drops.
+
+### Fuel-Starved
+Jumps burn energy from the hold (issue #83).
+- **Exists:** ship energy as cargo, bought and sold at energy ports; the fuel scoop device.
+- **Added:** a warp jump burns `energy_per_jump` (default 10); a realspace jump burns that much per turn it costs.
+  Without enough energy the ship drifts: `drift_multiplier` (default 3) times the turns, no energy burned. Fuel scoops
+  gather nothing and are not sold. Trade routes and NPC traders keep 20 jumps of fuel aboard and refuel at energy ports.
 
 ### Sudden Death / Ironman
 - Escape pods and emergency warp are not sold at starbases, and new ships start without them.
@@ -263,7 +284,7 @@ Admins may want `computer_players_join_humans` off on a busy server, where recru
 1. **Foundation:** preset file, `rounds` table, `GameRules`, the form fields on Admin -> Universe, the win-condition handler with round lock, Hall of Fame and results page, and the Standard and Blitz modes. The Living Galaxy, Alignment & Bounties and Smuggling modifiers as switches on the existing systems.
 2. **Topologies:** Concentric Rings, The Gauntlet and Dead-End Tycoon in `UniverseGenerator`, with the reachability tests.
 3. **Modes,** one PR each: Citadel Control, Xenobe Swarm, Cold War, Pirate Havens, Asymmetric Factions.
-4. **Modifiers:** Ironman, then the smuggling additions.
+4. **Modifiers:** Ironman, then the smuggling additions; later Scarcity, Fuel-Starved and Wreck Fields (all built).
 5. **Computer players:** the `player` archetype and its admin page, then the whole-game strategy one area at a time (trading and upgrades, planets, combat, teams), then LLM chat.
 
 ## Open questions

@@ -72,7 +72,8 @@ final class CitadelControlTest extends DbTestCase
         $this->assertTrue(!in_array($r['code'] ?? null, ['STARBASE_NO_COMBAT', 'FEDSPACE_PROTECTED'], true), 'combat is allowed: ' . ($r['code'] ?? 'ok'));
         $this->assertTrue($this->svc('combatService')->deployDefence($this->ship($a), 'F', 10)['success'], 'fighters can be laid');
         $this->db()->execute('UPDATE ships SET dev_genesis = 1 WHERE ship_id = :id', ['id' => $a]);
-        $this->assertNull(self::$svc['deviceService']->genesisBlocked($this->ship($a)), 'genesis works in sector 1');
+        $this->assertSame(['Planets cannot be created in Sector 1', 'RESTRICTED_SECTOR'],
+            self::$svc['deviceService']->genesisBlocked($this->ship($a)), 'no genesis in sector 1, even while it is contested');
         $this->assertTrue(self::$svc['universeModel']->isStarbase(1), 'the starbase still trades');
 
         // Large ships are not towed out.
@@ -87,7 +88,7 @@ final class CitadelControlTest extends DbTestCase
         $this->assertFalse(self::$svc['sectorRules']->flags(1)['contested']);
     }
 
-    public function testTheStrongestPlanetHoldsTheSectorElseTheMostFighters(): void
+    public function testTheMostSectorFightersHoldTheSector(): void
     {
         $this->makeUniverse(6);
         $a = $this->makePlayer('Ada', ['sector' => 1]);
@@ -100,13 +101,13 @@ final class CitadelControlTest extends DbTestCase
             ['a' => $a, 'b' => $b, 'a2' => $a]);
         $this->assertSame('Bo', $this->win()->citadelHolder(1)['name'], 'most fighters (mines do not count)');
 
-        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, fighters) VALUES ('Keep', 1, :a, 10)", ['a' => $a]);
-        $this->assertSame('Ada', $this->win()->citadelHolder(1)['name'], 'any owned planet beats sector fighters');
-        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, fighters) VALUES ('Hive', 1, :n, 500)", ['n' => $npc]);
+        $this->db()->execute("UPDATE sector_defence SET quantity = 90 WHERE ship_id = :a AND defence_type = 'F'", ['a' => $a]);
+        $this->assertSame('Ada', $this->win()->citadelHolder(1)['name'], 'the lead changes with the fighters');
+        $this->db()->execute("INSERT INTO sector_defence (ship_id, sector_id, defence_type, quantity) VALUES (:n, 1, 'F', 500)", ['n' => $npc]);
         $h = $this->win()->citadelHolder(1);
         $this->assertSame(['key' => null, 'name' => 'Xenobe Hive', 'npc' => true], $h, 'an NPC holds it for nobody');
 
-        $this->db()->execute("DELETE FROM planets WHERE planet_name = 'Hive'");
+        $this->db()->execute('DELETE FROM sector_defence WHERE ship_id = :n', ['n' => $npc]);
         $tid = (int)$this->db()->fetchOne("INSERT INTO teams (team_name, creator) VALUES ('Iron Comet', :a) RETURNING id", ['a' => $a])['id'];
         $this->db()->execute('UPDATE ships SET team = :t WHERE ship_id = :a', ['t' => $tid, 'a' => $a]);
         $this->assertSame(['key' => "team:$tid", 'name' => 'Iron Comet', 'npc' => false], $this->win()->citadelHolder(1));
@@ -118,7 +119,7 @@ final class CitadelControlTest extends DbTestCase
         $a = $this->makePlayer('Ada', ['sector' => 1, 'credits' => 1000]);
         $b = $this->makePlayer('Bo', ['sector' => 3, 'credits' => 90000000]);
         $this->citadelRound(1);   // one hour to win
-        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, fighters) VALUES ('Keep', 1, :a, 10)", ['a' => $a]);
+        $this->db()->execute("INSERT INTO sector_defence (ship_id, sector_id, defence_type, quantity) VALUES (:a, 1, 'F', 10)", ['a' => $a]);
 
         $this->assertContains('sector 1 held by Ada (0%)', $this->win()->check(), 'the first check only starts the clock');
         $this->checkedAgo(120);

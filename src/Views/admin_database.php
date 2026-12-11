@@ -28,6 +28,14 @@ $csrf = htmlspecialchars($session->getCsrfToken());
     Every migration is safe to run again. Consider turning on <a href="/admin/maintenance">maintenance mode</a> while you apply them.
 </p>
 
+<p style="color:#95a5a6; margin-bottom: 15px;" id="db-server">
+    Database server: PostgreSQL <?= htmlspecialchars((string)($serverVersion ?? 'unknown')) ?>
+    (the game needs <?= \BNT\Services\Migrator::MIN_POSTGRES_NAME ?> or newer); PHP <?= htmlspecialchars(PHP_VERSION) ?>.
+</p>
+<?php if (!empty($serverTooOld)): ?>
+    <p class="mig-fail" style="margin-bottom: 15px;"><strong><?= htmlspecialchars($serverTooOld) ?></strong> Migrations are not applied until then.</p>
+<?php endif; ?>
+
 <?php if ($results): ?>
     <h3 style="margin-bottom: 10px;">Last run</h3>
     <table class="mig-table" id="migration-results">

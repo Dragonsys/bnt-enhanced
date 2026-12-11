@@ -167,10 +167,14 @@ if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $
 \BNT\Services\EventService::$banner = $eventService->active();
 \BNT\Services\AnnouncementService::$banner = $announcementService->active();
 \BNT\Services\WinConditions::$banner = $gameRules->summary();
+\BNT\Services\RuleNotices::$current = $ruleNotices;
 
 // Keep "Online" accurate: a logged-in player counts as active on every page load (written at most once a minute).
 if ($session->isLoggedIn() && $session->getUserId()) {
     $shipModel->touchLastSeen((int)$session->getUserId());
+    // The menu's Messages link stands out while there are unread messages.
+    $navPlayer = (int)$session->getUserId();
+    \BNT\Models\Message::$navUnreadCounter = fn(): int => $messageModel->getUnreadCount($navPlayer);
 }
 
 // Initialize controllers
@@ -182,12 +186,15 @@ $adminToolsController = new \BNT\Controllers\AdminToolsController($db, $session,
 $gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService, $deviceService);
 $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
+$gameController->setTurnCap($turnCap);
+$gameController->setUpgradeTarget($upgradeTarget);
 $gameController->setContraband($contrabandService);
 $gameController->setGameRules($gameRules);
-$roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, $session, $config, $winConditions);
+$roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, $session, $config, $winConditions, $ruleNotices);
 $gameController->setRealspace($realspaceService);
 $portController = new PortController($shipModel, $universeModel, $skillModel, $session, $config, $tradeService, $alignmentService, $contrabandService, $rumourService, $deviceService);
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);
+$tradeRouteController->setRanking($routeRanking);
 $deviceController = new DeviceController($shipModel, $universeModel, $deviceService, $session, $config);
 $combatController = new CombatController($shipModel, $universeModel, $planetModel, $combatModel, $attackLogModel, $skillModel, $session, $config, $combatService, $alignmentService);
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
@@ -196,6 +203,7 @@ $messageController = new MessageController($shipModel, $messageModel, $session, 
 $rankingController = new RankingController($rankingModel, $shipModel, $session, $config, $alignmentService);
 $helpController = new \BNT\Controllers\HelpController($session, $shipModel, $config);
 $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillModel, $session, $config, $tradeService);
+$upgradeController->setUpgradeTarget($upgradeTarget);
 $playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService);
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
 $attackLogController = new AttackLogController($shipModel, $attackLogModel, $session, $config);
@@ -216,10 +224,16 @@ $apiAuthController->setFactions($asymmetricFactions);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
     $movementService, $alignmentService, $tradeService, $deviceService);
 $apiGameController->setSalvage($salvageService);
+$apiGameController->setTurnCap($turnCap);
+$apiGameController->setUpgradeTarget($upgradeTarget);
 $apiGameController->setContraband($contrabandService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
     $messagingService, $alignmentService, $bountyService, $apiMiddleware, $config);
 $apiActionController->setStellarGate($stellarGate);
+$apiActionController->setQuickTrade($quickTradeService);
+$portController->setQuickTrade($quickTradeService);
+$planetController->setTriage($planetTriageService);
+$apiActionController->setPlanetTriage($planetTriageService);
 $planetController->setStellarGate($stellarGate);
 $apiAgentController = new ApiAgentController($shipModel, $observationBuilder, $movementService, $agentService, $apiMiddleware, $config,
     $db, $newsService, $rumourService);
@@ -228,6 +242,7 @@ $contentAdminController = new ContentAdminController($db, $newsService, $rumourS
 $passwordResetController = new PasswordResetController($passwordResetService, $session, $adminAuth);
 $apiPasswordController = new ApiPasswordController($passwordResetService);
 $apiTradeRouteController = new ApiTradeRouteController($shipModel, $tradeRouteService, $apiMiddleware);
+$apiTradeRouteController->setRanking($routeRanking);
 $apiDeviceController = new ApiDeviceController($shipModel, $deviceService, $apiMiddleware);
 $eventController = new EventController($shipModel, $eventService, $session, $adminAuth, $config);
 $apiEventController = new ApiEventController($eventService, $apiMiddleware);
@@ -258,6 +273,7 @@ $router->post('/fallen/restart', fn() => $gameController->restartAfterFall());
 $router->post('/move/:sector', fn($sector) => $gameController->move((int)$sector));
 $router->get('/galaxy', fn() => $gameController->galaxy());
 $router->get('/scan', fn() => $gameController->scan());
+$router->get('/known-ports', fn() => $gameController->knownPorts());
 $router->get('/scan/long-range', fn() => $navigationController->longRange());
 $router->post('/scan/long-range', fn() => $navigationController->runLongRange());
 $router->get('/navigation', fn() => $navigationController->index());
@@ -272,6 +288,8 @@ $router->post('/leave', fn() => $gameController->leavePlanet());
 
 $router->get('/port', fn() => $portController->show());
 $router->post('/port/trade', fn() => $portController->trade());
+$router->post('/port/refill', fn() => $portController->refill());
+$router->post('/port/refill-keep', fn() => $portController->refillKeep());
 $router->post('/port/colonists', fn() => $portController->colonists());
 $router->post('/port/purchase', fn() => $portController->purchase());
 $router->post('/port/purchase-device', fn() => $portController->purchaseDevice());
@@ -293,6 +311,7 @@ $router->post('/devices/genesis', fn() => $deviceController->genesis());
 
 $router->post('/protection/opt-out', fn() => $contentWebController->optOut());
 $router->post('/settings/interviews', fn() => $contentWebController->interviews());
+$router->post('/settings/turn-reminder', fn() => $contentWebController->turnReminder($turnCap));
 $router->post('/rumours/buy', fn() => $contentWebController->rumourBuy());
 
 $router->get('/alignment', fn() => $alignmentController->show());
@@ -351,6 +370,8 @@ $router->get('/ranking/factions', fn() => $rankingController->factions());
 $router->get('/upgrades', fn() => $upgradeController->index());
 $router->post('/upgrades/upgrade', fn() => $upgradeController->upgrade());
 $router->post('/upgrades/downgrade', fn() => $upgradeController->downgrade());
+$router->post('/upgrades/refit', fn() => $upgradeController->refit());
+$router->post('/upgrades/target', fn() => $upgradeController->target());
 
 $router->get('/player/search', fn() => $playerInfoController->search());
 $router->get('/player/:id', fn($id) => $playerInfoController->show((int)$id));
@@ -377,6 +398,7 @@ $router->post('/admin/update-check', fn() => $adminController->checkForUpdate())
 $router->get('/admin/players', fn() => $adminController->players());
 $router->get('/admin/players/:id/edit', fn($id) => $adminController->editPlayer((int)$id));
 $router->post('/admin/players/:id/update', fn($id) => $adminController->updatePlayer((int)$id));
+$router->post('/admin/players/:id/ship', fn($id) => $adminController->updateShip((int)$id));
 $router->post('/admin/players/:id/delete', fn($id) => $adminController->deletePlayer((int)$id));
 $router->get('/admin/teams', fn() => $adminController->teams());
 $router->post('/admin/teams/:id/delete', fn($id) => $adminController->deleteTeam((int)$id));
@@ -396,6 +418,7 @@ $router->post('/admin/players/:id/clear-wanted', fn($id) => $npcAdminController-
 $router->get('/admin/news', fn() => $contentAdminController->newsQueue());
 $router->post('/admin/news/:id/:action', fn($id, $action) => $contentAdminController->newsAction((int)$id, $action));
 $router->get('/admin/rumours', fn() => $contentAdminController->rumours());
+$router->post('/admin/rumours/lines/bulk', fn() => $contentAdminController->bulkLineAction());
 $router->post('/admin/rumours/lines/:id/:action', fn($id, $action) => $contentAdminController->lineAction((int)$id, $action));
 $router->post('/admin/content/toggle', fn() => $contentAdminController->toggle());
 $router->get('/admin/protection', fn() => $contentAdminController->protection());
@@ -454,6 +477,7 @@ $router->get('/api/v1/announcements', fn() => \BNT\Core\ApiResponse::success(['a
 $router->get('/api/v1/game/main', fn() => $apiGameController->main());
 $router->post('/api/v1/game/move/:sector', fn($sector) => $apiGameController->move((int)$sector));
 $router->get('/api/v1/game/scan', fn() => $apiGameController->scan());
+$router->get('/api/v1/game/known-ports', fn() => $apiGameController->knownPorts());
 $router->get('/api/v1/game/status', fn() => $apiGameController->status());
 $router->get('/api/v1/game/round', fn() => $roundController->api());
 $router->get('/api/v1/game/hall-of-fame', fn() => $roundController->hallOfFameApi());
@@ -464,7 +488,10 @@ $router->post('/api/v1/salvage/:id/claim', fn($id) => $apiGameController->claimS
 $router->post('/api/v1/customs/:choice', fn($choice) => $apiGameController->customs((string)$choice));
 if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/port/trade', fn() => $apiActionController->trade());
+    $router->get('/api/v1/game/port/refill', fn() => $apiActionController->refillPlan());
+    $router->post('/api/v1/game/port/refill', fn() => $apiActionController->refill());
     $router->get('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->index());
+    $router->get('/api/v1/game/traderoutes/ranking', fn() => $apiTradeRouteController->ranking());
     $router->post('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->create());
     $router->post('/api/v1/game/traderoutes/:id/run', fn($id) => $apiTradeRouteController->run((int)$id));
     $router->post('/api/v1/game/traderoutes/:id/delete', fn($id) => $apiTradeRouteController->delete((int)$id));
@@ -487,10 +514,15 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/attack/planet/:id', fn($id) => $apiActionController->attackPlanet((int)$id));
     $router->post('/api/v1/game/bomb/planet/:id', fn($id) => $apiActionController->bombPlanet((int)$id));
     $router->post('/api/v1/game/defences', fn() => $apiActionController->defences());
+    $router->get('/api/v1/game/planets', fn() => $apiActionController->planets());
     $router->post('/api/v1/game/planet/:id/transfer', fn($id) => $apiActionController->planetTransfer((int)$id));
     $router->post('/api/v1/game/planet/:id/share', fn($id) => $apiActionController->planetShare((int)$id));
     $router->post('/api/v1/game/planet/:id/gate', fn($id) => $apiActionController->planetGate((int)$id));
     $router->post('/api/v1/game/upgrade/:component', fn($component) => $apiActionController->upgrade($component));
+    $router->get('/api/v1/game/upgrade-target', fn() => $apiGameController->upgradeTarget());
+    $router->post('/api/v1/game/upgrade-target', fn() => $apiGameController->setUpgradeTargetFromApi());
+    $router->get('/api/v1/game/refit', fn() => $apiActionController->refitOptions());
+    $router->post('/api/v1/game/refit', fn() => $apiActionController->refit());
     $router->get('/api/v1/game/messages', fn() => $apiActionController->messagesIndex());
     $router->post('/api/v1/game/messages', fn() => $apiActionController->messagesSend());
     $router->get('/api/v1/game/alignment', fn() => $apiActionController->alignment());
@@ -504,6 +536,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/rumours/buy', fn() => $apiContentController->rumourBuy());
     $router->get('/api/v1/game/rumours/log', fn() => $apiContentController->rumourLog());
     $router->post('/api/v1/game/settings/interviews', fn() => $apiContentController->interviews());
+    $router->post('/api/v1/game/settings/turn-reminder', fn() => $apiGameController->turnReminder());
 
     // API Routes - NPC agent (NPC accounts only)
     $router->get('/api/v1/agent/observation', fn() => $apiAgentController->observation());

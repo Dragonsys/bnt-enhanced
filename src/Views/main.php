@@ -147,10 +147,19 @@ ob_start();
 </div>
 <?php endif; ?>
 
+<?php include __DIR__ . '/turn_cap_notice.php'; ?>
+
+<?php if (!empty($upgradeTarget)): ?>
+<div class="alert <?= $upgradeTarget['ready'] ? 'alert-success' : 'alert-info' ?>" id="upgrade-target" style="margin-bottom: 20px;">
+    🎯 Saving for <?= htmlspecialchars(\BNT\Services\UpgradeTarget::describe($upgradeTarget)) ?> <a href="/upgrades">Upgrades &rarr;</a>
+</div>
+<?php endif; ?>
+
 <div class="stat-grid">
     <div class="stat-card">
         <div class="stat-label">Turns</div>
         <div class="stat-value"><?= number_format($ship['turns']) ?></div>
+        <?php if (isset($turnCap)): ?><small style="color:#95a5a6;">of <?= number_format($turnCap['max']) ?><?= $turnCap['state'] === 'full' ? ', full' : ($turnCap['full_in'] !== null ? ', full in ' . htmlspecialchars($turnCap['full_in']) : '') ?></small><?php endif; ?>
     </div>
     <div class="stat-card">
         <div class="stat-label">Credits</div>

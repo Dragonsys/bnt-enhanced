@@ -74,6 +74,41 @@
             box-shadow: 0 0 15px rgba(52, 152, 219, 0.5);
         }
 
+        /* Messages link while there are unread messages */
+        .nav a.nav-unread {
+            background: rgba(231, 76, 60, 0.35);
+            color: #fff;
+            border-color: #e74c3c;
+            font-weight: bold;
+            animation: nav-unread-glow 1.6s ease-in-out infinite;
+        }
+
+        .nav a.nav-unread:hover {
+            background: rgba(231, 76, 60, 0.55);
+        }
+
+        .nav-badge {
+            display: inline-block;
+            min-width: 1.4em;
+            margin-left: 6px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: #e74c3c;
+            color: #fff;
+            font-size: 12px;
+            line-height: 1.4;
+            text-align: center;
+        }
+
+        @keyframes nav-unread-glow {
+            0%, 100% { box-shadow: 0 0 4px rgba(231, 76, 60, 0.5); }
+            50% { box-shadow: 0 0 16px rgba(231, 76, 60, 0.95); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .nav a.nav-unread { animation: none; box-shadow: 0 0 10px rgba(231, 76, 60, 0.8); }
+        }
+
         .content {
             background: rgba(22, 33, 62, 0.6);
             padding: 30px;
@@ -422,6 +457,7 @@
                 <a href="/scan">Scan</a>
                 <a href="/galaxy">Galaxy</a>
                 <a href="/traderoutes">Routes</a>
+                <a href="/known-ports">Ports</a>
                 <a href="/devices">Devices</a>
                 <a href="/combat">Combat</a>
                 <a href="/defenses">Defenses</a>
@@ -432,7 +468,12 @@
                 <a href="/hall-of-fame">Hall of Fame</a>
                 <a href="/planets">Planets</a>
                 <a href="/teams">Teams</a>
+                <?php $navUnread = \BNT\Models\Message::navUnread(); ?>
+                <?php if ($navUnread > 0): ?>
+                <a href="/messages" class="nav-unread" aria-label="Messages, <?= $navUnread ?> unread" title="<?= $navUnread ?> unread message<?= $navUnread === 1 ? '' : 's' ?>">Messages<span class="nav-badge" aria-hidden="true"><?= $navUnread > 99 ? '99+' : $navUnread ?></span></a>
+                <?php else: ?>
                 <a href="/messages">Messages</a>
+                <?php endif; ?>
                 <a href="/upgrades">Upgrades</a>
                 <a href="/skills">Skills</a>
                 <a href="/alignment">Alignment</a>
@@ -489,6 +530,20 @@
                         <strong><?= $announcement['level'] === 'warning' ? 'Important' : 'Announcement' ?>:</strong> <?= htmlspecialchars($announcement['message']) ?>
                     </div>
                 <?php endforeach; ?>
+            <?php endif; ?>
+            <?php
+            // The round's rules that apply to this page (RuleNotices, issue #95).
+            $rulePage = !empty($showHeader) && isset($ship) && is_array($ship) && \BNT\Services\RuleNotices::$current
+                ? \BNT\Services\RuleNotices::pageFor($_SERVER['REQUEST_URI'] ?? '/') : null;
+            $ruleNotes = $rulePage !== null ? \BNT\Services\RuleNotices::$current->forPage($rulePage, $ship) : [];
+            ?>
+            <?php if ($ruleNotes): ?>
+                <div class="alert alert-info rule-notices" role="note" aria-label="Rules this round" style="margin-bottom: 15px; border-left: 4px solid #f39c12;">
+                    <?php foreach ($ruleNotes as $note): ?>
+                        <div data-rule="<?= htmlspecialchars($note['key']) ?>" style="margin: 2px 0;">⚖️ <?= htmlspecialchars($note['text']) ?></div>
+                    <?php endforeach; ?>
+                    <small><a href="/round#rules">All the rules this round</a></small>
+                </div>
             <?php endif; ?>
             <?= $content ?? '' ?>
         </div>

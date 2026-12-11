@@ -34,6 +34,51 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . ' are bought and sold at black markets. Starbase inspectors, Federation scanners and police ships find them by chance and'
         . ' stop the ship at customs (submit, bribe or flee); shielded cargo holds hide some, and seized cargo can be handed in at'
         . ' starbases. With alignment on, every deal costs alignment. Unticked, black markets are closed this round.</p>';
+    $scarcity = $st['modifiers']['scarcity'] ?? null;
+    $scarcityDefaults = $config['modifiers']['scarcity'] ?? [];
+    $scarcityValue = fn(string $k, int $def): int => (int)($scarcity[$k] ?? ($scarcityDefaults[$k] ?? $def));
+    $scarcityFields = '<label><input type="checkbox" name="modifiers[scarcity]" value="1"' . ($scarcity ? ' checked' : '') . '> <strong>Scarcity</strong></label>'
+        . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">Ports restock more slowly, and each port can trade only so'
+        . ' many units this round, bought and sold together. Each port draws its limit at random between the two numbers, times'
+        . ' its zone: Federation space half, the Free Trade Zone three quarters, the War Zone one and a half. A port that reaches'
+        . ' its limit stops trading until the next round.</p>'
+        . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 0 0 12px 22px;">'
+        . '<label>Smallest port limit (units)<br><input type="number" name="modifiers[scarcity_quota_min]" min="1000" max="100000000" value="'
+        . $scarcityValue('quota_min', 200000) . '" style="width: 130px;"></label>'
+        . '<label>Largest port limit (units)<br><input type="number" name="modifiers[scarcity_quota_max]" min="1000" max="100000000" value="'
+        . $scarcityValue('quota_max', 800000) . '" style="width: 130px;"></label>'
+        . '<label>Restocking (% of normal)<br><input type="number" name="modifiers[scarcity_restock_percent]" min="0" max="100" value="'
+        . $scarcityValue('restock_percent', 50) . '" style="width: 100px;"></label>'
+        . '</div>';
+    $wreck = $st['modifiers']['wreck_fields'] ?? null;
+    $wreckDefaults = $config['modifiers']['wreck_fields'] ?? [];
+    $wreckValue = fn(string $k, int $def): int => (int)($wreck[$k] ?? ($wreckDefaults[$k] ?? $def));
+    $wreckFields = '<label><input type="checkbox" name="modifiers[wreck_fields]" value="1"' . ($wreck ? ' checked' : '') . '> <strong>Wreck Fields</strong></label>'
+        . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">Every destroyed ship (NPCs too) leaves a wreck where it died,'
+        . ' holding a share of its cargo plus that share of what its upgrades and devices cost, as credits. Its captain keeps'
+        . ' their credits. The ship that destroyed it has the first claim, then anyone in the sector may scoop it for a turn.'
+        . ' With Sudden Death / Ironman also on, Ironman\'s salvage settings apply instead.</p>'
+        . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 0 0 12px 22px;">'
+        . '<label>Share in the wreck (%)<br><input type="number" name="modifiers[wreck_fields_percent]" min="1" max="100" value="'
+        . $wreckValue('percent', 35) . '" style="width: 90px;"></label>'
+        . '<label>First claim (minutes)<br><input type="number" name="modifiers[wreck_fields_claim_minutes]" min="0" max="1440" value="'
+        . $wreckValue('claim_minutes', 30) . '" style="width: 90px;"></label>'
+        . '<label>Wrecks last (hours)<br><input type="number" name="modifiers[wreck_fields_hours]" min="1" max="720" value="'
+        . $wreckValue('hours', 48) . '" style="width: 90px;"></label>'
+        . '</div>';
+    $fuel = $st['modifiers']['fuel_starved'] ?? null;
+    $fuelDefaults = $config['modifiers']['fuel_starved'] ?? [];
+    $fuelValue = fn(string $k, int $def): int => (int)($fuel[$k] ?? ($fuelDefaults[$k] ?? $def));
+    $fuelFields = '<label><input type="checkbox" name="modifiers[fuel_starved]" value="1"' . ($fuel ? ' checked' : '') . '> <strong>Fuel-Starved</strong></label>'
+        . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">Every warp jump burns energy from the hold, and a realspace'
+        . ' jump burns that much for every turn it costs, so captains carry fuel and refuel at ports. A ship without enough energy'
+        . ' still jumps but drifts, at several times the turns. Fuel scoops gather nothing this round.</p>'
+        . '<div style="display:flex; gap:20px; flex-wrap:wrap; margin: 0 0 12px 22px;">'
+        . '<label>Energy a jump burns<br><input type="number" name="modifiers[fuel_starved_energy_per_jump]" min="1" max="100000" value="'
+        . $fuelValue('energy_per_jump', 10) . '" style="width: 110px;"></label>'
+        . '<label>Drifting costs (x turns)<br><input type="number" name="modifiers[fuel_starved_drift_multiplier]" min="1" max="20" value="'
+        . $fuelValue('drift_multiplier', 3) . '" style="width: 100px;"></label>'
+        . '</div>';
     $current = $st['modifiers']['ironman'] ?? null;
     $penalty = $current['death_penalty'] ?? ($ironmanDefaults['death_penalty'] ?? 'cooldown_reset');
     $penalties = '';
@@ -44,6 +89,9 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . '<legend>Modifiers</legend>'
         . $galaxyFields
         . $smugglingFields
+        . $scarcityFields
+        . $fuelFields
+        . $wreckFields
         . '<label><input type="checkbox" name="modifiers[ironman]" value="1"' . ($current ? ' checked' : '') . '> <strong>Sudden Death / Ironman</strong></label>'
         . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">No escape pods or emergency warp drives (ships kept from the last round lose them).'
         . ' A destroyed player is knocked out and every planet they owned turns derelict: no owner and no production, its defences'

@@ -110,6 +110,56 @@ class WebSmokeTest extends DbTestCase
         }
     }
 
+    /** Issue #89: the route ranking on the Trade Routes page, from saved prices. */
+    public function testRouteRankingOnTradeRoutes(): void
+    {
+        $me = $this->makePlayer("Planner", ["sector" => 3, "hull" => 0]);
+        $snap = function (int $id, int $sector, array $prices): void {
+            $this->db()->execute("INSERT INTO ship_known_ports (ship_id, sector_id, seen_at, prices, priced_at) VALUES (:s, :sec, now(), CAST(:p AS JSONB), now())
+                ON CONFLICT (ship_id, sector_id) DO UPDATE SET prices = EXCLUDED.prices, priced_at = now()", ["s" => $id, "sec" => $sector, "p" => json_encode($prices)]);
+        };
+        $snap($me, 3, ["ore" => ["buy" => 10, "sell" => 0, "stock" => 5000], "goods" => ["buy" => 0, "sell" => 50, "stock" => 0]]);
+        $snap($me, 4, ["goods" => ["buy" => 20, "sell" => 0, "stock" => 5000], "ore" => ["buy" => 0, "sell" => 30, "stock" => 0]]);
+        $this->login($me);
+        $page = $this->web("GET", "/traderoutes");
+        $this->assertPage($page, "trade routes ranking", ["Best routes from the prices you saw", "Ore 10 &rarr; 30", "Goods 20 &rarr; 50", "5,000"]);
+    }
+
+    /** Issue #94: setting an upgrade target on the Upgrades page; the main page shows the credits still needed. */
+    public function testUpgradeTargetOnUpgradesAndMain(): void
+    {
+        $me = $this->makePlayer("Saver", ["sector" => 1, "hull" => 10, "credits" => 1000]);
+        $this->login($me);
+        $this->assertPage($this->web("GET", "/upgrades"), "upgrades", ["Save for level", "Set target"]);
+        $r = $this->web("POST", "/upgrades/target", ["csrf_token" => $this->csrf("/upgrades"), "component" => "hull", "level" => "12"]);
+        $this->assertSame("/upgrades", $r["location"]);
+        $this->assertPage($this->web("GET", "/upgrades"), "upgrades, target set", ["id=\"upgrade-target\"", "Hull level 12 (2 more levels)", "Clear target", "Change target"]);
+        $this->assertPage($this->web("GET", "/main"), "main, target", ["Saving for Hull level 12", "You have 1,000"]);
+
+        $this->web("POST", "/upgrades/target", ["csrf_token" => $this->csrf("/upgrades"), "clear" => "1"]);
+        $this->assertNotContains("id=\"upgrade-target\"", $this->web("GET", "/main")["body"]);
+    }
+    /** Issue #91: the stored-turns warning on the main and status pages, and the opt-in reminder switch. */
+    public function testTurnsWarningAndReminderSwitch(): void
+    {
+        $max = (int)self::$config["game"]["max_turns"];
+        $me = $this->makePlayer("Banker", ["sector" => 5, "turns" => $max]);
+        $this->login($me);
+        $full = "Turns are full (" . number_format($max) . " of " . number_format($max) . ")";
+        $this->assertPage($this->web("GET", "/main"), "main, turns full", [$full, "id=\"turn-cap-notice\""]);
+        $status = $this->web("GET", "/status");
+        $this->assertPage($status, "status, turns full", [$full, "Remind me when my turns are full"]);
+
+        $r = $this->web("POST", "/settings/turn-reminder", ["csrf_token" => $this->csrf("/status"), "on" => "1"]);
+        $this->assertSame("/status", $r["location"]);
+        $this->assertTrue((bool)$this->ship($me)["turns_full_reminder"]);
+        $this->assertPage($this->web("GET", "/status"), "status, reminder on", ["Turn the reminder off"]);
+
+        $this->db()->execute("UPDATE ships SET turns = 10 WHERE ship_id = :id", ["id" => $me]);
+        $main = $this->web("GET", "/main");
+        $this->assertPage($main, "main, few turns", ["of " . number_format($max) . ", full in"]);
+        $this->assertNotContains("id=\"turn-cap-notice\"", $main["body"], "no notice below the warning share");
+    }
     public function testPlayerPagesRenderWithAlignmentInformation(): void
     {
         $me = $this->makePlayer('Skipper', ['sector' => 5]);
@@ -238,6 +288,25 @@ class WebSmokeTest extends DbTestCase
         $this->assertFalse((bool)$this->db()->fetchOne('SELECT is_blackmarket AS b FROM universe WHERE sector_id = 9')['b']);
     }
 
+    public function testAdminCannotPlaceAPlanetInSectorOne(): void
+    {
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $page = $this->web('GET', '/admin/universe/sector/1');
+        $this->assertPage($page, 'sector 1 editor', ['Planets cannot be placed in Sector 1']);
+        $this->assertNotContains('Create New Planet', $page['body'], 'no create form in sector 1');
+        $before = (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM planets')['c'];
+        $r = $this->web('POST', '/admin/universe/sector/1/planet/create',
+            ['csrf_token' => $this->csrf('/admin/universe/sector/9'), 'planet_name' => 'Sneaky']);
+        $this->assertSame('/admin/universe/sector/1', $r['location']);
+        $this->assertSame($before, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM planets')['c'], 'nothing created in sector 1');
+        $this->assertContains('Planets cannot be placed in Sector 1', $this->web('GET', '/admin/universe/sector/1')['body']);
+        // Other sectors still work.
+        $this->assertContains('Create New Planet', $this->web('GET', '/admin/universe/sector/9')['body']);
+        $this->web('POST', '/admin/universe/sector/9/planet/create',
+            ['csrf_token' => $this->csrf('/admin/universe/sector/9'), 'planet_name' => 'Allowed']);
+        $this->assertSame(9, (int)$this->db()->fetchOne("SELECT sector_id FROM planets WHERE planet_name = 'Allowed'")['sector_id']);
+    }
+
     /** The reset link from the newest email in the mail log (the web server writes it after the response is sent). */
     private function emailedResetLink(string $to): ?string
     {
@@ -298,6 +367,24 @@ class WebSmokeTest extends DbTestCase
         $new = $this->web('POST', '/login', ['csrf_token' => $this->csrf('/'), 'email' => $email, 'password' => 'brand-new-pass-1']);
         $this->assertSame('/main', $new['location'], 'new password accepted');
         $this->assertContains('invalid, already used', $this->web('GET', $path)['body']);
+    }
+
+    public function testAdminCanEditAPlayersShip(): void
+    {
+        $id = $this->makePlayer('Refit Me', ['sector' => 5, 'hull' => 1]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', "/admin/players/$id/edit"), 'edit page', ['Save Ship', 'Component levels', 'Warp Editor', 'Fuel Scoop']);
+        $csrf = $this->csrf("/admin/players/$id/edit");
+        $r = $this->web('POST', "/admin/players/$id/ship", ['csrf_token' => $csrf, 'hull' => '7', 'ship_name' => 'Rebuilt', 'sector' => '9',
+            'dev_lssd_present' => '1', 'dev_lssd' => '1']);
+        $this->assertSame("/admin/players/$id/edit#ship", $r['location']);
+        $this->assertPage($this->web('GET', "/admin/players/$id/edit"), 'after saving', ['Ship saved (4 fields changed)', 'Rebuilt']);
+        $ship = $this->db()->fetchOne('SELECT hull, sector, dev_lssd FROM ships WHERE ship_id = :i', ['i' => $id]);
+        $this->assertSame([7, 9, true], [(int)$ship['hull'], (int)$ship['sector'], (bool)$ship['dev_lssd']]);
+
+        $this->web('POST', "/admin/players/$id/ship", ['csrf_token' => $csrf, 'hull' => '0', 'ship_ore' => '999999']);
+        $this->assertContains('Ship not saved. Cargo:', $this->web('GET', "/admin/players/$id/edit")['body']);
+        $this->assertSame(7, (int)$this->db()->fetchOne('SELECT hull FROM ships WHERE ship_id = :i', ['i' => $id])['hull']);
     }
 
     public function testAdminCanIssueAResetLink(): void
@@ -377,6 +464,7 @@ class WebSmokeTest extends DbTestCase
         $help = $this->web('GET', '/help');
         $this->assertPage($help, 'guest help', ['Player Guide', 'id="getting-started"', 'href="#combat"', 'Front page']);
         $this->assertContains('href="/help"', $this->web('GET', '/')['body'], 'the front page links to the guide');
+        $this->assertContains('href="/round"', $this->web('GET', '/')['body'], 'and to the round and its rules');
 
         $rank = $this->web('GET', '/ranking');
         $this->assertPage($rank, 'guest rankings', ['Public Pilot', 'Sign in or sign up', 'Front page']);
@@ -390,6 +478,28 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($mine, 'player rankings', ['Your Rank', '/player/search', 'rgba(52, 152, 219, 0.2)']);
         $this->assertNotContains('Sign in or sign up', $mine['body']);
         $this->assertPage($this->web('GET', '/help'), 'player help', ['Back to Main', 'href="/help"']);
+    }
+
+    public function testTheMessagesLinkStandsOutWhileMessagesAreUnread(): void
+    {
+        $me = $this->makePlayer('Reader', ['sector' => 5]);
+        $friend = $this->makePlayer('Writer', ['sector' => 5]);
+        $this->login($me);
+        $this->assertNotContains('nav-unread"', $this->web('GET', '/main')['body'], 'no highlight with an empty inbox');
+
+        foreach (['One', 'Two'] as $subject) {
+            $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m)',
+                ['f' => $friend, 't' => $me, 's' => $subject, 'm' => 'Hello']);
+        }
+        $page = $this->web('GET', '/main')['body'];
+        $this->assertContains('class="nav-unread" aria-label="Messages, 2 unread"', $page);
+        $this->assertContains('<span class="nav-badge" aria-hidden="true">2</span>', $page);
+
+        // Opening one counts on the same page: the badge drops to 1, then disappears once both are read.
+        $ids = array_column($this->db()->fetchAll('SELECT message_id FROM messages WHERE to_id = :t ORDER BY message_id', ['t' => $me]), 'message_id');
+        $this->assertContains('aria-label="Messages, 1 unread"', $this->web('GET', "/messages/view/{$ids[0]}")['body']);
+        $this->web('GET', "/messages/view/{$ids[1]}");
+        $this->assertNotContains('nav-unread"', $this->web('GET', '/main')['body']);
     }
 
     public function testAStarbaseWithoutATradePortSellsEquipmentDevicesAndColonists(): void
@@ -417,6 +527,26 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('No port in this sector', $this->web('GET', '/port')['body']);
     }
 
+    public function testFullHoldsAndFullRacksCannotBeFilledFurther(): void
+    {
+        $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = TRUE, port_colonists = 500 WHERE sector_id = 1");
+        $holds = \BNT\Models\ShipCapacity::holds(0, 'balanced');
+        $me = $this->makePlayer('Packed', ['sector' => 1, 'credits' => 50000000, 'hull' => 0, 'computer' => 0,
+            'ship_ore' => 0, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => $holds, 'ship_colonists' => 0,
+            'ship_fighters' => \BNT\Models\ShipCapacity::fighters(0) - 3]);
+        $this->login($me);
+        $page = $this->web('GET', '/port')['body'];
+        $this->assertContains('disabled title="Your cargo holds are full"', $page, 'Buy and Load are greyed out');
+        $this->assertContains('of ' . number_format(\BNT\Models\ShipCapacity::fighters(0)), $page, 'fighter capacity shown');
+
+        $csrf = $this->csrf('/port');
+        $this->web('POST', '/port/purchase', ['csrf_token' => $csrf, 'item' => 'fighters', 'amount' => '5']);
+        $this->assertContains('room for only 3 more fighters', $this->web('GET', '/port')['body']);
+        $this->web('POST', '/port/purchase', ['csrf_token' => $csrf, 'item' => 'fighters', 'amount' => '3']);
+        $this->assertSame(\BNT\Models\ShipCapacity::fighters(0), (int)$this->ship($me)['ship_fighters'], 'filled to capacity');
+        $this->assertContains('disabled title="Your ship carries all the fighters it can hold"', $this->web('GET', '/port')['body']);
+    }
+
     public function testUpgradesAreBoughtAndSoldOnlyAtAStarbase(): void
     {
         // Like the API: the Upgrades page used to sell levels anywhere.
@@ -439,6 +569,57 @@ class WebSmokeTest extends DbTestCase
         $ship = $this->ship($me);
         $this->assertSame(1, (int)$ship['hull'], 'upgraded at the starbase');
         $this->assertSame(2, (int)$ship['engines'], 'sold back at the starbase');
+        // Several levels in one order, like a commodity amount.
+        $this->assertPage($this->web('GET', '/upgrades'), 'upgrades with level boxes', ['name="levels"', 'Levels of Hull to buy', 'You Can Afford']);
+        $this->web('POST', '/upgrades/upgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'hull', 'levels' => '4']);
+        $this->web('POST', '/upgrades/downgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'engines', 'levels' => '2']);
+        $ship = $this->ship($me);
+        $this->assertSame([5, 0], [(int)$ship['hull'], (int)$ship['engines']], '4 hull levels bought, 2 engine levels sold');
+        $this->assertSame(1, (int)$ship['skill_points'], 'reaching hull 5 earns a skill point');
+    }
+
+    public function testRefitChangesShipTypeAtAStarbase(): void
+    {
+        $this->db()->execute('UPDATE universe SET is_starbase = TRUE WHERE sector_id = 1');
+        $me = $this->makePlayer('Shipwright', ['sector' => 1, 'credits' => 5000000, 'hull' => 5]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/upgrades'), 'refit section', ['Refit: Change Ship Type', 'Refit as Merchant', 'Refit as Warship']);
+        $this->web('POST', '/upgrades/refit', ['csrf_token' => $this->csrf('/upgrades'), 'ship_type' => 'merchant']);
+        $this->assertSame('merchant', $this->ship($me)['ship_type']);
+        $this->assertPage($this->web('GET', '/upgrades'), 'refit wait', ['refitted as a Merchant', 'next refit is possible at', 'Refit as Balanced']);
+    }
+
+    public function testSellAllAndRefillAtAPort(): void
+    {
+        $me = $this->makePlayer('Hauler', ['sector' => 3, 'hull' => 5, 'credits' => 1000000, 'ship_organics' => 100, 'ship_energy' => 200]);
+        $this->login($me);
+        $page = $this->web('GET', '/port');
+        $this->assertPage($page, 'refill preview', ['Sell All and Refill', 'Sell 100 organics', 'Buy ', 'name="expect"', 'Keep energy']);
+        // Keep 30 organics, then confirm the new preview.
+        $this->web('POST', '/port/refill-keep', ['csrf_token' => $this->csrf('/port'), 'keep' => ['organics' => '30', 'energy' => '200']]);
+        $page = $this->web('GET', '/port');
+        $this->assertPage($page, 'refill with a keep amount', ['Sell 70 organics']);
+        preg_match('/name="expect" value="([0-9a-f]+)"/', $page['body'], $m);
+        $this->web('POST', '/port/refill', ['csrf_token' => $this->csrf('/port'), 'expect' => $m[1]]);
+        $ship = $this->ship($me);
+        $this->assertSame([30, 200], [(int)$ship['ship_organics'], (int)$ship['ship_energy']]);
+        $this->assertTrue((int)$ship['ship_ore'] > 0, 'the holds were refilled with ore');
+        // A stale preview is refused.
+        $this->web('POST', '/port/refill', ['csrf_token' => $this->csrf('/port'), 'expect' => $m[1]]);
+        $this->assertSame((int)$ship['credits'], (int)$this->ship($me)['credits']);
+    }
+
+    public function testMyPlanetsTriageTableFiltersAndSorts(): void
+    {
+        $me = $this->makePlayer('Steward', ['sector' => 2]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, colonists, ore, fighters, torps, base) VALUES
+            ('Clogged', 3, :a, 100000, 100000000, 50, 5, TRUE), ('Bare', 4, :b, 2000, 0, 0, 0, FALSE)", ['a' => $me, 'b' => $me]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/planets'), 'planet triage', ['Planet Triage', 'Idle production (1)', 'No base (1)', 'Clogged', 'Bare',
+            'What the checks mean', 'aria-sort="ascending"']);
+        $page = $this->web('GET', '/planets?filter=undefended&sort=colonists&dir=desc');
+        $this->assertPage($page, 'filtered triage', ['Bare', 'aria-sort="descending"']);
+        $this->assertFalse(str_contains($page['body'], '/planet/manage/' . (int)$this->db()->fetchOne("SELECT planet_id FROM planets WHERE planet_name = 'Clogged'")['planet_id']), 'the filter hides Clogged');
     }
 
     public function testMainReturnsToThePortOrPlanetYouAreAt(): void
@@ -624,7 +805,19 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('The Courier cannot write stories yet', $this->web('GET', '/admin/news')['body'], 'no warning once the worker can write');
         (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('llm_enabled', false);
         (new \BNT\Services\NpcSettings($this->db(), self::$config))->set('openrouter_api_key', '');
-        $this->assertPage($this->web('GET', '/admin/rumours'), 'admin rumours');
+        // Rumour lines can be approved in bulk: ticked ones, or every pending line the page showed.
+        foreach (['A rich world sits at {{sector}}.', 'Soil is gold at {{sector}}.', 'Settlers whisper of {{sector}}.'] as $text) {
+            $this->db()->query("INSERT INTO rumour_lines (type, template) VALUES ('rich_world', :x)", ['x' => $text]);
+        }
+        $lineIds = array_map('intval', array_column($this->db()->fetchAll("SELECT id FROM rumour_lines WHERE type = 'rich_world' ORDER BY id"), 'id'));
+        $this->assertPage($this->web('GET', '/admin/rumours'), 'admin rumours', ['Approve selected', 'Approve all pending (3)', 'name="pending_ids" value="' . implode(',', $lineIds) . '"']);
+        $r = $this->web('POST', '/admin/rumours/lines/bulk', ['csrf_token' => $this->csrf('/admin/rumours'), 'action' => 'approve', 'ids' => [$lineIds[0]]]);
+        $this->assertSame('/admin/rumours', $r['location']);
+        $this->db()->query("INSERT INTO rumour_lines (type, template) VALUES ('rich_world', 'Arrived after the page was read: {{sector}}.')");
+        $this->web('POST', '/admin/rumours/lines/bulk', ['csrf_token' => $this->csrf('/admin/rumours'), 'action' => 'approve_all', 'pending_ids' => implode(',', array_slice($lineIds, 1))]);
+        $this->assertSame(3, (int)$this->db()->fetchOne("SELECT COUNT(*) AS n FROM rumour_lines WHERE type = 'rich_world' AND approved")['n'], 'ticked line plus the pending lines shown');
+        $this->assertSame(1, (int)$this->db()->fetchOne("SELECT COUNT(*) AS n FROM rumour_lines WHERE type = 'rich_world' AND NOT approved")['n'], 'a line submitted meanwhile is not approved unseen');
+        $this->assertPage($this->web('GET', '/admin/rumours'), 'admin rumours', ['Approve all pending (1)']);
         $this->assertPage($this->web('GET', '/admin/protection'), 'admin protection');
         $r = $this->web('POST', "/admin/protection/$me/grant", ['csrf_token' => $this->csrf('/admin/protection'), 'reason' => 'support ticket']);
         $this->assertSame('protected', $this->ship($me)['protection_state'], 'admin can re-grant protection');
@@ -1113,7 +1306,7 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['No universe yet']);
         $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe', 'Map layout',
             '<option value="concentric_rings">Concentric Rings</option>', '<option value="the_gauntlet">The Gauntlet</option>',
-            '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman',
+            '<option value="dead_end_tycoon">Dead-End Tycoon</option>', 'name="modifiers[ironman]"', 'Sudden Death / Ironman', 'name="modifiers[scarcity]"', 'name="modifiers[scarcity_quota_min]"', 'name="modifiers[fuel_starved]"', 'name="modifiers[fuel_starved_energy_per_jump]"', 'name="modifiers[wreck_fields]"', 'name="modifiers[wreck_fields_percent]"',
             'Game mode', '<option value="standard" selected>Standard - The classic game</option>', 'name="round[blitz][target_score]"',
             '<option value="citadel_control">Citadel Control - King of the hill</option>', '<option value="xenobe_swarm">Xenobe Swarm - Co-op against the Xenobe</option>', '<option value="cold_war">Cold War - The tech race</option>', '<option value="pirate_havens">Pirate Havens - The no-port economy</option>',
             // A mode with variants: the variant is picked next.
@@ -1173,6 +1366,18 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(['xenobe_last_stand', 5], [$round['game_mode'], json_decode($round['settings'], true)['wave_size']]);
         $this->assertSame(5, count(json_decode((string)$round['swarm_core'], true)));
         $this->assertPage($this->web('GET', '/round'), 'last stand round page', ['This Round: Xenobe Swarm: Last Stand', 'The last stand', 'No wave has come in yet']);
+    }
+
+    public function testTheRoundsRulesAreShownWhereTheyApply(): void
+    {
+        $me = $this->makePlayer('Diplomat', ['sector' => 3]);
+        \BNT\Services\GameRules::startRound($this->db(), 'cold_war', ['round_hours' => 720, 'ceasefire_percent' => 50, 'upgrade_cost_percent' => 200], 'random_web', []);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/combat'), 'combat rules', ['data-rule="no_pvp"', 'ceasefire holds for another', 'All the rules this round']);
+        $this->assertPage($this->web('GET', '/upgrades'), 'upgrade rules', ['data-rule="upgrade_prices"', 'Ship upgrades cost 200% of the normal price this round.']);
+        $this->assertNotContains('rule-notices', $this->web('GET', '/messages')['body']);
+        $this->assertNotContains('data-rule="upgrade_prices"', $this->web('GET', '/combat')['body']);
+        $this->assertPage($this->web('GET', '/round'), 'round rules', ['Rules this round', '(shown on Combat, Defenses)', '(shown on Upgrades)']);
     }
 
     public function testEndingTheRoundLocksTheGameAndShowsTheResults(): void

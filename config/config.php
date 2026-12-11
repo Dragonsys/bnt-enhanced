@@ -61,6 +61,7 @@ $config = [
         // Point it at your own public repository if you run a modified version.
         'source_url' => $env('SOURCE_URL', 'game.source_url') ?: 'https://github.com/Dragonsys/bnt-enhanced',
         'max_turns' => 2500,
+        'turn_warning_pct' => 90,   // main and status pages warn when stored turns reach this share of max_turns (issue #91)
         'start_turns' => 1200,
         'start_credits' => 1000,
         'start_energy' => 100,
@@ -78,6 +79,14 @@ $config = [
     ],
     
     // Starbase Configuration
+    // Ship classes (issue #84): each class's highest level per component. The defaults are ShipType::CAPS (strengths
+    // 50, weak spots 35-45); change any number here or in config/local.php, e.g.
+    //     'ship_types' => ['caps' => ['scout' => ['hull' => 40]]],
+    // Ships above a lowered cap are sold back to it at the half refund by the scheduler, and their captains told.
+    'ship_types' => [
+        'caps' => [],
+    ],
+
     'starbase' => [
         'fighter_price' => 50,      // Price per fighter
         'torpedo_price' => 100,     // Price per torpedo
@@ -91,6 +100,9 @@ $config = [
         'warp_editor_price' => 100000,      // Warp editor: one use creates or destroys a warp link
         'beacon_price' => 100,              // Space beacon: one use leaves a message in the current sector
         'genesis_price' => 1000000,         // Genesis torpedo: one use creates a planet in the current sector
+        'refit_price' => 100000,            // Refit to another ship type: base price ...
+        'refit_price_per_level' => 10000,   // ... plus this much per total ship level (sum of all component levels)
+        'refit_cooldown_hours' => 24,       // Hours before a ship can be refitted again (0 = no wait)
     ],
 
     // Security Configuration
@@ -183,7 +195,7 @@ $config = [
         // Lower bound of each tier (Pirate is everything at or below outlaw_min - 1).
         'tiers' => ['paragon' => 1000, 'lawful' => 100, 'neutral' => -99, 'outlaw' => -999],
         'last_seen_hours' => 48,        // the bounty board shows where a Wanted captain was last seen, if this recent
-        'starbase_paragon_discount_pct' => 5,
+        'starbase_paragon_discount_pct' => 5,   // at most 15: more would let levels be bought and sold back for a profit
         'starbase_outlaw_surcharge_pct' => 15,
         'paragon_bounty_multiplier' => 1.25,
         'deltas' => [
@@ -429,6 +441,10 @@ $config = [
         'max_runs_per_request' => 10,   // runs one click (or API call) can make
         'max_hops' => 20,               // longest allowed route in jumps (also capped by npc.max_path_depth)
         'team_planets' => true,         // planets a teammate shares with the team can be route ends
+        // Rank two-port loops by credits per turn on the Trade Routes page, from the prices each ship saved when it docked
+        // (issue #89). Always off in Sudden Death / Ironman rounds. NPC agents' find_trade follows the same switch.
+        'ranking' => true,
+        'ranking_max_ports' => 60,      // the most recently priced ports the ranking compares (at most 500)
     ],
 
     // Navigation computer and long-range scanner (NavigationService).
@@ -495,6 +511,31 @@ $config = [
             'salvage_percent' => 35,       // share of a destroyed ship's cargo, credits and upgrade/device value left as salvage (0 = none)
             'salvage_claim_minutes' => 30, // the ship that destroyed it has the first claim for this long
             'salvage_hours' => 48,         // unclaimed salvage disappears after this
+        ],
+        // Scarcity: ports restock more slowly and each one can trade only so many units (bought plus sold) this round.
+        // Each port draws its limit at random between quota_min and quota_max at universe creation, times its zone's
+        // weight (zone_id => factor: Federation smallest, War Zone largest).
+        'scarcity' => [
+            'quota_min' => 200000,
+            'quota_max' => 800000,
+            'restock_percent' => 50,       // port restocking at this percent of the normal rate (trading.*.regeneration_rate)
+            'zone_weights' => [1 => 1.0, 2 => 0.5, 3 => 0.75, 4 => 1.5],
+        ],
+        // Wreck Fields: salvage in any round. Every destroyed ship (players and NPCs) leaves a wreck holding percent of its
+        // cargo plus percent of what its upgrades and devices cost, as credits; its owner keeps their credits. The ship
+        // that destroyed it has the first claim for claim_minutes, then anyone in the sector may scoop it (1 turn);
+        // wrecks last hours. In an Ironman round, Ironman's own salvage settings apply instead.
+        'wreck_fields' => [
+            'percent' => 35,
+            'claim_minutes' => 30,
+            'hours' => 48,
+        ],
+        // Fuel-Starved: every warp jump burns energy_per_jump energy from the hold (a realspace jump that much per turn it
+        // costs). Without enough energy a ship drifts: the jump costs drift_multiplier times the turns and burns none.
+        // Fuel scoops gather nothing in a Fuel-Starved round.
+        'fuel_starved' => [
+            'energy_per_jump' => 10,
+            'drift_multiplier' => 3,
         ],
         // Living Galaxy: the NPC factions run this round (sets npc.enabled and npc.llm_enabled at create/reset).
         'living_galaxy' => [
@@ -589,6 +630,12 @@ $config = [
         'max_planets_per_sector' => 5,  // a genesis torpedo cannot add a planet past this
         'planet_name_max_length' => 40, // characters in a genesis planet's name
     ],
+    // Known ports (issue #88): each ship remembers the prices and stock it saw when it last docked at a port. Saved
+    // prices older than this many hours are marked stale (greyed out); 0 never marks them stale.
+    'known_ports' => [
+        'stale_hours' => 24,
+    ],
+
     'trading' => [
         'ore' => [
             'price' => 11,           // Base price

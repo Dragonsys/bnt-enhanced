@@ -8,7 +8,9 @@ use BNT\Core\Database;
 use BNT\Models\Upgrade;
 
 /**
- * Sudden Death / Ironman, part 3: salvage. When a ship is destroyed under Ironman (players and NPCs alike), a share of
+ * Salvage, under Sudden Death / Ironman or the Wreck Fields modifier (issue #77). Wreck Fields drops a share of the
+ * cargo and parts only: the destroyed captain keeps their credits, as in any normal round. Under Ironman:
+ * When a ship is destroyed under Ironman (players and NPCs alike), a share of
  * it (salvage_percent) drops in the sector where it died: that share of its cargo and credits, plus that share of what
  * its component upgrades and devices cost, paid out as credits. The ship that destroyed it (or the owner of the
  * defences or planet that did) has the first claim for salvage_claim_minutes; after that anyone in the sector may scoop
@@ -27,18 +29,32 @@ class SalvageService
         private array $config
     ) {}
 
-    /** The round's salvage settings (Ironman on), else null. */
+    /**
+     * The round's salvage settings, else null. Ironman's own settings win (its wrecks hold credits too); otherwise
+     * Wreck Fields' (cargo and parts only, 'credits' false).
+     */
     public function settings(): ?array
     {
         $ironman = $this->modifiers->ironman();
-        if ($ironman === null) {
+        if ($ironman !== null) {
+            $d = $this->config['modifiers']['ironman'] ?? [];
+            return [
+                'percent' => (int)($ironman['salvage_percent'] ?? ($d['salvage_percent'] ?? 35)),
+                'claim_minutes' => (int)($ironman['salvage_claim_minutes'] ?? ($d['salvage_claim_minutes'] ?? 30)),
+                'hours' => (int)($ironman['salvage_hours'] ?? ($d['salvage_hours'] ?? 48)),
+                'credits' => true,
+            ];
+        }
+        $wrecks = $this->modifiers->wreckFields();
+        if ($wrecks === null) {
             return null;
         }
-        $d = $this->config['modifiers']['ironman'] ?? [];
+        $d = $this->config['modifiers']['wreck_fields'] ?? [];
         return [
-            'percent' => (int)($ironman['salvage_percent'] ?? ($d['salvage_percent'] ?? 35)),
-            'claim_minutes' => (int)($ironman['salvage_claim_minutes'] ?? ($d['salvage_claim_minutes'] ?? 30)),
-            'hours' => (int)($ironman['salvage_hours'] ?? ($d['salvage_hours'] ?? 48)),
+            'percent' => (int)($wrecks['percent'] ?? ($d['percent'] ?? 35)),
+            'claim_minutes' => (int)($wrecks['claim_minutes'] ?? ($d['claim_minutes'] ?? 30)),
+            'hours' => (int)($wrecks['hours'] ?? ($d['hours'] ?? 48)),
+            'credits' => false,
         ];
     }
 
@@ -60,8 +76,9 @@ class SalvageService
     }
 
     /**
-     * Drop salvage for a ship that was just destroyed (IronmanService::shipDestroyed). The share dropped is taken from
-     * the wreck's cargo and credits. Returns the new salvage id, or null (Ironman off, 0%, or nothing worth dropping).
+     * Drop salvage for a ship that was just destroyed (Combat's on-destroyed hook). The share dropped is taken from the
+     * wreck's cargo (and its credits under Ironman). Returns the new salvage id, or null (no salvage this round, 0%, or
+     * nothing worth dropping).
      */
     public function drop(int $shipId, ?int $killerId = null): ?int
     {
@@ -74,7 +91,8 @@ class SalvageService
             return null;
         }
         $pct = min(100, $s['percent']) / 100;
-        $row = ['credits' => (int)floor(max(0, (int)$ship['credits']) * $pct) + (int)floor($this->techValue($ship) * $pct)];
+        $cash = $s['credits'] ? (int)floor(max(0, (int)$ship['credits']) * $pct) : 0;   // Wreck Fields: the captain keeps their credits
+        $row = ['credits' => $cash + (int)floor($this->techValue($ship) * $pct)];
         foreach (self::CARGO as $col => $key) {
             $row[$key] = (int)floor(max(0, (int)$ship[$col]) * $pct);
         }
@@ -87,7 +105,7 @@ class SalvageService
                 ship_goods = ship_goods - :goods, ship_energy = ship_energy - :en, ship_colonists = ship_colonists - :col,
                 ship_contraband = ship_contraband - :cb
              WHERE ship_id = :id',
-            ['cr' => (int)floor(max(0, (int)$ship['credits']) * $pct), 'ore' => $row['ore'], 'org' => $row['organics'],
+            ['cr' => $cash, 'ore' => $row['ore'], 'org' => $row['organics'],
              'goods' => $row['goods'], 'en' => $row['energy'], 'col' => $row['colonists'], 'cb' => $row['contraband'], 'id' => $shipId]
         );
         $killer = ($killerId !== null && $killerId > 0 && $killerId !== $shipId) ? $killerId : null;

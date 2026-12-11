@@ -195,7 +195,7 @@ $config = [
         // Lower bound of each tier (Pirate is everything at or below outlaw_min - 1).
         'tiers' => ['paragon' => 1000, 'lawful' => 100, 'neutral' => -99, 'outlaw' => -999],
         'last_seen_hours' => 48,        // the bounty board shows where a Wanted captain was last seen, if this recent
-        'starbase_paragon_discount_pct' => 5,
+        'starbase_paragon_discount_pct' => 5,   // at most 15: more would let levels be bought and sold back for a profit
         'starbase_outlaw_surcharge_pct' => 15,
         'paragon_bounty_multiplier' => 1.25,
         'deltas' => [
@@ -444,7 +444,7 @@ $config = [
         // Rank two-port loops by credits per turn on the Trade Routes page, from the prices each ship saved when it docked
         // (issue #89). Always off in Sudden Death / Ironman rounds. NPC agents' find_trade follows the same switch.
         'ranking' => true,
-        'ranking_max_ports' => 60,      // the most recently priced ports the ranking compares
+        'ranking_max_ports' => 60,      // the most recently priced ports the ranking compares (at most 500)
     ],
 
     // Navigation computer and long-range scanner (NavigationService).

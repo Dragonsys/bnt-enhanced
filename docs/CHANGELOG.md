@@ -142,6 +142,24 @@ Work toward 3.0.0 on the `dev` branch (`src/Version.php`: `3.0.0-dev`).
   and applied the starbase's alignment prices; it now shows what you will actually pay. Two clicks at once can no longer
   both spend the same credits on an upgrade or sell the same level twice.
 
+### Security
+Fixes from the security review of everything changed since 2.2.0 (#125). No SQL injection, cross-site scripting,
+missing CSRF check or access to another player's data was found; these are the gameplay and robustness holes it found.
+- **One kill, one payout** - two attacks landing on the same ship at the same moment could both destroy it, paying the
+  kill credits and bounty twice and, with Wreck Fields on, dropping two wrecks. A ship is now destroyed once; the
+  second attack is told someone else got there first.
+- **Selling levels out from under the cargo** - selling hull, power, computer, torpedo launcher or armour levels, and
+  refitting to a class with lower limits, are refused while the ship carries more cargo, energy, fighters, torpedoes
+  or armour points than the lower levels hold. The class-limit trim, which cannot ask first, removes what the lower
+  levels cannot hold and says so in its message.
+- **Settings that could break the economy** - `alignment.starbase_paragon_discount_pct` is capped at 15%, so buying
+  levels and selling them back can never make money, and `trade_routes.ranking_max_ports` at 500.
+- **Admin edits** - the player editor checks the name (1-50 characters), email address and that neither is taken,
+  and keeps credits, turns and score within their columns. Every saved change to a player or ship is written to the
+  PHP error log with the old and new values (email addresses are not logged).
+- **Bad form fields** - the Upgrades forms answer an unexpected field (a list instead of text) with an error instead
+  of a server error, and send a signed-out ship back to the start page.
+
 ## [2.2.0] - 2026-12-08
 
 ### Added

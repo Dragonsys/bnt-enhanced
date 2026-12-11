@@ -19,6 +19,9 @@ final class RouteRanking
 {
     public const DEFAULT_MAX_PORTS = 60;
 
+    /** The most ports the setting may ask for. */
+    public const MAX_PORTS_LIMIT = 500;
+
     public function __construct(
         private array $config,
         private SectorGraph $graph,
@@ -56,7 +59,8 @@ final class RouteRanking
     {
         $ports = [];
         $stale = 0;
-        $max = max(2, (int)($this->config['trade_routes']['ranking_max_ports'] ?? self::DEFAULT_MAX_PORTS));
+        // Bounded: each page compares every pair of these ports, so a huge setting would slow every Trade Routes page.
+        $max = max(2, min(self::MAX_PORTS_LIMIT, (int)($this->config['trade_routes']['ranking_max_ports'] ?? self::DEFAULT_MAX_PORTS)));
         foreach ($this->known->forShip($shipId, $sectorIds) as $k) {   // most recently priced first
             if ($k['priced_at'] === null || !is_array($k['prices'])) {
                 continue;   // seen from a distance only: no prices

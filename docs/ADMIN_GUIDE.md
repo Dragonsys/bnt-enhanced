@@ -167,7 +167,9 @@ Exit status: 0 done, 1 failed, 2 wrong usage.
 ## Database upgrades
 
 After installing a new version, open **Admin -> Database** (the dashboard reminds you when migrations are pending) and
-**Apply** the pending migrations; see [INSTALL.md](INSTALL.md#upgrading).
+**Apply** the pending migrations; see [INSTALL.md](INSTALL.md#upgrading). Coming from 2.2.0, follow
+[Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300): new PHP and PostgreSQL minimums, seven
+updates, and ship levels above the new class limits sold back.
 
 The dashboard also says when a newer release has been published on GitHub (the daily update check, with a **Check now**
 button in Game Information). It only tells you; nothing is downloaded. The version this server runs is set in

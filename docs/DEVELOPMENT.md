@@ -149,7 +149,10 @@ Every change needs both:
    `src/Services/Migrator.php`;
 2. the same change in **`database/schema.sql`**, the complete schema for new databases.
 
-`SchemaTest` fails if the two disagree or a migration is missing from `Migrator::ORDER`. Always use prepared
+`SchemaTest` fails if the two disagree or a migration is missing from `Migrator::ORDER`. It also upgrades a 2.2.0
+database (`tests/fixtures/schema-2.2.0.sql`, with the migrations 2.2.0 recorded in `migrations-2.2.0.txt`) through
+`Migrator`, as Admin -> Database does, and checks that it ends up the same as a fresh install, so a change made only in
+`schema.sql` fails there. Never edit those two fixtures. Always use prepared
 statements (`$db->fetchAll($sql, $params)` and friends), never string-built SQL with user input.
 
 ## Timed tasks

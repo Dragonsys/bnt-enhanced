@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
+
 ## [3.0.1] - 2026-12-11
 
 A documentation-only release: no code or database changes. Upgrading from 3.0.0: copy the files over as usual; there is

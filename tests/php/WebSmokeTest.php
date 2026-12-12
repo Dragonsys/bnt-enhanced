@@ -502,6 +502,34 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('nav-unread"', $this->web('GET', '/main')['body']);
     }
 
+    public function testTheDeepSpaceStyleIsTheAdminsChoiceForTheWholeGame(): void
+    {
+        $me = $this->makePlayer('Stylist', ['sector' => 5]);
+        $friend = $this->makePlayer('Pen Pal', ['sector' => 5]);
+        $this->login($me);
+        $classic = $this->web('GET', '/main');
+        $this->assertPage($classic, 'classic style', ['<div class="nav">', '<div class="content">']);
+        $this->assertNotContains('deep-space.css', $classic['body'], 'the classic style is the default');
+
+        \BNT\Services\GameSettings::set($this->db(), 'ui.deep_space', true);
+        try {
+            $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m)',
+                ['f' => $friend, 't' => $me, 's' => 'Hi', 'm' => 'Hello']);
+            $page = $this->web('GET', '/planets');
+            $this->assertPage($page, 'Deep Space style', ['/assets/css/deep-space.css', '<body class="ds">', 'class="ds-side"',
+                '<summary>Ship</summary>', 'Sector 5', 'aria-label="Messages, 1 unread"', '<span class="ds-badge" aria-hidden="true">1</span>']);
+            $this->assertContains('href="/planets" class="ds-link ds-here" aria-current="page"', $page['body'], 'the current page is marked');
+            $this->assertNotContains('href="/main" class="ds-link ds-here"', $page['body']);
+            $this->assertNotContains('<div class="nav">', $page['body'], 'no classic menu row');
+            $this->assertSame(1, substr_count($page['body'], 'class="ds-main content"'), 'the page content is shown once');
+
+            $this->web('GET', '/logout');
+            $this->assertPage($this->web('GET', '/'), 'Deep Space sign-in page', ['<body class="ds">', 'New Player Registration']);
+            $this->assertNotContains('class="ds-side"', $this->web('GET', '/')['body'], 'no game menu before signing in');
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
+        }
+    }
     public function testAStarbaseWithoutATradePortSellsEquipmentDevicesAndColonists(): void
     {
         // Sector 1's starbase has no trade port (port_type 'none'); these forms used to answer "No port in this sector".

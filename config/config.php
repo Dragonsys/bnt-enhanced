@@ -77,6 +77,12 @@ $config = [
         'base_goods' => 10000,
         'starbase_percentage' => 5.0, // Percentage of ports that should be starbases (5% default)
     ],
+
+    // The look of the pages (issue #167). deep_space: the Deep Space style (a dark panel with a sidebar menu) instead of
+    // the classic style. It applies to the whole game; Admin -> Settings -> Look switches it.
+    'ui' => [
+        'deep_space' => false,
+    ],
     
     // Starbase Configuration
     // Ship classes (issue #84): each class's highest level per component. The defaults are ShipType::CAPS (strengths

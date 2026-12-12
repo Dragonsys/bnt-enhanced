@@ -104,10 +104,17 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more
 details.
 
-It is a modernized version of [BlackNova Traders](https://sourceforge.net/projects/blacknova/), released under the
-Affero GNU Public License by its original authors; their later version,
-[bnt2](https://github.com/harwoodr/bnt2), is AGPL-3.0. Copyright remains with the original BlackNova Traders
-authors and the contributors to this version.
+### Credits
+
+- **BlackNova Traders**: Copyright 2000-2005 Ron Harwood and L. Patrick Smallwood, and the BNT development team.
+  The original game is on [SourceForge](https://sourceforge.net/projects/blacknova/), released under the Affero GNU
+  Public License; their later version, [bnt2](https://github.com/harwoodr/bnt2), is AGPL-3.0.
+- **Modernized edition**: David Rowlands ([upperdarkness](https://github.com/upperdarkness)). This project started
+  as a fork of his [upperdarkness/bnt](https://github.com/upperdarkness/bnt), which rewrote the game for modern PHP
+  and PostgreSQL. Much of today's code still comes from that work.
+- **This edition**: Dragonsys, from that fork onward.
+
+Copyright remains with each of these authors for their own work.
 
 **Running a public server:** the AGPL requires that players who use a modified version over the network can get its
 source code. Every page footer links to it: set `game.source_url` in `config/local.php` (or the `SOURCE_URL`

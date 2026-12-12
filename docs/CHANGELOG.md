@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-11
+
+A documentation-only release: no code or database changes. Upgrading from 3.0.0: copy the files over as usual; there is
+nothing to apply in Admin -> Database. Upgrading from 2.2.0: follow [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300).
+
+### Changed
+
+- **Credits (#135)**: the README's License section has a Credits part naming the original BlackNova Traders authors
+  (Ron Harwood, L. Patrick Smallwood and the BNT development team, 2000-2005) and David Rowlands (upperdarkness),
+  whose modernized edition this project was forked from. The feature comparison doc says the same.
+
 ## [3.0.0] - 2026-12-11
 
 Upgrading from 2.2.0: read [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300) first. It needs PHP

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
+### Added
+
+- **Deep Space page style (#167)**: a second look for every page, switched on for the whole game in Admin -> Settings
+  -> Look (`ui.deep_space`, off by default). A dark see-through panel over a blue nebula, a sidebar menu in groups
+  with the current page marked and the unread-messages badge, the captain's sector, turns and credits in the top bar,
+  and quieter cards, tables, buttons and forms. On phones the sidebar folds behind a Menu button. The classic style is
+  unchanged.
+
 ## [3.0.1] - 2026-12-11
 
 A documentation-only release: no code or database changes. Upgrading from 3.0.0: copy the files over as usual; there is

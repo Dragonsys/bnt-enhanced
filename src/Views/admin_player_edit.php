@@ -4,49 +4,7 @@ $showHeader = false;
 ob_start();
 ?>
 
-<style>
-    .admin-nav {
-        background: rgba(231, 76, 60, 0.2);
-        padding: 15px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-        border: 1px solid rgba(231, 76, 60, 0.5);
-    }
-
-    .admin-nav a {
-        color: #e74c3c;
-        margin-right: 15px;
-        text-decoration: none;
-        padding: 8px 15px;
-        border-radius: 5px;
-        transition: background 0.3s;
-    }
-
-    .admin-nav a:hover {
-        background: rgba(231, 76, 60, 0.3);
-    }
-</style>
-
-<h2 style="color: #e74c3c;">🛡️ Edit Player: <?= htmlspecialchars($player['character_name']) ?></h2>
-
-<div class="admin-nav">
-    <a href="/admin">Dashboard</a>
-    <a href="/admin/players"><strong>Players</strong></a>
-    <a href="/admin/teams">Teams</a>
-    <a href="/admin/universe">Universe</a>
-    <a href="/admin/npcs">NPCs</a>
-    <a href="/admin/news">News</a>
-    <a href="/admin/rumours">Rumours</a>
-    <a href="/admin/protection">Protection</a>
-    <a href="/admin/events">Events</a>
-    <a href="/admin/bans">Bans</a>
-    <a href="/admin/announcements">Announcements</a>
-    <a href="/admin/maintenance">Maintenance</a>
-    <a href="/admin/database">Database</a>
-    <a href="/admin/performance">Performance</a>
-    <a href="/admin/backups">Backups</a>
-    <a href="/admin/settings">Settings</a>
-</div>
+<?php $heading = 'Edit Player: ' . $player['character_name']; include __DIR__ . '/admin_npc_nav.php'; ?>
 
 <div style="background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; max-width: 800px;">
     <form action="/admin/players/<?= (int)$player['ship_id'] ?>/update" method="post">

@@ -23,6 +23,13 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   The stylesheet links now carry the file's version, so a cache such as Cloudflare serves a changed stylesheet
   straight away instead of the old copy.
 
+### Fixed
+
+- **One admin menu (#171)**: every admin page now shows the same menu, with the page you are on marked. Before, the
+  Dashboard, Players, Teams, Universe, Logs and Statistics pages and the player and sector editors had their own shorter
+  copies (Universe had no NPCs, News, Rumours, Protection or Events link), and the shared menu always marked NPCs. In the
+  Deep Space style the admin menu is a sidebar, grouped like the game menu.
+
 ## [3.0.1] - 2026-12-11
 
 A documentation-only release: no code or database changes. Upgrading from 3.0.0: copy the files over as usual; there is

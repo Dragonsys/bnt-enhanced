@@ -37,10 +37,33 @@ final class PageStyle
         'More' => ['/help' => 'Help', '/logout' => 'Logout'],
     ];
 
-    /** True when $path is the page a menu link points at, or a page under it (/planets/5 is under /planets). */
+    /**
+     * The admin menu (issue #171), the same on every admin page: group => [path => label]. Deep Space shows it as a
+     * sidebar in these groups; the classic style lists the same links in one row (without Logout, which has its own
+     * button there).
+     */
+    public const ADMIN_MENU = [
+        'Overview' => ['/admin' => 'Dashboard', '/admin/statistics' => 'Statistics', '/admin/logs' => 'Logs'],
+        'Players' => ['/admin/players' => 'Players', '/admin/teams' => 'Teams', '/admin/bans' => 'Bans',
+            '/admin/protection' => 'Protection'],
+        'Universe' => ['/admin/universe' => 'Universe', '/admin/events' => 'Events', '/admin/news' => 'News',
+            '/admin/rumours' => 'Rumours', '/admin/announcements' => 'Announcements'],
+        'NPCs' => ['/admin/npcs' => 'NPCs', '/admin/npcs/global' => 'NPC Controls'],
+        'Server' => ['/admin/maintenance' => 'Maintenance', '/admin/database' => 'Database',
+            '/admin/performance' => 'Performance', '/admin/backups' => 'Backups', '/admin/settings' => 'Settings'],
+        'Leave' => ['/' => '← Game', '/admin/logout' => 'Logout'],
+    ];
+
+    /**
+     * True when $path is the page a menu link points at, or a page under it (/planets/5 is under /planets). The two
+     * roots, / and /admin, match only themselves.
+     */
     public static function isCurrent(string $link, string $path): bool
     {
         $path = rtrim($path, '/') ?: '/';
+        if ($link === '/' || $link === '/admin') {
+            return $path === $link;
+        }
         return $path === $link || str_starts_with($path, $link . '/');
     }
 
@@ -52,6 +75,25 @@ final class PageStyle
     {
         $time = @filemtime(dirname(__DIR__, 2) . '/public' . $path);
         return $time ? $path . '?v=' . $time : $path;
+    }
+
+    /**
+     * The one link of a grouped menu that marks $path: the longest that matches, so /admin/npcs/global marks NPC Controls
+     * and not NPCs as well. Null when no link matches.
+     *
+     * @param array<string, array<string, string>> $menu
+     */
+    public static function current(array $menu, string $path): ?string
+    {
+        $best = null;
+        foreach ($menu as $links) {
+            foreach (array_keys($links) as $link) {
+                if (self::isCurrent($link, $path) && ($best === null || strlen($link) > strlen($best))) {
+                    $best = $link;
+                }
+            }
+        }
+        return $best;
     }
 
     /** The request's path without the query string. */

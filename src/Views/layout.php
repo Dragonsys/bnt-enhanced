@@ -538,13 +538,21 @@ ob_start();
             <?php endif; ?>
 <?php $pageFooter = ob_get_clean(); ?>
 <?php if ($deepSpace): ?>
-<?php $menuPath = \BNT\Services\PageStyle::path($_SERVER['REQUEST_URI'] ?? '/'); ?>
+<?php
+$menuPath = \BNT\Services\PageStyle::path($_SERVER['REQUEST_URI'] ?? '/');
+// The sidebar: the admin menu on admin pages (admin_npc_nav.php sets $adminMenu, issue #171), the game menu for a captain.
+$playerMenu = !empty($showHeader) && isset($ship);
+$sideMenu = !empty($adminMenu) ? \BNT\Services\PageStyle::ADMIN_MENU : ($playerMenu ? \BNT\Services\PageStyle::MENU : null);
+$sideHere = $sideMenu !== null ? \BNT\Services\PageStyle::current($sideMenu, $menuPath) : null;
+?>
 <body class="ds">
     <div class="ds-frame">
         <header class="ds-top">
-            <a class="ds-brand" href="<?= isset($ship) ? '/main' : '/' ?>">BlackNova Traders</a>
-            <?php if (!empty($showHeader) && isset($ship)): ?>
+            <a class="ds-brand" href="<?= !empty($adminMenu) ? '/admin' : (isset($ship) ? '/main' : '/') ?>">BlackNova Traders<?= !empty($adminMenu) ? ' <span class="ds-admin-tag">Admin</span>' : '' ?></a>
+            <?php if ($sideMenu !== null): ?>
             <label class="ds-menu-button" for="ds-menu-toggle">Menu</label>
+            <?php endif; ?>
+            <?php if ($playerMenu && empty($adminMenu)): ?>
             <div class="ds-chips" aria-label="Your ship">
                 <?php if (!empty($ship['character_name'])): ?><span class="ds-chip"><?= htmlspecialchars((string)$ship['character_name']) ?></span><?php endif; ?>
                 <?php if (isset($ship['sector'])): ?><span class="ds-chip">Sector <?= (int)$ship['sector'] ?></span><?php endif; ?>
@@ -553,16 +561,17 @@ ob_start();
             </div>
             <?php endif; ?>
         </header>
-        <div class="ds-body<?= !empty($showHeader) && isset($ship) ? ' ds-has-menu' : '' ?>">
-            <?php if (!empty($showHeader) && isset($ship)): ?>
-            <input type="checkbox" id="ds-menu-toggle" class="ds-menu-toggle" aria-label="Show the game menu">
-            <nav class="ds-side" aria-label="Game menu">
-                <?php $navUnread = \BNT\Models\Message::navUnread(); ?>
-                <?php foreach (\BNT\Services\PageStyle::MENU as $group => $links): ?>
+        <div class="ds-body<?= $sideMenu !== null ? ' ds-has-menu' : '' ?><?= !empty($adminMenu) ? ' ds-admin' : '' ?>">
+            <?php if ($sideMenu !== null): ?>
+            <?php $sideName = !empty($adminMenu) ? 'admin menu' : 'game menu'; ?>
+            <input type="checkbox" id="ds-menu-toggle" class="ds-menu-toggle" aria-label="Show the <?= $sideName ?>">
+            <nav class="ds-side" aria-label="<?= ucfirst($sideName) ?>">
+                <?php $navUnread = empty($adminMenu) ? \BNT\Models\Message::navUnread() : 0; ?>
+                <?php foreach ($sideMenu as $group => $links): ?>
                 <details class="ds-group" open>
                     <summary><?= htmlspecialchars($group) ?></summary>
                     <?php foreach ($links as $href => $label): ?>
-                    <?php $here = \BNT\Services\PageStyle::isCurrent($href, $menuPath); ?>
+                    <?php $here = $href === $sideHere; ?>
                     <?php if ($href === '/messages' && $navUnread > 0): ?>
                     <a href="/messages" class="ds-link nav-unread<?= $here ? ' ds-here' : '' ?>"<?= $here ? ' aria-current="page"' : '' ?> aria-label="Messages, <?= $navUnread ?> unread">Messages<span class="ds-badge" aria-hidden="true"><?= $navUnread > 99 ? '99+' : $navUnread ?></span></a>
                     <?php else: ?>

@@ -96,6 +96,15 @@ final class PageStyle
         return $best;
     }
 
+    /** The Deep Space page background (issue #175); the classic style and the sector scenes keep sector-nebula.webp. */
+    public const BACKGROUND = '/assets/art/background.webp';
+
+    /** The Deep Space background with its version, or null while the file is missing (the nebula shows instead). */
+    public static function backgroundUrl(): ?string
+    {
+        return is_file(dirname(__DIR__, 2) . '/public' . self::BACKGROUND) ? self::asset(self::BACKGROUND) : null;
+    }
+
     /** The request's path without the query string. */
     public static function path(?string $uri): string
     {

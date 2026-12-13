@@ -559,6 +559,11 @@ class WebSmokeTest extends DbTestCase
             $this->assertPage($page, 'Deep Space style', ['/assets/css/deep-space.css', '<body class="ds">', 'class="ds-side"',
                 '<summary>Ship</summary>', 'Sector 5', 'aria-label="Messages, 1 unread"', '<span class="ds-badge" aria-hidden="true">1</span>']);
             $this->assertContains('href="/planets" class="ds-link ds-here" aria-current="page"', $page['body'], 'the current page is marked');
+            if (is_file(dirname(__DIR__, 2) . '/public/assets/art/background.webp')) {
+                $this->assertSame(1, preg_match('#--ds-bg: url\(\'/assets/art/background\.webp\?v=\d+\'\)#', $page['body']), 'the Deep Space background, versioned');
+            } else {
+                $this->assertNotContains('--ds-bg', $page['body'], 'without background.webp the nebula shows');
+            }
             $this->assertNotContains('href="/main" class="ds-link ds-here"', $page['body']);
             $this->assertNotContains('<div class="nav">', $page['body'], 'no classic menu row');
             $this->assertSame(1, substr_count($page['body'], 'class="ds-main content"'), 'the page content is shown once');

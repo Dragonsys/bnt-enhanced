@@ -462,6 +462,9 @@
     <?php endif; ?>
     <?php if ($deepSpace): ?>
     <link rel="stylesheet" href="<?= \BNT\Services\PageStyle::asset('/assets/css/deep-space.css') ?>">
+    <?php if ($dsBackground = \BNT\Services\PageStyle::backgroundUrl()): ?>
+    <style>body.ds { --ds-bg: url('<?= $dsBackground ?>'); }</style>
+    <?php endif; ?>
     <?php endif; ?>
 </head>
 <?php

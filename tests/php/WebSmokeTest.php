@@ -262,6 +262,46 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/port'), 'port after trade', ['you carry 5 / 50']);
     }
 
+    public function testEveryAdminPageHasTheSameMenuWithItsOwnPageMarked(): void
+    {
+        $player = $this->makePlayer('Menu Check', ['sector' => 5]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $pages = ['/admin' => '/admin', '/admin/players' => '/admin/players', "/admin/players/$player/edit" => '/admin/players',
+            '/admin/teams' => '/admin/teams', '/admin/universe' => '/admin/universe', '/admin/universe/sector/9' => '/admin/universe',
+            '/admin/logs' => '/admin/logs', '/admin/statistics' => '/admin/statistics', '/admin/npcs' => '/admin/npcs',
+            '/admin/npcs/global' => '/admin/npcs/global', '/admin/news' => '/admin/news', '/admin/settings' => '/admin/settings',
+            '/admin/database' => '/admin/database'];
+        $menus = [];
+        foreach ($pages as $path => $marked) {
+            $page = $this->web('GET', $path);
+            $this->assertPage($page, "admin page $path");
+            $this->assertSame(1, preg_match('#<nav class="admin-nav" aria-label="Admin menu">(.*?)</nav>#s', $page['body'], $m), "one admin menu on $path");
+            preg_match_all('#<a href="([^"]+)"#', $m[1], $links);
+            $menus[$path] = $links[1];
+            preg_match_all('#<a href="([^"]+)" aria-current="page"#', $m[1], $here);
+            $this->assertSame([$marked], $here[1], "only $marked is marked on $path");
+        }
+        $first = reset($menus);
+        $this->assertCount(20, $first, 'every admin page and the way back to the game');
+        $this->assertContains('/admin/npcs/global', implode(' ', $first));
+        foreach ($menus as $path => $links) {
+            $this->assertSame($first, $links, "the menu on $path matches the dashboard's");
+        }
+
+        \BNT\Services\GameSettings::set($this->db(), 'ui.deep_space', true);
+        try {
+            $page = $this->web('GET', '/admin/universe');
+            $this->assertPage($page, 'Deep Space admin page', ['<nav class="ds-side" aria-label="Admin menu">', '<summary>Server</summary>',
+                'href="/admin/universe" class="ds-link ds-here" aria-current="page"', 'href="/admin/logout" class="ds-link"',
+                'class="ds-admin-tag">Admin</span>', 'Universe Management']);
+            $this->assertNotContains('class="admin-nav"', $page['body'], 'the sidebar replaces the row of links');
+            $this->assertNotContains('<summary>Ship</summary>', $page['body'], 'no game menu on admin pages');
+            preg_match_all('#href="([^"]+)" class="ds-link ds-here" aria-current="page"#', $this->web('GET', '/admin/npcs/global')['body'], $here);
+            $this->assertSame(['/admin/npcs/global'], $here[1], 'NPC Controls alone is marked');
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
+        }
+    }
     public function testAdminSectorEditorTogglesBlackMarket(): void
     {
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);

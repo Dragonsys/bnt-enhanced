@@ -530,6 +530,26 @@ class WebSmokeTest extends DbTestCase
             \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
         }
     }
+    public function testPagesFillTheWindowUnlessTheAdminCapsTheWidth(): void
+    {
+        $this->login($this->makePlayer('Wide Screen', ['sector' => 5]));
+        $full = $this->web('GET', '/main');
+        $this->assertPage($full, 'full width', ['max-width: var(--page-max, none)']);
+        $this->assertSame(1, preg_match('#href="/assets/css/space\.css\?v=\d+"#', $full['body']), 'the stylesheet link carries its version');
+        $this->assertNotContains('--page-max:', $full['body'], 'no cap by default');
+
+        try {
+            \BNT\Services\GameSettings::set($this->db(), 'ui.max_width', 1200);
+            $this->assertPage($this->web('GET', '/main'), 'capped width', [':root { --page-max: 1200px; }']);
+            \BNT\Services\GameSettings::set($this->db(), 'ui.deep_space', true);
+            $this->assertPage($this->web('GET', '/ranking'), 'capped Deep Space', [':root { --page-max: 1200px; }', '<body class="ds">']);
+            \BNT\Services\GameSettings::set($this->db(), 'ui.max_width', 300);
+            $this->assertContains(':root { --page-max: 800px; }', $this->web('GET', '/main')['body'], 'too narrow a cap is raised to 800');
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.max_width');
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
+        }
+    }
     public function testAStarbaseWithoutATradePortSellsEquipmentDevicesAndColonists(): void
     {
         // Sector 1's starbase has no trade port (port_type 'none'); these forms used to answer "No port in this sector".

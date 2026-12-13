@@ -63,7 +63,7 @@ ob_start();
 
     <!-- Message Body -->
     <div style="background: rgba(22, 33, 62, 0.8); padding: 20px; border-radius: 5px; min-height: 200px;">
-        <pre style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; white-space: pre-wrap; word-wrap: break-word; color: #e0e0e0; line-height: 1.6; margin: 0;"><?= htmlspecialchars($message['body']) ?></pre>
+        <pre class="readable" style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; white-space: pre-wrap; word-wrap: break-word; color: #e0e0e0; line-height: 1.6; margin: 0;"><?= htmlspecialchars($message['body']) ?></pre>
     </div>
 
     <!-- Actions -->

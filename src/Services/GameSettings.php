@@ -38,6 +38,7 @@ final class GameSettings
         ],
         'Look' => [
             'ui.deep_space' => ['bool', 'Deep Space page style (a dark panel with a sidebar menu) instead of the classic style'],
+            'ui.max_width' => ['int', 'Page width cap in pixels: 0 fills the window; 800 or more caps it (1200 is the old look)', 0, 4000],
         ],
         'New players' => [
             'game.start_turns' => ['int', 'Starting turns', 0, 1000000],

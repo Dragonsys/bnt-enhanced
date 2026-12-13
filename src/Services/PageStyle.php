@@ -13,6 +13,18 @@ final class PageStyle
 {
     public static bool $deepSpace = false;
 
+    /** The page width cap in pixels, 0 for the full window (issue #165). */
+    public static int $maxWidth = 0;
+
+    /** Smallest cap that still fits the pages; a smaller setting is raised to it. */
+    public const MIN_WIDTH = 800;
+
+    /** The cap in pixels to apply, or 0 for full width. */
+    public static function maxWidth(): int
+    {
+        return self::$maxWidth <= 0 ? 0 : max(self::MIN_WIDTH, self::$maxWidth);
+    }
+
     /** The Deep Space sidebar: group => [path => label]. The classic menu lists the same pages in one row. */
     public const MENU = [
         'Ship' => ['/main' => 'Main', '/status' => 'Status', '/scan' => 'Scan', '/galaxy' => 'Galaxy',
@@ -30,6 +42,16 @@ final class PageStyle
     {
         $path = rtrim($path, '/') ?: '/';
         return $path === $link || str_starts_with($path, $link . '/');
+    }
+
+    /**
+     * A file under public/ with its change time added (/assets/css/space.css?v=1765...), so browsers and caches such
+     * as Cloudflare fetch it again after an update instead of serving the old copy for hours.
+     */
+    public static function asset(string $path): string
+    {
+        $time = @filemtime(dirname(__DIR__, 2) . '/public' . $path);
+        return $time ? $path . '?v=' . $time : $path;
     }
 
     /** The request's path without the query string. */

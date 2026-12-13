@@ -32,7 +32,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Bans**, **Announcements**, **Maintenance** | Running a live server (below) |
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
-| **Settings** | 74 game settings, including the page style |
+| **Settings** | 75 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -71,7 +71,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 74 settings in 13 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 75 settings in 13 groups (features, look, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -92,6 +92,11 @@ Added in 3.1.0: **Look** -> **Deep Space page style** (`ui.deep_space`, off). On
 style: a dark see-through panel over a blue nebula, with a sidebar menu grouped by Ship, Trade, Fight, Planets, Talk,
 Round and More, and the captain's sector, turns and credits in the top bar. On phones the sidebar folds behind a Menu
 button. It applies to the whole game; players do not choose it. Off, the pages keep the classic style.
+
+Also in 3.1.0: **Look** -> **Page width cap** (`ui.max_width`, 0). At 0 every page fills the browser window, in both
+styles; news stories and messages keep a comfortable line length, and the galaxy map grows on big screens. A number of
+pixels caps the page width instead (1200 is the look before 3.1.0; anything below 800 counts as 800). Players do not
+choose it.
 
 Some settings are only in `config/local.php`:
 - `ship_types.caps`: the [ship class limits](#ship-class-limits);

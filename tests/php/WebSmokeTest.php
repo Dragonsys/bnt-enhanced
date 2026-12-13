@@ -602,7 +602,13 @@ class WebSmokeTest extends DbTestCase
         $me = $this->makePlayer('Starbase Shopper', ['sector' => 1, 'credits' => 50000000,
             'ship_ore' => 0, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
         $this->login($me);
-        $this->assertPage($this->web('GET', '/port'), 'starbase port', ['/port/purchase', '/port/purchase-device', '/port/colonists']);
+        // Issue #176: the sector page (before docking) and the starbase's port show the starbase picture, not the station.
+        $main = $this->web('GET', '/main')['body'];
+        $this->assertSame(1, preg_match('#class="scene-station" src="/assets/art/station-base\.webp\?v=\d+"#', $main), 'a starbase sector shows the starbase picture');
+        $this->assertNotContains('station-orbital.webp', $main, 'not the trading station');
+        $port = $this->web('GET', '/port');
+        $this->assertSame(1, preg_match('#src="/assets/art/station-base\.webp\?v=\d+" alt="Orbital starbase"#', $port['body']), 'the starbase port shows the starbase too');
+        $this->assertPage($port, 'starbase port', ['/port/purchase', '/port/purchase-device', '/port/colonists']);
         $before = $this->ship($me);
 
         $r = $this->web('POST', '/port/purchase', ['csrf_token' => $this->csrf('/port'), 'item' => 'fighters', 'amount' => '5']);

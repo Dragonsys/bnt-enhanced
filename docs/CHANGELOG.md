@@ -26,6 +26,8 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   (the nebula shows until that file exists). Its link carries the file's version, so a replaced background shows at once.
 - **New artwork (#175)**: newly generated pictures for the six ship classes, the orbital station, the planet and the sector nebula,
   plus the new Deep Space background. `docs/ARTWORK.md` lists the files and sizes.
+- **Starbase picture (#176)**: a sector with a starbase, and its port, show their own newly generated picture,
+  `station-base.webp`; other trading ports and the contested sector keep the station.
 
 ### Fixed
 

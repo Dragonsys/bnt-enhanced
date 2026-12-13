@@ -31,9 +31,21 @@
             color: #aed6f1;
         }
 
+        /* Full width unless the admin caps it (Admin -> Settings -> Look, issue #165). */
         .container {
-            max-width: 1200px;
+            max-width: var(--page-max, none);
             margin: 0 auto;
+        }
+
+        /* Long reading text keeps a comfortable line length on wide screens. */
+        .content article p, .readable {
+            max-width: 80ch;
+        }
+
+        @media screen and (min-width: 1600px) {
+            body {
+                padding: 24px 40px;
+            }
         }
 
         header {
@@ -443,10 +455,13 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="/assets/css/space.css">
+    <link rel="stylesheet" href="<?= \BNT\Services\PageStyle::asset('/assets/css/space.css') ?>">
     <?php $deepSpace = \BNT\Services\PageStyle::$deepSpace; ?>
+    <?php if ($pageMax = \BNT\Services\PageStyle::maxWidth()): ?>
+    <style>:root { --page-max: <?= $pageMax ?>px; }</style>
+    <?php endif; ?>
     <?php if ($deepSpace): ?>
-    <link rel="stylesheet" href="/assets/css/deep-space.css">
+    <link rel="stylesheet" href="<?= \BNT\Services\PageStyle::asset('/assets/css/deep-space.css') ?>">
     <?php endif; ?>
 </head>
 <?php

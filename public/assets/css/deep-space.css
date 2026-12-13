@@ -29,7 +29,7 @@ body.ds {
 
 /* The frame: one dark see-through panel with a top bar, a sidebar and the page. */
 .ds .ds-frame {
-    max-width: 1500px;
+    max-width: var(--page-max, none);
     margin: 0 auto;
     background: var(--ds-panel);
     border: 1px solid var(--ds-line);

@@ -169,6 +169,7 @@ if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $
 \BNT\Services\WinConditions::$banner = $gameRules->summary();
 \BNT\Services\RuleNotices::$current = $ruleNotices;
 \BNT\Services\PageStyle::$deepSpace = !empty($config['ui']['deep_space']);
+\BNT\Services\PageStyle::$maxWidth = (int)($config['ui']['max_width'] ?? 0);
 
 // Keep "Online" accurate: a logged-in player counts as active on every page load (written at most once a minute).
 if ($session->isLoggedIn() && $session->getUserId()) {

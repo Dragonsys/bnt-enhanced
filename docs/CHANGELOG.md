@@ -16,6 +16,12 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   with the current page marked and the unread-messages badge, the captain's sector, turns and credits in the top bar,
   and quieter cards, tables, buttons and forms. On phones the sidebar folds behind a Menu button. The classic style is
   unchanged.
+- **Full-width pages (#165)**: every page now fills the browser window instead of a 1200-pixel column, in both styles.
+  News stories and messages keep a comfortable line length, the galaxy map is taller with a wider side panel on big
+  screens, and the sector art stays a sensible size. Admins who prefer a narrower page set a cap in pixels in Admin ->
+  Settings -> Look (`ui.max_width`, 0 = full width; 1200 is the old look).
+  The stylesheet links now carry the file's version, so a cache such as Cloudflare serves a changed stylesheet
+  straight away instead of the old copy.
 
 ## [3.0.1] - 2026-12-11
 

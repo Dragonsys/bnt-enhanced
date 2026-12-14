@@ -227,6 +227,8 @@ class WebSmokeTest extends DbTestCase
         $this->login($me);
         $port = $this->web('GET', '/port');
         $this->assertPage($port, 'port', ['Federation Office', 'Pay fine']);
+        // The port banner has its sector's tint, like the sector scene (issue #198): sector 1 is violet.
+        $this->assertContains('class="world-banner sector-scene sector-violet"', $port['body'], 'sector 1 port banner tint');
         $r = $this->web('POST', '/port/fine', ['csrf_token' => $this->csrf('/port')]);
         $this->assertSame('/port', $r['location']);
         $this->assertSame(-99, $this->alignmentOf($me));
@@ -255,7 +257,7 @@ class WebSmokeTest extends DbTestCase
         $this->db()->execute("UPDATE universe SET is_blackmarket = TRUE, port_type = 'special', port_contraband = 100 WHERE sector_id = 9");
         $me = $this->makePlayer('Dealer', ['sector' => 9, 'hull' => 5, 'credits' => 500000]);
         $this->login($me);
-        $this->assertPage($this->web('GET', '/port'), 'black market', ['Black Market: Void Relics', 'costs', 'alignment']);
+        $this->assertPage($this->web('GET', '/port'), 'black market', ['Black Market: Void Relics', 'costs', 'alignment', 'class="world-banner sector-scene sector-teal"']);
         $this->web('POST', '/port/trade', ['csrf_token' => $this->csrf('/port'), 'commodity' => 'contraband', 'action' => 'buy', 'amount' => '5']);
         $this->assertSame(5, (int)$this->ship($me)['ship_contraband']);
         $this->assertSame(-200, $this->alignmentOf($me));
@@ -683,6 +685,9 @@ class WebSmokeTest extends DbTestCase
         $this->assertTrue((bool)$this->ship($me)['on_planet'], 'still landed after Main');
         $page = $this->web('GET', "/planet/$mine");
         $this->assertPage($page, 'landed planet', ['Leave Planet']);
+        // The planet banner has its sector's tint, like the sector scene (issue #198): sector 5 is amber.
+        $this->assertContains('class="world-banner sector-scene sector-amber"', $page['body'], 'sector 5 planet banner tint');
+        $this->assertContains('class="world-banner sector-scene sector-amber"', $this->web('GET', "/planet/manage/$mine")['body'], 'sector 5 planet manage banner tint');
         $this->assertNotContains('Back to Main', $page['body'], 'no button that would only come back here');
         $this->assertSame('/main', $this->web('POST', '/leave', ['csrf_token' => $this->csrf("/planet/$mine")])['location']);
         $this->assertPage($this->web('GET', '/main'), 'main after leaving: landing undocked you', ['Enter Port']);

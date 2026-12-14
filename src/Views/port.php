@@ -4,7 +4,7 @@ $showHeader = true;
 ob_start();
 ?>
 
-<section class="world-banner sector-scene sector-amber">
+<section class="world-banner sector-scene <?= \BNT\Core\GameArtwork::sectorTheme((int)$ship['sector']) ?>">
     <div class="sector-scene-copy"><p class="space-eyebrow"><?= $isStarbase ? 'ORBITAL STARBASE' : 'TRADING STATION' ?></p>
     <h2>Port · Sector <?= (int)$ship['sector'] ?></h2></div>
     <img src="/assets/art/station-orbital.webp" alt="Orbital trading station" width="1280" height="1280" class="world-art">

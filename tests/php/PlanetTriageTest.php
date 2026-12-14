@@ -30,6 +30,33 @@ class PlanetTriageTest extends DbTestCase
         return array_column($rows, null, 'name');
     }
 
+    public function testNoFilterRaisesNoDeprecationNotice(): void
+    {
+        // Issue #181: with no filter, PHP 8.5 warned about null as an array key on the My Planets page.
+        $this->makeUniverse(10);
+        $me = $this->makePlayer('Governor');
+        $this->planet('Fine', 2, $me);
+        $notices = [];
+        set_error_handler(function (int $no, string $msg) use (&$notices): bool {
+            $notices[] = $msg;
+            return true;
+        }, E_DEPRECATED | E_USER_DEPRECATED | E_WARNING | E_NOTICE);
+        try {
+            $all = $this->triage()->triage($me);
+            $unknown = $this->triage()->triage($me, 'no-such-filter');
+            $starving = $this->triage()->triage($me, 'starving');
+        } finally {
+            restore_error_handler();
+        }
+        $this->assertSame([], $notices, 'no PHP notices: ' . implode('; ', $notices));
+        $this->assertNull($all['filter']);
+        $this->assertCount(1, $all['planets']);
+        $this->assertNull($unknown['filter'], 'an unknown filter is ignored');
+        $this->assertCount(1, $unknown['planets']);
+        $this->assertSame('starving', $starving['filter']);
+        $this->assertCount(0, $starving['planets']);
+    }
+
     public function testEachCheckFindsThePlanetsThatNeedAttention(): void
     {
         $this->makeUniverse(10);

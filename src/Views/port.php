@@ -7,7 +7,11 @@ ob_start();
 <section class="world-banner sector-scene sector-amber">
     <div class="sector-scene-copy"><p class="space-eyebrow"><?= $isStarbase ? 'ORBITAL STARBASE' : 'TRADING STATION' ?></p>
     <h2>Port · Sector <?= (int)$ship['sector'] ?></h2></div>
-    <img src="/assets/art/station-orbital.webp" alt="Orbital trading station" width="1280" height="1280" class="world-art">
+    <?php if ($isStarbase): ?>
+    <img src="<?= \BNT\Core\GameArtwork::starbase() ?>" alt="Orbital starbase" width="1280" height="1280" class="world-art">
+    <?php else: ?>
+    <img src="<?= \BNT\Core\GameArtwork::station() ?>" alt="Orbital trading station" width="1280" height="1280" class="world-art">
+    <?php endif; ?>
 </section>
 
 <div class="alert alert-info">

@@ -36,6 +36,10 @@ final class GameSettings
             'news.review_mode' => ['bool', 'Journalist stories wait for an admin'],
             'update_check.enabled' => ['bool', 'Daily check for a new release on GitHub'],
         ],
+        'Look' => [
+            'ui.deep_space' => ['bool', 'Deep Space page style (a dark panel with a sidebar menu) instead of the classic style'],
+            'ui.max_width' => ['int', 'Page width cap in pixels: 0 fills the window; 800 or more caps it (1200 is the old look)', 0, 4000],
+        ],
         'New players' => [
             'game.start_turns' => ['int', 'Starting turns', 0, 1000000],
             'game.start_credits' => ['int', 'Starting credits', 0, 1000000000000],

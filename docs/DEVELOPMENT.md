@@ -193,7 +193,7 @@ tests do). `BNT_LOCAL_CONFIG=/path/to/file.php` makes the game read and write a 
 
 ## Continuous integration
 
-On GitHub, `.github/workflows/check.yml` runs on every push to `main` and `dev` and on every pull request:
+On GitHub, `.github/workflows/check.yml` runs on every push to `main` and `dev`, on every pull request, and when started by hand (Actions -> Check -> Run workflow):
 
 | Job | What it checks |
 |-----|----------------|

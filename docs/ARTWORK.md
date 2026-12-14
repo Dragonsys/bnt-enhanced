@@ -38,7 +38,7 @@ Use case: stylized-concept. Production artwork for BlackNova Traders dark navy b
 
 ## Integration
 
-Ship portraits appear on the status page and sector scene; planet art appears on planet detail and management pages and populated sector scenes; the station appears at ports and starbase sectors. The nebula supports three deterministic sector palettes. A static CSS starfield supplies the site backdrop, with procedural stars in the map. Art depicts sector types rather than exact planet geology or station models.
+Ship portraits appear on the status page and in the sector scene. The station appears in the sector scene of starbase, contested and port sectors, and in the port page's banner; the planet appears in the scene of other sectors that hold planets, and in the banner of the planet detail and management pages. The nebula has three palettes, picked per sector by `GameArtwork::sectorTheme()`; the port and planet banners use their sector's palette too. A static CSS starfield supplies the site backdrop, with procedural stars in the map. Art depicts sector types rather than exact planet geology or station models.
 
 The authenticated `/galaxy` page charts actual database sectors and directed links at their realspace positions (`universe.x`/`y`). Select with pointer or sector-number search, pan with drag or arrow keys, zoom with buttons or wheel, and use Home/My sector to return. All links is optional to keep large galaxies legible. Search and outgoing-link movement remain available without JavaScript. Travel posts to the existing CSRF-protected movement route, or to `/navigation/realspace` for a realspace jump; the map exposes only sector names, IDs, port types, starbase flags, and topology, never private ship/planet inventories or defenses.
 

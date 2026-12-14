@@ -227,6 +227,8 @@ class WebSmokeTest extends DbTestCase
         $this->login($me);
         $port = $this->web('GET', '/port');
         $this->assertPage($port, 'port', ['Federation Office', 'Pay fine']);
+        // The port banner has its sector's tint, like the sector scene (issue #198): sector 1 is violet.
+        $this->assertContains('class="world-banner sector-scene sector-violet"', $port['body'], 'sector 1 port banner tint');
         $r = $this->web('POST', '/port/fine', ['csrf_token' => $this->csrf('/port')]);
         $this->assertSame('/port', $r['location']);
         $this->assertSame(-99, $this->alignmentOf($me));
@@ -255,7 +257,7 @@ class WebSmokeTest extends DbTestCase
         $this->db()->execute("UPDATE universe SET is_blackmarket = TRUE, port_type = 'special', port_contraband = 100 WHERE sector_id = 9");
         $me = $this->makePlayer('Dealer', ['sector' => 9, 'hull' => 5, 'credits' => 500000]);
         $this->login($me);
-        $this->assertPage($this->web('GET', '/port'), 'black market', ['Black Market: Void Relics', 'costs', 'alignment']);
+        $this->assertPage($this->web('GET', '/port'), 'black market', ['Black Market: Void Relics', 'costs', 'alignment', 'class="world-banner sector-scene sector-teal"']);
         $this->web('POST', '/port/trade', ['csrf_token' => $this->csrf('/port'), 'commodity' => 'contraband', 'action' => 'buy', 'amount' => '5']);
         $this->assertSame(5, (int)$this->ship($me)['ship_contraband']);
         $this->assertSame(-200, $this->alignmentOf($me));
@@ -570,7 +572,7 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(1, (int)$ship['hull'], 'upgraded at the starbase');
         $this->assertSame(2, (int)$ship['engines'], 'sold back at the starbase');
         // Several levels in one order, like a commodity amount.
-        $this->assertPage($this->web('GET', '/upgrades'), 'upgrades with level boxes', ['name="levels"', 'Levels of Hull to buy', 'You Can Afford']);
+        $this->assertPage($this->web('GET', '/upgrades'), 'upgrades with level boxes', ['name="levels"', 'Levels of Hull to buy', 'You Can Afford', 'class="upgrade-order"', 'class="upgrade-down"']);
         $this->web('POST', '/upgrades/upgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'hull', 'levels' => '4']);
         $this->web('POST', '/upgrades/downgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'engines', 'levels' => '2']);
         $ship = $this->ship($me);
@@ -622,6 +624,36 @@ class WebSmokeTest extends DbTestCase
         $this->assertFalse(str_contains($page['body'], '/planet/manage/' . (int)$this->db()->fetchOne("SELECT planet_id FROM planets WHERE planet_name = 'Clogged'")['planet_id']), 'the filter hides Clogged');
     }
 
+    public function testTheSectorSceneShowsTheStationAtATradingPort(): void
+    {
+        // Issue #193: a sector with a trading port showed no station (or the planet) in the scene at the top of /main.
+        $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");
+        $this->db()->execute("UPDATE universe SET port_type = 'none', is_starbase = FALSE WHERE sector_id IN (6, 7)");
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner) VALUES ('Dockside', 5, NULL), ('Lonely', 7, NULL)");
+        $me = $this->makePlayer('Sightseer', ['sector' => 5]);
+        $this->login($me);
+        $scene = function (): string {
+            $page = $this->web('GET', '/main');
+            $this->assertPage($page, 'main');
+            preg_match('~<section class="sector-scene.*?</section>~s', $page['body'], $m);
+            return $m[0] ?? '';
+        };
+
+        $port = $scene();
+        $this->assertContains('class="scene-station" src="/assets/art/station-orbital.webp" alt="Orbital trading station"', $port, 'a trading port shows the station');
+        $this->assertNotContains('scene-planet', $port, 'the port comes before the planet in the same sector');
+
+        $this->db()->execute('UPDATE ships SET sector = 6 WHERE ship_id = :id', ['id' => $me]);
+        $empty = $scene();
+        $this->assertNotContains('scene-station', $empty, 'an empty sector shows no station');
+        $this->assertNotContains('scene-planet', $empty, 'and no planet');
+
+        $this->db()->execute('UPDATE ships SET sector = 7 WHERE ship_id = :id', ['id' => $me]);
+        $planet = $scene();
+        $this->assertContains('class="scene-planet"', $planet, 'a planet-only sector still shows the planet');
+        $this->assertNotContains('scene-station', $planet);
+    }
+
     public function testMainReturnsToThePortOrPlanetYouAreAt(): void
     {
         $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");
@@ -653,6 +685,9 @@ class WebSmokeTest extends DbTestCase
         $this->assertTrue((bool)$this->ship($me)['on_planet'], 'still landed after Main');
         $page = $this->web('GET', "/planet/$mine");
         $this->assertPage($page, 'landed planet', ['Leave Planet']);
+        // The planet banner has its sector's tint, like the sector scene (issue #198): sector 5 is amber.
+        $this->assertContains('class="world-banner sector-scene sector-amber"', $page['body'], 'sector 5 planet banner tint');
+        $this->assertContains('class="world-banner sector-scene sector-amber"', $this->web('GET', "/planet/manage/$mine")['body'], 'sector 5 planet manage banner tint');
         $this->assertNotContains('Back to Main', $page['body'], 'no button that would only come back here');
         $this->assertSame('/main', $this->web('POST', '/leave', ['csrf_token' => $this->csrf("/planet/$mine")])['location']);
         $this->assertPage($this->web('GET', '/main'), 'main after leaving: landing undocked you', ['Enter Port']);

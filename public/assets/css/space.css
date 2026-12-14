@@ -30,8 +30,10 @@ body {
 .sector-scene-copy h2 { color: #f1f7ff; font-size: clamp(24px, 3vw, 38px); line-height: 1.15; margin-bottom: 14px; overflow-wrap: anywhere; }
 .sector-scene-copy p:not(.space-eyebrow) { color: #c5d9e7; line-height: 1.7; }
 .sector-scene-copy .btn { margin-top: 20px; background: #163f56; border-color: #68c6d9; color: #e9fcff; }
-.scene-ship { position: absolute; width: 41%; height: 95%; object-fit: contain; right: 9%; bottom: -10%; z-index: 2; filter: drop-shadow(0 16px 24px #020610); }
-.scene-station, .scene-planet { position: absolute; object-fit: contain; width: 26%; height: 76%; top: -10%; right: -2%; opacity: .8; }
+/* The ship and the station or planet stay inside the scene, 6px from its edge: each picture is pinned to that edge of
+   its box, so the gap is the same at every width (issues #192, #194). */
+.scene-ship { position: absolute; width: 41%; height: 95%; object-fit: contain; object-position: center bottom; right: 9%; bottom: 6px; z-index: 2; filter: drop-shadow(0 16px 24px #020610); }
+.scene-station, .scene-planet { position: absolute; object-fit: contain; object-position: center top; width: 26%; height: 76%; top: 6px; right: -2%; opacity: .8; }
 .world-banner { min-height: 210px; }
 .world-banner .sector-scene-copy { padding-block: 45px; width: 64%; }
 .world-art { position: absolute; width: 34%; height: 125%; object-fit: contain; right: 2%; top: -10%; }
@@ -73,15 +75,15 @@ body {
     .map-panel { padding: 20px; }
     .sector-scene { min-height: 280px; }
     .sector-scene-copy { width: 64%; padding: 32px 20px; }
-    .scene-ship { right: -4%; width: 48%; bottom: -14%; }
+    .scene-ship { right: -4%; width: 48%; }
     .scene-station, .scene-planet { width: 30%; }
 }
 @media(max-width: 480px) {
     .content { padding: 16px; }
     .sector-scene-copy { width: 80%; padding: 25px 18px; }
     .sector-scene-copy h2 { font-size: 26px; }
-    .scene-ship { opacity: .6; width: 58%; right: -12%; bottom: -24%; }
-    .scene-station, .scene-planet { opacity: .45; width: 40%; top: -20%; }
+    .scene-ship { opacity: .6; width: 58%; right: -12%; }
+    .scene-station, .scene-planet { opacity: .45; width: 40%; }
     .world-banner { min-height: 190px; }
     .world-banner .sector-scene-copy { width: 78%; padding: 32px 18px; }
     .world-art { opacity: .6; right: -12%; width: 55%; }

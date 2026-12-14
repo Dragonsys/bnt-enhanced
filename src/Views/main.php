@@ -11,8 +11,12 @@ ob_start();
         <a class="btn" href="/galaxy">Open galaxy map &rarr;</a>
     </div>
     <img class="scene-ship" src="<?= \BNT\Core\GameArtwork::ship($ship['ship_type'] ?? 'balanced') ?>" alt="Your <?= htmlspecialchars($ship['ship_type'] ?? 'balanced') ?> spacecraft" width="1280" height="1280" fetchpriority="high">
-    <?php if ($isStarbaseSector || !empty($contestedSector)): ?>
-    <img class="scene-station" src="/assets/art/station-orbital.webp" alt="Orbital starbase" width="1280" height="1280">
+    <?php if ($isStarbaseSector): ?>
+    <img class="scene-station" src="<?= \BNT\Core\GameArtwork::starbase() ?>" alt="Orbital starbase" width="1280" height="1280">
+    <?php elseif (!empty($contestedSector)): ?>
+    <img class="scene-station" src="/assets/art/station-orbital.webp" alt="Contested starbase" width="1280" height="1280">
+    <?php elseif (($sector['port_type'] ?? 'none') !== 'none'): ?>
+    <img class="scene-station" src="/assets/art/station-orbital.webp" alt="Orbital trading station" width="1280" height="1280">
     <?php elseif ($planets): ?>
     <img class="scene-planet" src="/assets/art/planet-terran.webp" alt="A planet in this sector" width="1280" height="1280">
     <?php endif; ?>

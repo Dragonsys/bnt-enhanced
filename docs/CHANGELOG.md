@@ -45,6 +45,8 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   port and planet pages now shows whole, at every screen width.
 - **Upgrades page buttons (#178)**: the Downgrade button no longer sticks out of its card. When a card is too narrow
   for both, the Upgrade and Downgrade orders each take their own line.
+- **Skills page hint list (#183)**: the How to Earn Skill Points bullets no longer touch the box's edge; the list has the
+  same left space as the port's Trade Formula list.
 - **PHP 8.5 notice on My Planets (#181)**: the planet list no longer shows "Using null as an array offset is
   deprecated" when no filter is chosen.
 

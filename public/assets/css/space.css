@@ -68,6 +68,10 @@ body {
 .upgrade-card .upgrade-order button:disabled { background: rgba(127, 140, 141, .3); color: #7f8c8d; border-color: #7f8c8d; cursor: not-allowed; box-shadow: none; }
 .upgrade-target { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: 13px; color: #95a5a6; }
 .upgrade-card .upgrade-target .btn { padding: 4px 10px; }
+/* Bulleted hint lists inside a box, such as How to Earn Skill Points and the port's Trade Formula: the page resets list
+   padding, so the list keeps its own left space for the bullets (issue #183). */
+.hint-list { margin: 8px 0 0 20px; padding: 0; }
+.skills-earn { color: #bbb; line-height: 1.8; }
 .ship-portrait { width: min(100%, 400px); height: 240px; object-fit: contain; display: block; margin: auto; }
 .galaxy-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
 .galaxy-heading h2 { font-size: 32px; color: #f3f8ff; }

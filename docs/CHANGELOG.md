@@ -43,6 +43,8 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   planet or nothing.
 - **Port and planet banners cut off the picture (#179)**: the station, starbase or planet in the banner at the top of the
   port and planet pages now shows whole, at every screen width.
+- **Upgrades page buttons (#178)**: the Downgrade button no longer sticks out of its card. When a card is too narrow
+  for both, the Upgrade and Downgrade orders each take their own line.
 - **PHP 8.5 notice on My Planets (#181)**: the planet list no longer shows "Using null as an array offset is
   deprecated" when no filter is chosen.
 

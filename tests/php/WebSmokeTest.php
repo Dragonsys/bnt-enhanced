@@ -737,7 +737,7 @@ class WebSmokeTest extends DbTestCase
         };
 
         $port = $scene();
-        $this->assertContains('class="scene-station" src="/assets/art/station-orbital.webp" alt="Orbital trading station"', $port, 'a trading port shows the station');
+        $this->assertSame(1, preg_match('#class="scene-station" src="/assets/art/station-orbital\.webp\?v=\d+" alt="Orbital trading station"#', $port), 'a trading port shows the station, versioned');
         $this->assertNotContains('scene-planet', $port, 'the port comes before the planet in the same sector');
 
         $this->db()->execute('UPDATE ships SET sector = 6 WHERE ship_id = :id', ['id' => $me]);

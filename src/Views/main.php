@@ -14,11 +14,11 @@ ob_start();
     <?php if ($isStarbaseSector): ?>
     <img class="scene-station" src="<?= \BNT\Core\GameArtwork::starbase() ?>" alt="Orbital starbase" width="1280" height="1280">
     <?php elseif (!empty($contestedSector)): ?>
-    <img class="scene-station" src="/assets/art/station-orbital.webp" alt="Contested starbase" width="1280" height="1280">
+    <img class="scene-station" src="<?= \BNT\Core\GameArtwork::station() ?>" alt="Contested starbase" width="1280" height="1280">
     <?php elseif (($sector['port_type'] ?? 'none') !== 'none'): ?>
-    <img class="scene-station" src="/assets/art/station-orbital.webp" alt="Orbital trading station" width="1280" height="1280">
+    <img class="scene-station" src="<?= \BNT\Core\GameArtwork::station() ?>" alt="Orbital trading station" width="1280" height="1280">
     <?php elseif ($planets): ?>
-    <img class="scene-planet" src="/assets/art/planet-terran.webp" alt="A planet in this sector" width="1280" height="1280">
+    <img class="scene-planet" src="<?= \BNT\Core\GameArtwork::planet() ?>" alt="A planet in this sector" width="1280" height="1280">
     <?php endif; ?>
 </section>
 

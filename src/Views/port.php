@@ -10,7 +10,7 @@ ob_start();
     <?php if ($isStarbase): ?>
     <img src="<?= \BNT\Core\GameArtwork::starbase() ?>" alt="Orbital starbase" width="1280" height="1280" class="world-art">
     <?php else: ?>
-    <img src="/assets/art/station-orbital.webp" alt="Orbital trading station" width="1280" height="1280" class="world-art">
+    <img src="<?= \BNT\Core\GameArtwork::station() ?>" alt="Orbital trading station" width="1280" height="1280" class="world-art">
     <?php endif; ?>
 </section>
 

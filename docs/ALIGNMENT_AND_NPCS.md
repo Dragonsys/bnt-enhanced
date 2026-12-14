@@ -105,11 +105,11 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
 ## The LLM worker
 
 The worker calls an [OpenRouter](https://openrouter.ai) model for the LLM-controlled NPCs and the Courier's stories. It
-needs no shell and no environment variables; everything is on **Admin -> NPCs -> Global**:
+needs no shell and no environment variables; everything is on **Admin -> NPC Controls** (`/admin/npcs/global`):
 
 1. **OpenRouter:** create an account and an API key at openrouter.ai (set a spending limit on the key there too), and
    pick a model on [openrouter.ai/models](https://openrouter.ai/models); its id looks like `provider/model-name`.
-2. **Admin -> NPCs -> Global:** paste the key under *LLM worker* (it is kept in the database and never shown again,
+2. **Admin -> NPC Controls:** paste the key under *LLM worker* (it is kept in the database and never shown again,
    only its last four characters), enter the model as the default model, and check the budgets.
 3. **Webcron:** have `/webcron.php?key=...` called every minute ([SCHEDULER.md](SCHEDULER.md#cron-with-curl-no-command-line-php)).
    Each call also runs the `llm_worker` task, which wakes NPCs for up to `npc.webcron_seconds` (40) and lets the
@@ -178,7 +178,7 @@ database settings, but if you ever stored real values in it, rewrite history (`g
 ## Testing
 
 ```bash
-export PATH=/opt/homebrew/opt/postgresql@15/bin:$PATH PGHOST=localhost PGPORT=5432 PGUSER=postgres   # as needed
+export PATH=/opt/homebrew/opt/postgresql@16/bin:$PATH PGHOST=localhost PGPORT=5432 PGUSER=postgres   # as needed
 php tests/run.php                 # unit + database + API integration + worker (mock OpenRouter) tests
 php tests/run.php AlignmentRules  # run one class
 php scripts/npc_simulate.php --days=7 --sectors=1000    # simulation harness (creates and drops its own database)

@@ -43,7 +43,8 @@ Upgrading from an earlier version
 ---------------------------------
 Upgrading from 2.x to 3.0 needs PHP 8.4 and PostgreSQL 16 or newer: check them before you copy anything, or the site
 stops with a server error. Turn on maintenance mode (Admin -> Maintenance) while you upgrade. The full steps, and what
-changes for players, are in docs/INSTALL.md, "Upgrading from 2.2.0 to 3.0.0".
+changes for players, are in docs/INSTALL.md, "Upgrading from 2.2.0 to 3.0.0". From 3.0.0 or 3.0.1 there are no
+migrations: copying the files is enough.
 
 1. Back up the database: Admin -> Backups, or php scripts/backup.php.
 2. Copy these files over the old ones. Keep your config/local.php (it is not in this package). You may leave out

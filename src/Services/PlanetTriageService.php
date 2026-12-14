@@ -59,7 +59,8 @@ final class PlanetTriageService
                 $counts[$flag]++;
             }
         }
-        $filter = isset(self::FILTERS[$filter]) ? $filter : null;
+        // No filter is null, and PHP 8.5 deprecates null as an array key (issue #181), so check it first.
+        $filter = $filter !== null && isset(self::FILTERS[$filter]) ? $filter : null;
         $sort = isset(self::SORTS[$sort]) ? $sort : 'name';
         $dir = $dir === 'desc' ? 'desc' : 'asc';
         return ['planets' => $this->order($this->only($own, $filter), $sort, $dir),

@@ -262,6 +262,46 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/port'), 'port after trade', ['you carry 5 / 50']);
     }
 
+    public function testEveryAdminPageHasTheSameMenuWithItsOwnPageMarked(): void
+    {
+        $player = $this->makePlayer('Menu Check', ['sector' => 5]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $pages = ['/admin' => '/admin', '/admin/players' => '/admin/players', "/admin/players/$player/edit" => '/admin/players',
+            '/admin/teams' => '/admin/teams', '/admin/universe' => '/admin/universe', '/admin/universe/sector/9' => '/admin/universe',
+            '/admin/logs' => '/admin/logs', '/admin/statistics' => '/admin/statistics', '/admin/npcs' => '/admin/npcs',
+            '/admin/npcs/global' => '/admin/npcs/global', '/admin/news' => '/admin/news', '/admin/settings' => '/admin/settings',
+            '/admin/database' => '/admin/database'];
+        $menus = [];
+        foreach ($pages as $path => $marked) {
+            $page = $this->web('GET', $path);
+            $this->assertPage($page, "admin page $path");
+            $this->assertSame(1, preg_match('#<nav class="admin-nav" aria-label="Admin menu">(.*?)</nav>#s', $page['body'], $m), "one admin menu on $path");
+            preg_match_all('#<a href="([^"]+)"#', $m[1], $links);
+            $menus[$path] = $links[1];
+            preg_match_all('#<a href="([^"]+)" aria-current="page"#', $m[1], $here);
+            $this->assertSame([$marked], $here[1], "only $marked is marked on $path");
+        }
+        $first = reset($menus);
+        $this->assertCount(20, $first, 'every admin page and the way back to the game');
+        $this->assertContains('/admin/npcs/global', implode(' ', $first));
+        foreach ($menus as $path => $links) {
+            $this->assertSame($first, $links, "the menu on $path matches the dashboard's");
+        }
+
+        \BNT\Services\GameSettings::set($this->db(), 'ui.deep_space', true);
+        try {
+            $page = $this->web('GET', '/admin/universe');
+            $this->assertPage($page, 'Deep Space admin page', ['<nav class="ds-side" aria-label="Admin menu">', '<summary>Server</summary>',
+                'href="/admin/universe" class="ds-link ds-here" aria-current="page"', 'href="/admin/logout" class="ds-link"',
+                'class="ds-admin-tag">Admin</span>', 'Universe Management']);
+            $this->assertNotContains('class="admin-nav"', $page['body'], 'the sidebar replaces the row of links');
+            $this->assertNotContains('<summary>Ship</summary>', $page['body'], 'no game menu on admin pages');
+            preg_match_all('#href="([^"]+)" class="ds-link ds-here" aria-current="page"#', $this->web('GET', '/admin/npcs/global')['body'], $here);
+            $this->assertSame(['/admin/npcs/global'], $here[1], 'NPC Controls alone is marked');
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
+        }
+    }
     public function testAdminSectorEditorTogglesBlackMarket(): void
     {
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
@@ -502,6 +542,59 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('nav-unread"', $this->web('GET', '/main')['body']);
     }
 
+    public function testTheDeepSpaceStyleIsTheAdminsChoiceForTheWholeGame(): void
+    {
+        $me = $this->makePlayer('Stylist', ['sector' => 5]);
+        $friend = $this->makePlayer('Pen Pal', ['sector' => 5]);
+        $this->login($me);
+        $classic = $this->web('GET', '/main');
+        $this->assertPage($classic, 'classic style', ['<div class="nav">', '<div class="content">']);
+        $this->assertNotContains('deep-space.css', $classic['body'], 'the classic style is the default');
+
+        \BNT\Services\GameSettings::set($this->db(), 'ui.deep_space', true);
+        try {
+            $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m)',
+                ['f' => $friend, 't' => $me, 's' => 'Hi', 'm' => 'Hello']);
+            $page = $this->web('GET', '/planets');
+            $this->assertPage($page, 'Deep Space style', ['/assets/css/deep-space.css', '<body class="ds">', 'class="ds-side"',
+                '<summary>Ship</summary>', 'Sector 5', 'aria-label="Messages, 1 unread"', '<span class="ds-badge" aria-hidden="true">1</span>']);
+            $this->assertContains('href="/planets" class="ds-link ds-here" aria-current="page"', $page['body'], 'the current page is marked');
+            if (is_file(dirname(__DIR__, 2) . '/public/assets/art/background.webp')) {
+                $this->assertSame(1, preg_match('#--ds-bg: url\(\'/assets/art/background\.webp\?v=\d+\'\)#', $page['body']), 'the Deep Space background, versioned');
+            } else {
+                $this->assertNotContains('--ds-bg', $page['body'], 'without background.webp the nebula shows');
+            }
+            $this->assertNotContains('href="/main" class="ds-link ds-here"', $page['body']);
+            $this->assertNotContains('<div class="nav">', $page['body'], 'no classic menu row');
+            $this->assertSame(1, substr_count($page['body'], 'class="ds-main content"'), 'the page content is shown once');
+
+            $this->web('GET', '/logout');
+            $this->assertPage($this->web('GET', '/'), 'Deep Space sign-in page', ['<body class="ds">', 'New Player Registration']);
+            $this->assertNotContains('class="ds-side"', $this->web('GET', '/')['body'], 'no game menu before signing in');
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
+        }
+    }
+    public function testPagesFillTheWindowUnlessTheAdminCapsTheWidth(): void
+    {
+        $this->login($this->makePlayer('Wide Screen', ['sector' => 5]));
+        $full = $this->web('GET', '/main');
+        $this->assertPage($full, 'full width', ['max-width: var(--page-max, none)']);
+        $this->assertSame(1, preg_match('#href="/assets/css/space\.css\?v=\d+"#', $full['body']), 'the stylesheet link carries its version');
+        $this->assertNotContains('--page-max:', $full['body'], 'no cap by default');
+
+        try {
+            \BNT\Services\GameSettings::set($this->db(), 'ui.max_width', 1200);
+            $this->assertPage($this->web('GET', '/main'), 'capped width', [':root { --page-max: 1200px; }']);
+            \BNT\Services\GameSettings::set($this->db(), 'ui.deep_space', true);
+            $this->assertPage($this->web('GET', '/ranking'), 'capped Deep Space', [':root { --page-max: 1200px; }', '<body class="ds">']);
+            \BNT\Services\GameSettings::set($this->db(), 'ui.max_width', 300);
+            $this->assertContains(':root { --page-max: 800px; }', $this->web('GET', '/main')['body'], 'too narrow a cap is raised to 800');
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.max_width');
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
+        }
+    }
     public function testAStarbaseWithoutATradePortSellsEquipmentDevicesAndColonists(): void
     {
         // Sector 1's starbase has no trade port (port_type 'none'); these forms used to answer "No port in this sector".
@@ -509,7 +602,13 @@ class WebSmokeTest extends DbTestCase
         $me = $this->makePlayer('Starbase Shopper', ['sector' => 1, 'credits' => 50000000,
             'ship_ore' => 0, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
         $this->login($me);
-        $this->assertPage($this->web('GET', '/port'), 'starbase port', ['/port/purchase', '/port/purchase-device', '/port/colonists']);
+        // Issue #176: the sector page (before docking) and the starbase's port show the starbase picture, not the station.
+        $main = $this->web('GET', '/main')['body'];
+        $this->assertSame(1, preg_match('#class="scene-station" src="/assets/art/station-base\.webp\?v=\d+"#', $main), 'a starbase sector shows the starbase picture');
+        $this->assertNotContains('station-orbital.webp', $main, 'not the trading station');
+        $port = $this->web('GET', '/port');
+        $this->assertSame(1, preg_match('#src="/assets/art/station-base\.webp\?v=\d+" alt="Orbital starbase"#', $port['body']), 'the starbase port shows the starbase too');
+        $this->assertPage($port, 'starbase port', ['/port/purchase', '/port/purchase-device', '/port/colonists']);
         $before = $this->ship($me);
 
         $r = $this->web('POST', '/port/purchase', ['csrf_token' => $this->csrf('/port'), 'item' => 'fighters', 'amount' => '5']);

@@ -22,4 +22,12 @@ final class GameArtworkTest extends TestCase
         $this->assertSame('/assets/art/ship-balanced.webp', GameArtwork::ship('freighter'));
         $this->assertSame('/assets/art/ship-balanced.webp', GameArtwork::ship('../x'));
     }
+
+    public function testStarbasesHaveTheirOwnPictureWithTheStationAsFallback(): void
+    {
+        $this->assertSame(1, preg_match('#^/assets/art/station-base\.webp\?v=\d+$#', GameArtwork::starbase()), 'versioned starbase picture');
+        $size = getimagesize(dirname(__DIR__, 2) . '/public' . GameArtwork::STARBASE);
+        $this->assertSame([1254, 1254, 'image/webp'], [$size[0], $size[1], $size['mime']], 'starbase picture size');
+        $this->assertSame('/assets/art/station-orbital.webp', GameArtwork::starbase(sys_get_temp_dir() . '/no-such-art-dir'), 'station while the file is missing');
+    }
 }

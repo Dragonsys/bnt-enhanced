@@ -7,46 +7,7 @@ ob_start();
 $search = trim($_GET['search'] ?? '');
 ?>
 
-<style>
-    .admin-nav {
-        background: rgba(231, 76, 60, 0.2);
-        padding: 15px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-        border: 1px solid rgba(231, 76, 60, 0.5);
-    }
-
-    .admin-nav a {
-        color: #e74c3c;
-        margin-right: 15px;
-        text-decoration: none;
-        padding: 8px 15px;
-        border-radius: 5px;
-        transition: background 0.3s;
-    }
-
-    .admin-nav a:hover {
-        background: rgba(231, 76, 60, 0.3);
-    }
-</style>
-
-<h2 style="color: #e74c3c;">🛡️ Universe Management</h2>
-
-<div class="admin-nav">
-    <a href="/admin">Dashboard</a>
-    <a href="/admin/players">Players</a>
-    <a href="/admin/teams">Teams</a>
-    <a href="/admin/universe"><strong>Universe</strong></a>
-    <a href="/admin/bans">Bans</a>
-    <a href="/admin/announcements">Announcements</a>
-    <a href="/admin/maintenance">Maintenance</a>
-    <a href="/admin/database">Database</a>
-    <a href="/admin/performance">Performance</a>
-    <a href="/admin/backups">Backups</a>
-    <a href="/admin/settings">Settings</a>
-    <a href="/admin/logs">Logs</a>
-    <a href="/admin/statistics">Statistics</a>
-</div>
+<?php $heading = 'Universe Management'; include __DIR__ . '/admin_npc_nav.php'; ?>
 
 <?php include __DIR__ . '/admin_universe_setup.php'; ?>
 

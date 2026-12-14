@@ -7,7 +7,11 @@ ob_start();
 <section class="world-banner sector-scene <?= \BNT\Core\GameArtwork::sectorTheme((int)$ship['sector']) ?>">
     <div class="sector-scene-copy"><p class="space-eyebrow"><?= $isStarbase ? 'ORBITAL STARBASE' : 'TRADING STATION' ?></p>
     <h2>Port · Sector <?= (int)$ship['sector'] ?></h2></div>
-    <img src="/assets/art/station-orbital.webp" alt="Orbital trading station" width="1280" height="1280" class="world-art">
+    <?php if ($isStarbase): ?>
+    <img src="<?= \BNT\Core\GameArtwork::starbase() ?>" alt="Orbital starbase" width="1280" height="1280" class="world-art">
+    <?php else: ?>
+    <img src="<?= \BNT\Core\GameArtwork::station() ?>" alt="Orbital trading station" width="1280" height="1280" class="world-art">
+    <?php endif; ?>
 </section>
 
 <div class="alert alert-info">
@@ -375,7 +379,7 @@ ob_start();
     <div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; margin-top: 15px;">
         <h4>Trade Formula</h4>
         <p>Prices fluctuate based on port inventory. Buy low, sell high!</p>
-        <ul style="margin: 8px 0 0 20px;">
+        <ul class="hint-list">
             <li>Port sells expensive when stock is low</li>
             <li>Port buys cheap when stock is high</li>
             <li>Find profitable trade routes between ports</li>

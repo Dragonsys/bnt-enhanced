@@ -83,7 +83,7 @@ ob_start();
 
 <div style="background: #1a1a1a; padding: 20px; border-radius: 5px; border-left: 4px solid #2196F3;">
     <h3 style="margin-top: 0; color: #2196F3;">How to Earn Skill Points</h3>
-    <ul style="color: #bbb; line-height: 1.8;">
+    <ul class="hint-list skills-earn">
         <li><strong>Trading:</strong> Earn 1 point per 50,000 credits traded</li>
         <li><strong>Combat Victory:</strong> Earn 2-5 points for destroying enemy ships</li>
         <li><strong>Planet Capture:</strong> Earn 3 points for capturing planets</li>

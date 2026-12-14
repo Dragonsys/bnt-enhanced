@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
+
+### Added
+
+- **Deep Space page style (#167)**: a second look for every page, switched on for the whole game in Admin -> Settings
+  -> Look (`ui.deep_space`, off by default). A dark see-through panel over a blue nebula, a sidebar menu in groups
+  with the current page marked and the unread-messages badge, the captain's sector, turns and credits in the top bar,
+  and quieter cards, tables, buttons and forms. On phones the sidebar folds behind a Menu button. The classic style is
+  unchanged.
+- **Full-width pages (#165)**: every page now fills the browser window instead of a 1200-pixel column, in both styles.
+  News stories and messages keep a comfortable line length, the galaxy map is taller with a wider side panel on big
+  screens, and the sector art stays a sensible size. Admins who prefer a narrower page set a cap in pixels in Admin ->
+  Settings -> Look (`ui.max_width`, 0 = full width; 1200 is the old look).
+  The stylesheet links now carry the file's version, so a cache such as Cloudflare serves a changed stylesheet
+  straight away instead of the old copy.
+- **Deep Space background (#175)**: the Deep Space style has its own page background, `public/assets/art/background.webp`
+  (the nebula shows until that file exists). Its link carries the file's version, so a replaced background shows at once.
+- **New artwork (#175)**: newly generated pictures for the six ship classes, the orbital station, the planet and the sector nebula,
+  plus the new Deep Space background. `docs/ARTWORK.md` lists the files and sizes.
+- **Starbase picture (#176)**: a sector with a starbase, and its port, show their own newly generated picture,
+  `station-base.webp`; other trading ports and the contested sector keep the station.
+
+### Fixed
+
+- **One admin menu (#171)**: every admin page now shows the same menu, with the page you are on marked. Before, the
+  Dashboard, Players, Teams, Universe, Logs and Statistics pages and the player and sector editors had their own shorter
+  copies (Universe had no NPCs, News, Rumours, Protection or Events link), and the shared menu always marked NPCs. In the
+  Deep Space style the admin menu is a sidebar, grouped like the game menu.
+- **Sector scene art cut off (#192, #194)**: the ship was cut off at the bottom of the scene at the top of the sector
+  page, and the station, starbase or planet at the top. They now sit a few pixels from the edge at every screen width, and
+  the ship, station, starbase and planet pictures are trimmed to the artwork, so the gap is the same for every picture.
+  Their links now carry the file version too, so a replaced picture shows at once behind a cache such as Cloudflare.
+- **Trading ports in the sector scene (#193)**: a sector with a trading port now shows the station; before, it showed a
+  planet or nothing.
+- **Port and planet banners cut off the picture (#179)**: the station, starbase or planet in the banner at the top of the
+  port and planet pages now shows whole, at every screen width.
+- **Upgrades page buttons (#178)**: the Downgrade button no longer sticks out of its card. When a card is too narrow
+  for both, the Upgrade and Downgrade orders each take their own line.
+- **Skills page hint list (#183)**: the How to Earn Skill Points bullets no longer touch the box's edge; the list has the
+  same left space as the port's Trade Formula list.
+- **PHP 8.5 notice on My Planets (#181)**: the planet list no longer shows "Using null as an array offset is
+  deprecated" when no filter is chosen.
+
 ## [3.0.1] - 2026-12-11
 
 A documentation-only release: no code or database changes. Upgrading from 3.0.0: copy the files over as usual; there is

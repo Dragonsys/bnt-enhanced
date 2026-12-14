@@ -43,44 +43,33 @@
 <div class="alert alert-error" style="margin-bottom: 20px;">Upgrades are bought and sold at a starbase, such as sector 1. You can check the prices here.</div>
 <?php endif; ?>
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 30px;">
+<div class="upgrade-grid">
     <?php foreach ($upgradeInfo as $info): ?>
     <?php $canUp = $info['can_afford'] && $atStarbase; $canDown = $info['current_level'] > 0 && $atStarbase; ?>
-    <div style="background: rgba(15, 76, 117, 0.3); padding: 20px; border-radius: 8px; border: 1px solid rgba(52, 152, 219, 0.3);">
-        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 15px;">
-            <div>
-                <h3 style="color: #3498db; margin: 0 0 5px 0; font-size: 18px;">
-                    <span style="font-size: 24px; margin-right: 8px;"><?= $info['icon'] ?></span>
-                    <?= htmlspecialchars($info['name']) ?>
-                </h3>
-                <p style="color: #95a5a6; font-size: 13px; margin: 0;">
-                    <?= htmlspecialchars($info['description']) ?>
-                </p>
-            </div>
+    <div class="upgrade-card">
+        <div class="upgrade-head">
+            <h3 class="upgrade-name"><span class="upgrade-icon"><?= $info['icon'] ?></span><?= htmlspecialchars($info['name']) ?></h3>
+            <p class="upgrade-desc"><?= htmlspecialchars($info['description']) ?></p>
         </div>
 
-        <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 5px; margin-bottom: 15px;">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                <span style="color: #95a5a6;">Current Level:</span>
-                <span style="color: #3498db; font-weight: bold; font-size: 18px;">
-                    <?= number_format($info['current_level']) ?> <small style="color: #95a5a6; font-size: 12px; font-weight: normal;">of <?= (int)$info['max_level'] ?></small>
-                </span>
+        <div class="upgrade-stats">
+            <div class="upgrade-row">
+                <span>Current Level:</span>
+                <span class="upgrade-level"><?= number_format($info['current_level']) ?> <small>of <?= (int)$info['max_level'] ?></small></span>
             </div>
             <?php if ($info['maxed']): ?>
-            <div style="display: flex; justify-content: space-between;">
-                <span style="color: #95a5a6;">Next Level Cost:</span>
-                <span style="color: #f1c40f; font-weight: bold;">Maximum level for your class (<?= (int)$info['max_level'] ?>)</span>
+            <div class="upgrade-row">
+                <span>Next Level Cost:</span>
+                <strong class="upgrade-max">Maximum level for your class (<?= (int)$info['max_level'] ?>)</strong>
             </div>
             <?php else: ?>
-            <div style="display: flex; justify-content: space-between;">
-                <span style="color: #95a5a6;">Next Level Cost:</span>
-                <span style="color: <?= $info['can_afford'] ? '#2ecc71' : '#e74c3c' ?>; font-weight: bold;">
-                    <?= number_format($info['upgrade_cost']) ?> CR
-                </span>
+            <div class="upgrade-row">
+                <span>Next Level Cost:</span>
+                <strong class="<?= $info['can_afford'] ? 'upgrade-ok' : 'upgrade-short' ?>"><?= number_format($info['upgrade_cost']) ?> CR</strong>
             </div>
-            <div style="display: flex; justify-content: space-between; margin-top: 8px;">
-                <span style="color: #95a5a6;">You Can Afford:</span>
-                <span style="color: #e0e0e0;">
+            <div class="upgrade-row">
+                <span>You Can Afford:</span>
+                <span class="upgrade-value">
                     <?= $info['affordable_levels'] >= \BNT\Models\Upgrade::MAX_LEVELS_PER_ORDER ? number_format(\BNT\Models\Upgrade::MAX_LEVELS_PER_ORDER) . '+' : number_format($info['affordable_levels']) ?>
                     level<?= $info['affordable_levels'] === 1 ? '' : 's' ?>
                 </span>
@@ -88,49 +77,32 @@
             <?php endif; ?>
         </div>
 
-        <div style="display: flex; gap: 10px;">
-            <!-- Upgrade Form -->
-            <form action="/upgrades/upgrade" method="post" style="flex: 1; display: flex; gap: 6px;">
+        <div class="upgrade-actions">
+            <form action="/upgrades/upgrade" method="post" class="upgrade-order">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <input type="hidden" name="component" value="<?= htmlspecialchars($info['key']) ?>">
                 <input aria-label="Levels of <?= htmlspecialchars($info['name']) ?> to buy" type="number" name="levels" min="1"
-                       max="<?= max(1, $info['affordable_levels']) ?>" value="1" style="width: 60px;" <?= !$canUp ? 'disabled' : '' ?>>
-                <button
-                    type="submit"
-                    style="width: 100%; padding: 10px; background: <?= $canUp ? 'rgba(46, 204, 113, 0.3)' : 'rgba(127, 140, 141, 0.3)' ?>; color: <?= $canUp ? '#2ecc71' : '#7f8c8d' ?>; border: 1px solid <?= $canUp ? '#2ecc71' : '#7f8c8d' ?>; border-radius: 5px; cursor: <?= $canUp ? 'pointer' : 'not-allowed' ?>; font-weight: bold; transition: all 0.3s;"
-                    <?= !$canUp ? 'disabled' : '' ?>
-                    <?= $canUp ? 'onmouseover="this.style.background=\'rgba(46, 204, 113, 0.5)\'" onmouseout="this.style.background=\'rgba(46, 204, 113, 0.3)\'"' : '' ?>
-                >
-                    ↑ Upgrade
-                </button>
+                       max="<?= max(1, $info['affordable_levels']) ?>" value="1" <?= !$canUp ? 'disabled' : '' ?>>
+                <button type="submit" class="upgrade-up" <?= !$canUp ? 'disabled' : '' ?>>↑ Upgrade</button>
             </form>
-
-            <!-- Downgrade Form -->
-            <form action="/upgrades/downgrade" method="post" style="flex: 1; display: flex; gap: 6px;">
+            <form action="/upgrades/downgrade" method="post" class="upgrade-order">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                 <input type="hidden" name="component" value="<?= htmlspecialchars($info['key']) ?>">
                 <input aria-label="Levels of <?= htmlspecialchars($info['name']) ?> to sell" type="number" name="levels" min="1"
-                       max="<?= max(1, min($info['current_level'], \BNT\Models\Upgrade::MAX_LEVELS_PER_ORDER)) ?>" value="1" style="width: 60px;" <?= !$canDown ? 'disabled' : '' ?>>
-                <button
-                    type="submit"
-                    style="width: 100%; padding: 10px; background: <?= $canDown ? 'rgba(230, 126, 34, 0.3)' : 'rgba(127, 140, 141, 0.3)' ?>; color: <?= $canDown ? '#e67e22' : '#7f8c8d' ?>; border: 1px solid <?= $canDown ? '#e67e22' : '#7f8c8d' ?>; border-radius: 5px; cursor: <?= $canDown ? 'pointer' : 'not-allowed' ?>; font-weight: bold; transition: all 0.3s;"
-                    <?= !$canDown ? 'disabled' : '' ?>
-                    <?= $canDown ? 'onmouseover="this.style.background=\'rgba(230, 126, 34, 0.5)\'" onmouseout="this.style.background=\'rgba(230, 126, 34, 0.3)\'"' : '' ?>
-                    onclick="return confirm('Downgrade <?= htmlspecialchars($info['name']) ?> by ' + this.form.levels.value + ' level(s)? You get back half of what those levels cost.');"
-                >
-                    ↓ Downgrade
-                </button>
+                       max="<?= max(1, min($info['current_level'], \BNT\Models\Upgrade::MAX_LEVELS_PER_ORDER)) ?>" value="1" <?= !$canDown ? 'disabled' : '' ?>>
+                <button type="submit" class="upgrade-down" <?= !$canDown ? 'disabled' : '' ?>
+                    onclick="return confirm('Downgrade <?= htmlspecialchars($info['name']) ?> by ' + this.form.levels.value + ' level(s)? You get back half of what those levels cost.');">↓ Downgrade</button>
             </form>
         </div>
         <?php if (!$info['maxed']): ?>
-        <form action="/upgrades/target" method="post" style="display: flex; gap: 6px; align-items: center; margin-top: 10px; font-size: 13px; color: #95a5a6;">
+        <form action="/upgrades/target" method="post" class="upgrade-target">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
             <input type="hidden" name="component" value="<?= htmlspecialchars($info['key']) ?>">
             <label for="target-<?= htmlspecialchars($info['key']) ?>">Save for level</label>
             <?php $isTarget = !empty($target) && $target['component'] === $info['key']; ?>
             <input id="target-<?= htmlspecialchars($info['key']) ?>" type="number" name="level" min="<?= $info['current_level'] + 1 ?>" max="<?= (int)$info['max_level'] ?>"
-                   value="<?= $isTarget ? (int)$target['level'] : $info['current_level'] + 1 ?>" style="width: 60px;">
-            <button type="submit" class="btn" style="padding: 4px 10px;"><?= $isTarget ? 'Change target' : 'Set target' ?></button>
+                   value="<?= $isTarget ? (int)$target['level'] : $info['current_level'] + 1 ?>">
+            <button type="submit" class="btn"><?= $isTarget ? 'Change target' : 'Set target' ?></button>
         </form>
         <?php endif; ?>
     </div>

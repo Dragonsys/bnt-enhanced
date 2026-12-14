@@ -669,7 +669,7 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(1, (int)$ship['hull'], 'upgraded at the starbase');
         $this->assertSame(2, (int)$ship['engines'], 'sold back at the starbase');
         // Several levels in one order, like a commodity amount.
-        $this->assertPage($this->web('GET', '/upgrades'), 'upgrades with level boxes', ['name="levels"', 'Levels of Hull to buy', 'You Can Afford']);
+        $this->assertPage($this->web('GET', '/upgrades'), 'upgrades with level boxes', ['name="levels"', 'Levels of Hull to buy', 'You Can Afford', 'class="upgrade-order"', 'class="upgrade-down"']);
         $this->web('POST', '/upgrades/upgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'hull', 'levels' => '4']);
         $this->web('POST', '/upgrades/downgrade', ['csrf_token' => $this->csrf('/upgrades'), 'component' => 'engines', 'levels' => '2']);
         $ship = $this->ship($me);

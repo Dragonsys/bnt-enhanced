@@ -721,6 +721,36 @@ class WebSmokeTest extends DbTestCase
         $this->assertFalse(str_contains($page['body'], '/planet/manage/' . (int)$this->db()->fetchOne("SELECT planet_id FROM planets WHERE planet_name = 'Clogged'")['planet_id']), 'the filter hides Clogged');
     }
 
+    public function testTheSectorSceneShowsTheStationAtATradingPort(): void
+    {
+        // Issue #193: a sector with a trading port showed no station (or the planet) in the scene at the top of /main.
+        $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");
+        $this->db()->execute("UPDATE universe SET port_type = 'none', is_starbase = FALSE WHERE sector_id IN (6, 7)");
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner) VALUES ('Dockside', 5, NULL), ('Lonely', 7, NULL)");
+        $me = $this->makePlayer('Sightseer', ['sector' => 5]);
+        $this->login($me);
+        $scene = function (): string {
+            $page = $this->web('GET', '/main');
+            $this->assertPage($page, 'main');
+            preg_match('~<section class="sector-scene.*?</section>~s', $page['body'], $m);
+            return $m[0] ?? '';
+        };
+
+        $port = $scene();
+        $this->assertContains('class="scene-station" src="/assets/art/station-orbital.webp" alt="Orbital trading station"', $port, 'a trading port shows the station');
+        $this->assertNotContains('scene-planet', $port, 'the port comes before the planet in the same sector');
+
+        $this->db()->execute('UPDATE ships SET sector = 6 WHERE ship_id = :id', ['id' => $me]);
+        $empty = $scene();
+        $this->assertNotContains('scene-station', $empty, 'an empty sector shows no station');
+        $this->assertNotContains('scene-planet', $empty, 'and no planet');
+
+        $this->db()->execute('UPDATE ships SET sector = 7 WHERE ship_id = :id', ['id' => $me]);
+        $planet = $scene();
+        $this->assertContains('class="scene-planet"', $planet, 'a planet-only sector still shows the planet');
+        $this->assertNotContains('scene-station', $planet);
+    }
+
     public function testMainReturnsToThePortOrPlanetYouAreAt(): void
     {
         $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");

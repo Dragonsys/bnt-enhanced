@@ -35,6 +35,14 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   Dashboard, Players, Teams, Universe, Logs and Statistics pages and the player and sector editors had their own shorter
   copies (Universe had no NPCs, News, Rumours, Protection or Events link), and the shared menu always marked NPCs. In the
   Deep Space style the admin menu is a sidebar, grouped like the game menu.
+- **Sector scene art cut off (#192, #194)**: the ship was cut off at the bottom of the scene at the top of the sector
+  page, and the station, starbase or planet at the top. They now sit a few pixels from the edge at every screen width, and
+  the ship, station, starbase and planet pictures are trimmed to the artwork, so the gap is the same for every picture.
+  Their links now carry the file version too, so a replaced picture shows at once behind a cache such as Cloudflare.
+- **Trading ports in the sector scene (#193)**: a sector with a trading port now shows the station; before, it showed a
+  planet or nothing.
+- **PHP 8.5 notice on My Planets (#181)**: the planet list no longer shows "Using null as an array offset is
+  deprecated" when no filter is chosen.
 
 ## [3.0.1] - 2026-12-11
 

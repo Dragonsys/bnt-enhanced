@@ -36,7 +36,8 @@ body {
 .scene-station, .scene-planet { position: absolute; object-fit: contain; object-position: center top; width: 26%; height: 76%; top: 4px; right: -2%; opacity: .8; }
 .world-banner { min-height: 210px; }
 .world-banner .sector-scene-copy { padding-block: 45px; width: 64%; }
-.world-art { position: absolute; width: 34%; height: 125%; object-fit: contain; right: 2%; top: -10%; }
+/* The banner's picture fits inside it, 4px from the top and bottom, so the station, starbase or planet shows whole (#179). */
+.world-art { position: absolute; width: 34%; height: calc(100% - 8px); object-fit: contain; object-position: right center; right: 2%; top: 4px; }
 .ship-portrait { width: min(100%, 400px); height: 240px; object-fit: contain; display: block; margin: auto; }
 .galaxy-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
 .galaxy-heading h2 { font-size: 32px; color: #f3f8ff; }
@@ -94,7 +95,7 @@ body {
     .scene-station, .scene-planet { opacity: .45; width: 40%; }
     .world-banner { min-height: 190px; }
     .world-banner .sector-scene-copy { width: 78%; padding: 32px 18px; }
-    .world-art { opacity: .6; right: -12%; width: 55%; }
+    .world-art { opacity: .6; right: 4px; width: 50%; }
     #galaxy-canvas { height: 330px; }
     .map-controls label { margin-left: 0; }
 }

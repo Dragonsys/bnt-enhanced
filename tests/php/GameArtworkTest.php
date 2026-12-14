@@ -52,4 +52,21 @@ final class GameArtworkTest extends TestCase
         $this->assertTrimmedWebp(dirname(__DIR__, 2) . '/public' . GameArtwork::STARBASE, 'starbase picture');
         $this->assertSame('/assets/art/station-orbital.webp', GameArtwork::starbase(sys_get_temp_dir() . '/no-such-art-dir'), 'station while the file is missing');
     }
+
+    /**
+     * The port and planet banners clip whatever sticks out, so their picture must fit inside: no taller than the banner,
+     * not starting above it, not pushed past its right edge, on any screen width (issue #179).
+     */
+    public function testTheBannerPictureFitsInsideTheBanner(): void
+    {
+        $css = (string)file_get_contents(dirname(__DIR__, 2) . '/public/assets/css/space.css');
+        preg_match_all('/\.world-art\s*\{([^}]*)\}/', $css, $rules);
+        $this->assertTrue(count($rules[1]) >= 2, 'the banner picture rules (base and phone)');
+        foreach ($rules[1] as $rule) {
+            if (preg_match('/(?<![-\w])height:\s*([\d.]+)%/', $rule, $m)) {
+                $this->assertTrue((float)$m[1] <= 100, "the picture is no taller than the banner: $rule");
+            }
+            $this->assertSame(0, preg_match('/(?<![-\w])(top|bottom|right):\s*-/', $rule), "the picture is not pushed out of the banner: $rule");
+        }
+    }
 }

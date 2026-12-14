@@ -4,7 +4,7 @@ $showHeader = true;
 ob_start();
 ?>
 
-<section class="world-banner sector-scene sector-teal">
+<section class="world-banner sector-scene <?= \BNT\Core\GameArtwork::sectorTheme((int)$planet['sector_id']) ?>">
     <div class="sector-scene-copy"><p class="space-eyebrow">PLANETARY OPERATIONS</p><h2><?= htmlspecialchars($planet['planet_name']) ?></h2></div>
     <img src="<?= \BNT\Core\GameArtwork::planet() ?>" alt="Planet seen from orbit" width="1280" height="1280" class="world-art">
 </section>

@@ -360,7 +360,8 @@ for the sending domain so the messages are not marked as spam.
 2. Replace the code with the new version: download the new release's zip and copy its folder over the old one, or
    `git pull`. `config/local.php` is yours and is never in a release, so it is not replaced. If you copy the files over
    by hand, you may leave out `public/setup/`.
-3. **Apply the migrations.** Open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
+3. **Apply the migrations.** A patch release (3.0.1, 3.0.2) has none: copying the files is enough, and Admin ->
+   Database shows nothing pending. Otherwise open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
    lists every file in `database/migrations/` as applied or pending. **Apply** runs the pending ones in order, each in
    its own transaction. If one fails, it is rolled back, the ones after it are not run, and the error is shown.
 
@@ -379,7 +380,8 @@ Read [CHANGELOG.md](CHANGELOG.md) for what changed. Moving from the original PHP
 
 ### Upgrading from 2.2.0 to 3.0.0
 
-3.0.0 is the first release with breaking changes. Read this before you start.
+3.0.0 is the first release with breaking changes. Read this before you start. These steps also take 2.2.0 straight to
+the latest 3.0.x release (3.0.2): 3.0.1 and 3.0.2 add no database updates, so the same seven are pending.
 
 **1. Check the server first.** 3.0.0 needs **PHP 8.4 or newer** and **PostgreSQL 16 or newer** (2.2.0 ran on PHP 8.1
 and PostgreSQL 12). On an older PHP the game does not start: pages fail with a server error, and the PHP error log

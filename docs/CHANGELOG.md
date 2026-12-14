@@ -47,6 +47,8 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   for both, the Upgrade and Downgrade orders each take their own line.
 - **Skills page hint list (#183)**: the How to Earn Skill Points bullets no longer touch the box's edge; the list has the
   same left space as the port's Trade Formula list.
+- **Port and planet banner tint (#198)**: the banner on the port and planet pages now has its sector's tint, the same as
+  the sector scene, instead of always amber (port) or teal (planet). Each sector keeps its own tint.
 - **PHP 8.5 notice on My Planets (#181)**: the planet list no longer shows "Using null as an array offset is
   deprecated" when no filter is chosen.
 

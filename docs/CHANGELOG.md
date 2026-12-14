@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-12-14
+
+A patch release of page fixes: no database changes. Upgrading from 3.0.1 or 3.0.0: copy the files over as usual;
+there is nothing to apply in Admin -> Database. Upgrading from 2.2.0: follow [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300).
+
+### Fixed
+
+- **PHP 8.5 notice on My Planets (#181)**: the planet list no longer shows "Using null as an array offset is
+  deprecated" when no filter is chosen.
+- **Ports in the sector scene (#193)**: a sector with a port now shows the station; before, it showed a
+  planet or nothing.
+- **Sector scene art cut off (#192, #194)**: the ship was cut off at the bottom of the scene at the top of the sector
+  page, and the station or planet at the top. They now sit inside the scene, 6 pixels from its edge, at every screen
+  width.
+- **Port and planet banners cut off the picture (#179)**: the station or planet in the banner at the top of the port
+  and planet pages now shows whole, at every screen width.
+- **Upgrades page buttons (#178)**: the Downgrade button no longer sticks out of its card. When a card is too narrow
+  for both, the Upgrade and Downgrade orders each take their own line.
+- **Skills page hint list (#183)**: the How to Earn Skill Points bullets no longer touch the box's edge; the list has the
+  same left space as the port's Trade Formula list.
+- **Port and planet banner tint (#198)**: the banner on the port and planet pages now has its sector's tint, the same as
+  the sector scene, instead of always amber (port) or teal (planet). Each sector keeps its own tint.
+- **NPC rules on contraband**: the rules the LLM NPCs read no longer say that carrying Void Relics into FedSpace makes
+  you Wanted. Federation scans find it by chance, and then it is confiscated and you are fined; only fleeing customs
+  makes you Wanted.
+- **Docs**: the settings count (73 in 12 groups), the NPC Controls page name, the PostgreSQL version in a test
+  example, where the station and planet pictures appear, and the CI triggers are corrected. INSTALL and VERSIONING
+  explain patch releases: they have no database updates, and how one is made while `dev` holds features.
+
 ## [3.0.1] - 2026-12-11
 
 A documentation-only release: no code or database changes. Upgrading from 3.0.0: copy the files over as usual; there is

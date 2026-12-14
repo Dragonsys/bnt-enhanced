@@ -5,11 +5,11 @@
 The game's version is set in one place, [`src/Version.php`](../src/Version.php):
 
 ```php
-public const CURRENT = '3.1.0-dev';
+public const CURRENT = '3.0.2';   // on dev: the next version with -dev, such as '3.1.0-dev'
 ```
 
 Everything else reads it from there:
-- the footer on every page ("BlackNova Traders 3.1.0-dev", next to its "Source code" link);
+- the footer on every page ("BlackNova Traders 3.0.2", next to its "Source code" link);
 - Admin -> Dashboard;
 - backups (`game_version` in a backup's header);
 - the update check;
@@ -63,9 +63,16 @@ The `-dev` number follows the changes. It starts at the next MINOR after a relea
 |--------|------------|
 | `main` | Released code only. Each merge into it is a release, tagged `vX.Y.Z`. |
 | `dev` | Work toward the next release. Its `src/Version.php` says `X.Y.Z-dev`. |
-| `feature/...`, `fix/...`, `docs/...` | One change each. Branch from `dev`, pull request into `dev`. |
+| `feature/...`, `fix/...`, `docs/...`, `chore/...` | One change each. Branch from `dev`, pull request into `dev`. |
+| `release/...` | A patch release made while `dev` holds features (below). |
 
 A fix that can't wait for the next release (a security fix, for example) can branch from `main` as `hotfix/...`. It is released as the next PATCH, then merged into `dev` too.
+
+**A patch release while `dev` holds features.** Each fix branches from the last release tag and its pull request goes
+into `dev` as usual. To release them, branch `release/X.Y.Z` from that tag, merge in only the fix commits, set `CURRENT`
+to `X.Y.Z`, add its CHANGELOG section, and pull request it into `main`; then tag and publish as below. Afterwards
+merge `main` back into `dev`, keeping dev's `-dev` version. Step 7 (deleting and recreating `dev`) is skipped after a
+patch release, because it would throw away the features waiting on `dev`.
 
 ## Making a release
 

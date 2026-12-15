@@ -279,7 +279,7 @@ and rumours (`RUMOURS_ENABLED`) are off by default and can also be switched from
 * The game scores events (`news_candidates`: base x magnitude x prominence x rivalry x recency), at most 6 stories plus a daily digest. Events
   of score 50 or more may generate interview requests (messages to the participants; replies of at most 25 words are quoted).
   Each request is one short question picked at random from a pool of seven for the kind of event and the player's role
-  (`NewsService::QUESTIONS`), filled in from the fact sheet only: the captain's name, the other party and the sector.
+  (`config/courier_questions.json`, read by `NewsService::questions()`), filled in from the fact sheet only: the captain's name, the other party and the sector.
 * The worker (`ContentWorker`, part of the LLM worker) gets a fact sheet and writes prose with `{{slot}}` placeholders. The **server** validates it
   (no digits, capitalised words, unknown or missing slots, accusations next to player names, profanity, real-world terms, length), substitutes the
   real names/sectors/quotes, then publishes (or queues it when review mode is on). One retry with the validator's feedback, then the template news item stands.

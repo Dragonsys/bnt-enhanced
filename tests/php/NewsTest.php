@@ -417,8 +417,8 @@ class NewsTest extends DbTestCase
     {
         $keys = ['ship_destroyed:attacker', 'ship_destroyed:defender', 'planet_captured:attacker', 'planet_captured:defender',
             'bounty_claimed:hunter', 'bounty_claimed:target', 'wanted_set:captain', 'default'];
-        $this->assertSame($keys, array_keys(\BNT\Services\NewsService::QUESTIONS));
-        foreach (\BNT\Services\NewsService::QUESTIONS as $key => $pool) {
+        $this->assertSame($keys, array_keys(\BNT\Services\NewsService::questions()));
+        foreach (\BNT\Services\NewsService::questions() as $key => $pool) {
             $this->assertGreaterThan(5, count($pool), "$key has at least 6 questions");
             $this->assertSame(count($pool), count(array_unique($pool)), "$key has no duplicates");
             $withOther = 0;
@@ -496,7 +496,7 @@ class NewsTest extends DbTestCase
         }
         $this->assertCount(7, array_keys($seen), 'seven picks, seven different questions');
         $n->setQuestionPicker(fn(int $count): int => 999);
-        $this->assertSame(str_replace('{name}', 'Vex', \BNT\Services\NewsService::QUESTIONS['wanted_set:captain'][6]), $n->question($sheet, 1, 'Vex'), 'an out-of-range pick is clamped');
+        $this->assertSame(str_replace('{name}', 'Vex', \BNT\Services\NewsService::questions()['wanted_set:captain'][6]), $n->question($sheet, 1, 'Vex'), 'an out-of-range pick is clamped');
         $n->setQuestionPicker(null);
         $random = [];
         for ($i = 0; $i < 200; $i++) {

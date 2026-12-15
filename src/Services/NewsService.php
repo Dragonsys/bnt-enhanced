@@ -356,84 +356,25 @@ class NewsService
         return $asked > 0;
     }
 
+    /** @var array<string, list<string>>|null */
+    private static ?array $questions = null;
+
     /**
-     * The Courier's interview questions, a pool per "event_type:role" (and "default"). {name} is the captain asked,
-     * {other} the other party and {where} the sector, all filled from the fact sheet, so a question cannot add facts.
+     * The Courier's interview questions (config/courier_questions.json), a pool per "event_type:role" and "default".
+     * {name} is the captain asked, {other} the other party and {where} the sector, all filled from the fact sheet, so a
+     * question cannot add facts. Kept as data, not code, so the pools can grow without touching the service.
+     *
+     * @return array<string, list<string>>
      */
-    public const QUESTIONS = [
-        'ship_destroyed:attacker' => [
-            '{name}, you took out {other} at {where}. What drove that?',
-            'Word from {where} is that {other} is gone, {name}. Was it personal, or just business?',
-            '{name}, when the smoke cleared at {where}, what was going through your mind?',
-            'Any regrets about {other}, {name}, or would you do it all again?',
-            '{name}, what do you say to the crews who now think twice about flying through {where}?',
-            'You have made headlines, {name}. Is {other} the last name on your list, or only the first?',
-            'Was {other} a worthy opponent, {name}, and how did it go down at {where}?',
-        ],
-        'ship_destroyed:defender' => [
-            '{name}, you lost your ship to {other} at {where}. What do you make of it?',
-            'Rough day at {where}, {name}. Did you see {other} coming?',
-            '{name}, if you could say one thing to {other} right now, what would it be?',
-            'Is this the end of the road, {name}, or will we see you back out in the lanes?',
-            'What went wrong at {where}, {name}? Be honest with the sector, will you?',
-            '{name}, are you out for revenge on {other}, or are you done with the fight?',
-            'The sector is watching, {name}. How does it feel to lose a ship at {where}?',
-        ],
-        'planet_captured:attacker' => [
-            '{name}, you took a world from {other} at {where}. Why that one?',
-            'A planet changes hands at {where}, {name}. Was this planned long ago, or an opportunity?',
-            '{name}, what are your plans for your new world?',
-            'Is this the start of a bigger campaign, {name}, or was {other} simply in the way?',
-            '{name}, what does it mean for the sector to see {other} lose ground at {where}?',
-            'Victory tastes sweet, {name}. Any words for {other}?',
-            'Was it hard-fought, {name}, or did {other} leave the door open at {where}?',
-        ],
-        'planet_captured:defender' => [
-            '{name}, {other} has taken your world at {where}. What next?',
-            'You have lost a planet at {where}, {name}. Will you try to take it back?',
-            '{name}, what would you tell {other} if they were listening?',
-            'How do you rebuild after a loss like this, {name}?',
-            'Did you see the attack on {where} coming, {name}, and what would you do differently?',
-            '{name}, the sector wants to know: is this the last {other} will hear from you?',
-            'A world lost at {where} is a hard blow, {name}. How are your crews holding up?',
-        ],
-        'bounty_claimed:hunter' => [
-            '{name}, you collected the bounty on {other}. Was it worth it?',
-            'How did you track down {other}, {name}, and can you give the sector a hint?',
-            '{name}, what will you do with the reward?',
-            'Hunting is a lonely trade, {name}. Did you have any doubts about taking on {other}?',
-            'Is there anyone else out there who should be nervous, {name}?',
-            '{name}, any words for the next crew who ends up with a price on their head?',
-            'Was {other} as hard to catch as the stories say, {name}?',
-        ],
-        'bounty_claimed:target' => [
-            '{name}, the bounty on you has been claimed. Any words for the hunter?',
-            'Someone has cashed in on you, {name}. Did you ever see {other} coming?',
-            '{name}, how does it feel to know there was a price on your head?',
-            'Will you hunt {other} in return, {name}, or let this one go?',
-            'What is next for you, {name}, now that the bounty is closed?',
-            '{name}, was that bounty deserved, or was it a grudge?',
-            'Looking back, {name}, what would you change to keep {other} off your trail?',
-        ],
-        'wanted_set:captain' => [
-            '{name}, the Federation has named you Wanted. Care to respond?',
-            'You are on the Federation list now, {name}. Was it worth it?',
-            '{name}, what do you say to the patrols hunting you through {where}?',
-            'Is this a badge of honour or a mistake, {name}?',
-            'How do you plan to stay ahead of the Federation, {name}?',
-            '{name}, do you have a message for the captains who would like to cash in on you?',
-            'Some say you had it coming, {name}. What is your side?',
-        ],
-        'default' => [
-            '{name}, the Courier would like a word about recent events. What is your side?',
-            'The sector is talking about you, {name}. What do you want it to hear?',
-            '{name}, what happened out there, in your own words?',
-            'Things are moving fast in the sector, {name}. Where do you go from here?',
-            '{name}, if you could say one thing to the whole galaxy right now, what would it be?',
-            'You were in the thick of it, {name}. What should the readers know?',
-            '{name}, how did it feel, and what comes next?',
-        ],
-    ];
+    public static function questions(): array
+    {
+        if (self::$questions === null) {
+            $pools = json_decode((string)file_get_contents(__DIR__ . '/../../config/courier_questions.json'), true);
+            self::$questions = is_array($pools) && isset($pools['default']) ? $pools
+                : ['default' => ['{name}, the Courier would like a word about recent events. What is your side?']];
+        }
+        return self::$questions;
+    }
 
     /** @var (callable(int): int)|null Returns the pool index to use, given the pool size; null picks at random. */
     private $questionPicker = null;
@@ -455,7 +396,7 @@ class NewsService
             }
         }
         $key = $sheet['facts']['event_type'] . ':' . $role;
-        $pool = self::QUESTIONS[$key] ?? self::QUESTIONS['default'];
+        $pool = self::questions()[$key] ?? self::questions()['default'];
         $other = match ($key) {
             'ship_destroyed:attacker', 'planet_captured:attacker' => $slots['defender'] ?? 'a rival',
             'ship_destroyed:defender', 'planet_captured:defender' => $slots['attacker'] ?? 'a rival',

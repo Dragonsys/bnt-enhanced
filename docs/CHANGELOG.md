@@ -11,6 +11,15 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Added
 
+- **Universe Time (#226)**: the game has its own made-up calendar, the Galactic Standard Date (GSD). The page header shows
+  "Universe Time · GSD D.FF" next to "BlackNova Traders" in both page styles (the real server date and time is the tooltip,
+  "Galactic Standard Date · <date and time> server time"; on a phone only "GSD D.FF" shows). "GSD 37.73" is day 37 since the
+  universe began, and .73 is hundredths of that day (each hundredth is 14.4 minutes). D counts from 1 (the first 24 hours
+  are day 1), FF the
+  hundredths of the current day (17:33 into a day is .73; cut, never rounded, so never .100). The start is the newest
+  round's `started_at`, so a universe reset restarts the count; a universe built before rounds existed uses its oldest
+  planet or ship, and with nothing at all the page still shows day 1. No migration. Something dated before the start shows
+  as 1.00. Logic in `src/Services/UniverseClock.php`, looked up once per request.
 - **Deep Space page style (#167)**: a second look for every page, switched on for the whole game in Admin -> Settings
   -> Look (`ui.deep_space`, off by default). A dark see-through panel over a blue nebula, a sidebar menu in groups
   with the current page marked and the unread-messages badge, the captain's sector, turns and credits in the top bar,
@@ -55,9 +64,13 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   pool of seven questions in the voice of a lively reporter, from motive and regrets to what comes next and a message
   for the other side. One is picked at random per interview request, and each names the captain and, where it fits, the
   other party and the sector. The pools live in `config/courier_questions.json`. Replies are quoted exactly as before.
+- **Galactic News dates and lead (#226)**: each story's date line shows its Galactic Standard Date ("GSD 37.73", the real server date
+  and time on hover) instead of "date (server time)", the times in the section lists are GSDs too, and the lead story no longer starts with an icon (the section lists keep
+  theirs). The newspaper masthead no longer shows the calendar date: under "Galactic Courier" it only says how many
+  happenings the day had ("11 happenings"). The drop cap is only used when the lead text starts with a letter, so "[Xenobe] ..." no longer shows a huge "[X".
 - **Galactic News as a daily newspaper (#184)**: `/news`, signed in or not, is now one day's paper, laid out like a daily
-  newspaper. The masthead is the big serif *Galactic Courier* with a small-caps date line ("Mon, Dec 14, 2026 · 31
-  happenings") and an edition label (today's, yesterday's or a back edition). Under it a strip between two thin rules
+  newspaper. The masthead is the big serif *Galactic Courier* with a small-caps count line ("31
+  happenings", no calendar date, see above) and an edition label (today's, yesterday's or a back edition). Under it a strip between two thin rules
   shows the round and its day on the left ("Round 3, Standard · Day 5") and a tally of the day by kind on the right
   ("2 ships destroyed · 1 planet captured · 3 milestones", numbers highlighted, only the kinds that happened). The lead
   story is centred under the strip, with its icon, its standfirst in the quote colour, the byline and a drop cap; it is

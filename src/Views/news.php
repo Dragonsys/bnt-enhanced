@@ -10,12 +10,14 @@ $title = 'Galactic News - BlackNova Traders';
 $showHeader = true;
 $h = static fn(?string $text): string => htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
 $when = static fn(array $item): string => preg_replace('/\.\d+$/', '', (string)$item['date']);
-$clock = static fn(array $item): string => substr($when($item), 11, 5);
-// "By Vex, Galactic Courier · date (server time)": the byline only on a Courier story, never on a retraction or a wire report.
+// The time of an item in the lists: its Galactic Standard Date, the real time on hover (#226).
+$clock = static fn(array $item): string => '<span class="news-time" title="Galactic Standard Date &middot; ' . $h($when($item)) . ' server time">'
+    . $h(\BNT\Services\UniverseClock::label($when($item))) . '</span>';
+// "By Vex, Galactic Courier · GSD 37.73" (Universe Time, issue #226; the real server time is in the tooltip): the byline only on a Courier story, never on a retraction or a wire report.
 $meta = static function (array $item) use ($h, $when): string {
     $by = \BNT\Services\NewsFront::byline($item);
     return ($by !== null ? 'By <span class="news-reporter">' . $h($by) . '</span>, Galactic Courier &middot; ' : '')
-        . '<span class="news-date">' . $h($when($item)) . '</span> (server time)';
+        . '<span class="news-date" title="Galactic Standard Date · ' . $h($when($item)) . ' server time">' . $h(\BNT\Services\UniverseClock::label($when($item))) . '</span>';
 };
 // A story's paragraphs, escaped.
 $paragraphs = static fn(array $parts): string => implode('', array_map(static fn(string $p): string => '<p>' . $h($p) . '</p>', $parts));
@@ -65,8 +67,8 @@ ob_start();
 <?php else: ?>
     <?php [$standfirst, $leadText] = \BNT\Services\NewsFront::split((string)($lead['newstext'] ?? '')); ?>
     <?php $leadIsStory = ($lead['source'] ?? 'system') === 'journalist'; ?>
-    <article class="news-lead<?= $leadIsStory && ($standfirst !== '' || strlen(implode(' ', $leadText)) > 160) ? ' news-lead-long' : '' ?>">
-        <p class="news-lead-icon"><?= $glyph(\BNT\Services\NewsFront::glyphOf((string)$lead['news_type'])) ?></p>
+    <?php // The drop cap only on a text that starts with a letter: "[Xenobe] ..." would enlarge "[X" (::first-letter takes leading punctuation too). ?>
+    <article class="news-lead<?= $leadIsStory && ($standfirst !== '' || strlen(implode(' ', $leadText)) > 160) && preg_match('/^\p{L}/u', (string)($leadText[0] ?? '')) === 1 ? ' news-lead-long' : '' ?>">
         <h3 class="news-lead-headline"><?= $h($lead['headline']) ?></h3>
         <?php if ($leadIsStory): ?>
         <?php if ($standfirst !== ''): ?><p class="news-standfirst news-quote"><?= $h($standfirst) ?></p><?php endif; ?>
@@ -97,7 +99,7 @@ ob_start();
                     <?php elseif ($entry['type'] === 'line'): ?>
                     <li class="news-entry">
                         <?= $glyph($entry['glyph']) ?><span class="news-line"><?= $sentence($entry['item']) ?></span>
-                        <span class="news-time"><?= $h($clock($entry['item'])) ?></span>
+                        <?= $clock($entry['item']) ?>
                     </li>
                     <?php else: ?>
                     <?php $names = array_map($who, $entry['others']); ?>
@@ -113,7 +115,7 @@ ob_start();
                             <summary><?= $entry['type'] === 'deaths' ? 'the gory details' : 'the details' ?></summary>
                             <ul class="news-details-list">
                                 <?php foreach ($entry['items'] as $item): ?>
-                                <li><span class="news-time"><?= $h($clock($item)) ?></span> <?= $sentence($item) ?></li>
+                                <li><?= $clock($item) ?> <?= $sentence($item) ?></li>
                                 <?php endforeach; ?>
                             </ul>
                         </details>

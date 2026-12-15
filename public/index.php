@@ -176,6 +176,7 @@ if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $
 \BNT\Services\AnnouncementService::$banner = $announcementService->active();
 \BNT\Services\WinConditions::$banner = $gameRules->summary();
 \BNT\Services\RuleNotices::$current = $ruleNotices;
+\BNT\Services\UniverseClock::$current = new \BNT\Services\UniverseClock($db);   // Universe Time in the page header and on the news (issue #226)
 \BNT\Services\PageStyle::$deepSpace = !empty($config['ui']['deep_space']);
 \BNT\Services\PageStyle::$maxWidth = (int)($config['ui']['max_width'] ?? 0);
 

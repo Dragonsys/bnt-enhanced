@@ -45,7 +45,7 @@ class NewsController
         $older = $this->news->neighbour($day, true, $source, $category);
         $newer = $dayOffset > 0 ? ($this->news->neighbour($day, false, $source, $category) ?? 0) : null;
         $current = NewsFront::filterKey($source, $category);
-        $dateLine = NewsFront::dateLine($day, $paper['total']);
+        $dateLine = NewsFront::dateLine($paper['total']);
         $edition = NewsFront::edition($dayOffset);
         $roundLine = NewsFront::roundLine($this->runningRound(), $day);
         $session = $this->session;

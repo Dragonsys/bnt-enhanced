@@ -318,9 +318,9 @@ final class NewsFrontTest extends TestCase
 
     public function testTheDateLineAndTheEditionLabel(): void
     {
-        $this->assertSame('Mon, Dec 14, 2026 · 31 happenings', NewsFront::dateLine('2026-12-14', 31));
-        $this->assertSame('Mon, Dec 14, 2026 · 1 happening', NewsFront::dateLine('2026-12-14', 1));
-        $this->assertSame('Mon, Dec 14, 2026 · 0 happenings', NewsFront::dateLine('2026-12-14', 0));
+        $this->assertSame('31 happenings', NewsFront::dateLine(31));
+        $this->assertSame('1 happening', NewsFront::dateLine(1));
+        $this->assertSame('0 happenings', NewsFront::dateLine(0));
         $this->assertSame("Today's edition", NewsFront::edition(0));
         $this->assertSame("Yesterday's edition", NewsFront::edition(1));
         $this->assertSame('Back edition, 6 days ago', NewsFront::edition(6));

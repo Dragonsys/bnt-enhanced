@@ -215,3 +215,9 @@ body.ds {
 .ds a.news-daynav-link:hover { color: var(--ds-accent); }
 .ds .front-courier { background: rgba(14, 24, 48, .6); border: 1px solid var(--ds-line); }
 .ds .front-courier-title { border-bottom: 1px solid var(--ds-line); }
+
+/* Universe Time (issue #226): the GSD beside the brand in the top bar; it wraps below on a narrow screen. */
+.ds .ds-gsd { font-family: var(--ds-mono); font-size: 12px; color: var(--ds-muted); letter-spacing: .02em; white-space: nowrap; cursor: help; }
+@media (max-width: 600px) {
+    .ds .ds-gsd .gsd-name { display: none; }
+}

@@ -18,8 +18,14 @@ final class NewsFront
     /** Columns on a wide screen (they stack on a phone). */
     public const COLUMNS = 3;
 
-    /** The least weight a column is filled to before the next one starts, so a quiet day is not spread thin. */
+    /** The least height a column is planned for, so a quiet day is not spread thin. */
     private const MIN_COLUMN_WEIGHT = 5;
+
+    /** A paper no heavier than this stays in one column. */
+    private const ONE_COLUMN_WEIGHT = 7;
+
+    /** How much taller than an even share the columns may be to keep every section in one piece (1.25 = a quarter, or two lines if more). */
+    private const TOGETHER_SLACK = 1.25;
 
     /** News types that beat a Courier story for the lead when they are newer: a captured planet, a destroyed ship, a galaxy event. */
     public const BIG_TYPES = ['planet_capture', 'ship_destroyed', 'event'];
@@ -294,8 +300,12 @@ final class NewsFront
     }
 
     /**
-     * Spreads the sections over the columns, in order. A section stays in one piece when it fits a column; one that
-     * is longer than a column goes on in the next one, headed "(cont'd)". The last column takes whatever is left.
+     * Spreads the sections over the columns, in order, so that every column is used and no column is much taller than
+     * the rest. A section stays in one piece when it fits a column; one that is longer goes on in the next column,
+     * headed "(cont'd)". The columns' height is the smallest that lets the whole paper in: it is tried from an even
+     * share upward until the sections pack into the columns. Sections no taller than an even share plus the slack are
+     * never split, as long as that fills every column; if no height up to there does, any section may be split (never
+     * leaving a lone line behind) so the columns come out level. A quiet day stays in one column.
      *
      * @param list<array<string, mixed>> $sections as paper() returns them
      * @return list<list<array<string, mixed>>> the columns that have something in them, each a list of section blocks
@@ -303,40 +313,85 @@ final class NewsFront
     public static function columns(array $sections, int $count = self::COLUMNS): array
     {
         $count = max(1, $count);
-        $last = $count - 1;
-        $weights = array_map(static fn(array $s): int => 1 + array_sum(array_map([self::class, 'weight'], $s['entries'])), $sections);
-        $target = max(self::MIN_COLUMN_WEIGHT, (int)ceil(array_sum($weights) / $count));
-        $room = $target + max(2, intdiv($target, 2));   // what one column may hold before the next one takes over
-        $columns = array_fill(0, $count, []);
-        $c = 0;
-        $filled = 0;
-        foreach (array_values($sections) as $i => $section) {
-            $rest = $section['entries'];
-            $weight = $weights[$i];
-            // A column that is full, or that this whole section would overflow while it fits a fresh one, is left.
-            if ($c < $last && $filled > 0 && ($filled >= $target || ($filled + $weight > $room && $weight <= $room))) {
-                $c++;
-                $filled = 0;
-            }
-            $together = $weight <= $room;
-            $cont = false;
-            while ($rest) {
-                if (!$together && $filled >= $target && $c < $last) {
-                    $c++;
-                    $filled = 0;
-                }
-                $block = ['key' => $section['key'], 'title' => $section['title'], 'note' => $cont ? null : $section['note'], 'cont' => $cont, 'entries' => []];
-                $filled++;
-                do {
-                    $entry = array_shift($rest);
-                    $block['entries'][] = $entry;
-                    $filled += self::weight($entry);
-                } while ($rest && ($together || $c === $last || $filled < $target));
-                $columns[$c][] = $block;
-                $cont = true;
+        $sections = array_values($sections);
+        $sizes = array_map(static fn(array $s): array => array_map([self::class, 'weight'], $s['entries']), $sections);
+        $total = array_sum(array_map(static fn(array $s): int => 1 + array_sum($s), $sizes));
+        $start = $total <= self::ONE_COLUMN_WEIGHT ? $total : max(self::MIN_COLUMN_WEIGHT, (int)ceil($total / $count));
+        $limit = max($start + 2, (int)ceil($start * self::TOGETHER_SLACK));
+        $need = $total <= self::ONE_COLUMN_WEIGHT ? 1 : $count;
+        $plan = null;
+        for ($height = $start; $plan === null && $height <= $limit; $height++) {
+            $plan = self::pack($sizes, $height, $count, $limit);
+            if ($plan !== null && count($plan) < $need) {
+                $plan = null;   // short columns are only right for a quiet day
             }
         }
-        return array_values(array_filter($columns));
+        for ($height = $start; $plan === null; $height++) {
+            $plan = self::pack($sizes, $height, $count, 0);
+        }
+        $columns = [];
+        foreach ($plan as $c => $pieces) {
+            foreach ($pieces as [$i, $from, $to]) {
+                $section = $sections[$i];
+                $columns[$c][] = ['key' => $section['key'], 'title' => $section['title'], 'note' => $from > 0 ? null : $section['note'],
+                    'cont' => $from > 0, 'entries' => array_slice($section['entries'], $from, $to - $from)];
+            }
+        }
+        return array_values($columns);
+    }
+
+    /**
+     * Tries to lay the sections out in at most $count columns of $height. Each section is a heading (weight 1) and its
+     * entries. A section goes in whole when it fits what is left of the column; otherwise one of at most $keep
+     * starts a fresh column (it is never split), and any other is split where the column is full. A split never
+     * leaves a single line at the foot of a column. Each continued part has its own heading, which counts.
+     *
+     * @param list<list<int>> $sizes the entry weights of each section
+     * @return ?list<list<array{int, int, int}>> per column the [section, first entry, end entry) pieces, or null when they do not fit
+     */
+    private static function pack(array $sizes, int $height, int $count, int $keep): ?array
+    {
+        $plan = [];
+        $c = 0;
+        $used = 0;
+        foreach ($sizes as $i => $weights) {
+            $from = 0;
+            $n = count($weights);
+            while ($from < $n) {
+                $room = $height - $used;
+                $rest = 1 + array_sum(array_slice($weights, $from));
+                $to = $from;
+                if ($rest <= $room) {
+                    $to = $n;
+                } elseif ($from === 0 && $rest <= $keep) {
+                    if ($used === 0) {
+                        return null;   // a section that must stay whole is taller than the column
+                    }
+                } else {
+                    $weight = 1;
+                    while ($to < $n && $weight + $weights[$to] <= $room) {
+                        $weight += $weights[$to++];
+                    }
+                    if ($to - $from < min(2, $n - $from) && $used > 0) {
+                        $to = $from;
+                    } elseif ($to === $from) {
+                        $to = $from + 1;   // a column too low for even one entry still takes one, so the loop ends
+                    }
+                }
+                if ($to > $from) {
+                    $plan[$c][] = [$i, $from, $to];
+                    $used += 1 + array_sum(array_slice($weights, $from, $to - $from));
+                    $from = $to;
+                }
+                if ($from < $n) {
+                    if (++$c >= $count) {
+                        return null;
+                    }
+                    $used = 0;
+                }
+            }
+        }
+        return $plan;
     }
 
     /** "Ann, Bo and Cy" for the names in a list (a single name stays as it is). */

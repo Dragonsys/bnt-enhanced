@@ -31,6 +31,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Changed
 
+- **Player editor width (#185)**: on Admin -> Players -> Edit Player every section (the player form, Ship, Password reset
+  and Ban) now fills the page's column, following the page width or the cap set in Admin -> Settings -> Look, in both
+  styles, instead of sitting in an 800-pixel strip. The player form flows into up to three columns (the details table
+  moved in beside Player Information and Resources), and the ship fields into as many as fit. Inputs, the reset link
+  and the buttons keep a sensible width, and on a phone everything stacks in one column.
 - **Announcement lengths (#187)**: Admin -> Announcements now offers 2 hours and 12 hours in the "Show for" list, so the
   short choices are 1 hour, 2 hours, 6 hours and 12 hours, followed by 1, 3 and 7 days and "Until I end it".
 - **Deep Space footer (#190)**: in the Deep Space style the page footer is now centred and its Admin link is red, as in the

@@ -13,6 +13,12 @@ class AnnouncementService
 {
     public const LEVELS = ['info' => 'Notice', 'warning' => 'Important'];
 
+    /** Lengths offered in the admin form, in hours, shortest first (0 = until ended). */
+    public const DURATIONS = [
+        0 => 'Until I end it', 1 => '1 hour', 2 => '2 hours', 6 => '6 hours', 12 => '12 hours',
+        24 => '1 day', 72 => '3 days', 168 => '7 days',
+    ];
+
     /** Announcements for this request's banner (set in public/index.php). */
     public static array $banner = [];
 

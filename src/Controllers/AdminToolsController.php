@@ -74,7 +74,7 @@ class AdminToolsController
     {
         $this->adminAuth->requireAuth();
         $this->render('admin_announcements', [
-            'recent' => $this->announcements->recent(), 'levels' => AnnouncementService::LEVELS,
+            'recent' => $this->announcements->recent(), 'levels' => AnnouncementService::LEVELS, 'durations' => AnnouncementService::DURATIONS,
             'maxLength' => (int)($this->config['admin_tools']['announcement_max_length'] ?? 500), 'title' => 'Announcements - Admin',
         ]);
     }

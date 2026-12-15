@@ -1,5 +1,5 @@
 <?php
-/** @var array $recent @var array $levels @var int $maxLength */
+/** @var array $recent @var array $levels @var array $durations @var int $maxLength */
 $title = $title ?? 'Announcements - Admin';
 $showHeader = false;
 $heading = 'Announcements';
@@ -24,12 +24,7 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, g:i A', strtotime($t)
     </select>
     <label for="f-hours">Show for</label>
     <select id="f-hours" name="hours">
-        <option value="0">Until I end it</option>
-        <option value="1">1 hour</option>
-        <option value="6">6 hours</option>
-        <option value="24" selected>1 day</option>
-        <option value="72">3 days</option>
-        <option value="168">7 days</option>
+        <?php foreach ($durations as $value => $label): ?><option value="<?= $value ?>"<?= $value === 24 ? ' selected' : '' ?>><?= $label ?></option><?php endforeach; ?>
     </select>
     <label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" name="post_news" value="1"> Also post it to the news</label>
     <div style="margin-top: 12px;"><button class="btn" type="submit">Post</button></div>

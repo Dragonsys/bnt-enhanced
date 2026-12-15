@@ -1336,6 +1336,19 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', '/admin/announcements', ['csrf_token' => $this->csrf('/admin/announcements'), 'message' => 'Server restart at 18:00',
             'level' => 'warning', 'hours' => '6', 'post_news' => '1']);
         $this->assertPage($this->web('GET', '/admin/announcements'), 'announcement listed', ['Server restart at 18:00', 'Showing']);
+        // The "Show for" list offers 2 and 12 hours in order, and the server stores the matching expiry.
+        $this->assertPage($this->web('GET', '/admin/announcements'), 'announcement lengths', [
+            '<option value="1">1 hour</option><option value="2">2 hours</option><option value="6">6 hours</option>'
+                . '<option value="12">12 hours</option><option value="24" selected>1 day</option>',
+        ]);
+        foreach ([2, 12] as $hours) {
+            $this->web('POST', '/admin/announcements', ['csrf_token' => $this->csrf('/admin/announcements'), 'message' => "Length test $hours",
+                'level' => 'info', 'hours' => (string)$hours]);
+            $row = $this->db()->fetchOne("SELECT extract(epoch FROM (expires_at - now())) / 60 AS mins FROM announcements WHERE message = :m", ['m' => "Length test $hours"]);
+            $this->assertNotNull($row, "announcement for $hours hours stored");
+            $this->assertTrue(abs($hours * 60 - (float)$row['mins']) < 2.0, "$hours hours expiry: {$row['mins']} minutes left");
+        }
+        $this->db()->execute("DELETE FROM announcements WHERE message LIKE 'Length test %'");
         $playerJar = tempnam(sys_get_temp_dir(), 'bntjar');
         self::$jar = $playerJar;
         $this->login($player);

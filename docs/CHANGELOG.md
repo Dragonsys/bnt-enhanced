@@ -31,6 +31,8 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Changed
 
+- **Deep Space footer (#190)**: in the Deep Space style the page footer is now centred and its Admin link is red, as in the
+  classic style, instead of left-aligned and grey. The classic style is unchanged.
 - **Universe page: Danger zone heading (#186)**: the "Danger zone: reset the universe" heading on Admin -> Universe is
   now page-heading sized (26px, 21px on phones) with a warning mark, in both styles, and keeps its red.
 

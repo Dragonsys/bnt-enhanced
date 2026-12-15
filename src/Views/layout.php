@@ -537,7 +537,7 @@ ob_start();
             | A Modernized &amp; Enhanced Edition | &copy; <?= date('Y') ?>
             | <a href="<?= htmlspecialchars((string)$sourceUrl) ?>" rel="noopener" style="color: #7f8c8d;">Source code</a> (AGPL-3.0)
             <?php if (isset($session)): ?>
-            | <a href="/admin/login" style="color: #e74c3c; text-decoration: none;">Admin</a>
+            | <a href="/admin/login" class="footer-admin" style="color: #e74c3c; text-decoration: none;">Admin</a>
             <?php endif; ?>
 <?php $pageFooter = ob_get_clean(); ?>
 <?php if ($deepSpace): ?>

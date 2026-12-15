@@ -50,6 +50,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Changed
 
+- **Courier interview questions vary (#225)**: the Galactic Courier no longer asks the same question every time. Each kind
+  of event and role (a ship destroyed, a planet captured, a bounty claimed, a Wanted notice, and the fallback) has a
+  pool of seven questions in the voice of a lively reporter, from motive and regrets to what comes next and a message
+  for the other side. One is picked at random per interview request, and each names the captain and, where it fits, the
+  other party and the sector. Replies are quoted exactly as before.
 - **Galactic News as a daily newspaper (#184)**: `/news`, signed in or not, is now one day's paper, laid out like a daily
   newspaper. The masthead is the big serif *Galactic Courier* with a small-caps date line ("Mon, Dec 14, 2026 · 31
   happenings") and an edition label (today's, yesterday's or a back edition). Under it a strip between two thin rules

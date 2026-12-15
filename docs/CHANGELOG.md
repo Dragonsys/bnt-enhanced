@@ -85,6 +85,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Fixed
 
+- **Moving fighters between ship and planet (#223)**: the Transfer button for fighters on the planet management page
+  printed a PHP warning ("Undefined array key fighters") and "headers already sent", and moved nothing. The page and the
+  API read a ship column that does not exist; both now use the ship's fighter count, and the page uses the same transfer
+  rules as the API (an amount of 0 is now refused with "Amount must be positive"). A ship also takes only as many
+  fighters off a planet as its computer holds, the same limit as buying them at a starbase (`NO_FIGHTER_ROOM` in the API).
 - **Backups page buttons (#189)**: on Admin -> Backups the Download and Delete buttons are now the same size in both page
   styles and on phones. A link button and a form button used to differ in font, line height and minimum height; every
   link button next to a form button now lines up, and the form around Delete no longer adds a box of its own.

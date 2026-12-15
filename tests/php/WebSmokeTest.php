@@ -1464,6 +1464,41 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', "/planet/transfer/$planetId", $form(50));
         $this->assertSame(200, (int)$this->ship($owner)['ship_ore']);
     }
+
+    public function testWebPlanetTransferMovesFightersWithoutWarnings(): void
+    {
+        // Issue #223: the page read a ships.fighters column that does not exist and printed PHP warnings before the redirect.
+        $owner = $this->makePlayer('Garrison', ['sector' => 5, 'ship_fighters' => 80, 'computer' => 0]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, fighters) VALUES ('Fort', 5, :o, 60)", ['o' => $owner]);
+        $planetId = (int)$this->db()->fetchOne("SELECT planet_id FROM planets WHERE planet_name = 'Fort'")['planet_id'];
+        $this->db()->execute('UPDATE ships SET on_planet = TRUE, planet_id = :p WHERE ship_id = :id', ['p' => $planetId, 'id' => $owner]);
+
+        $this->login($owner);
+        $send = function (string $direction, int $n) use ($planetId): array {
+            return $this->web('POST', "/planet/transfer/$planetId", ['csrf_token' => $this->csrf("/planet/manage/$planetId"),
+                'direction' => $direction, 'resource_type' => 'fighters', 'amount' => (string)$n]);
+        };
+        $r = $send('to_planet', 30);
+        $this->assertSame(302, $r['status']);
+        $this->assertSame("/planet/manage/$planetId", $r['location']);
+        $this->assertSame('', trim($r['body']), 'nothing is printed before the redirect');
+        $this->assertSame([50, 90], [(int)$this->ship($owner)['ship_fighters'], (int)$this->db()->fetchOne('SELECT fighters FROM planets WHERE planet_id = :p', ['p' => $planetId])['fighters']]);
+        $this->assertPage($this->web('GET', "/planet/manage/$planetId"), 'flash', ['Transferred 30 fighters to planet']);
+
+        $r = $send('to_ship', 40);
+        $this->assertSame(302, $r['status']);
+        $this->assertSame('', trim($r['body']));
+        $this->assertSame(90, (int)$this->ship($owner)['ship_fighters']);
+        $this->assertPage($this->web('GET', "/planet/manage/$planetId"), 'flash', ['Transferred 40 fighters to ship']);
+
+        // The computer holds 100 fighters: 90 + 20 is too many.
+        $this->assertSame(302, $send('to_ship', 20)['status']);
+        $this->assertSame(90, (int)$this->ship($owner)['ship_fighters']);
+        $this->assertPage($this->web('GET', "/planet/manage/$planetId"), 'refused', ['room for only 10 more fighters']);
+
+        $send('to_planet', 0);
+        $this->assertPage($this->web('GET', "/planet/manage/$planetId"), 'zero', ['Amount must be positive']);
+    }
     public function testAdminSettingsEditor(): void
     {
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
@@ -1745,6 +1780,9 @@ class WebSmokeTest extends DbTestCase
 
     public function testAdminPerformanceAndBackupPages(): void
     {
+        // The performance page lists only the ten slowest and busiest routes, so start from an empty tally: the earlier tests' traffic
+        // (which grows with every test added) must not push the admin login out of those lists.
+        $this->db()->execute('TRUNCATE request_metrics');
         $this->assertSame('/admin/login', $this->web('GET', '/admin/backups')['location'], 'admin only');
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $this->assertPage($this->web('GET', '/admin/performance'), 'performance', ['Server performance', 'Last 24 hours', 'Slowest routes',

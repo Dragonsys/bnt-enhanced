@@ -84,11 +84,10 @@ ob_start();
 <div style="background: #1a1a1a; padding: 20px; border-radius: 5px; border-left: 4px solid #2196F3;">
     <h3 style="margin-top: 0; color: #2196F3;">How to Earn Skill Points</h3>
     <ul class="hint-list skills-earn">
-        <li><strong>Trading:</strong> Earn 1 point per 50,000 credits traded</li>
-        <li><strong>Combat Victory:</strong> Earn 2-5 points for destroying enemy ships</li>
-        <li><strong>Planet Capture:</strong> Earn 3 points for capturing planets</li>
-        <li><strong>Upgrades:</strong> Earn 1 point per 5 component upgrades</li>
-        <li><strong>Exploration:</strong> Earn 1 point per 100 sectors visited</li>
+        <li><strong>Trading:</strong> Earn 1 point for every <?= number_format(\BNT\Services\TradeService::TRADE_CREDITS_PER_SKILL_POINT) ?> credits a single trade is worth</li>
+        <li><strong>Combat Victory:</strong> Earn <?= \BNT\Services\CombatService::KILL_SKILL_POINTS ?> points for each ship you destroy</li>
+        <li><strong>Planet Capture:</strong> Earn <?= \BNT\Services\CombatService::CAPTURE_SKILL_POINTS ?> points for capturing a planet</li>
+        <li><strong>Upgrades:</strong> Earn 1 point each time a ship component reaches a level that is a multiple of <?= \BNT\Services\TradeService::UPGRADE_LEVELS_PER_SKILL_POINT ?></li>
     </ul>
 </div>
 

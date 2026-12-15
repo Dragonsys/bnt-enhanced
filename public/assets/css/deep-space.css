@@ -157,6 +157,21 @@ body.ds {
 .ds .sector-scene { border-color: var(--ds-line); border-radius: 12px; }
 .ds .sector-scene-copy .btn { background: #0e1830; border-color: var(--ds-line-strong); color: #e9f1ff; }
 
+/* Skills page (issue #182): the theme's panels, lines and accent. Green stays on the bonus, where it means a gain. */
+.ds .skills-intro, .ds .skill-card, .ds .skills-earn-box { background: rgba(14, 24, 48, .6); border: 1px solid var(--ds-line); border-radius: 10px; }
+.ds .skill-card, .ds .skills-earn-box { border-left: 3px solid var(--ds-accent); }
+.ds .skill-bonus, .ds .skill-allocate { background: rgba(5, 11, 26, .6); border: 1px solid var(--ds-line); border-radius: 8px; }
+.ds .skills-points, .ds .skill-level, .ds .skill-cost strong { color: var(--ds-accent); font-family: var(--ds-mono); }
+.ds .skill-name, .ds .skills-earn-title { color: var(--ds-text); }
+.ds .skills-note, .ds .skill-desc, .ds .skill-max, .ds .skill-cost, .ds .skills-earn { color: var(--ds-muted); }
+.ds .skill-bonus-value { color: #2ecc71; font-family: var(--ds-mono); }
+.ds .skill-bar { background: #050b1a; border: 1px solid var(--ds-line); }
+.ds .skill-bar-fill { background: linear-gradient(90deg, #2f6fe0, var(--ds-accent)); }
+.ds .skill-upgrade { border: 1px solid var(--ds-line-strong); border-radius: 7px; padding: 8px 20px; }
+.ds .skill-upgrade:disabled { background: rgba(127, 140, 141, .3); color: #7f8c8d; border-color: #7f8c8d; cursor: not-allowed; box-shadow: none; }
+.ds a.skills-back { color: var(--ds-accent); }
+.ds a.skills-back:hover { color: #fff; }
+
 /* Phones and small windows: the sidebar folds behind the Menu button. */
 @media (max-width: 900px) {
     body.ds { padding: 0; background-attachment: scroll; }

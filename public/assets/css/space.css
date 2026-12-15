@@ -72,6 +72,36 @@ body {
    padding, so the list keeps its own left space for the bullets (issue #183). */
 .hint-list { margin: 8px 0 0 20px; padding: 0; }
 .skills-earn { color: #bbb; line-height: 1.8; }
+/* Skills page (issue #182): the colours live in classes so each style can restyle them. The classic look is the old
+   inline one; deep-space.css gives the same classes the theme's panels, lines and accent. */
+.skills-intro { background: #2a2a2a; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
+.skills-intro h3 { margin-top: 0; }
+.skills-points { color: #4CAF50; }
+.skills-note { margin-bottom: 0; color: #bbb; }
+.skill-card { background: #1a1a1a; padding: 20px; margin-bottom: 20px; border-radius: 5px; border-left: 4px solid #4CAF50; }
+.skill-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.skill-name { margin: 0; color: #4CAF50; }
+.skill-status { text-align: right; }
+.skill-level { font-size: 24px; font-weight: bold; color: #4CAF50; }
+.skill-max { font-size: 14px; color: #bbb; }
+.skill-desc { color: #bbb; margin-bottom: 15px; }
+.skill-bonus { background: #2a2a2a; padding: 10px; border-radius: 3px; margin-bottom: 15px; }
+.skill-bonus-value { color: #4CAF50; font-size: 18px; }
+.skill-allocate { background: #2a2a2a; padding: 15px; border-radius: 3px; }
+.skill-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.skill-form label { margin: 0; }
+.skill-points-input { width: 80px; margin-left: 5px; padding: 5px; }
+.skill-cost { color: #bbb; font-size: 14px; }
+.skill-cost strong { color: #4CAF50; }
+.skill-upgrade { background: #4CAF50; color: white; border: none; padding: 8px 20px; border-radius: 3px; cursor: pointer; font-weight: bold; }
+.skill-upgrade:disabled { background: #555; color: #999; cursor: not-allowed; }
+.skill-progress { margin-top: 15px; }
+.skill-bar { background: #2a2a2a; height: 20px; border-radius: 10px; overflow: hidden; }
+.skill-bar-fill { background: linear-gradient(90deg, #4CAF50, #45a049); height: 100%; transition: width 0.3s; }
+.skills-earn-box { background: #1a1a1a; padding: 20px; border-radius: 5px; border-left: 4px solid #2196F3; }
+.skills-earn-title { margin-top: 0; color: #2196F3; }
+.skills-back-row { margin-top: 20px; }
+.skills-back { color: #4CAF50; text-decoration: none; }
 .ship-portrait { width: min(100%, 400px); height: 240px; object-fit: contain; display: block; margin: auto; }
 .galaxy-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
 .galaxy-heading h2 { font-size: 32px; color: #f3f8ff; }

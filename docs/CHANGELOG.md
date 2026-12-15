@@ -29,6 +29,14 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 - **Starbase picture (#176)**: a sector with a starbase, and its port, show their own newly generated picture,
   `station-base.webp`; other trading ports and the contested sector keep the station.
 
+### Changed
+
+- **Player editor width (#185)**: on Admin -> Players -> Edit Player every section (the player form, Ship, Password reset
+  and Ban) now fills the page's column, following the page width or the cap set in Admin -> Settings -> Look, in both
+  styles, instead of sitting in an 800-pixel strip. The player form flows into up to three columns (the details table
+  moved in beside Player Information and Resources), and the ship fields into as many as fit. Inputs, the reset link
+  and the buttons keep a sensible width, and on a phone everything stacks in one column.
+
 ### Fixed
 
 - **One admin menu (#171)**: every admin page now shows the same menu, with the page you are on marked. Before, the

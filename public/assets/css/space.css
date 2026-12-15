@@ -138,3 +138,40 @@ body {
     .nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     .nav a { width: auto; margin: 0; padding: 9px 3px; font-size: 11px; text-align: center; }
 }
+
+/* Admin player editor (issue #185): every section fills the content column, in both styles. Only the inputs and the
+   buttons are kept to a sensible width, so a wide screen gets more columns of fields instead of stretched ones. */
+.pe-section { background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; }
+.pe-box { padding: 20px; border: 1px solid rgba(52, 152, 219, 0.4); border-radius: 8px; }
+.pe-box-danger { border-color: rgba(231, 76, 60, 0.4); }
+.pe-gap { margin-top: 30px; }
+.pe-section h3 { margin-top: 0; }
+.pe-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px 40px; }
+.pe-field { margin-bottom: 15px; }
+.pe-field label { display: block; margin-bottom: 5px; }
+.pe-field input { max-width: 30rem; }
+.pe-field input:disabled { background: rgba(127, 140, 141, 0.2); }
+.pe-field small { display: block; margin-top: 5px; color: #7f8c8d; }
+.pe-hint { color: #7f8c8d; }
+.pe-note { color: #95a5a6; }
+.pe-holds { margin: 0 0 10px; }
+.pe-good { color: #2ecc71; }
+.pe-bad { color: #e74c3c; }
+.pe-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+.pe-save { background: rgba(46, 204, 113, 0.3); border-color: #2ecc71; }
+.pe-actions .btn, .pe-section > form > .pe-save { width: 100%; max-width: 20rem; text-align: center; box-sizing: border-box; }
+.pe-section > form > .pe-save { display: block; }
+.pe-link-label { margin: 15px 0 5px; }
+.pe-link { width: 100%; max-width: 48rem; }
+.pe-reset-form { margin-top: 15px; }
+.pe-ban { margin-top: 10px; display: inline-block; }
+.ship-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 16px; margin-bottom: 10px; }
+.ship-field label { display: block; margin-bottom: 4px; }
+.ship-field input[type=number], .ship-field input[type=text], .ship-field select { width: 100%; max-width: 20rem; box-sizing: border-box; }
+.ship-field small { display: block; color: #7f8c8d; margin-top: 3px; }
+#ship fieldset { border: 1px solid rgba(52, 152, 219, 0.25); border-radius: 6px; padding: 12px 15px; margin: 0 0 15px; }
+#ship legend { padding: 0 6px; font-weight: bold; }
+@media(max-width: 480px) {
+    .pe-section { padding: 18px; }
+    .pe-actions .btn, .pe-section > form > .pe-save { max-width: none; }
+}

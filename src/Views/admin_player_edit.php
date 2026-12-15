@@ -6,45 +6,44 @@ ob_start();
 
 <?php $heading = 'Edit Player: ' . $player['character_name']; include __DIR__ . '/admin_npc_nav.php'; ?>
 
-<div style="background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; max-width: 800px;">
+<div class="pe-section">
     <form action="/admin/players/<?= (int)$player['ship_id'] ?>/update" method="post">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+        <div class="pe-columns">
             <div>
                 <h3>Player Information</h3>
 
-                <div style="margin-bottom: 15px;">
-                    <label for="f-character-name" style="display: block; margin-bottom: 5px;">Character Name:</label>
+                <div class="pe-field">
+                    <label for="f-character-name">Character Name:</label>
                     <input id="f-character-name" type="text"
                            name="character_name"
                            value="<?= htmlspecialchars($player['character_name']) ?>"
                            required>
                 </div>
 
-                <div style="margin-bottom: 15px;">
-                    <label for="f-email" style="display: block; margin-bottom: 5px;">Email:</label>
+                <div class="pe-field">
+                    <label for="f-email">Email:</label>
                     <input id="f-email" type="email"
                            name="email"
                            value="<?= htmlspecialchars($player['email']) ?>"
                            required>
                 </div>
 
-                <div style="margin-bottom: 15px;">
-                    <label for="f-score" style="display: block; margin-bottom: 5px;">Score:</label>
+                <div class="pe-field">
+                    <label for="f-score">Score:</label>
                     <input id="f-score" type="number"
                            name="score"
                            value="<?= (int)$player['score'] ?>">
                 </div>
 
-                <div style="margin-bottom: 15px;">
-                    <label for="f-team" style="display: block; margin-bottom: 5px;">Team ID:</label>
+                <div class="pe-field">
+                    <label for="f-team">Team ID:</label>
                     <input id="f-team" type="number"
                            name="team"
                            value="<?= (int)$player['team'] ?>"
-                           disabled
-                           style="background: rgba(127, 140, 141, 0.2);">
-                    <small style="color: #7f8c8d; display: block; margin-top: 5px;">
+                           disabled>
+                    <small>
                         Use team management to change teams
                     </small>
                 </div>
@@ -53,16 +52,16 @@ ob_start();
             <div>
                 <h3>Resources</h3>
 
-                <div style="margin-bottom: 15px;">
-                    <label for="f-credits" style="display: block; margin-bottom: 5px;">Credits:</label>
+                <div class="pe-field">
+                    <label for="f-credits">Credits:</label>
                     <input id="f-credits" type="number"
                            name="credits"
                            value="<?= (int)$player['credits'] ?>"
                            min="0">
                 </div>
 
-                <div style="margin-bottom: 15px;">
-                    <label for="f-turns" style="display: block; margin-bottom: 5px;">Turns:</label>
+                <div class="pe-field">
+                    <label for="f-turns">Turns:</label>
                     <input id="f-turns" type="number"
                            name="turns"
                            value="<?= (int)$player['turns'] ?>"
@@ -70,49 +69,49 @@ ob_start();
                            max="<?= $config['game']['max_turns'] ?>">
                 </div>
 
-                <p style="color: #7f8c8d;">Fighters, energy and the rest of the ship are under <a href="#ship">Ship</a> below.</p>
+                <p class="pe-hint">Fighters, energy and the rest of the ship are under <a href="#ship">Ship</a> below.</p>
+            </div>
+
+            <div>
+                <h3>Additional Information</h3>
+                <table>
+                    <tr>
+                        <th scope="row"><strong>Ship ID:</strong></th>
+                        <td><?= (int)$player['ship_id'] ?></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><strong>Current Sector:</strong></th>
+                        <td><?= (int)$player['sector'] ?></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><strong>Last Login:</strong></th>
+                        <td>
+                            <?php if ($player['last_login']): ?>
+                                <?= date('Y-m-d H:i:s', strtotime($player['last_login'])) ?>
+                            <?php else: ?>
+                                Never
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><strong>Destroyed:</strong></th>
+                        <td>
+                            <?php if ($player['ship_destroyed']): ?>
+                                <span class="pe-bad">Yes</span>
+                            <?php else: ?>
+                                <span class="pe-good">No</span>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                </table>
             </div>
         </div>
 
-        <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid rgba(52, 152, 219, 0.2);">
-            <h3>Additional Information</h3>
-            <table>
-                <tr>
-                    <th scope="row"><strong>Ship ID:</strong></th>
-                    <td><?= (int)$player['ship_id'] ?></td>
-                </tr>
-                <tr>
-                    <th scope="row"><strong>Current Sector:</strong></th>
-                    <td><?= (int)$player['sector'] ?></td>
-                </tr>
-                <tr>
-                    <th scope="row"><strong>Last Login:</strong></th>
-                    <td>
-                        <?php if ($player['last_login']): ?>
-                            <?= date('Y-m-d H:i:s', strtotime($player['last_login'])) ?>
-                        <?php else: ?>
-                            Never
-                        <?php endif; ?>
-                    </td>
-                </tr>
-                <tr>
-                    <th scope="row"><strong>Destroyed:</strong></th>
-                    <td>
-                        <?php if ($player['ship_destroyed']): ?>
-                            <span style="color: #e74c3c;">Yes</span>
-                        <?php else: ?>
-                            <span style="color: #2ecc71;">No</span>
-                        <?php endif; ?>
-                    </td>
-                </tr>
-            </table>
-        </div>
-
-        <div style="display: flex; gap: 10px; margin-top: 30px;">
-            <button type="submit" class="btn" style="flex: 1; background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;">
+        <div class="pe-actions">
+            <button type="submit" class="btn pe-save">
                 Update Player
             </button>
-            <a href="/admin/players" class="btn" style="flex: 1; text-align: center;">
+            <a href="/admin/players" class="btn pe-cancel">
                 Cancel
             </a>
         </div>
@@ -134,17 +133,9 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
         . ($hint !== '' ? '<small>' . htmlspecialchars($hint) . '</small>' : '') . '</div>';
 };
 ?>
-<style>
-    .ship-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 16px; margin-bottom: 10px; }
-    .ship-field label { display: block; margin-bottom: 4px; }
-    .ship-field input[type=number], .ship-field input[type=text], .ship-field select { width: 100%; box-sizing: border-box; }
-    .ship-field small { display: block; color: #7f8c8d; margin-top: 3px; }
-    #ship fieldset { border: 1px solid rgba(52, 152, 219, 0.25); border-radius: 6px; padding: 12px 15px; margin: 0 0 15px; }
-    #ship legend { padding: 0 6px; font-weight: bold; }
-</style>
-<div id="ship" style="margin-top: 30px; background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; max-width: 800px;">
-    <h3 style="margin-top: 0;">Ship</h3>
-    <p style="color: #95a5a6;">Change this player's ship. Nothing is saved unless every value is valid and the cargo, energy,
+<div id="ship" class="pe-section pe-gap">
+    <h3>Ship</h3>
+    <p class="pe-note">Change this player's ship. Nothing is saved unless every value is valid and the cargo, energy,
         fighters, torpedoes and armour fit the ship at its new levels; the limits shown are for the levels it has now.
         Moving the ship to another sector takes it off any planet it is on.</p>
     <form action="/admin/players/<?= (int)$player['ship_id'] ?>/ship" method="post">
@@ -204,7 +195,7 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
 
         <fieldset>
             <legend>Cargo</legend>
-            <p style="margin: 0 0 10px; color: #95a5a6;">Holds: <?= number_format($cargoUsed) ?> of <?= number_format($limits['holds']) ?> used<?php if ((int)($player['ship_contraband'] ?? 0) > 0): ?>, including <?= number_format((int)$player['ship_contraband']) ?> contraband<?php endif; ?>.</p>
+            <p class="pe-note pe-holds">Holds: <?= number_format($cargoUsed) ?> of <?= number_format($limits['holds']) ?> used<?php if ((int)($player['ship_contraband'] ?? 0) > 0): ?>, including <?= number_format((int)$player['ship_contraband']) ?> contraband<?php endif; ?>.</p>
             <div class="ship-grid">
                 <?php foreach (\BNT\Services\ShipEditor::CARGO as $col => $label): ?>
                     <?= $numberField($col, $label, (int)$player[$col], 0, null, $col === 'ship_energy' ? 'Up to ' . number_format($limits['energy']) . ' (power)' : '') ?>
@@ -237,31 +228,31 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
             </div>
         </fieldset>
 
-        <button type="submit" class="btn" style="width: 100%; background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;">Save Ship</button>
+        <button type="submit" class="btn pe-save">Save Ship</button>
     </form>
 </div>
 
-<div style="margin-top: 30px; padding: 20px; border: 1px solid rgba(52, 152, 219, 0.4); border-radius: 8px;">
+<div class="pe-box pe-gap">
     <h3>Password reset</h3>
-    <p style="color: #95a5a6;">Create a one-time reset link for this player and send it to them yourself (for example when the server cannot send email).
+    <p class="pe-note">Create a one-time reset link for this player and send it to them yourself (for example when the server cannot send email).
         Creating a new link cancels any earlier one.</p>
     <?php $link = $session->get('reset_link'); if ($link && (int)$link['ship_id'] === (int)$player['ship_id']): $session->remove('reset_link'); ?>
-        <p style="margin: 15px 0 5px;"><strong>Link</strong> (shown once, valid <?= (int)$link['minutes'] ?> minutes):</p>
-        <input aria-label="Password reset link" type="text" readonly value="<?= htmlspecialchars($link['url']) ?>" onclick="this.select()" style="width: 100%;">
+        <p class="pe-link-label"><strong>Link</strong> (shown once, valid <?= (int)$link['minutes'] ?> minutes):</p>
+        <input aria-label="Password reset link" type="text" readonly value="<?= htmlspecialchars($link['url']) ?>" onclick="this.select()" class="pe-link">
     <?php endif; ?>
-    <form action="/admin/players/<?= (int)$player['ship_id'] ?>/reset-link" method="post" style="margin-top: 15px;">
+    <form action="/admin/players/<?= (int)$player['ship_id'] ?>/reset-link" method="post" class="pe-reset-form">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
         <button type="submit" class="btn">Create reset link</button>
     </form>
 </div>
 
-<div style="margin-top: 30px; padding: 20px; border: 1px solid rgba(231, 76, 60, 0.4); border-radius: 8px;">
+<div class="pe-box pe-box-danger pe-gap">
     <h3>Ban</h3>
-    <p style="color: #95a5a6;">Suspend this player's account, or their sign-up address, for a set time or permanently.</p>
-    <a href="/admin/bans?ship=<?= (int)$player['ship_id'] ?>" class="btn" style="margin-top: 10px; display: inline-block;">Ban this player...</a>
+    <p class="pe-note">Suspend this player's account, or their sign-up address, for a set time or permanently.</p>
+    <a href="/admin/bans?ship=<?= (int)$player['ship_id'] ?>" class="btn pe-ban">Ban this player...</a>
 </div>
 
-<div style="margin-top: 30px;">
+<div class="pe-gap">
     <a href="/admin/players" class="btn">Back to Players</a>
 </div>
 

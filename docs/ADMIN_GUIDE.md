@@ -144,8 +144,8 @@ in on the web or over the API, and their API tokens stop working. An IP ban shut
 sign-up included. Bans can be lifted early, and past bans stay listed. NPCs are not banned (use the NPC pages).
 
 **Announcements.** A message at the top of every game page (the newest three, `admin_tools.banner_limit`) for a set
-time or until ended, as a notice or, in red, as "Important"; it can also be posted to the news. Also served at
-`GET /api/v1/announcements`.
+time (1, 2, 6 or 12 hours, or 1, 3 or 7 days) or until ended, as a notice or, in red, as "Important"; it can also be
+posted to the news. Also served at `GET /api/v1/announcements`.
 
 **Maintenance mode.** Every game page answers 503 with your message and an optional "expected back" time, and every API
 call fails with `MAINTENANCE`. Admin pages keep working and scheduled tasks pause until it is switched off.

@@ -29,6 +29,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 - **Starbase picture (#176)**: a sector with a starbase, and its port, show their own newly generated picture,
   `station-base.webp`; other trading ports and the contested sector keep the station.
 
+### Changed
+
+- **Deep Space footer (#190)**: in the Deep Space style the page footer is now centred and its Admin link is red, as in the
+  classic style, instead of left-aligned and grey. The classic style is unchanged.
+
 ### Fixed
 
 - **One admin menu (#171)**: every admin page now shows the same menu, with the page you are on marked. Before, the

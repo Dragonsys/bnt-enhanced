@@ -31,6 +31,9 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Fixed
 
+- **Backups page buttons (#189)**: on Admin -> Backups the Download and Delete buttons are now the same size in both page
+  styles and on phones. A link button and a form button used to differ in font, line height and minimum height; every
+  link button next to a form button now lines up, and the form around Delete no longer adds a box of its own.
 - **One admin menu (#171)**: every admin page now shows the same menu, with the page you are on marked. Before, the
   Dashboard, Players, Teams, Universe, Logs and Statistics pages and the player and sector editors had their own shorter
   copies (Universe had no NPCs, News, Rumours, Protection or Events link), and the shared menu always marked NPCs. In the

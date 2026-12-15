@@ -753,6 +753,72 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('scene-station', $planet);
     }
 
+    public function testPlanetPicturesFollowTheOwner(): void
+    {
+        // Issue #188: the picture of a planet, on the sector scene and on its pages, follows its owner: pirate (Xenobe),
+        // Federation (police), NPC (guild or free), a player (outlaws too), else the terran planet. One query brings the
+        // owner kind for every planet of a sector.
+        $this->db()->execute("UPDATE universe SET port_type = 'none', is_starbase = FALSE WHERE sector_id IN (7, 8, 9, 10, 11)");
+        $npc = function (string $name, string $faction, int $sector): int {
+            $id = $this->makePlayer($name, ['sector' => $sector]);
+            $this->db()->execute("INSERT INTO npc_profiles (ship_id, faction, archetype) VALUES (:id, :f, 'raider')", ['id' => $id, 'f' => $faction]);
+            return $id;
+        };
+        $pirate = $npc('Corsair', 'xenobe', 8);
+        $police = $npc('Marshal', 'police', 10);
+        $guild = $npc('Broker', 'guild', 11);
+        $outlaw = $this->makePlayer('Outlaw Owner', ['sector' => 9, 'alignment' => -900]);
+        $citizen = $this->makePlayer('Citizen Owner', ['sector' => 10]);
+        $this->db()->execute(
+            "INSERT INTO planets (planet_name, sector_id, owner) VALUES ('Corsair Rock', 8, :pirate), ('Outlaw Rock', 9, :outlaw), ('Free Rock', 9, NULL),
+                 ('Marshal Rock', 10, :police), ('Citizen Rock', 10, :citizen), ('Broker Rock', 11, :guild), ('Colony Rock', 11, :citizen), ('Lonely Rock', 7, NULL)",
+            ['pirate' => $pirate, 'outlaw' => $outlaw, 'police' => $police, 'citizen' => $citizen, 'guild' => $guild]
+        );
+        $planets = new \BNT\Models\Planet($this->db());
+        $kinds = array_column($planets->getPlanetsInSector(10), 'owner_faction', 'planet_name');
+        $this->assertSame(['police', 'player'], [$kinds['Marshal Rock'], $kinds['Citizen Rock']], 'the sector query brings the owner kind along');
+        $rows = array_column($planets->getPlanetsInSector(9), 'owner_faction', 'planet_name');
+        $this->assertSame([null, 'player'], [$rows['Free Rock'], $rows['Outlaw Rock']], 'a player, even an outlaw, is a player; nobody is null');
+        $byName = fn (string $n) => $this->db()->fetchOne('SELECT * FROM planets WHERE planet_name = :n', ['n' => $n]);
+        $this->assertSame(['xenobe', 'guild', 'player', null], array_map(fn ($n) => $planets->ownerFaction($byName($n)), ['Corsair Rock', 'Broker Rock', 'Outlaw Rock', 'Free Rock']));
+
+        $scene = function (int $sector, string $file, string $alt): void {
+            $me = $this->makePlayer('Observer' . $sector, ['sector' => $sector]);
+            $this->web('GET', '/logout');
+            $this->login($me);
+            $main = $this->web('GET', '/main');
+            $this->assertPage($main, "main in $sector");
+            $this->assertSame(1, preg_match('#class="scene-planet" src="/assets/art/' . $file . '\.webp\?v=\d+" alt="' . $alt . '"#', $main['body']), "sector $sector scene: $file");
+        };
+        $scene(7, 'planet-terran', 'A planet in this sector');
+        $scene(8, 'planet-pirate', 'A pirate-held planet');
+        $scene(9, 'planet-player', 'A player colony');
+        $scene(10, 'planet-federation', 'A Federation planet');   // Federation before player
+        $scene(11, 'planet-npc', 'An NPC-held planet');           // NPC before player
+
+        $banner = function (string $planet, string $file, string $alt) use ($byName): void {
+            $row = $byName($planet);
+            $this->web('GET', '/logout');
+            $this->login($this->makePlayer('Visitor ' . $planet, ['sector' => (int)$row['sector_id']]));   // the page is for ships in the planet's sector
+            $page = $this->web('GET', '/planet/' . (int)$row['planet_id']);
+            $this->assertPage($page, "$planet page", [$planet]);
+            $this->assertSame(1, preg_match('#src="/assets/art/' . $file . '\.webp\?v=\d+" alt="' . $alt . '"[^>]*class="world-art"#', $page['body']), "$planet banner: $file");
+        };
+        $banner('Corsair Rock', 'planet-pirate', 'A pirate-held planet');
+        $banner('Marshal Rock', 'planet-federation', 'A Federation planet');
+        $banner('Broker Rock', 'planet-npc', 'An NPC-held planet');
+        $banner('Outlaw Rock', 'planet-player', 'A player colony');
+        $banner('Free Rock', 'planet-terran', 'Planet seen from orbit');
+
+        // The manage page is only for the player owner: the player colony picture, outlaws included.
+        $this->web('GET', '/logout');
+        $this->login($outlaw);
+        $manage = $this->web('GET', '/planet/manage/' . (int)$byName('Outlaw Rock')['planet_id']);
+        $this->assertSame(200, $manage['status'], 'outlaw planet manage page');   // it says "Warning:" until the owner lands, so not assertPage
+        $this->assertContains('Outlaw Rock', $manage['body'], 'manage page names the planet');
+        $this->assertSame(1, preg_match('#src="/assets/art/planet-player\.webp\?v=\d+" alt="A player colony"[^>]*class="world-art"#', $manage['body']), 'manage banner of a player colony');
+    }
+
     public function testMainReturnsToThePortOrPlanetYouAreAt(): void
     {
         $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");

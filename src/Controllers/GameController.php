@@ -389,6 +389,7 @@ class GameController
             $ownerName = $owner ? $owner['character_name'] : 'Unknown';
         }
 
+        $planet['owner_faction'] = $this->planetModel->ownerFaction($planet);   // the banner picture follows the owner: an NPC faction or a player (issue #188)
         $isOwner = $planet['owner'] == $ship['ship_id'];
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
 

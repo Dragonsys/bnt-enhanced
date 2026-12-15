@@ -28,6 +28,12 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   plus the new Deep Space background. `docs/ARTWORK.md` lists the files and sizes.
 - **Starbase picture (#176)**: a sector with a starbase, and its port, show their own newly generated picture,
   `station-base.webp`; other trading ports and the contested sector keep the station.
+- **Pirate, Federation, NPC and player planets (#188)**: a planet held by a pirate (Xenobe), by the Federation police,
+  by an NPC of the guild or the free captains, or by a player (outlaws too) now has its own newly generated picture,
+  `planet-pirate.webp`, `planet-federation.webp`, `planet-npc.webp` and `planet-player.webp`, on its planet page, on
+  the management page of a player colony and in the sector scene. Unclaimed planets keep the terran planet. A sector
+  scene with mixed owners shows the most notable one: pirate, then Federation, then NPC, then player. If a picture
+  file is missing the terran picture shows, and a file added later is used straight away, with its version in the link.
 
 ### Changed
 

@@ -18,23 +18,73 @@ class News
         'federation' => ['wanted', 'mismatch', 'protection'],
     ];
 
-    /** Published items, newest first. $source filters to 'journalist' or 'system', $category to a CATEGORIES key. */
-    public function recent(int $limit = 50, ?string $source = null, ?string $category = null): array
+    /**
+     * The WHERE conditions and their parameters for a source and category filter (published items only).
+     *
+     * @return array{0: string, 1: array}
+     */
+    private function filter(?string $source, ?string $category): array
     {
-        $limit = max(1, min($limit, 100));
         $source = in_array($source, ['journalist', 'system'], true) ? $source : null;
         $types = self::CATEGORIES[$category ?? ''] ?? null;
         $params = $source ? ['src' => $source] : [];
         if ($types) {
             $params['types'] = '{' . implode(',', $types) . '}';
         }
+        return ["n.status = 'published'" . ($source ? ' AND n.source = :src' : '') . ($types ? ' AND n.news_type = ANY(CAST(:types AS TEXT[]))' : ''), $params];
+    }
+
+    /** Published items, newest first. $source filters to 'journalist' or 'system', $category to a CATEGORIES key. */
+    public function recent(int $limit = 50, ?string $source = null, ?string $category = null): array
+    {
+        $limit = max(1, min($limit, 100));
+        [$where, $params] = $this->filter($source, $category);
         return $this->db->fetchAll(
             "SELECT n.headline, n.newstext, n.date, n.news_type, n.source, s.character_name AS byline
              FROM news n LEFT JOIN ships s ON s.ship_id = n.user_id AND n.source = 'journalist'
-             WHERE n.status = 'published'" . ($source ? ' AND n.source = :src' : '') . ($types ? ' AND n.news_type = ANY(CAST(:types AS TEXT[]))' : '') . "
+             WHERE $where
              ORDER BY n.date DESC, n.news_id DESC LIMIT $limit",
             $params
         );
+    }
+
+    /** Most items one day's paper reads (the news retention keeps far fewer system items). */
+    public const DAY_LIMIT = 500;
+
+    /** The date of the day that is $offset days before today (0 is today), as 'Y-m-d'. The database's clock stamps the news, so it names the days. */
+    public function day(int $offset): string
+    {
+        return (string)$this->db->fetchOne("SELECT to_char(CURRENT_DATE - CAST(:n AS INTEGER), 'YYYY-MM-DD') AS d", ['n' => max(0, $offset)])['d'];
+    }
+
+    /** Published items of one day ('Y-m-d'), newest first, with the same source and category filters as recent(). */
+    public function forDay(string $day, ?string $source = null, ?string $category = null): array
+    {
+        [$where, $params] = $this->filter($source, $category);
+        return $this->db->fetchAll(
+            "SELECT n.headline, n.newstext, n.date, n.news_type, n.source, s.character_name AS byline
+             FROM news n LEFT JOIN ships s ON s.ship_id = n.user_id AND n.source = 'journalist'
+             WHERE $where AND n.date >= CAST(:day AS DATE) AND n.date < CAST(:day_end AS DATE) + 1
+             ORDER BY n.date DESC, n.news_id DESC LIMIT " . self::DAY_LIMIT,
+            $params + ['day' => $day, 'day_end' => $day]
+        );
+    }
+
+    /**
+     * How many days before today the nearest day with news is, looking back ($older) or forward from the day
+     * ('Y-m-d'). Null when there is no such day. Days without news are skipped, so the paper's links never land on an
+     * empty page.
+     */
+    public function neighbour(string $day, bool $older, ?string $source = null, ?string $category = null): ?int
+    {
+        [$where, $params] = $this->filter($source, $category);
+        $row = $this->db->fetchOne(
+            $older
+                ? "SELECT CURRENT_DATE - MAX(n.date)::date AS ago FROM news n WHERE $where AND n.date < CAST(:day AS DATE)"
+                : "SELECT CURRENT_DATE - MIN(n.date)::date AS ago FROM news n WHERE $where AND n.date >= CAST(:day AS DATE) + 1",
+            $params + ['day' => $day]
+        );
+        return isset($row['ago']) ? max(0, (int)$row['ago']) : null;
     }
 
     public function publishCombatEvents(): string

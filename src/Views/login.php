@@ -12,6 +12,17 @@ ob_start();
 </div>
 
 <div style="max-width: 500px; margin: 0 auto;">
+    <?php if (!empty($courierHeadlines)): ?>
+    <div class="front-courier">
+        <h2 class="front-courier-title">From the Courier</h2>
+        <ul class="front-courier-list">
+            <?php foreach ($courierHeadlines as $headline): ?>
+            <li><a href="/news?source=journalist"><?= htmlspecialchars((string)$headline, ENT_QUOTES, 'UTF-8') ?></a></li>
+            <?php endforeach; ?>
+        </ul>
+        <p class="front-courier-more"><a href="/news">More in Galactic News &rarr;</a></p>
+    </div>
+    <?php endif; ?>
     <div style="background: rgba(15, 76, 117, 0.3); padding: 30px; border-radius: 10px; border: 1px solid rgba(52, 152, 219, 0.3); margin-bottom: 20px;">
         <h2 style="color: #3498db; margin-bottom: 20px;">Login</h2>
         <form action="/login" method="post">

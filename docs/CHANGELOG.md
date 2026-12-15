@@ -37,6 +37,27 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Changed
 
+- **Galactic News as a daily newspaper (#184)**: `/news`, signed in or not, is now one day's paper, laid out like a daily
+  newspaper. The masthead is the big serif *Galactic Courier* with a small-caps date line ("Mon, Dec 14, 2026 · 31
+  happenings") and an edition label (today's, yesterday's or a back edition). Under it a strip between two thin rules
+  shows the round and its day on the left ("Round 3, Standard · Day 5") and a tally of the day by kind on the right
+  ("2 ships destroyed · 1 planet captured · 3 milestones", numbers highlighted, only the kinds that happened). The lead
+  story is centred under the strip, with its icon, its standfirst in the quote colour, the byline and a drop cap; it is
+  the newest Courier story, unless a captured planet, a destroyed ship or a galaxy event is newer, and then that event.
+  Below, the sections run in three columns separated by thin rules (one column on a phone), each with a serif heading
+  and a small note: Front Page (Courier stories, retractions, captured planets, galaxy events, round reports and
+  announcements), Obituaries (every destroyed ship; a long section goes on in the next column as "Obituaries
+  (cont'd)"), Honours Board (trade, player and team milestones) and Federation Bulletin (wanted notices, mismatch
+  rulings and the end of newbie protection). Each item starts with an icon (an x for a death, a star for a big story,
+  a caret for a milestone, an exclamation mark for a Federation notice), names are highlighted and Courier text is in
+  the quote colour. A ship destroyed several times in the day is one line ("Rook was destroyed 3 times this day, by
+  Ana, Vex and Zed.") with the single stories under "the gory details"; a captain who took several planets is one line
+  too. "Previous news" and "Newer news" at the bottom walk the days (`/news?day=N`, 0 or no value is today, a bad value
+  is today and a huge one is capped at 3,650); they skip days with no news, and a day without news still shows the
+  masthead and the links. The filters (From the Courier, Wire reports, Combat, Milestones, Events, Federation) sit
+  under the paper and keep the day. Bylines, "(server time)" and byline-free retractions are kept. The paper sits on
+  the panel and colours of the Deep Space style. The front page (`/`) gets a small "From the Courier" box with the
+  latest three Courier headlines. The page's inline styles moved into `space.css` and `deep-space.css`.
 - **Player editor width (#185)**: on Admin -> Players -> Edit Player every section (the player form, Ship, Password reset
   and Ban) now fills the page's column, following the page width or the cap set in Admin -> Settings -> Look, in both
   styles, instead of sitting in an 800-pixel strip. The player form flows into up to three columns (the details table

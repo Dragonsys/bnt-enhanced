@@ -210,6 +210,8 @@ $playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
 $attackLogController = new AttackLogController($shipModel, $attackLogModel, $session, $config);
 $newsController = new NewsController(new News($db), $shipModel, $session);
+$newsController->setGameRules($gameRules);
+$authController->setNews(new News($db));
 $skillController = new SkillController($shipModel, $skillModel, $session, $config);
 $adminController = new AdminController($shipModel, $universeModel, $planetModel, $teamModel, $session, $adminAuth, $config);
 $adminController->setUniverseGenerator($universeGenerator);

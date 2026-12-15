@@ -50,7 +50,8 @@ final class PageStyle
             '/admin/rumours' => 'Rumours', '/admin/announcements' => 'Announcements'],
         'NPCs' => ['/admin/npcs' => 'NPCs', '/admin/npcs/global' => 'NPC Controls'],
         'Server' => ['/admin/maintenance' => 'Maintenance', '/admin/database' => 'Database',
-            '/admin/performance' => 'Performance', '/admin/backups' => 'Backups', '/admin/settings' => 'Settings'],
+            '/admin/performance' => 'Performance', '/admin/backups' => 'Backups', '/admin/settings' => 'Settings',
+            '/admin/images' => 'Images'],
         'Leave' => ['/' => '← Game', '/admin/logout' => 'Logout'],
     ];
 
@@ -99,10 +100,11 @@ final class PageStyle
     /** The Deep Space page background (issue #175); the classic style and the sector scenes keep sector-nebula.webp. */
     public const BACKGROUND = '/assets/art/background.webp';
 
-    /** The Deep Space background with its version, or null while the file is missing (the nebula shows instead). */
+    /** The Deep Space background with its version: the admin's upload (Admin -> Images, issue #166) or the shipped file; null while both are missing (the nebula shows instead). */
     public static function backgroundUrl(): ?string
     {
-        return is_file(dirname(__DIR__, 2) . '/public' . self::BACKGROUND) ? self::asset(self::BACKGROUND) : null;
+        return \BNT\Core\ArtImages::customUrl('background')
+            ?? (is_file(dirname(__DIR__, 2) . '/public' . self::BACKGROUND) ? self::asset(self::BACKGROUND) : null);
     }
 
     /** The request's path without the query string. */

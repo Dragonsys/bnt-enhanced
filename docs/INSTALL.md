@@ -23,6 +23,7 @@ needs no terminal on the server (shared hosting, a NAS), and the **command line*
   - `pdo_pgsql`, the PostgreSQL driver;
   - `mbstring`;
   - `zlib`, for backups;
+  - `gd` with WebP support, only for Admin -> Images (uploading your own pictures); without it the page says so and the shipped pictures keep showing;
   - `openssl`, for SMTP over TLS;
   - `curl`, only for the optional LLM NPCs (in the web server's PHP, which runs the LLM worker from webcron, and in
     the command-line PHP if you run `bin/` scripts).
@@ -109,6 +110,7 @@ common ones with a comment; `config/config.php` shows every one next to its sett
 | `CRON_KEY` | from `config/local.php`, else none | Turns on `/cron`, so cron can run the tasks with curl ([SCHEDULER.md](SCHEDULER.md#cron-with-curl-no-command-line-php)) |
 | `SCHEDULER_ON_PAGE_LOAD` | from `config/local.php`, else `true` | Set to `false` once cron runs the scheduler ([step 7](#7-run-the-scheduler-from-cron)) |
 | `BACKUP_DIR`, `BACKUP_AUTO_HOURS` | `storage/backups`, `24` | Where backups go and how often one is made automatically (`0` = never) |
+| `ART_DIR` | `storage/art` | Where the pictures uploaded on Admin -> Images are kept (`art.dir` in `config/local.php` does the same) |
 | `MAIL_*` | email off | See [Outgoing email](#outgoing-email) |
 
 There is no built-in admin password: the installer asks for one. Change it on **Admin -> Settings -> Admin password**,
@@ -208,7 +210,7 @@ php -S localhost:8000 -t public public/router.php
 ```
 
 **Permissions.** The web server's user must be able to read the whole folder. It must be able to write `storage/`
-(backups, and the LLM worker's token and lock files; created on first use) and PHP's session folder.
+(backups, uploaded pictures, and the LLM worker's token and lock files; created on first use) and PHP's session folder.
 
 ## 5. Install the database schema
 
@@ -358,7 +360,8 @@ for the sending domain so the messages are not marked as spam.
 
 1. **Back up:** Admin -> Backups -> Make a backup, or `php scripts/backup.php --note="before upgrading"`.
 2. Replace the code with the new version: download the new release's zip and copy its folder over the old one, or
-   `git pull`. `config/local.php` is yours and is never in a release, so it is not replaced. If you copy the files over
+   `git pull`. `config/local.php` is yours and is never in a release, so it is not replaced; neither is `storage/` (backups and
+   the pictures uploaded on Admin -> Images). If you copy the files over
    by hand, you may leave out `public/setup/`.
 3. **Apply the migrations.** A patch release (3.0.1, 3.0.2) has none: copying the files is enough, and Admin ->
    Database shows nothing pending. Otherwise open **Admin -> Database**; the dashboard reminds you when migrations are pending. It

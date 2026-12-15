@@ -460,6 +460,9 @@
     <?php if ($pageMax = \BNT\Services\PageStyle::maxWidth()): ?>
     <style>:root { --page-max: <?= $pageMax ?>px; }</style>
     <?php endif; ?>
+    <?php if ($nebulaUpload = \BNT\Core\GameArtwork::nebula()): ?>
+    <style>:root { --art-nebula: url('<?= htmlspecialchars($nebulaUpload) ?>'); }</style>
+    <?php endif; ?>
     <?php if ($deepSpace): ?>
     <link rel="stylesheet" href="<?= \BNT\Services\PageStyle::asset('/assets/css/deep-space.css') ?>">
     <?php if ($dsBackground = \BNT\Services\PageStyle::backgroundUrl()): ?>

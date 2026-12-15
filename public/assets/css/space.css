@@ -17,7 +17,7 @@ body {
 }
 .sector-scene::before {
     content: ''; position: absolute; inset: 0; z-index: -2;
-    background: url('/assets/art/sector-nebula.webp') center/cover;
+    background: var(--art-nebula, url('/assets/art/sector-nebula.webp')) center/cover;
     opacity: .85;
 }
 .sector-scene::after {
@@ -108,7 +108,7 @@ body {
 .map-position { padding: 8px 12px; background: #113b36; color: #a5f3cc; border: 1px solid #2d7264; border-radius: 30px; font-size: 13px; }
 .map-intro { margin: 12px 0 24px; color: #a9bdcf; line-height: 1.6; }
 .galaxy-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 18px; }
-.galaxy-chart { min-width: 0; position: relative; border-radius: 12px; border: 1px solid #27475d; overflow: hidden; background: linear-gradient(#06111fd9,#06111fc9), url('/assets/art/sector-nebula.webp') center/cover; }
+.galaxy-chart { min-width: 0; position: relative; border-radius: 12px; border: 1px solid #27475d; overflow: hidden; background: linear-gradient(#06111fd9,#06111fc9), var(--art-nebula, url('/assets/art/sector-nebula.webp')) center/cover; }
 #galaxy-canvas { display: block; width: 100%; height: 530px; touch-action: none; cursor: grab; }
 #galaxy-canvas:active { cursor: grabbing; }
 #galaxy-canvas:focus-visible { outline: 2px solid #94e2ef; outline-offset: -3px; }

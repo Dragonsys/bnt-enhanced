@@ -69,7 +69,7 @@ php -S localhost:8000 -t public public/router.php
 | [INSTALL.md](docs/INSTALL.md) | Installing, configuring and upgrading a server |
 | [PLAYER_GUIDE.md](docs/PLAYER_GUIDE.md) | How the game plays: ships, skills, travel, trade, planets, combat, the law, teams |
 | [ROUNDS_AND_MODES.md](docs/ROUNDS_AND_MODES.md) | Rounds, every game mode and variant, map layouts and universe modifiers |
-| [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | Running a server: the admin panel, settings, moderation, performance, backups |
+| [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | Running a server: the admin panel, settings, moderation, performance, backups, replacing the game's pictures |
 | [ALIGNMENT_AND_NPCS.md](docs/ALIGNMENT_AND_NPCS.md) | Alignment, the law, NPC factions, the LLM worker, contraband, newbie protection, the Courier, rumours |
 | [SCHEDULER.md](docs/SCHEDULER.md) | The timed tasks, running them from cron, the planet economy |
 | [API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | The REST API |

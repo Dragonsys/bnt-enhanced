@@ -86,9 +86,17 @@ use BNT\Controllers\ApiEventController;
 use BNT\Controllers\ApiTeamController;
 use BNT\Controllers\ApiNavigationController;
 use BNT\Controllers\NavigationController;
+use BNT\Controllers\ArtAdminController;
 
 // Load configuration
 $config = require __DIR__ . '/../config/config.php';
+
+// The admin's own pictures (Admin -> Images): /art/<slot>.webp is answered here, before the database and the session, so a
+// page's pictures cost no more than a file would. The folder comes from config art.dir.
+\BNT\Core\ArtImages::$dir = (string)($config['art']['dir'] ?? '') ?: null;
+if (\BNT\Core\ArtImages::serve($_SERVER['REQUEST_URI'] ?? '/', $_SERVER['REQUEST_METHOD'] ?? 'GET')) {
+    exit;
+}
 
 // Initialize core components
 $db = new Database($config);
@@ -215,6 +223,7 @@ $authController->setNews(new News($db));
 $skillController = new SkillController($shipModel, $skillModel, $session, $config);
 $adminController = new AdminController($shipModel, $universeModel, $planetModel, $teamModel, $session, $adminAuth, $config);
 $adminController->setUniverseGenerator($universeGenerator);
+$artAdminController = new ArtAdminController($session, $adminAuth, $config);
 
 // Initialize API components
 $apiMiddleware = new ApiMiddleware($apiAuth, !empty($config['api']['rate_limit_enabled']) ? new RateLimiter($db) : null, $config);
@@ -460,6 +469,9 @@ $router->post('/admin/backups/upload', fn() => $serverAdminController->upload())
 $router->get('/admin/backups/:name/download', fn($name) => $serverAdminController->download(rawurldecode($name)));
 $router->post('/admin/backups/:name/restore', fn($name) => $serverAdminController->restore(rawurldecode($name)));
 $router->post('/admin/backups/:name/delete', fn($name) => $serverAdminController->delete(rawurldecode($name)));
+$router->get('/admin/images', fn() => $artAdminController->index());
+$router->post('/admin/images/:slot/upload', fn($slot) => $artAdminController->upload((string)$slot));
+$router->post('/admin/images/:slot/restore', fn($slot) => $artAdminController->restore((string)$slot));
 
 // Add CORS middleware for API routes
 $router->addMiddleware(function() use ($apiMiddleware) {

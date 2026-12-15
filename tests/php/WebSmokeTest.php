@@ -12,6 +12,9 @@ class WebSmokeTest extends DbTestCase
     private static string $jar = '';
     private static string $backupDir = '';
     private static string $tokensFile = '';
+    private static string $artDir = '';
+    /** @var list<string> picture files made for the Images test, deleted after each test */
+    private array $artTemp = [];
 
     public static function setUpBeforeClass(): void
     {
@@ -28,6 +31,7 @@ class WebSmokeTest extends DbTestCase
                 'display_errors' => '1', 'CONTRABAND_ENABLED' => 'true', 'RUMOURS_ENABLED' => 'true', 'NEWS_JOURNALIST_ENABLED' => 'true',
                 'MAIL_DRIVER' => 'log', 'MAIL_LOG_PATH' => self::$mailLog = sys_get_temp_dir() . '/bnt_web_mail_' . bin2hex(random_bytes(4)) . '.txt',
                 'BACKUP_DIR' => self::$backupDir = sys_get_temp_dir() . '/bnt_web_backups_' . bin2hex(random_bytes(4)), 'BACKUP_AUTO_HOURS' => '0',
+                'ART_DIR' => self::$artDir = sys_get_temp_dir() . '/bnt_web_art_' . bin2hex(random_bytes(4)),
                 'CRON_KEY' => 'test-cron-key-0123456789',
                 'NPC_TOKENS_FILE' => self::$tokensFile = sys_get_temp_dir() . '/bnt_web_tokens_' . bin2hex(random_bytes(4)) . '/npc_tokens.json',
                 'NPC_LOCK_FILE' => sys_get_temp_dir() . '/bnt_web_npc_' . bin2hex(random_bytes(4)) . '.lock',
@@ -45,6 +49,10 @@ class WebSmokeTest extends DbTestCase
             is_file($f) && unlink($f);
         }
         @rmdir(self::$backupDir);
+        foreach (glob(self::$artDir . '/{,.}*', GLOB_BRACE) ?: [] as $f) {
+            is_file($f) && unlink($f);
+        }
+        @rmdir(self::$artDir);
         HttpServers::stop(self::$port);
         @unlink(sys_get_temp_dir() . '/bnt_web_graph_' . self::$dbName . '.json');
         parent::tearDownAfterClass();
@@ -60,6 +68,8 @@ class WebSmokeTest extends DbTestCase
     public function tearDown(): void
     {
         @unlink(self::$jar);
+        array_map('unlink', array_filter($this->artTemp, 'is_file'));
+        $this->artTemp = [];
     }
 
     /** @return array{status: int, body: string, location: ?string} */
@@ -272,7 +282,7 @@ class WebSmokeTest extends DbTestCase
             '/admin/teams' => '/admin/teams', '/admin/universe' => '/admin/universe', '/admin/universe/sector/9' => '/admin/universe',
             '/admin/logs' => '/admin/logs', '/admin/statistics' => '/admin/statistics', '/admin/npcs' => '/admin/npcs',
             '/admin/npcs/global' => '/admin/npcs/global', '/admin/news' => '/admin/news', '/admin/settings' => '/admin/settings',
-            '/admin/database' => '/admin/database'];
+            '/admin/database' => '/admin/database', '/admin/images' => '/admin/images'];
         $menus = [];
         foreach ($pages as $path => $marked) {
             $page = $this->web('GET', $path);
@@ -284,7 +294,7 @@ class WebSmokeTest extends DbTestCase
             $this->assertSame([$marked], $here[1], "only $marked is marked on $path");
         }
         $first = reset($menus);
-        $this->assertCount(20, $first, 'every admin page and the way back to the game');
+        $this->assertCount(21, $first, 'every admin page and the way back to the game');
         $this->assertContains('/admin/npcs/global', implode(' ', $first));
         foreach ($menus as $path => $links) {
             $this->assertSame($first, $links, "the menu on $path matches the dashboard's");
@@ -1766,6 +1776,171 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/admin/backups'), 'deleted', ["Deleted $name"]);
         $this->assertSame(302, $this->web('GET', "/admin/backups/$name/download")['status'], 'gone');
         $this->assertSame('/admin/backups', $this->web('GET', '/admin/backups/..%2F..%2Fconfig%2Fconfig.php/download')['location'], 'only backup files');
+    }
+
+    /** POST a form with one file in a real multipart request. @return array{status: int, body: string, location: ?string} */
+    private function webUpload(string $path, array $fields, ?string $file, string $name = 'picture.png'): array
+    {
+        $ch = curl_init('http://127.0.0.1:' . self::$port . $path);
+        if ($file !== null) {
+            $fields['picture'] = new \CURLFile($file, 'image/png', $name);   // the browser's claim is wrong on purpose in some tests
+        }
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $fields, CURLOPT_COOKIEJAR => self::$jar,
+            CURLOPT_COOKIEFILE => self::$jar, CURLOPT_HEADER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 30]);
+        $raw = (string)curl_exec($ch);
+        $size = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+        return ['status' => (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'body' => substr($raw, $size),
+            'location' => preg_match('/^Location:\s*(\S+)/mi', substr($raw, 0, $size), $m) ? $m[1] : null];
+    }
+
+    /** A picture file for the upload tests (a transparent corner, a solid middle). */
+    private function artFile(string $format, int $w, int $h): string
+    {
+        $img = imagecreatetruecolor($w, $h);
+        imagealphablending($img, false);
+        imagesavealpha($img, true);
+        imagefill($img, 0, 0, (int)imagecolorallocatealpha($img, 0, 0, 0, 127));
+        imagefilledrectangle($img, (int)($w / 4), (int)($h / 4), (int)($w * 3 / 4), (int)($h * 3 / 4), (int)imagecolorallocatealpha($img, 30, 160, 90, 0));
+        $file = tempnam(sys_get_temp_dir(), 'bntart');
+        $this->artTemp[] = $file;
+        $format === 'jpeg' ? imagejpeg($img, $file) : imagepng($img, $file);
+        return $file;
+    }
+
+    /** Issue #166 (part 2): Admin -> Images replaces the game's pictures and restores the shipped ones. */
+    public function testAdminImagesPageUploadsAndRestoresPictures(): void
+    {
+        if (!\BNT\Core\ArtImages::engine()) {
+            return;   // this PHP cannot make the test pictures (ArtImagesTest covers the no-WebP case)
+        }
+        $this->assertSame('/admin/login', $this->web('GET', '/admin/images')['location'], 'admin only');
+        $this->assertSame('/admin/login', $this->webUpload('/admin/images/ship-scout/upload', ['csrf_token' => 'x'], $this->artFile('png', 600, 500))['location'], 'uploading is admin only');
+        $this->assertSame([], glob(self::$artDir . '/*.webp') ?: [], 'nothing stored without admin rights');
+
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $page = $this->web('GET', '/admin/images');
+        $this->assertPage($page, 'images page', ['Replace any picture', 'Original', 'enctype="multipart/form-data"', 'id="slot-ship-scout"',
+            'id="slot-background"', 'id="slot-planet-player"', 'Deep Space background', 'Sector nebula', 'Shipped: 1162 x 1111 px']);
+        $this->assertSame(15, substr_count($page['body'], 'class="art-card"'), 'every slot has a card');
+        $this->assertNotContains('Restore original</button>', $page['body'], 'no restore button while nothing is uploaded');
+        $this->assertNotContains('Custom upload', $page['body']);
+
+        $me = $this->makePlayer('Painter', ['sector' => 5, 'ship_type' => 'scout']);
+        $this->login($me);
+        $status = $this->web('GET', '/status');
+        $this->assertSame(1, preg_match('#class="ship-portrait" src="(/assets/art/ship-scout\.webp\?v=\d+)"#', $status['body'], $shipped), 'the shipped scout picture');
+        $originalBytes = (string)file_get_contents(dirname(__DIR__, 2) . '/public/assets/art/ship-scout.webp');
+
+        // The form needs its token.
+        $r = $this->webUpload('/admin/images/ship-scout/upload', ['csrf_token' => 'wrong'], $this->artFile('png', 600, 500));
+        $this->assertSame('/admin/images#slot-ship-scout', $r['location']);
+        $this->assertPage($this->web('GET', '/admin/images'), 'bad token', ['Invalid request']);
+        $this->assertSame([], glob(self::$artDir . '/*.webp') ?: [], 'nothing stored with a bad token');
+        $r = $this->web('POST', '/admin/images/ship-scout/restore', ['csrf_token' => 'wrong']);
+        $this->assertSame('/admin/images#slot-ship-scout', $r['location']);
+        $this->assertPage($this->web('GET', '/admin/images'), 'bad token on restore', ['Invalid request']);
+
+        // A refused file is explained and changes nothing: a text file named .png, a wide picture in a square slot.
+        $text = tempnam(sys_get_temp_dir(), 'bnttxt');
+        file_put_contents($text, '<?php echo "not a picture";');
+        $this->artTemp[] = $text;
+        $csrf = $this->csrf('/admin/images');
+        $this->webUpload('/admin/images/ship-scout/upload', ['csrf_token' => $csrf], $text, 'evil.png');
+        $this->assertPage($this->web('GET', '/admin/images'), 'text refused', ['Scout ship: This is not a PNG, JPEG or WebP picture']);
+        $this->webUpload('/admin/images/ship-scout/upload', ['csrf_token' => $csrf], $this->artFile('png', 1600, 900));
+        $this->assertPage($this->web('GET', '/admin/images'), 'wrong shape refused', ['nearly square picture', '1600 x 900']);
+        $this->webUpload('/admin/images/ship-scout/upload', ['csrf_token' => $csrf], null);
+        $this->assertPage($this->web('GET', '/admin/images'), 'no file', ['Choose a picture file first']);
+        $this->webUpload('/admin/images/not-a-slot/upload', ['csrf_token' => $csrf], $this->artFile('png', 600, 500));
+        $this->assertPage($this->web('GET', '/admin/images'), 'unknown slot', ['There is no such picture slot']);
+        $this->assertSame([], glob(self::$artDir . '/*.webp') ?: [], 'nothing was stored');
+
+        // A PNG sent under a .jpg name and a wrong browser type is accepted as the PNG it is.
+        $r = $this->webUpload('/admin/images/ship-scout/upload', ['csrf_token' => $csrf], $this->artFile('png', 600, 500), 'my ship.jpg');
+        $this->assertSame('/admin/images#slot-ship-scout', $r['location']);
+        $page = $this->web('GET', '/admin/images');
+        $this->assertPage($page, 'uploaded', ['Scout ship replaced', 'Custom upload', 'Restore original', 'Your picture: 600 x 500 px']);
+        $this->assertSame(1, substr_count($page['body'], 'Restore original</button>'), 'a restore button for the one upload');
+        $this->assertSame(['ship-scout.webp'], array_map('basename', glob(self::$artDir . '/*.webp') ?: []), 'stored under the slot name, not the file name');
+
+        // The game shows it, with a version, and /art streams the stored WebP.
+        $status = $this->web('GET', '/status');
+        $this->assertSame(1, preg_match('#class="ship-portrait" src="(/art/ship-scout\.webp\?v=(\d+))"#', $status['body'], $m), 'the status page shows the upload');
+        [, $link, $version] = $m;
+        $this->assertSame(1, preg_match('#class="scene-ship" src="/art/ship-scout\.webp\?v=\d+"#', $this->web('GET', '/main')['body']), 'and so does the sector scene');
+        $art = $this->artRequest($link);
+        $this->assertSame(200, $art['status']);
+        $this->assertSame('image/webp', $art['type']);
+        $this->assertContains('immutable', $art['cache'], 'a versioned link is kept');
+        $this->assertSame(['RIFF', 'WEBP'], [substr($art['body'], 0, 4), substr($art['body'], 8, 4)]);
+        $this->assertSame(IMAGETYPE_WEBP, getimagesizefromstring($art['body'])[2]);
+        $this->assertSame(304, $this->artRequest($link, ['If-None-Match: ' . $art['etag']])['status'], 'a matching ETag is a 304');
+        $this->assertSame('', $this->artRequest($link, [], 'HEAD')['body'], 'HEAD has no body');
+
+        // A new picture in the same slot shows a new version at once.
+        $this->webUpload('/admin/images/ship-scout/upload', ['csrf_token' => $csrf], $this->artFile('jpeg', 640, 640), 'second.png');
+        $this->assertSame(1, preg_match('#class="ship-portrait" src="/art/ship-scout\.webp\?v=(\d+)"#', $this->web('GET', '/status')['body'], $m2));
+        $this->assertTrue((int)$m2[1] > (int)$version, 'the version is newer: ' . $version . ' then ' . $m2[1]);
+
+        // Restore brings the original back; the shipped file was never touched.
+        $this->web('POST', '/admin/images/ship-scout/restore', ['csrf_token' => $csrf]);
+        $this->assertPage($this->web('GET', '/admin/images'), 'restored', ['the original picture is back', 'Shipped: 1162 x 1111 px']);
+        $this->assertSame([], glob(self::$artDir . '/*.webp') ?: [], 'the upload is deleted');
+        $this->assertSame(1, preg_match('#class="ship-portrait" src="([^"]+)"#', $this->web('GET', '/status')['body'], $again), 'the status page shows a picture');
+        $this->assertSame($shipped[1], $again[1], 'the shipped link is back');
+        $this->assertSame($originalBytes, (string)file_get_contents(dirname(__DIR__, 2) . '/public/assets/art/ship-scout.webp'), 'the shipped file is untouched');
+        $this->assertSame($originalBytes, $this->artRequest('/art/ship-scout.webp?v=1')['body'], 'an old /art link shows the original again');
+        $this->assertSame(404, $this->artRequest('/art/no-such-slot.webp')['status'], 'only slots are served');
+        $this->assertSame(404, $this->web('GET', '/art/..%2Fconfig%2Fconfig.webp')['status'], 'no way out of the folder');
+        $this->web('POST', '/admin/images/ship-scout/restore', ['csrf_token' => $csrf]);
+        $this->assertPage($this->web('GET', '/admin/images'), 'nothing to restore', ['already shows the original picture']);
+
+        // The Deep Space background and the nebula are set in the page's head.
+        \BNT\Services\GameSettings::set($this->db(), 'ui.deep_space', true);
+        try {
+            $this->assertSame(1, preg_match('#--ds-bg: url\(\'/assets/art/background\.webp\?v=\d+\'\)#', $this->web('GET', '/planets')['body']), 'the shipped background to start with');
+            $this->webUpload('/admin/images/background/upload', ['csrf_token' => $csrf], $this->artFile('png', 1600, 900));
+            $this->webUpload('/admin/images/sector-nebula/upload', ['csrf_token' => $csrf], $this->artFile('png', 1536, 1024));
+            $planets = $this->web('GET', '/planets');
+            $this->assertSame(1, preg_match('#--ds-bg: url\(\'/art/background\.webp\?v=\d+\'\)#', $planets['body']), 'the Deep Space background is the upload');
+            $this->assertSame(1, preg_match('#:root \{ --art-nebula: url\(\'/art/sector-nebula\.webp\?v=\d+\'\); \}#', $planets['body']), 'the nebula is the upload');
+            $this->assertSame(200, $this->artRequest('/art/background.webp')['status']);
+            $this->web('POST', '/admin/images/background/restore', ['csrf_token' => $csrf]);
+            $this->web('POST', '/admin/images/sector-nebula/restore', ['csrf_token' => $csrf]);
+            $planets = $this->web('GET', '/planets');
+            $this->assertSame(1, preg_match('#--ds-bg: url\(\'/assets/art/background\.webp\?v=\d+\'\)#', $planets['body']), 'the shipped background is back');
+            $this->assertNotContains('--art-nebula', $planets['body'], 'and the shipped nebula');
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
+        }
+
+        // Stations and planets follow the same way: an uploaded planet shows on the planet pages of its owner kind.
+        $this->webUpload('/admin/images/planet-player/upload', ['csrf_token' => $csrf], $this->artFile('png', 700, 700));
+        $this->webUpload('/admin/images/station-orbital/upload', ['csrf_token' => $csrf], $this->artFile('png', 700, 700));
+        $this->db()->execute("UPDATE universe SET port_type = 'ore', is_starbase = FALSE WHERE sector_id = 5");
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner) VALUES ('Painted', 5, :o)", ['o' => $me]);
+        $scene = $this->web('GET', '/main')['body'];
+        $this->assertSame(1, preg_match('#class="scene-station" src="/art/station-orbital\.webp\?v=\d+"#', $scene), 'the station upload shows at the port');
+        $planet = (int)$this->db()->fetchOne("SELECT planet_id FROM planets WHERE planet_name = 'Painted'")['planet_id'];
+        $this->assertSame(1, preg_match('#src="/art/planet-player\.webp\?v=\d+"#', $this->web('GET', "/planet/manage/$planet")['body']), 'the player planet upload shows on the management page');
+        foreach (['planet-player', 'station-orbital'] as $slot) {
+            $this->web('POST', "/admin/images/$slot/restore", ['csrf_token' => $csrf]);
+        }
+        $this->assertSame([], glob(self::$artDir . '/*.webp') ?: [], 'no test pictures are left behind');
+    }
+
+    /** GET or HEAD a picture without a session. @return array{status: int, body: string, type: string, cache: string, etag: string} */
+    private function artRequest(string $path, array $headers = [], string $method = 'GET'): array
+    {
+        $ch = curl_init('http://127.0.0.1:' . self::$port . $path);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => 30,
+            CURLOPT_CUSTOMREQUEST => $method, CURLOPT_NOBODY => $method === 'HEAD']);
+        $raw = (string)curl_exec($ch);
+        $size = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+        $head = substr($raw, 0, $size);
+        $header = fn(string $name): string => preg_match('/^' . $name . ':\s*(.*?)\r?$/mi', $head, $m) ? $m[1] : '';
+        return ['status' => (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'body' => substr($raw, $size), 'type' => $header('Content-Type'),
+            'cache' => $header('Cache-Control'), 'etag' => $header('ETag')];
     }
 
     public function testAdminDatabasePageListsAndAppliesMigrations(): void

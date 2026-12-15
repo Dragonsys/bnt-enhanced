@@ -34,6 +34,19 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   the management page of a player colony and in the sector scene. Unclaimed planets keep the terran planet. A sector
   scene with mixed owners shows the most notable one: pirate, then Federation, then NPC, then player. If a picture
   file is missing the terran picture shows, and a file added later is used straight away, with its version in the link.
+- **Admin -> Images (#166)**: an admin page to replace the game's pictures with your own, without a shell or a file
+  manager. Fifteen slots: the six ship classes, the orbital station, the starbase, the five planet pictures (terran,
+  pirate, Federation, NPC, player), the sector nebula and the Deep Space background. Each slot shows its current picture,
+  its name, the size to aim for, whether it is the original or your upload, an Upload form and a **Restore original**
+  button. The shipped files in `public/assets/art/` are never overwritten. An upload is accepted as PNG, JPEG or WebP by
+  its content (not its name or the browser's claim), up to 8 MB and 4096 pixels or 12 megapixels, and must have the slot's
+  shape (nearly square for ships, stations and planets; wide for the nebula and the background). The server re-encodes it
+  to WebP with GD (Imagick when GD cannot write WebP), keeping transparency and scaling it down to the slot's largest
+  size, so nothing else can ride along in the file; a server that can do neither says so on the page and switches
+  uploads off. Uploads live in `storage/art/` (`art.dir`, or `ART_DIR`), which updates leave alone like `config/local.php`,
+  and are served by the game as `/art/<slot>.webp?v=<time>` with cache headers; a missing or damaged upload falls back to
+  the shipped picture. Uploads and restores are written to the server log like other admin edits. Docs: `docs/ADMIN_GUIDE.md`,
+  `docs/ARTWORK.md`.
 
 ### Changed
 

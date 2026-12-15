@@ -11,9 +11,15 @@ final class GameArtwork
     public const STATION = '/assets/art/station-orbital.webp';
     public const PLANET = '/assets/art/planet-terran.webp';
 
-    /** The starbase picture with its version, so a replaced picture shows at once; the station while the file is missing. */
+    /**
+     * The starbase picture with its version, so a replaced picture shows at once: the admin's upload (Admin -> Images, issue
+     * #166) when there is one, else the shipped file; the station while both are missing.
+     */
     public static function starbase(?string $publicDir = null): string
     {
+        if ($custom = ArtImages::customUrl('station-base')) {
+            return $custom;
+        }
         $time = @filemtime(($publicDir ?? dirname(__DIR__, 2) . '/public') . self::STARBASE);
         return $time ? self::STARBASE . '?v=' . $time : self::station($publicDir);
     }
@@ -21,13 +27,13 @@ final class GameArtwork
     /** The trading station picture, with its version. */
     public static function station(?string $publicDir = null): string
     {
-        return self::versioned(self::STATION, $publicDir);
+        return ArtImages::customUrl('station-orbital') ?? self::versioned(self::STATION, $publicDir);
     }
 
     /** The planet picture, with its version; an owner kind's own picture (issue #188) once its file exists. */
     public static function planet(?string $publicDir = null, ?string $faction = null): string
     {
-        return $faction === null ? self::versioned(self::PLANET, $publicDir) : self::planetPicture($faction, $publicDir)['src'];
+        return $faction === null ? (ArtImages::customUrl('planet-terran') ?? self::versioned(self::PLANET, $publicDir)) : self::planetPicture($faction, $publicDir)['src'];
     }
 
     /** The owner kind of a planet held by a player, of any alignment (outlaws too): not an NPC faction (issue #188). */
@@ -58,6 +64,9 @@ final class GameArtwork
     {
         if ($faction !== null && isset(self::FACTION_PLANETS[$faction])) {
             [$name, $alt] = self::FACTION_PLANETS[$faction];
+            if ($custom = ArtImages::customUrl($name)) {
+                return ['src' => $custom, 'alt' => $alt];   // the admin's upload (Admin -> Images)
+            }
             $path = '/assets/art/' . $name . '.webp';
             $time = @filemtime(($publicDir ?? dirname(__DIR__, 2) . '/public') . $path);
             if ($time) {
@@ -94,7 +103,13 @@ final class GameArtwork
         if (!in_array($type, ['scout', 'merchant', 'warship', 'balanced', 'phantom', 'seeker'], true)) {
             $type = 'balanced';   // an unknown or custom ship type shows the balanced ship
         }
-        return self::versioned('/assets/art/ship-' . $type . '.webp');
+        return ArtImages::customUrl('ship-' . $type) ?? self::versioned('/assets/art/ship-' . $type . '.webp');
+    }
+
+    /** The sector nebula's link when the admin uploaded one (Admin -> Images); the stylesheets use the shipped file otherwise. */
+    public static function nebula(): ?string
+    {
+        return ArtImages::customUrl('sector-nebula');
     }
 
     /**

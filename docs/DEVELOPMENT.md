@@ -53,7 +53,7 @@ bnt/
 │   ├── NpcAgent/            # the LLM worker: the llm_worker task (LlmWorkerTask), AgentFactory, API client,
 │   │                        #   OpenRouter client, tools, prompts
 │   └── Views/               # PHP templates
-├── storage/                 # created at run time (backups, the LLM worker's npc_tokens.json and lock); not in git
+├── storage/                 # created at run time (backups, uploaded pictures in art/, the LLM worker's npc_tokens.json and lock); not in git
 └── tests/
     ├── run.php              # the test runner
     ├── php/                 # *Test.php test classes, TestCase and DbTestCase

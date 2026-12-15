@@ -31,6 +31,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Fixed
 
+- **Skills page: how to earn points (#204)**: the How to Earn Skill Points list now says what the game gives: 3
+  points for each ship you destroy (it said 2-5), 3 for capturing a planet, 1 for every 50,000 credits a single trade
+  is worth, and 1 each time a component reaches a level that is a multiple of 5. The Exploration line is gone, because
+  nothing awards points for exploring. The numbers are read from the same constants the game awards with, so the page
+  cannot drift from the rules.
 - **One admin menu (#171)**: every admin page now shows the same menu, with the page you are on marked. Before, the
   Dashboard, Players, Teams, Universe, Logs and Statistics pages and the player and sector editors had their own shorter
   copies (Universe had no NPCs, News, Rumours, Protection or Events link), and the shared menu always marked NPCs. In the

@@ -27,8 +27,11 @@ use BNT\Models\Universe;
  */
 class CombatService
 {
-    /** Skill points for destroying a ship (the same as for capturing a planet). */
+    /** Skill points for destroying a ship. */
     public const KILL_SKILL_POINTS = 3;
+
+    /** Skill points for capturing a planet. */
+    public const CAPTURE_SKILL_POINTS = 3;
 
     public function __construct(
         private Database $db,
@@ -281,7 +284,7 @@ class CombatService
         $captured = false;
         if ($result['planet_captured']) {
             $this->planetModel->capture($planetId, (int)$ship['ship_id']);
-            $this->skills->awardSkillPoints((int)$ship['ship_id'], 3);
+            $this->skills->awardSkillPoints((int)$ship['ship_id'], self::CAPTURE_SKILL_POINTS);
             $text = 'Planet captured!';
             $flash = 'message';
             $resultType = 'destroyed';

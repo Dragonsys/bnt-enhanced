@@ -133,8 +133,20 @@ body {
     #galaxy-canvas { height: 330px; }
     .map-controls label { margin-left: 0; }
 }
+/* Admin universe page: the reset section is the most destructive action, so its heading is page-heading sized.
+   The id keeps it above the generic Deep Space h3 rule. */
+#universe-setup .danger-zone-heading { color: #e74c3c; font-size: 26px; line-height: 1.2; margin: 0 0 12px; overflow-wrap: anywhere; }
 @media(max-width: 768px) {
+    #universe-setup .danger-zone-heading { font-size: 21px; }
     header { padding: 16px; }
     .nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     .nav a { width: auto; margin: 0; padding: 9px 3px; font-size: 11px; text-align: center; }
 }
+
+/* A link button and a form button come out the same size: a <button> does not take the page font or line height by itself,
+   and a link is content-box while a button is border-box, so the minimum touch height differs. */
+a.btn, button.btn { box-sizing: border-box; font-family: inherit; line-height: inherit; }
+/* Backups page: Download and Delete sit side by side, the form around Delete adds no box of its own. */
+.backup-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.backup-actions form { display: contents; }
+.backup-actions .btn { width: auto; margin: 0; }

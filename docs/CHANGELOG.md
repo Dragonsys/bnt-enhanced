@@ -48,6 +48,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 - **Backups page buttons (#189)**: on Admin -> Backups the Download and Delete buttons are now the same size in both page
   styles and on phones. A link button and a form button used to differ in font, line height and minimum height; every
   link button next to a form button now lines up, and the form around Delete no longer adds a box of its own.
+- **Skills page colours (#182)**: the Character Skills page set its colours in inline styles, so the Deep Space style
+  showed flat grey cards with bright green titles, borders and numbers and a grey disabled button. The colours now live
+  in classes: Deep Space uses its own see-through panels, lines, accent and text colours (green stays on the current
+  bonus), and the disabled "Not Enough Points" button and the progress bar match the theme's other disabled buttons and
+  bars. The classic style looks the same, and the header row now wraps on narrow phones.
 - **Skills page: how to earn points (#204)**: the How to Earn Skill Points list now says what the game gives: 3
   points for each ship you destroy (it said 2-5), 3 for capturing a planet, 1 for every 50,000 credits a single trade
   is worth, and 1 each time a component reaches a level that is a multiple of 5. The Exploration line is gone, because

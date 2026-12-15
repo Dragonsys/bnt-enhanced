@@ -208,6 +208,7 @@ $tradeRouteController->setRanking($routeRanking);
 $deviceController = new DeviceController($shipModel, $universeModel, $deviceService, $session, $config);
 $combatController = new CombatController($shipModel, $universeModel, $planetModel, $combatModel, $attackLogModel, $skillModel, $session, $config, $combatService, $alignmentService);
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
+$planetController->setPlanetTransfers($planetTransferService);
 $teamController = new TeamController($shipModel, $teamModel, $session, $config, $teamTreasuryService);
 $messageController = new MessageController($shipModel, $messageModel, $session, $messagingService, $config);
 $rankingController = new RankingController($rankingModel, $shipModel, $session, $config, $alignmentService);

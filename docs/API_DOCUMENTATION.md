@@ -679,6 +679,9 @@ Mines use your torpedo stock. Errors also include `INVALID_DEFENCE_TYPE`, `INVAL
 ### POST `/api/v1/game/planet/:id/transfer`
 Move cargo between your ship and a planet you own and are landed on. Body:
 `{"commodity": "ore|organics|goods|energy|colonists|fighters|credits", "amount": 10, "direction": "to_planet|to_ship"}`.
+Errors: `INVALID_RESOURCE`, `INVALID_DIRECTION`, `INVALID_AMOUNT` (the amount must be above 0), `NOT_OWNER`, `NOT_ON_PLANET`,
+`INSUFFICIENT_SHIP` / `INSUFFICIENT_PLANET` (not enough of it there), `NO_CARGO_SPACE` (the ship's holds are full) and
+`NO_FIGHTER_ROOM` (the ship's computer holds no more fighters).
 
 ### POST `/api/v1/game/planet/:id/gate`
 Cold War rounds: start the next tier of the Stellar Gate on a planet you own. Returns `{tier, cost}`. Errors:

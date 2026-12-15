@@ -623,6 +623,24 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertTrue($r['status'] >= 400);
     }
 
+
+    public function testPlanetTransferMovesFightersThroughTheApi(): void
+    {
+        // Issue #223: fighters were mapped to a ships column that does not exist.
+        [$a, $ta] = $this->player('Quartermaster', ['sector' => 5, 'ship_fighters' => 80]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, fighters) VALUES ('Armory', 5, :o, 30)", ['o' => $a]);
+        $this->assertSame(200, $this->http('POST', '/api/v1/game/land/1', $ta)['status']);
+        $r = $this->http('POST', '/api/v1/game/planet/1/transfer', $ta, ['commodity' => 'fighters', 'amount' => 50, 'direction' => 'to_planet']);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame([30, 80], [(int)$this->ship($a)['ship_fighters'], (int)$this->db()->fetchOne('SELECT fighters FROM planets WHERE planet_id = 1')['fighters']]);
+        $r = $this->http('POST', '/api/v1/game/planet/1/transfer', $ta, ['commodity' => 'fighters', 'amount' => 60, 'direction' => 'to_ship']);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(90, (int)$this->ship($a)['ship_fighters']);
+        // The computer holds 100.
+        $r = $this->http('POST', '/api/v1/game/planet/1/transfer', $ta, ['commodity' => 'fighters', 'amount' => 11, 'direction' => 'to_ship']);
+        $this->assertSame('NO_FIGHTER_ROOM', $r['json']['error']['code'] ?? null, json_encode($r['json']));
+        $this->assertSame(90, (int)$this->ship($a)['ship_fighters']);
+    }
     public function testEventsEndpoint(): void
     {
         [, $t] = $this->player('Watcher', ['sector' => 5]);

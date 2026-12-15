@@ -286,7 +286,8 @@ your own with a genesis torpedo. **Planets** in the menu lists yours.
 
 **Production.** On the planet's management page, split its colonists between ore, organics, goods, energy, fighters
 and torpedoes (percentages). Planets also collect tax and interest credits, eat organics, and grow, or starve without
-food. Move goods, colonists, fighters, torpedoes and credits between your ship and the planet from the same page.
+food. Move ore, organics, goods, energy, colonists, fighters and credits between your ship and the planet from the same page (cargo
+needs free holds, and fighters need room under your computer's limit).
 
 **Bases.** For 10 million credits plus 10,000 each of ore, organics and goods from the planet, build a **base**. It
 raises the planet's credit limit (from 10 million to 100 billion) and its defences (500 beams instead of 100, and

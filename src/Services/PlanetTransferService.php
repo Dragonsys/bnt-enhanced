@@ -5,11 +5,18 @@ declare(strict_types=1);
 namespace BNT\Services;
 
 use BNT\Core\Database;
+use BNT\Models\ShipCapacity;
 
 /** Move cargo between a ship and a planet it owns and is standing on. */
 class PlanetTransferService
 {
     private const RESOURCES = ['ore', 'organics', 'goods', 'energy', 'colonists', 'fighters', 'credits'];
+
+    /** The ships column each resource lives in (the planets table uses the plain names). */
+    private const SHIP_COLUMNS = [
+        'ore' => 'ship_ore', 'organics' => 'ship_organics', 'goods' => 'ship_goods', 'energy' => 'ship_energy',
+        'colonists' => 'ship_colonists', 'fighters' => 'ship_fighters', 'credits' => 'credits',
+    ];
 
     public function __construct(private Database $db) {}
 
@@ -39,7 +46,7 @@ class PlanetTransferService
             if (!$fresh['on_planet'] || (int)$fresh['planet_id'] !== $planetId) {
                 throw new TradeRefused('You must land on the planet to transfer resources', 'NOT_ON_PLANET');
             }
-            $shipCol = in_array($resource, ['credits', 'fighters'], true) ? $resource : "ship_$resource";
+            $shipCol = self::SHIP_COLUMNS[$resource];
             if ($direction === 'to_planet') {
                 if ((int)$fresh[$shipCol] < $amount) {
                     throw new TradeRefused("Not enough $resource on ship", 'INSUFFICIENT_SHIP');
@@ -49,6 +56,15 @@ class PlanetTransferService
             } else {
                 if ((int)$planet[$resource] < $amount) {
                     throw new TradeRefused("Not enough $resource on planet", 'INSUFFICIENT_PLANET');
+                }
+                if ($resource === 'fighters') {
+                    // The computer limits the fighters a ship carries, the same as when a starbase sells them.
+                    $room = max(0, ShipCapacity::fighters((int)$fresh['computer']) - (int)$fresh['ship_fighters']);
+                    if ($amount > $room) {
+                        throw new TradeRefused($room === 0
+                            ? 'Your ship already carries all the fighters it can hold'
+                            : 'Your ship has room for only ' . number_format($room) . ' more fighters', 'NO_FIGHTER_ROOM');
+                    }
                 }
                 if (!in_array($resource, ['credits', 'fighters'], true)
                     && TradeService::usedHolds($fresh) + $amount > TradeService::holds((int)$fresh['hull'], (string)$fresh['ship_type'])) {

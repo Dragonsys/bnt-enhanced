@@ -354,8 +354,16 @@ members'.
 read" clears the rest. Deleting removes it from your view only. A message is up to 5,000 characters, passes the
 profanity filter, and you can send 30 an hour (the admin can change that).
 
-**News** (`/news`, open to everyone, signed in or not): the Galactic News reports combat, captures, bounties, milestones (big trades, score, planets, kills, team
-achievements), events and Federation reports, with filters. When the server has it on, the **Galactic Courier**, an NPC journalist,
+**News** (`/news`, open to everyone, signed in or not): the Galactic News is a daily newspaper, the *Galactic Courier*, and one page is one day's paper
+(today's by default). The masthead shows the date, how many happenings the day had and the edition; under it a strip names the round and its
+day and tallies the day by kind ("2 ships destroyed · 1 planet captured · 3 milestones"). The lead story comes next: the newest Courier story,
+unless a captured planet, a destroyed ship or a galaxy event is newer. The rest is in three columns (one on a phone), in sections: **Front Page**
+(Courier stories, captured planets, galaxy events, round reports, announcements), **Obituaries** (every destroyed ship), **Honours Board**
+(trade, player and team milestones) and **Federation Bulletin** (wanted notices, rulings, the end of newbie protection). An icon starts each item
+and names are highlighted. When one ship was destroyed several times in a day, or one captain took several planets, the paper prints a single
+line and keeps the single stories under "the gory details". **Previous news** and **Newer news** at the bottom move between days (they skip days
+without news; the address is `/news?day=N`, with 0 being today), and the filters under the paper (From the Courier, Wire reports, Combat,
+Milestones, Events, Federation) keep the day you are reading. The front page shows the latest three Courier headlines. When the server has it on, the **Galactic Courier**, an NPC journalist,
 may ask to interview you; you can opt out on the Status page.
 
 **Events** (`/events`): each hour may bring a local event (a space plague, a plasma storm, a meteor swarm, a colonist

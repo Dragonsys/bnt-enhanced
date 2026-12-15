@@ -883,6 +883,116 @@ class WebSmokeTest extends DbTestCase
         $this->assertNotContains('Sign in or sign up', $mine['body']);
     }
 
+    /** Today's paper, a day back and five days back, for the newspaper tests. The stamps follow the database's own date. */
+    private function seedNewspaperDays(): void
+    {
+        $this->db()->execute("DELETE FROM news");
+        $this->db()->execute("INSERT INTO news (headline, newstext, user_id, news_type, source, status, date) VALUES
+            ('Older Courier tale', 'Older opening. Older body.', NULL, 'journalist', 'journalist', 'published', CURRENT_DATE + interval '9 hours'),
+            ('Newest Courier tale', 'Newest opening. Newest body.', NULL, 'journalist', 'journalist', 'published', CURRENT_DATE + interval '10 hours'),
+            ('Ship destroyed', 'Vex destroyed the ship of Rook.', NULL, 'ship_destroyed', 'system', 'published', CURRENT_DATE + interval '11 hours'),
+            ('Ship destroyed', 'Ana destroyed the ship of Rook.', NULL, 'ship_destroyed', 'system', 'published', CURRENT_DATE + interval '12 hours'),
+            ('Planet captured', 'Vex captured Haven.', NULL, 'planet_capture', 'system', 'published', CURRENT_DATE + interval '13 hours'),
+            ('Minor milestone', 'Score reached.', NULL, 'player_milestone', 'system', 'published', CURRENT_DATE + interval '14 hours'),
+            ('Federation declares ship Wanted', 'Moss is now wanted by the Federation. Reason: piracy.', NULL, 'wanted', 'system', 'published', CURRENT_DATE + interval '15 hours'),
+            ('Yesterday wire', 'Quiet trading.', NULL, 'trade_milestone', 'system', 'published', CURRENT_DATE - 1 + interval '8 hours'),
+            ('Old Courier tale', 'Old opening. Old body.', NULL, 'journalist', 'journalist', 'published', CURRENT_DATE - 5 + interval '8 hours')");
+    }
+
+    /** Issue #184: /news is one day's newspaper: masthead, strip with the tally, a lead story, sections in columns. */
+    public function testNewsReadsLikeADailyNewspaper(): void
+    {
+        $this->seedNewspaperDays();
+        $day = \DateTimeImmutable::createFromFormat('!Y-m-d', (string)$this->db()->fetchOne("SELECT to_char(CURRENT_DATE, 'YYYY-MM-DD') AS d")['d']);
+        $page = $this->web('GET', '/news');
+        $this->assertPage($page, 'newspaper', ['Galactic Courier', 'news-masthead', 'news-dateline', $day->format('D, M j, Y') . ' · 7 happenings',
+            'Today&#039;s edition', 'news-strip', 'news-tally', 'news-lead', 'news-columns', 'news-ornament']);
+        // The tally counts the day's happenings by kind, and not yesterday's.
+        foreach (['2</strong> ships destroyed', '1</strong> planet captured', '1</strong> wanted notice', '1</strong> milestone', '2</strong> Courier stories'] as $part) {
+            $this->assertContains('news-tally-num">' . $part, $page['body'], 'tally: ' . $part);
+        }
+        $this->assertNotContains('galaxy event', $page['body'], 'only kinds that happened');
+        // A captured planet newer than the Courier stories leads; the sections hold the rest.
+        $this->assertSame(1, preg_match('/<h3[^>]*news-lead-headline[^>]*>\s*Planet captured/', $page['body']), 'a newer captured planet leads');
+        foreach (['Front Page', 'Obituaries', 'Honours Board', 'Federation Bulletin'] as $title) {
+            $this->assertContains('<h3 class="news-block-title">' . $title, $page['body']);
+        }
+        $this->assertContains('Older Courier tale', $page['body']);
+        $this->assertContains('Moss</span> is now wanted by the Federation.', $page['body']);
+        // Two deaths of one ship are one obituary with the stories folded away.
+        $this->assertContains('<span class="news-who">Rook</span> was destroyed 2 times this day, by <span class="news-who">Vex</span> and <span class="news-who">Ana</span>.', $page['body']);
+        $this->assertContains('<summary>the gory details</summary>', $page['body']);
+        // Only today's news is on today's paper; the navigation points at the nearest day with news.
+        $this->assertNotContains('Yesterday wire', $page['body']);
+        $this->assertNotContains('Old Courier tale', $page['body']);
+        $this->assertContains('rel="prev" href="/news?day=1">&larr; Previous news', $page['body']);
+        $this->assertNotContains('Newer news', $page['body'], 'nothing is newer than today');
+
+        $this->db()->execute("DELETE FROM news WHERE headline IN ('Planet captured', 'Ship destroyed')");
+        $page = $this->web('GET', '/news');
+        $this->assertSame(1, preg_match('/<h3[^>]*news-lead-headline[^>]*>\s*Newest Courier tale/', $page['body']), 'with no bigger event the newest Courier story leads');
+
+        // The filters still work, and keep the day.
+        $wire = $this->web('GET', '/news?source=system');
+        $this->assertPage($wire, 'wire filter', ['Minor milestone', 'aria-current']);
+        $this->assertNotContains('Older Courier tale', $wire['body']);
+        $this->assertContains('href="/news?type=combat"', $wire['body']);
+    }
+
+    /** Issue #184: "Previous news" and "Newer news" walk the days; ?day= is validated; an empty day still has the paper and the links. */
+    public function testNewsDayNavigation(): void
+    {
+        $this->seedNewspaperDays();
+        $yesterday = $this->web('GET', '/news?day=1');
+        $this->assertPage($yesterday, 'yesterday', ['Yesterday&#039;s edition', 'Yesterday wire', '1 happening<']);
+        $this->assertNotContains('Newest Courier tale', $yesterday['body']);
+        $this->assertContains('rel="prev" href="/news?day=5">&larr; Previous news', $yesterday['body'], 'the empty days in between are skipped');
+        $this->assertContains('rel="next" href="/news">Newer news', $yesterday['body'], 'newer news leads back to today');
+
+        $empty = $this->web('GET', '/news?day=3');
+        $this->assertPage($empty, 'an empty day', ['The galaxy is quiet. No news was reported this day.', 'Back edition, 3 days ago', 'Galactic Courier', '0 happenings']);
+        $this->assertContains('rel="prev" href="/news?day=5">', $empty['body']);
+        $this->assertContains('rel="next" href="/news?day=1">', $empty['body']);
+
+        $old = $this->web('GET', '/news?day=5');
+        $this->assertPage($old, 'five days back', ['Old Courier tale', 'rel="next" href="/news?day=1">']);
+        $this->assertNotContains('Previous news', $old['body'], 'nothing older');
+        $this->assertContains('href="/news?type=combat&amp;day=5"', $old['body'], 'the filter bar keeps the day');
+        $courier = $this->web('GET', '/news?source=journalist&day=5');
+        $this->assertContains('Old Courier tale', $courier['body']);
+        $this->assertNotContains('Yesterday wire', $courier['body']);
+
+        // A bad ?day= is today; a huge one is capped and still a page.
+        foreach (['abc', '-1', '1.5', '', '0', '1%27'] as $bad) {
+            $page = $this->web('GET', '/news?day=' . $bad);
+            $this->assertPage($page, "day=$bad", ['Newest Courier tale', 'Today&#039;s edition']);
+        }
+        $far = $this->web('GET', '/news?day=99999999999');
+        $this->assertPage($far, 'far past', ['No news was reported this day', 'Back edition, ' . \BNT\Services\NewsFront::MAX_DAYS . ' days ago', 'rel="next" href="/news?day=5">']);
+        $this->assertNotContains('Previous news', $far['body']);
+    }
+
+    /** Issue #184: the front page shows the latest three Courier headlines. */
+    public function testTheFrontPageHasAFromTheCourierBox(): void
+    {
+        $this->db()->execute("DELETE FROM news");
+        $this->db()->execute("INSERT INTO news (headline, newstext, user_id, news_type, source, status, date) VALUES
+            ('Courier four', 'x', NULL, 'journalist', 'journalist', 'published', now() - interval '4 hours'),
+            ('Courier three', 'x', NULL, 'journalist', 'journalist', 'published', now() - interval '3 hours'),
+            ('Courier two', 'x', NULL, 'journalist', 'journalist', 'published', now() - interval '2 hours'),
+            ('Courier one', 'x', NULL, 'journalist', 'journalist', 'published', now() - interval '1 hour'),
+            ('Wire report', 'x', NULL, 'ship_destroyed', 'system', 'published', now()),
+            ('Held back', 'x', NULL, 'journalist', 'journalist', 'pending_review', now())");
+        $home = $this->web('GET', '/');
+        $this->assertPage($home, 'front page', ['From the Courier', 'Courier one', 'Courier two', 'Courier three', 'href="/news?source=journalist"']);
+        $this->assertNotContains('Courier four', $home['body'], 'only the latest three');
+        $this->assertNotContains('Wire report', $home['body'], 'Courier stories only');
+        $this->assertNotContains('Held back', $home['body']);
+
+        $this->db()->execute("DELETE FROM news");
+        $this->assertNotContains('From the Courier', $this->web('GET', '/')['body'], 'no box without stories');
+    }
+
     public function testTheOtherDocumentsAreShownOnTheSite(): void
     {
         $guide = $this->web('GET', '/help')['body'];

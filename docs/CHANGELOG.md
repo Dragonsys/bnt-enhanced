@@ -29,6 +29,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 - **Starbase picture (#176)**: a sector with a starbase, and its port, show their own newly generated picture,
   `station-base.webp`; other trading ports and the contested sector keep the station.
 
+### Changed
+
+- **Universe page: Danger zone heading (#186)**: the "Danger zone: reset the universe" heading on Admin -> Universe is
+  now page-heading sized (26px, 21px on phones) with a warning mark, in both styles, and keeps its red.
+
 ### Fixed
 
 - **Skills page: how to earn points (#204)**: the How to Earn Skill Points list now says what the game gives: 3

@@ -401,4 +401,121 @@ class NewsTest extends DbTestCase
         $this->svc('npcTasks')->scriptedTick();
         $this->assertSame(1, (int)$this->ship($id)['sector']);
     }
+
+    // ------------------------------------------------------------ interview question variety (#225)
+
+    private function questionSheet(string $type, array $roles, array $slots): array
+    {
+        $r = [];
+        foreach ($roles as $slot => $shipId) {
+            $r[$slot] = ['tier' => 'Neutral', 'kind' => 'player', 'ship_id' => $shipId];
+        }
+        return ['facts' => ['event_type' => $type, 'roles' => $r], 'slots' => $slots];
+    }
+
+    public function testEveryQuestionPoolHasSixDistinctWellFormedQuestions(): void
+    {
+        $keys = ['ship_destroyed:attacker', 'ship_destroyed:defender', 'planet_captured:attacker', 'planet_captured:defender',
+            'bounty_claimed:hunter', 'bounty_claimed:target', 'wanted_set:captain', 'default'];
+        $this->assertSame($keys, array_keys(\BNT\Services\NewsService::questions()));
+        foreach (\BNT\Services\NewsService::questions() as $key => $pool) {
+            $this->assertGreaterThan(5, count($pool), "$key has at least 6 questions");
+            $this->assertSame(count($pool), count(array_unique($pool)), "$key has no duplicates");
+            $withOther = 0;
+            $withWhere = 0;
+            foreach ($pool as $q) {
+                $this->assertContains('{name}', $q, "$key: $q");
+                $this->assertSame('?', substr($q, -1), "$key: $q ends with a question mark");
+                $this->assertLessThan(161, strlen($q), "$key: $q is short");
+                $withOther += str_contains($q, '{other}') ? 1 : 0;
+                $withWhere += str_contains($q, '{where}') ? 1 : 0;
+            }
+            if (!in_array($key, ['wanted_set:captain', 'default', 'bounty_claimed:hunter', 'bounty_claimed:target'], true)) {
+                $this->assertGreaterThan(1, $withWhere, "$key mentions the sector in several questions");
+            }
+            if ($key !== 'default' && $key !== 'wanted_set:captain') {
+                $this->assertGreaterThan(1, $withOther, "$key names the other party in several questions");
+            }
+        }
+    }
+
+    public function testRenderedQuestionsNameTheCaptainFillEverySlotAndEndWithAQuestionMark(): void
+    {
+        $n = $this->n();
+        $cases = [
+            ['ship_destroyed', ['attacker' => 1, 'defender' => 2], ['attacker' => 'Vex', 'defender' => 'Pete', 'sector' => 'sector 8']],
+            ['planet_captured', ['attacker' => 1, 'defender' => 2], ['attacker' => 'Vex', 'defender' => 'Pete', 'sector' => 'sector 8']],
+            ['bounty_claimed', ['hunter' => 1, 'target' => 2], ['hunter' => 'Vex', 'target' => 'Pete', 'credits' => '5 credits']],
+            ['wanted_set', ['captain' => 1], ['captain' => 'Vex', 'sector' => 'sector 8']],
+            ['rank_top10', ['captain' => 1], ['captain' => 'Vex']],
+        ];
+        foreach ($cases as [$type, $roles, $slots]) {
+            foreach ([1, 2] as $shipId) {
+                if (!in_array($shipId, $roles, true)) {
+                    continue;
+                }
+                $name = $shipId === 1 ? 'Vex' : 'Pete';
+                for ($i = 0; $i < 7; $i++) {
+                    $n->setQuestionPicker(fn(int $count): int => $i);
+                    $q = $n->question($this->questionSheet($type, $roles, $slots), $shipId, $name);
+                    $this->assertContains($name, $q, "$type: $q");
+                    $this->assertSame('?', substr($q, -1), "$type: $q");
+                    $this->assertSame(0, preg_match('/[{}]/', $q), "$type: no unfilled placeholder in $q");
+                }
+            }
+        }
+        $n->setQuestionPicker(null);
+    }
+
+    public function testQuestionsUseTheOtherPartyAndTheSectorWithFallbacks(): void
+    {
+        $n = $this->n();
+        $n->setQuestionPicker(fn(int $count): int => 0);
+        $q = $n->question($this->questionSheet('ship_destroyed', ['attacker' => 1, 'defender' => 2], ['attacker' => 'Vex', 'defender' => 'Pete', 'sector' => 'sector 8']), 1, 'Vex');
+        $this->assertSame('Vex, you took out Pete at sector 8. What drove that?', $q, 'the first question is the original wording');
+        $q = $n->question($this->questionSheet('ship_destroyed', ['attacker' => 1], ['attacker' => 'Vex']), 1, 'Vex');
+        $this->assertSame('Vex, you took out a rival at the lanes. What drove that?', $q, 'missing slots fall back');
+        $q = $n->question($this->questionSheet('bounty_claimed', ['hunter' => 1], ['hunter' => 'Vex']), 1, 'Vex');
+        $this->assertContains('a target', $q);
+        $q = $n->question($this->questionSheet('planet_captured', ['attacker' => 1, 'defender' => 2], ['attacker' => 'Vex', 'defender' => 'Pete']), 3, 'Stranger');
+        $this->assertSame('Stranger, the Courier would like a word about recent events. What is your side?', $q, 'no role: the default pool');
+        // A name that looks like a placeholder is never expanded again.
+        $q = $n->question($this->questionSheet('ship_destroyed', ['attacker' => 1, 'defender' => 2], ['attacker' => '{where}', 'defender' => '{name}', 'sector' => 'sector 8']), 1, '{other}');
+        $this->assertSame('{other}, you took out {name} at sector 8. What drove that?', $q);
+        $n->setQuestionPicker(null);
+    }
+
+    public function testThePickerVariesTheQuestionAndRandomPickingCoversThePool(): void
+    {
+        $n = $this->n();
+        $sheet = $this->questionSheet('wanted_set', ['captain' => 1], ['captain' => 'Vex', 'sector' => 'sector 8']);
+        $seen = [];
+        for ($i = 0; $i < 7; $i++) {
+            $n->setQuestionPicker(fn(int $count): int => $i);
+            $seen[$n->question($sheet, 1, 'Vex')] = true;
+        }
+        $this->assertCount(7, array_keys($seen), 'seven picks, seven different questions');
+        $n->setQuestionPicker(fn(int $count): int => 999);
+        $this->assertSame(str_replace('{name}', 'Vex', \BNT\Services\NewsService::questions()['wanted_set:captain'][6]), $n->question($sheet, 1, 'Vex'), 'an out-of-range pick is clamped');
+        $n->setQuestionPicker(null);
+        $random = [];
+        for ($i = 0; $i < 200; $i++) {
+            $random[$n->question($sheet, 1, 'Vex')] = true;
+        }
+        $this->assertGreaterThan(3, count($random), 'the default picker is random');
+    }
+
+    public function testAnInterviewMessageCarriesAQuestionFromThePool(): void
+    {
+        $vex = $this->human('Vex', 90000);
+        $pete = $this->human('Pete', 90000);
+        $this->kill($vex, $pete);
+        $this->n()->setQuestionPicker(fn(int $count): int => 3);
+        $this->n()->scan();
+        $this->n()->setQuestionPicker(null);
+        $q = $this->db()->fetchOne('SELECT question FROM interview_requests WHERE ship_id = :v', ['v' => $vex])['question'];
+        $this->assertSame('Any regrets about Pete, Vex, or would you do it all again?', $q);
+        $msg = $this->db()->fetchOne('SELECT message FROM messages WHERE to_id = :v', ['v' => $vex])['message'];
+        $this->assertContains($q, $msg);
+    }
 }

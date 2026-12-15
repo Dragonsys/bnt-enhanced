@@ -356,27 +356,59 @@ class NewsService
         return $asked > 0;
     }
 
-    /** One short question built from the fact sheet (templated, so it cannot add facts either). */
-    private function question(array $sheet, int $shipId, string $name): string
+    /** @var array<string, list<string>>|null */
+    private static ?array $questions = null;
+
+    /**
+     * The Courier's interview questions (config/courier_questions.json), a pool per "event_type:role" and "default".
+     * {name} is the captain asked, {other} the other party and {where} the sector, all filled from the fact sheet, so a
+     * question cannot add facts. Kept as data, not code, so the pools can grow without touching the service.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function questions(): array
+    {
+        if (self::$questions === null) {
+            $pools = json_decode((string)file_get_contents(__DIR__ . '/../../config/courier_questions.json'), true);
+            self::$questions = is_array($pools) && isset($pools['default']) ? $pools
+                : ['default' => ['{name}, the Courier would like a word about recent events. What is your side?']];
+        }
+        return self::$questions;
+    }
+
+    /** @var (callable(int): int)|null Returns the pool index to use, given the pool size; null picks at random. */
+    private $questionPicker = null;
+
+    /** Test seam: fix which question of a pool is asked. */
+    public function setQuestionPicker(?callable $picker): void
+    {
+        $this->questionPicker = $picker;
+    }
+
+    /** One short question built from the fact sheet and picked from the pool for the event and role (templated, so it cannot add facts either). */
+    public function question(array $sheet, int $shipId, string $name): string
     {
         $slots = $sheet['slots'];
-        $where = $slots['sector'] ?? 'the lanes';
         $role = null;
         foreach ($sheet['facts']['roles'] as $slot => $r) {
             if ((int)$r['ship_id'] === $shipId) {
                 $role = $slot;
             }
         }
-        return match ($sheet['facts']['event_type'] . ':' . $role) {
-            'ship_destroyed:attacker' => "$name, you took out " . ($slots['defender'] ?? 'a rival') . " at $where. What drove that?",
-            'ship_destroyed:defender' => "$name, you lost your ship to " . ($slots['attacker'] ?? 'a rival') . " at $where. What do you make of it?",
-            'planet_captured:attacker' => "$name, you took a world from " . ($slots['defender'] ?? 'a rival') . " at $where. Why that one?",
-            'planet_captured:defender' => "$name, " . ($slots['attacker'] ?? 'a rival') . " has taken your world at $where. What next?",
-            'bounty_claimed:hunter' => "$name, you collected the bounty on " . ($slots['target'] ?? 'a target') . ". Was it worth it?",
-            'bounty_claimed:target' => "$name, the bounty on you has been claimed. Any words for the hunter?",
-            'wanted_set:captain' => "$name, the Federation has named you Wanted. Care to respond?",
-            default => "$name, the Courier would like a word about recent events. What is your side?",
+        $key = $sheet['facts']['event_type'] . ':' . $role;
+        $pool = self::questions()[$key] ?? self::questions()['default'];
+        $other = match ($key) {
+            'ship_destroyed:attacker', 'planet_captured:attacker' => $slots['defender'] ?? 'a rival',
+            'ship_destroyed:defender', 'planet_captured:defender' => $slots['attacker'] ?? 'a rival',
+            'bounty_claimed:hunter' => $slots['target'] ?? 'a target',
+            'bounty_claimed:target' => $slots['hunter'] ?? 'the hunter',
+            default => 'a rival',
         };
+        $count = count($pool);
+        $index = $this->questionPicker !== null ? (int)($this->questionPicker)($count) : random_int(0, $count - 1);
+        return strtr($pool[max(0, min($count - 1, $index))], [
+            '{name}' => $name, '{other}' => $other, '{where}' => $slots['sector'] ?? 'the lanes',
+        ]);
     }
 
     /** Attach the first in-window reply from each interviewed player as {{quote_n}} slots. */

@@ -277,6 +277,147 @@ final class NewsFrontTest extends TestCase
         $this->assertCount(3, $columns[0]);
     }
 
+    /** Issue #228: the sections of a busy day (a Courier lead, 6 more stories, 5 galaxy events, 14 deaths, 3 milestones, 9 Federation notices). */
+    private function busyDayColumns(): array
+    {
+        $items = [$this->courier('Lead')];
+        for ($i = 1; $i <= 6; $i++) {
+            $items[] = $this->courier("Story $i");
+        }
+        for ($i = 1; $i <= 5; $i++) {
+            $items[] = $this->item("Event $i", 'system', 'event');
+        }
+        for ($i = 1; $i <= 13; $i++) {
+            $items[] = $this->death('Hale', "Victim$i", sprintf('%02d:00:00', $i));
+        }
+        $items[] = $this->death('Lund', 'Victim1', '13:00:00');   // Victim1 dies twice: one grouped entry
+        for ($i = 1; $i <= 3; $i++) {
+            $items[] = $this->wire("Milestone $i", 'player_milestone');
+        }
+        $items[] = $this->wire('Wanted', 'wanted');
+        for ($i = 1; $i <= 7; $i++) {
+            $items[] = $this->wire("Mismatch $i", 'mismatch');
+        }
+        $items[] = $this->wire('Protection', 'protection');
+        return NewsFront::columns(NewsFront::paper($items)['sections']);
+    }
+
+    /** The room a column takes: a heading and the entries' weights, as columns() counts them. */
+    private function columnWeight(array $column): int
+    {
+        $weight = 0;
+        foreach ($column as $block) {
+            $weight += 1;
+            foreach ($block['entries'] as $entry) {
+                $weight += $entry['type'] === 'story' ? 4 : 1;
+            }
+        }
+        return $weight;
+    }
+
+    public function testABusyDayFillsAllThreeColumnsInOrder(): void
+    {
+        $columns = $this->busyDayColumns();
+        $this->assertCount(3, $columns, 'a busy day uses all three columns (#228)');
+        $weights = array_map(fn(array $c): int => $this->columnWeight($c), $columns);
+        $average = array_sum($weights) / 3;
+        foreach ($weights as $weight) {
+            $this->assertGreaterThan(0, $weight);
+            $this->assertTrue($weight <= $average * 1.5, 'no column is much taller than the rest: ' . implode('/', $weights));
+            $this->assertTrue($weight >= $average * 0.5, 'no column is left thin: ' . implode('/', $weights));
+        }
+        // Reading left to right, top to bottom gives the paper's own order; nothing is lost or doubled.
+        $order = [];
+        $entries = 0;
+        foreach ($columns as $column) {
+            foreach ($column as $block) {
+                $order[] = $block['key'];
+                $entries += count($block['entries']);
+            }
+        }
+        $this->assertSame(6 + 5 + 13 + 3 + 9, $entries);
+        $positions = array_map(static fn(string $k): int => array_search($k, array_keys(NewsFront::SECTIONS), true), $order);
+        $sorted = $positions;
+        sort($sorted);
+        $this->assertSame($sorted, $positions, 'the sections run in paper order');
+    }
+
+    public function testASectionThatOverflowsAColumnContinuesInTheNextOne(): void
+    {
+        $columns = $this->busyDayColumns();
+        $front = [];
+        foreach ($columns as $c => $column) {
+            foreach ($column as $block) {
+                if ($block['key'] === 'front') {
+                    $front[] = [$c, $block['cont'], $block['note'] === null];
+                }
+            }
+        }
+        $this->assertCount(2, $front, 'the long Front Page runs over into a second column');
+        $this->assertSame([[0, false, false], [1, true, true]], $front, 'the second part is marked as a continuation and has no note');
+        // The short sections are not broken up, and a continuation always opens a column.
+        foreach ($columns as $column) {
+            foreach ($column as $at => $block) {
+                if (in_array($block['key'], ['honours', 'federation'], true)) {
+                    $this->assertFalse($block['cont'], $block['key'] . ' stays in one piece');
+                }
+                if ($block['cont']) {
+                    $this->assertSame(0, $at, 'a continued section is the first block of its column');
+                }
+            }
+        }
+    }
+
+    public function testNoColumnEndsWithASingleLineOfASplitSection(): void
+    {
+        foreach ($this->busyDayColumns() as $column) {
+            foreach ($column as $block) {
+                $this->assertTrue(count($block['entries']) >= 1);
+            }
+        }
+        $items = [$this->courier('Lead')];
+        for ($i = 1; $i <= 14; $i++) {
+            $items[] = $this->death("Killer$i", "Victim$i", sprintf('%02d:00:00', $i));
+        }
+        foreach (NewsFront::columns(NewsFront::paper($items)['sections']) as $column) {
+            foreach ($column as $block) {
+                $this->assertTrue(count($block['entries']) >= 2, 'a split never leaves a lone line in a column');
+            }
+        }
+    }
+
+    public function testWhateverTheMixNothingIsLostAndTheOrderHolds(): void
+    {
+        $keys = array_keys(NewsFront::SECTIONS);
+        foreach ([[1, 0, 0, 0], [0, 40, 0, 0], [3, 3, 3, 3], [20, 1, 1, 1], [1, 1, 1, 25], [0, 0, 7, 7], [12, 12, 12, 12], [2, 30, 2, 30]] as $sizes) {
+            $sections = [];
+            foreach ($sizes as $at => $n) {
+                if ($n > 0) {
+                    $sections[] = ['key' => $keys[$at], 'title' => $keys[$at], 'note' => 'note', 'cont' => false,
+                        'entries' => array_map(static fn(int $i): array => ['type' => $i % 3 === 0 ? 'story' : 'line', 'n' => $i], range(1, $n))];
+                }
+            }
+            $columns = NewsFront::columns($sections);
+            $this->assertTrue(count($columns) <= NewsFront::COLUMNS, json_encode($sizes) . ' fits the columns');
+            $seen = [];
+            foreach ($columns as $column) {
+                $this->assertTrue($column !== [], 'no empty column in the middle');
+                foreach ($column as $block) {
+                    foreach ($block['entries'] as $entry) {
+                        $seen[] = $block['key'] . $entry['n'];
+                    }
+                }
+            }
+            $expected = [];
+            foreach ($sections as $section) {
+                foreach ($section['entries'] as $entry) {
+                    $expected[] = $section['key'] . $entry['n'];
+                }
+            }
+            $this->assertSame($expected, $seen, json_encode($sizes) . ': every entry once, in reading order');
+        }
+    }
+
     public function testNameLists(): void
     {
         $this->assertSame('', NewsFront::nameList([]));

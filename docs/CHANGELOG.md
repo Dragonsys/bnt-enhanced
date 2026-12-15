@@ -103,6 +103,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Fixed
 
+- **Galactic News columns (#228)**: on a busy day the news page could fill only two of its three columns and leave the third
+  empty while one column ran long (a long Front Page followed by the obituaries, honours and Federation notices). The
+  sections are now laid out by finding the shortest column height that fits the whole paper in three columns: a section
+  stays in one piece when it fits, a long one carries on in the next column ("cont'd"), and no column is left empty or
+  much taller than the others. A quiet day still stays in one column.
 - **Moving fighters between ship and planet (#223)**: the Transfer button for fighters on the planet management page
   printed a PHP warning ("Undefined array key fighters") and "headers already sent", and moved nothing. The page and the
   API read a ship column that does not exist; both now use the ship's fighter count, and the page uses the same transfer

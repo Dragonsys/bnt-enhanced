@@ -24,10 +24,69 @@ final class GameArtwork
         return self::versioned(self::STATION, $publicDir);
     }
 
-    /** The planet picture, with its version. */
-    public static function planet(?string $publicDir = null): string
+    /** The planet picture, with its version; an owner kind's own picture (issue #188) once its file exists. */
+    public static function planet(?string $publicDir = null, ?string $faction = null): string
     {
-        return self::versioned(self::PLANET, $publicDir);
+        return $faction === null ? self::versioned(self::PLANET, $publicDir) : self::planetPicture($faction, $publicDir)['src'];
+    }
+
+    /** The owner kind of a planet held by a player, of any alignment (outlaws too): not an NPC faction (issue #188). */
+    public const PLAYER = 'player';
+
+    /**
+     * Each owner kind's planet picture (issue #188): pirates (Xenobe), the Federation (police), the guild and free
+     * captains as plain NPCs, and players (outlaws included). Unowned planets keep the terran planet.
+     */
+    private const FACTION_PLANETS = [
+        'xenobe' => ['planet-pirate', 'A pirate-held planet'],
+        'police' => ['planet-federation', 'A Federation planet'],
+        'guild' => ['planet-npc', 'An NPC-held planet'],
+        'free' => ['planet-npc', 'An NPC-held planet'],
+        self::PLAYER => ['planet-player', 'A player colony'],
+    ];
+    /** How notable an owner is in a sector scene: pirate, then Federation, then NPC, then player. */
+    private const FACTION_RANK = ['xenobe' => 4, 'police' => 3, 'guild' => 2, 'free' => 2, self::PLAYER => 1];
+
+    /**
+     * The picture and alt text of a planet by its owner kind: an NPC faction (xenobe, police, guild, free), 'player' for
+     * a planet held by a player, or null for nobody. An owner picture is used as soon as its file exists, with its
+     * version; while it is missing the terran planet shows, with $plainAlt as its description.
+     *
+     * @return array{src: string, alt: string}
+     */
+    public static function planetPicture(?string $faction, ?string $publicDir = null, string $plainAlt = 'Planet seen from orbit'): array
+    {
+        if ($faction !== null && isset(self::FACTION_PLANETS[$faction])) {
+            [$name, $alt] = self::FACTION_PLANETS[$faction];
+            $path = '/assets/art/' . $name . '.webp';
+            $time = @filemtime(($publicDir ?? dirname(__DIR__, 2) . '/public') . $path);
+            if ($time) {
+                return ['src' => $path . '?v=' . $time, 'alt' => $alt];
+            }
+        }
+        return ['src' => self::planet($publicDir), 'alt' => $plainAlt];
+    }
+
+    /**
+     * The picture for a sector scene with these planets (rows with an owner_faction): the most notable owner's, pirate
+     * before Federation before NPC before player, else the terran planet. If that owner's file is missing the terran planet shows.
+     *
+     * @param array<int, array<string, mixed>> $planets
+     * @return array{src: string, alt: string}
+     */
+    public static function sectorPlanetPicture(array $planets, ?string $publicDir = null): array
+    {
+        $best = null;
+        $rank = 0;
+        foreach ($planets as $planet) {
+            $faction = $planet['owner_faction'] ?? null;
+            $r = is_string($faction) ? (self::FACTION_RANK[$faction] ?? 0) : 0;
+            if ($r > $rank) {
+                $rank = $r;
+                $best = $faction;
+            }
+        }
+        return self::planetPicture($best, $publicDir, 'A planet in this sector');
     }
 
     public static function ship(string $type): string

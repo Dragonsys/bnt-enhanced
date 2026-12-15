@@ -6,7 +6,8 @@ ob_start();
 
 <section class="world-banner sector-scene <?= \BNT\Core\GameArtwork::sectorTheme((int)$planet['sector_id']) ?>">
     <div class="sector-scene-copy"><p class="space-eyebrow">PLANETARY OPERATIONS</p><h2>Manage <?= htmlspecialchars($planet['planet_name']) ?></h2></div>
-    <img src="<?= \BNT\Core\GameArtwork::planet() ?>" alt="Planet seen from orbit" width="1280" height="1280" class="world-art">
+    <?php $art = \BNT\Core\GameArtwork::planetPicture($planet['owner_faction'] ?? null); ?>
+    <img src="<?= $art['src'] ?>" alt="<?= htmlspecialchars($art['alt']) ?>" width="1280" height="1280" class="world-art">
 </section>
 
 <div class="alert alert-info">

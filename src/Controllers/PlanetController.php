@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BNT\Controllers;
 
+use BNT\Core\GameArtwork;
 use BNT\Core\Session;
 use BNT\Models\Ship;
 use BNT\Models\Universe;
@@ -62,6 +63,7 @@ class PlanetController
             $ownerName = $owner ? $owner['character_name'] : 'Unknown';
         }
 
+        $planet['owner_faction'] = $this->planetModel->ownerFaction($planet);   // the banner picture follows the owner: an NPC faction or a player (issue #188)
         $isOwner = $planet['owner'] == $ship['ship_id'];
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
 
@@ -169,6 +171,7 @@ class PlanetController
             exit;
         }
 
+        $planet['owner_faction'] = GameArtwork::PLAYER;   // only the player who owns it gets here: the banner shows the player colony (issue #188)
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
 
         // Calculate ship capacity (same rule as port trading and the API: ship type changes cargo space)

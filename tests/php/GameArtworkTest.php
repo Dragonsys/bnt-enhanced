@@ -33,6 +33,81 @@ final class GameArtworkTest extends TestCase
         }
     }
 
+    /** An art folder holding the named pictures (empty files: only their presence and time matter), for the faction planets. */
+    private function artDir(array $files): string
+    {
+        $dir = sys_get_temp_dir() . '/bnt_art_' . bin2hex(random_bytes(4));
+        mkdir($dir . '/assets/art', 0777, true);
+        foreach ($files as $name) {
+            touch($dir . '/assets/art/' . $name . '.webp');
+        }
+        return $dir;
+    }
+
+    /** Issue #188: NPC factions and players (outlaws too) own the planet pictures; unowned planets keep the terran one. */
+    public function testEachPlanetOwnerKindHasItsOwnPictureOnceTheFileExists(): void
+    {
+        $dir = $this->artDir(['planet-terran', 'planet-pirate', 'planet-federation', 'planet-npc', 'planet-player']);
+        $cases = [
+            ['xenobe', 'planet-pirate', 'A pirate-held planet'],
+            ['police', 'planet-federation', 'A Federation planet'],
+            ['guild', 'planet-npc', 'An NPC-held planet'],
+            ['free', 'planet-npc', 'An NPC-held planet'],
+            ['player', 'planet-player', 'A player colony'],
+            [null, 'planet-terran', 'A planet'],
+            ['something-else', 'planet-terran', 'A planet'],
+        ];
+        foreach ($cases as [$faction, $file, $alt]) {
+            $picture = GameArtwork::planetPicture($faction, $dir, 'A planet');
+            $this->assertSame(1, preg_match('#^/assets/art/' . $file . '\.webp\?v=\d+$#', $picture['src']), "$faction: {$picture['src']}");
+            $this->assertSame($alt, $picture['alt'], "$faction alt");
+            $this->assertSame($picture['src'], GameArtwork::planet($dir, $faction), "$faction planet()");
+        }
+    }
+
+    public function testAFactionPlanetShowsTheTerranPictureWhileItsOwnFileIsMissing(): void
+    {
+        $dir = $this->artDir(['planet-terran']);
+        foreach (['xenobe', 'police', 'guild', 'free', 'player'] as $faction) {
+            $picture = GameArtwork::planetPicture($faction, $dir, 'Planet seen from orbit');
+            $this->assertSame(1, preg_match('#^/assets/art/planet-terran\.webp\?v=\d+$#', $picture['src']), "$faction falls back: {$picture['src']}");
+            $this->assertSame('Planet seen from orbit', $picture['alt'], "$faction keeps the plain alt text while the terran picture shows");
+        }
+        // One file added later is used at once, with its version; the others still fall back.
+        touch($dir . '/assets/art/planet-pirate.webp', 1700000000);
+        $this->assertSame('/assets/art/planet-pirate.webp?v=1700000000', GameArtwork::planet($dir, 'xenobe'));
+        $this->assertSame(1, preg_match('#^/assets/art/planet-terran\.webp\?v=\d+$#', GameArtwork::planet($dir, 'police')));
+        $this->assertSame(1, preg_match('#^/assets/art/planet-terran\.webp\?v=\d+$#', GameArtwork::planet($dir, 'player')), 'a player colony falls back too');
+        touch($dir . '/assets/art/planet-player.webp', 1700000001);
+        $this->assertSame('/assets/art/planet-player.webp?v=1700000001', GameArtwork::planet($dir, 'player'), 'the player picture is used once its file is added');
+        // No file at all: the plain terran link, as before.
+        $this->assertSame('/assets/art/planet-terran.webp', GameArtwork::planet(sys_get_temp_dir() . '/no-such-art-dir', 'xenobe'));
+    }
+
+    public function testTheSectorSceneShowsTheMostNotableOwnerPicture(): void
+    {
+        $dir = $this->artDir(['planet-terran', 'planet-pirate', 'planet-federation', 'planet-npc', 'planet-player']);
+        $pick = fn (array $factions): string => GameArtwork::sectorPlanetPicture(array_map(fn ($f) => ['owner_faction' => $f], $factions), $dir)['alt'];
+        $this->assertSame('A pirate-held planet', $pick([null, 'guild', 'police', 'xenobe']), 'pirate beats everything');
+        $this->assertSame('A Federation planet', $pick(['free', 'police', null]), 'Federation beats NPC and players');
+        $this->assertSame('An NPC-held planet', $pick([null, 'player', 'free', 'player']), 'NPC beats players and unowned');
+        $this->assertSame('An NPC-held planet', $pick(['guild']));
+        $this->assertSame('A player colony', $pick([null, 'player', null]), 'a player beats unowned planets');
+        $this->assertSame('A planet in this sector', $pick([null, null]), 'unowned planets keep the terran picture');
+        $this->assertSame('A planet in this sector', $pick([]));
+        // A planet row without the owner kind at all keeps the terran picture.
+        $this->assertSame('A planet in this sector', GameArtwork::sectorPlanetPicture([['planet_id' => 1]], $dir)['alt']);
+        // The most notable owner without a file falls back to the terran picture, not to the next owner's picture.
+        $none = $this->artDir(['planet-terran', 'planet-npc']);
+        $picture = GameArtwork::sectorPlanetPicture([['owner_faction' => 'xenobe'], ['owner_faction' => 'guild']], $none);
+        $this->assertSame(1, preg_match('#^/assets/art/planet-terran\.webp\?v=\d+$#', $picture['src']), 'the pirate picture is missing: terran, not the NPC one');
+        $this->assertSame('A planet in this sector', $picture['alt']);
+        // A player colony without its file falls back to terran, whoever else is in the sector.
+        $noPlayer = $this->artDir(['planet-terran', 'planet-npc']);
+        $picture = GameArtwork::sectorPlanetPicture([['owner_faction' => 'player'], ['owner_faction' => null]], $noPlayer);
+        $this->assertSame(1, preg_match('#^/assets/art/planet-terran\.webp\?v=\d+$#', $picture['src']));
+    }
+
     /**
      * The scene pictures are WebP files cut to the artwork with a thin border (issues #192, #194), so the scene can put
      * them a few pixels from its edge: no longer the 1254-pixel squares with wide empty margins they were generated as.

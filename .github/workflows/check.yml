@@ -80,7 +80,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo_pgsql, pgsql, mbstring, zlib, curl, openssl, zip, pcntl
+          extensions: pdo_pgsql, pgsql, mbstring, zlib, curl, openssl, zip, pcntl, gd
           coverage: none
       - name: PostgreSQL client
         run: |

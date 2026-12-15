@@ -21,7 +21,7 @@ body.ds {
         radial-gradient(ellipse 60% 45% at 18% 8%, rgba(44, 104, 214, .35), transparent 70%),
         radial-gradient(ellipse 50% 40% at 85% 95%, rgba(34, 86, 196, .30), transparent 70%),
         linear-gradient(rgba(3, 8, 22, .25), rgba(3, 8, 22, .55)),
-        var(--ds-bg, url('/assets/art/sector-nebula.webp'));   /* background.webp when present (issue #175) */
+        var(--ds-bg, var(--art-nebula, url('/assets/art/sector-nebula.webp')));   /* background.webp when present (issue #175) */
     background-size: auto, auto, auto, cover;
     background-position: center, center, center, 20% center;
     background-attachment: fixed;

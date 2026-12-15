@@ -11,6 +11,7 @@ in [INSTALL.md](INSTALL.md); the timed tasks are in [SCHEDULER.md](SCHEDULER.md)
 - [NPCs, news and rumours](#npcs-news-and-rumours)
 - [Server performance](#server-performance)
 - [Backups](#backups)
+- [Images](#images)
 - [Database upgrades](#database-upgrades)
 
 ## The admin panel
@@ -32,6 +33,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Bans**, **Announcements**, **Maintenance** | Running a live server (below) |
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
+| **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
 | **Settings** | 75 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
@@ -204,6 +206,35 @@ php scripts/backup.php --help
 ```
 
 Exit status: 0 done, 1 failed, 2 wrong usage.
+
+## Images
+
+**Admin -> Images** (`/admin/images`) replaces the pictures the game shows with your own, without a shell or a file
+manager. There is one card for each of the 15 pictures: the six ship classes, the orbital station, the starbase, the
+terran, pirate, Federation, NPC and player planets, the sector nebula and the Deep Space background. A card shows the
+picture now on every page, its name, whether it is the **Original** or a **Custom upload**, the size to aim for, an
+upload form and, once you have uploaded one, a **Restore original** button.
+
+- **What to upload.** A PNG, JPEG or WebP, up to 8 MB (less if PHP's `upload_max_filesize` or `post_max_size` is
+  smaller; the page shows the limit). The file's content is checked, so a renamed file does not fool it and a text or
+  PHP file is refused. Ships, stations and planets want a nearly square picture (no more than 1.4 times wider than tall,
+  or the other way round) with a transparent background, so a PNG or WebP; they are scaled down to 1280 pixels on the long
+  side and need at least 256 on the short side. The nebula and the background want a wide landscape (1.3 to 2.4 times
+  wider than tall), 1024 to 2560 pixels wide; the shipped ones are 1536 x 1024 and 1672 x 941. Nothing larger than 4096
+  pixels on a side or 12 megapixels is read.
+- **What happens to it.** The server re-encodes the picture to WebP (transparency kept) and stores that, so nothing else
+  in the file is kept. It shows at once on every page: each link carries the file's version. Uploading again replaces it.
+  **Restore original** deletes the upload and the shipped picture shows again; the shipped files in
+  `public/assets/art/` are never changed.
+- **Where it is kept.** In `storage/art/`, one `<slot>.webp` file per picture (`art.dir` in `config/local.php`, or
+  `ART_DIR`; the web server must be able to write there, and it is created on first use). Updates leave `storage/` alone
+  like `config/local.php`, so uploads survive them; copy the folder when you move the game to another server. The game
+  serves these files itself as `/art/<slot>.webp`, with cache headers. A missing or damaged file falls back to the shipped
+  picture.
+- **WebP support.** Re-encoding needs PHP's GD extension built with WebP (the `php-gd` package has it), or else Imagick. A
+  server with neither shows that on the page and switches uploads off; the shipped pictures keep showing.
+- **Log.** Each upload and restore is written to the server's PHP error log, like other admin edits (`BNT admin image:
+  uploaded ship-scout ...`).
 
 ## Database upgrades
 

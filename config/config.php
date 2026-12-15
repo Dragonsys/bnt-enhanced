@@ -584,6 +584,12 @@ $config = [
         'keep' => 7,                 // automatic backups kept (the oldest beyond this are deleted); manual ones are never deleted
     ],
 
+    // Admin -> Images (ArtImages, issue #166): the admin's replacement pictures, as WebP files named after their slot. The
+    // game serves them as /art/<slot>.webp; keep the folder outside the web root, writable by the web server, and across updates.
+    'art' => [
+        'dir' => $env('ART_DIR', 'art.dir') ?: dirname(__DIR__) . '/storage/art',
+    ],
+
     // Update check (UpdateCheck): once a day, ask the game's GitHub repository for its latest release and show a notice
     // on Admin -> Dashboard when it is newer than this server. Nothing is downloaded. The repository is "owner/name";
     // left empty, it is the one game.source_url points at. Switch it off here or in Admin -> Settings.

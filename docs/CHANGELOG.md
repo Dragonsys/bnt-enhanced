@@ -29,6 +29,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 - **Starbase picture (#176)**: a sector with a starbase, and its port, show their own newly generated picture,
   `station-base.webp`; other trading ports and the contested sector keep the station.
 
+### Changed
+
+- **Announcement lengths (#187)**: Admin -> Announcements now offers 2 hours and 12 hours in the "Show for" list, so the
+  short choices are 1 hour, 2 hours, 6 hours and 12 hours, followed by 1, 3 and 7 days and "Until I end it".
+
 ### Fixed
 
 - **One admin menu (#171)**: every admin page now shows the same menu, with the page you are on marked. Before, the

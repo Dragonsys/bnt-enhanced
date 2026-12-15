@@ -85,6 +85,21 @@ class AdminToolsTest extends DbTestCase
         $this->assertNull($this->bans()->activeFor($p, '192.0.2.1'));
     }
 
+    public function testAnnouncementLengthsIncludeTwoAndTwelveHours(): void
+    {
+        $this->assertSame([0, 1, 2, 6, 12, 24, 72, 168], array_keys(AnnouncementService::DURATIONS), 'shortest first');
+        $this->assertSame('2 hours', AnnouncementService::DURATIONS[2]);
+        $this->assertSame('12 hours', AnnouncementService::DURATIONS[12]);
+        foreach ([2, 12] as $hours) {
+            $r = $this->announcements()->create("Runs for $hours hours", 'info', $hours);
+            $this->assertTrue($r['success'], $r['error'] ?? '');
+            $row = $this->db()->fetchOne(
+                'SELECT extract(epoch FROM (expires_at - now())) / 60 AS mins FROM announcements WHERE id = :id', ['id' => $r['id']]
+            );
+            $this->assertTrue(abs($hours * 60 - (float)$row['mins']) < 1.0, "$hours hours: {$row['mins']} minutes left");
+        }
+    }
+
     public function testAnnouncementsRunUntilTheyExpireOrEnd(): void
     {
         $this->assertSame('EMPTY_MESSAGE', $this->announcements()->create('   ')['code']);

@@ -33,9 +33,21 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 - **Announcement lengths (#187)**: Admin -> Announcements now offers 2 hours and 12 hours in the "Show for" list, so the
   short choices are 1 hour, 2 hours, 6 hours and 12 hours, followed by 1, 3 and 7 days and "Until I end it".
+- **Deep Space footer (#190)**: in the Deep Space style the page footer is now centred and its Admin link is red, as in the
+  classic style, instead of left-aligned and grey. The classic style is unchanged.
+- **Universe page: Danger zone heading (#186)**: the "Danger zone: reset the universe" heading on Admin -> Universe is
+  now page-heading sized (26px, 21px on phones) with a warning mark, in both styles, and keeps its red.
 
 ### Fixed
 
+- **Backups page buttons (#189)**: on Admin -> Backups the Download and Delete buttons are now the same size in both page
+  styles and on phones. A link button and a form button used to differ in font, line height and minimum height; every
+  link button next to a form button now lines up, and the form around Delete no longer adds a box of its own.
+- **Skills page: how to earn points (#204)**: the How to Earn Skill Points list now says what the game gives: 3
+  points for each ship you destroy (it said 2-5), 3 for capturing a planet, 1 for every 50,000 credits a single trade
+  is worth, and 1 each time a component reaches a level that is a multiple of 5. The Exploration line is gone, because
+  nothing awards points for exploring. The numbers are read from the same constants the game awards with, so the page
+  cannot drift from the rules.
 - **One admin menu (#171)**: every admin page now shows the same menu, with the page you are on marked. Before, the
   Dashboard, Players, Teams, Universe, Logs and Statistics pages and the player and sector editors had their own shorter
   copies (Universe had no NPCs, News, Rumours, Protection or Events link), and the shared menu always marked NPCs. In the

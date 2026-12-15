@@ -101,9 +101,11 @@ body.ds {
 }
 .ds .ds-footer {
     border-top: 1px solid var(--ds-line); padding: 14px 20px; margin: 0;
-    color: var(--ds-muted); font-size: 12px; text-align: left;
+    color: var(--ds-muted); font-size: 12px; text-align: center;
 }
 .ds .ds-footer a { color: var(--ds-muted) !important; }
+/* The Admin link stays red, as in the classic style (issue #190); #e74c3c is the theme's red (see .ds-admin above). */
+.ds .ds-footer a.footer-admin { color: #e74c3c !important; }
 
 /* Type */
 .ds h1, .ds h2, .ds h3, .ds h4 { color: #f2f6fc; text-shadow: none; font-weight: 600; letter-spacing: -.005em; }

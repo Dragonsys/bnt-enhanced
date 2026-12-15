@@ -231,7 +231,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
 <?php endif; ?>
 
 <div id="universe-setup" style="background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; margin-bottom: 30px; border: 1px solid rgba(231, 76, 60, 0.5);">
-    <h3 style="color: #e74c3c;">Danger zone: reset the universe</h3>
+    <h3 class="danger-zone-heading"><span aria-hidden="true">&#9888;</span> Danger zone: reset the universe</h3>
     <p style="margin: 15px 0;">Builds a new universe in place of this one. Choose what happens to the players:</p>
     <form action="/admin/universe/regenerate" method="post" autocomplete="off">
         <input type="hidden" name="csrf_token" value="<?= $csrfU ?>">

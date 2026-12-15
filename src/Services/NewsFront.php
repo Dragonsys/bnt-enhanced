@@ -349,11 +349,10 @@ final class NewsFront
         return implode(', ', array_slice($names, 0, -1)) . ' and ' . end($names);
     }
 
-    /** The masthead's date line for a day ('Y-m-d'): "Tue, Dec 15, 2026 · 31 happenings". */
-    public static function dateLine(string $day, int $happenings): string
+    /** The masthead's line under the name: only the day's count, "31 happenings" (no calendar date; stories carry the GSD). */
+    public static function dateLine(int $happenings): string
     {
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $day) ?: new \DateTimeImmutable('today');
-        return $date->format('D, M j, Y') . ' · ' . $happenings . ($happenings === 1 ? ' happening' : ' happenings');
+        return $happenings . ($happenings === 1 ? ' happening' : ' happenings');
     }
 
     /** The edition label: today's, yesterday's, or a back edition of an earlier day. */

@@ -555,6 +555,9 @@ $sideHere = $sideMenu !== null ? \BNT\Services\PageStyle::current($sideMenu, $me
     <div class="ds-frame">
         <header class="ds-top">
             <a class="ds-brand" href="<?= !empty($adminMenu) ? '/admin' : (isset($ship) ? '/main' : '/') ?>">BlackNova Traders<?= !empty($adminMenu) ? ' <span class="ds-admin-tag">Admin</span>' : '' ?></a>
+            <?php if (\BNT\Services\UniverseClock::$current !== null): ?>
+            <span class="ds-gsd" title="Galactic Standard Date &middot; <?= htmlspecialchars(\BNT\Services\UniverseClock::real()) ?> server time"><span class="gsd-name">Universe Time &middot; </span><?= htmlspecialchars(\BNT\Services\UniverseClock::label()) ?></span>
+            <?php endif; ?>
             <?php if ($sideMenu !== null): ?>
             <label class="ds-menu-button" for="ds-menu-toggle">Menu</label>
             <?php endif; ?>
@@ -603,6 +606,9 @@ $sideHere = $sideMenu !== null ? \BNT\Services\PageStyle::current($sideMenu, $me
         <?php if (isset($showHeader) && $showHeader): ?>
         <header>
             <h1>BlackNova Traders</h1>
+            <?php if (\BNT\Services\UniverseClock::$current !== null): ?>
+            <p class="gsd" title="Galactic Standard Date &middot; <?= htmlspecialchars(\BNT\Services\UniverseClock::real()) ?> server time"><span class="gsd-name">Universe Time &middot; </span><?= htmlspecialchars(\BNT\Services\UniverseClock::label()) ?></p>
+            <?php endif; ?>
             <?php if (isset($ship)): ?>
             <div class="nav">
                 <a href="/main">Main</a>

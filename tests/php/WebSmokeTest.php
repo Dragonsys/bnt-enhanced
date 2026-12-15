@@ -185,7 +185,7 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/scan'), 'scan', ['Hostile Pete', 'Outlaw']);
         $this->assertPage($this->web('GET', '/combat'), 'combat', ['Hostile Pete']);
         $this->assertPage($this->web('GET', '/status'), 'status');
-        $this->assertPage($this->web('GET', '/news'), 'news', ['Federation declares ship Wanted']);
+        $this->assertPage($this->web('GET', '/news'), 'news', ['Federation declares ship Wanted', 'Universe Time', 'GSD ']);   // the header's Universe Time (issue #226)
         $this->db()->execute('UPDATE ships SET score = 3000 WHERE ship_id = :id', ['id' => $other]);
         $this->svc('milestoneService')->scan();
         $this->db()->execute('UPDATE ships SET score = 11000 WHERE ship_id = :id', ['id' => $other]);
@@ -915,7 +915,7 @@ class WebSmokeTest extends DbTestCase
         $this->seedNewspaperDays();
         $day = \DateTimeImmutable::createFromFormat('!Y-m-d', (string)$this->db()->fetchOne("SELECT to_char(CURRENT_DATE, 'YYYY-MM-DD') AS d")['d']);
         $page = $this->web('GET', '/news');
-        $this->assertPage($page, 'newspaper', ['Galactic Courier', 'news-masthead', 'news-dateline', $day->format('D, M j, Y') . ' · 7 happenings',
+        $this->assertPage($page, 'newspaper', ['Galactic Courier', 'news-masthead', 'news-dateline', '>7 happenings<',
             'Today&#039;s edition', 'news-strip', 'news-tally', 'news-lead', 'news-columns', 'news-ornament']);
         // The tally counts the day's happenings by kind, and not yesterday's.
         foreach (['2</strong> ships destroyed', '1</strong> planet captured', '1</strong> wanted notice', '1</strong> milestone', '2</strong> Courier stories'] as $part) {

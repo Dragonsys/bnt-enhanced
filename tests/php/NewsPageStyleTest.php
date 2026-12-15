@@ -16,7 +16,7 @@ final class NewsPageStyleTest extends TestCase
     /** Every class the paper uses for its look. */
     private const CLASSES = [
         'news-paper', 'news-masthead', 'news-name', 'news-dateline', 'news-edition', 'news-strip', 'news-round',
-        'news-tally', 'news-tally-item', 'news-tally-num', 'news-lead', 'news-lead-icon', 'news-lead-headline',
+        'news-tally', 'news-tally-item', 'news-tally-num', 'news-lead', 'news-lead-headline',
         'news-standfirst', 'news-quote', 'news-byline', 'news-columns', 'news-column', 'news-block', 'news-block-title',
         'news-block-note', 'news-entries', 'news-entry', 'news-headline', 'news-glyph', 'news-glyph-big',
         'news-glyph-death', 'news-glyph-promo', 'news-glyph-fed', 'news-who', 'news-line', 'news-time', 'news-details',
@@ -60,7 +60,7 @@ final class NewsPageStyleTest extends TestCase
         $ship = $signedIn ? ['ship_id' => 1] : null;
         $paper = NewsFront::paper($items);
         $columns = NewsFront::columns($paper['sections']);
-        $dateLine = NewsFront::dateLine('2026-12-14', $paper['total']);
+        $dateLine = NewsFront::dateLine($paper['total']);
         $edition = NewsFront::edition($dayOffset);
         $current = NewsFront::filterKey(null, $category);
         $session = new class {
@@ -146,7 +146,9 @@ final class NewsPageStyleTest extends TestCase
     {
         $html = $this->render($this->busyDay(), false, null, 0, 3, null, 'Round 3, Standard · Day 5');
         $this->assertContains('Galactic Courier', $html);
-        $this->assertContains('Mon, Dec 14, 2026 · 10 happenings', $html, 'the date line counts the day\'s happenings');
+        $this->assertContains('<p class="news-dateline">10 happenings</p>', $html, 'the line under the name counts the day\'s happenings');
+        $this->assertSame(1, preg_match('/<div class="news-masthead">.*?<\/div>/s', $html, $mast), 'the masthead is there');
+        $this->assertSame(0, preg_match('/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b20\d\d\b/', $mast[0]), 'the masthead shows no weekday, month or year (#226)');
         $this->assertContains('Today&#039;s edition', $html);
         $this->assertContains('Round 3, Standard · Day 5', $html, 'the game\'s own date on the left of the strip');
         $this->assertSame(1, preg_match('/news-tally-num">3<\/strong> ships destroyed/', $html), 'the tally names the kinds, numbers highlighted');
@@ -161,10 +163,21 @@ final class NewsPageStyleTest extends TestCase
         $this->assertTrue(strpos($html, 'news-lead') < strpos($html, 'news-columns'), 'the lead comes before the columns (also on a phone)');
         $this->assertSame(1, preg_match('/<h3[^>]*class="[^"]*news-lead-headline[^"]*"[^>]*>\s*Lead headline/', $html), 'the lead headline is the big one');
         $this->assertContains('By <span class="news-reporter">Vex</span>, Galactic Courier', $html);
-        $this->assertContains('(server time)', $html);
+        $this->assertSame(1, preg_match('/<span class="news-date" title="Galactic Standard Date · 2026-12-14 \d\d:\d\d:\d\d server time">GSD \d+\.\d\d<\/span>/', $html), 'the byline shows the GSD, the real time is the tooltip (#226)');
+        $this->assertNotContains('(server time)', $html);
+        $this->assertNotContains('news-lead-icon', $html, 'the lead has no icon (#226)');
         $this->assertContains('news-lead-long', $html, 'a long lead gets a drop cap');
         $this->assertContains('&#10022; &#10023; &#10022;', $html, 'the ornament at the bottom');
         $this->assertTrue(strpos($html, 'news-columns') < strpos($html, 'news-ornament'));
+    }
+
+    public function testNoDropCapWhenTheLeadTextStartsWithPunctuation(): void
+    {
+        $items = $this->busyDay();
+        $items[0] = $this->item('Lead headline', 'journalist', 'journalist', 'Opening line. [Xenobe] Kraal Yarrow was a pirate xenobe, and enough text follows here to make the lead story long.');
+        $html = $this->render($items);
+        $this->assertContains('[Xenobe] Kraal Yarrow', $html);
+        $this->assertNotContains('news-lead-long', $html, 'a lead text starting with "[" gets no drop cap, so "[X" is not enlarged (#226)');
     }
 
     public function testTheSectionsAreThreeColumnsOfHeadedBlocks(): void
@@ -179,7 +192,7 @@ final class NewsPageStyleTest extends TestCase
         $this->assertContains('news-glyph-promo', $html);
         $this->assertContains('news-glyph-fed', $html);
         $this->assertSame(1, preg_match('/<span class="news-who">Zed<\/span> destroyed the ship of <span class="news-who">Moss<\/span>\./', $html), 'names are highlighted');
-        $this->assertContains('<span class="news-time">12:00</span>', $html);
+        $this->assertSame(1, preg_match('/<span class="news-time" title="Galactic Standard Date &middot; \d{4}-\d\d-\d\d 12:00:00 server time">GSD \d+\.\d\d<\/span>/', $html), 'list times are GSDs, the real time on hover (#226)');
     }
 
     public function testASectionThatRunsLongContinuesInTheNextColumn(): void

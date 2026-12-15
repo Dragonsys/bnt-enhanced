@@ -356,16 +356,18 @@ read" clears the rest. Deleting removes it from your view only. A message is up 
 profanity filter, and you can send 30 an hour (the admin can change that).
 
 **News** (`/news`, open to everyone, signed in or not): the Galactic News is a daily newspaper, the *Galactic Courier*, and one page is one day's paper
-(today's by default). The masthead shows the date, how many happenings the day had and the edition; under it a strip names the round and its
+(today's by default). The masthead shows how many happenings the day had (no calendar date) and the edition; under it a strip names the round and its
 day and tallies the day by kind ("2 ships destroyed · 1 planet captured · 3 milestones"). The lead story comes next: the newest Courier story,
 unless a captured planet, a destroyed ship or a galaxy event is newer. The rest is in three columns (one on a phone), in sections: **Front Page**
 (Courier stories, captured planets, galaxy events, round reports, announcements), **Obituaries** (every destroyed ship), **Honours Board**
-(trade, player and team milestones) and **Federation Bulletin** (wanted notices, rulings, the end of newbie protection). An icon starts each item
+(trade, player and team milestones) and **Federation Bulletin** (wanted notices, rulings, the end of newbie protection). An icon starts each item in the sections
 and names are highlighted. When one ship was destroyed several times in a day, or one captain took several planets, the paper prints a single
 line and keeps the single stories under "the gory details". **Previous news** and **Newer news** at the bottom move between days (they skip days
 without news; the address is `/news?day=N`, with 0 being today), and the filters under the paper (From the Courier, Wire reports, Combat,
-Milestones, Events, Federation) keep the day you are reading. The front page shows the latest three Courier headlines. When the server has it on, the **Galactic Courier**, an NPC journalist,
+Milestones, Events, Federation) keep the day you are reading. Story dates are shown as the **Galactic Standard Date** (GSD, see below); hover one for the real server date and time. The front page shows the latest three Courier headlines. When the server has it on, the **Galactic Courier**, an NPC journalist,
 may ask to interview you; you can opt out on the Status page.
+
+**Universe Time** (Galactic Standard Date, GSD): the game keeps its own made-up calendar. A date reads `GSD D.FF`: `D` is the number of days since the universe began, counting from 1 (the first 24 hours are day 1), and `FF` is the hundredths of the current day, each hundredth being 14.4 minutes (17:33 into a day is `.73`). So `GSD 37.73` is day 37, .73 into the day. The count starts at the beginning of the current round, so a universe reset starts again at day 1. The current date sits next to the game's name at the top of every page, and the news shows each story's GSD instead of a clock date; hover either one for the real server date and time. News from before the universe began shows as `1.00`. The newspaper's masthead shows only how many happenings the day had, not a calendar date.
 
 **Events** (`/events`): each hour may bring a local event (a space plague, a plasma storm, a meteor swarm, a colonist
 boom or a port windfall); now and then a galaxy-wide event runs for 12-48 hours (a trade boom, a turn surge, a harvest

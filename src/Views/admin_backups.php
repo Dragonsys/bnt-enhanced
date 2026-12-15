@@ -58,9 +58,9 @@ $kinds = ['manual' => 'By hand', 'auto' => 'Automatic', 'before-restore' => 'Bef
             <td><?= htmlspecialchars(PerformanceMetrics::bytes($bk['size'])) ?></td>
             <td><?= htmlspecialchars($bk['note']) ?></td>
             <td style="min-width: 260px;">
-                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <div class="backup-actions">
                     <a class="btn" href="/admin/backups/<?= rawurlencode($bk['name']) ?>/download">Download</a>
-                    <form method="POST" action="/admin/backups/<?= rawurlencode($bk['name']) ?>/delete" style="display: inline;">
+                    <form method="POST" action="/admin/backups/<?= rawurlencode($bk['name']) ?>/delete">
                         <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
                         <button class="btn" type="submit" onclick="return confirm('Delete <?= $n ?>? This cannot be undone.');">Delete</button>
                     </form>

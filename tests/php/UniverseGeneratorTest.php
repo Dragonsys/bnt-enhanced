@@ -70,6 +70,7 @@ class UniverseGeneratorTest extends DbTestCase
         $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner) VALUES ('Homestead', 7, :o)", ['o' => $p]);
         $this->db()->execute('UPDATE ships SET on_planet = TRUE, planet_id = 1 WHERE ship_id = :id', ['id' => $p]);
         $this->db()->execute('INSERT INTO ship_known_ports (ship_id, sector_id) VALUES (:s, 3)', ['s' => $p]);
+        $this->db()->execute("INSERT INTO ship_explored_sectors (ship_id, sector_id, how) VALUES (:s, 7, 'visit'), (:s, 9, 'scan')", ['s' => $p]);
 
         $this->assertSame('INVALID_MODE', $this->gen()->reset('everything', 40, 5)['code']);
         $this->assertSame('INVALID_SECTORS', $this->gen()->reset('keep_players', 2, 5)['code']);
@@ -82,6 +83,7 @@ class UniverseGeneratorTest extends DbTestCase
         $this->assertSame(6, $this->count('SELECT COUNT(*) AS c FROM planets'));
         $this->assertSame(0, $this->count("SELECT COUNT(*) AS c FROM planets WHERE planet_name = 'Homestead'"));
         $this->assertSame(0, $this->count('SELECT COUNT(*) AS c FROM ship_known_ports'));
+        $this->assertSame(0, $this->count('SELECT COUNT(*) AS c FROM ship_explored_sectors'), 'the old map\'s explored sectors are forgotten');
         $ship = $this->ship($p);
         $this->assertSame(1, (int)$ship['sector']);
         $this->assertFalse((bool)$ship['on_planet']);

@@ -209,6 +209,7 @@ ob_start();
     </form>
     <?php endforeach; ?>
 </div>
+<?php $hazardItems = $hazardBanner ?? []; include __DIR__ . '/hazard_summary.php'; ?>
 
 <?php if (!empty($salvage)): ?>
 <h3>Salvage</h3>

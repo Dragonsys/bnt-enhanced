@@ -312,3 +312,12 @@ a.btn, button.btn { box-sizing: border-box; font-family: inherit; line-height: i
     .gsd { font-size: 12px; }
     .gsd .gsd-name { display: none; }
 }
+
+/* Hazard summary (issue #92): what the captain already knows about the sectors ahead, before a jump. */
+.hazard-summary { margin: 14px 0; padding: 10px 14px; border-left: 4px solid #e67e22; border-radius: 6px; background: rgba(230, 126, 34, .14); }
+.hazard-summary .hazard-source { margin-left: 8px; color: #95a5a6; }
+.hazard-list { margin: 6px 0 0; padding-left: 18px; }
+.hazard-list li { margin: 2px 0; }
+.hazard-setting { margin-top: 30px; }
+.hazard-setting form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.hazard-setting-note { color: #7f8c8d; }

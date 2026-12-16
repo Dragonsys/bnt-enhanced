@@ -180,6 +180,15 @@ types). Entering a sector can trigger its
 shows the shortest warp route (up to 20 jumps), every stop and the turns it costs. "Engage autopilot" flies it, and
 drops out of warp early if mines or sector fighters hit you, a hostile ship waits on the way or your turns run out.
 
+**Hazard summary.** Before you jump, a short "Known hazards" banner reminds you what you already know about the
+sector ahead: mines and sector fighters that are not yours or your team's (how many, and whose), a dead end, a one-way
+exit (you can enter but not leave the way you came) and Federation space or the round's contested sector. It shows on Main
+for the sectors linked from yours (only those with something to warn about) and on the navigation computer for the whole
+course. It is only what *you* have seen, from a visit, a scan of your own sector or a long-range scan, and every note says
+how old it is ("As of 3h ago"): defences laid since then are not in it, and a sector you have never seen shows nothing. A
+long-range scan only tells you that defences are there, not what or whose, and a sector's exits are known once you have
+been there. Hide the banner with the **Hazard summary** switch on the Status page.
+
 **Realspace.** Every sector has a place in space, in light-years from sector 1 at the centre. You can jump straight
 to any sector, linked or not: the cost is the distance divided by your speed (every engine level is 20% faster),
 rounded up, times your ship type's turn cost, at least 1 turn. Close by, warp is usually cheaper; across the galaxy,

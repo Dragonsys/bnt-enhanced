@@ -131,6 +131,13 @@ used by another player, and keeps credits, turns and score within what the datab
 a player or a ship is written to the PHP error log** (`BNT admin edit: ...`, with the old and new values and the
 admin's IP address; email addresses are not written), so an edit can be traced later.
 
+An edit that is not saved always says so: a red message at the top of the Edit page names what was not saved and why
+(a value that is not a whole number or is outside its range, a name or email address that is not valid or is taken, a
+load that does not fit the ship, a field the form does not know, an expired form, a player that no longer exists, or a
+database error), nothing is changed, and the form keeps what you typed so you can correct it. The pages use no browser
+pop-up checks, so every message comes from the server. A save that would change nothing says "Player unchanged" or
+"Ship unchanged". If the admin session ended while the form was open, the sign-in page says the edit was not saved.
+
 ### Ship class limits
 
 Each ship class stops at its own highest level per component, between 35 and 50 (a Scout's hull and armour at 35, a

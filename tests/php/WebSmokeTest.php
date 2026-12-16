@@ -429,7 +429,7 @@ class WebSmokeTest extends DbTestCase
         $csrf = $this->csrf("/admin/players/$id/edit");
         $r = $this->web('POST', "/admin/players/$id/ship", ['csrf_token' => $csrf, 'hull' => '7', 'ship_name' => 'Rebuilt', 'sector' => '9',
             'dev_lssd_present' => '1', 'dev_lssd' => '1']);
-        $this->assertSame("/admin/players/$id/edit#ship", $r['location']);
+        $this->assertSame("/admin/players/$id/edit", $r['location']);
         $this->assertPage($this->web('GET', "/admin/players/$id/edit"), 'after saving', ['Ship saved (4 fields changed)', 'Rebuilt']);
         $ship = $this->db()->fetchOne('SELECT hull, sector, dev_lssd FROM ships WHERE ship_id = :i', ['i' => $id]);
         $this->assertSame([7, 9, true], [(int)$ship['hull'], (int)$ship['sector'], (bool)$ship['dev_lssd']]);
@@ -437,6 +437,211 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', "/admin/players/$id/ship", ['csrf_token' => $csrf, 'hull' => '0', 'ship_ore' => '999999']);
         $this->assertContains('Ship not saved. Cargo:', $this->web('GET', "/admin/players/$id/edit")['body']);
         $this->assertSame(7, (int)$this->db()->fetchOne('SELECT hull FROM ships WHERE ship_id = :i', ['i' => $id])['hull']);
+    }
+
+    /** Sign in as admin and post to the player or ship form of a player; returns the redirect and the edit page that follows it. */
+    private function adminEditPost(int $id, string $form, array $fields, bool $withToken = true): array
+    {
+        $csrf = $this->csrf("/admin/players/$id/edit");
+        $r = $this->web('POST', "/admin/players/$id/" . ($form === 'player' ? 'update' : 'ship'), ($withToken ? ['csrf_token' => $csrf] : []) + $fields);
+        $page = $r['location'] !== null && str_starts_with($r['location'], '/admin/players/') ? $this->web('GET', $r['location']) : ['status' => 0, 'body' => ''];
+        return [$r, $page];
+    }
+
+    private function playerForm(int $id, array $over = []): array
+    {
+        $s = $this->ship($id);
+        return $over + ['character_name' => $s['character_name'], 'email' => $s['email'], 'score' => (string)$s['score'],
+            'credits' => (string)$s['credits'], 'turns' => (string)$s['turns']];
+    }
+
+    /** Issue #215: both forms leave the checking to the server, so no browser hint can stop a save quietly. */
+    public function testEditFormsHaveNoBrowserChecks(): void
+    {
+        $id = $this->makePlayer('Plain Forms', ['sector' => 5]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $body = $this->web('GET', "/admin/players/$id/edit")['body'];
+        preg_match_all('#<form action="/admin/players/\d+/(update|ship)"([^>]*)>#', $body, $m);
+        $this->assertSame(['update', 'ship'], $m[1]);
+        foreach ($m[2] as $attrs) {
+            $this->assertContains('novalidate', $attrs);
+        }
+        $this->assertNotContains('maxlength=', $body, 'a limit is reported by the server, not by silently cutting the text');
+    }
+
+    /** Issue #215: every way the player form can fail names what was not saved and why, saves nothing, and keeps what was typed. */
+    public function testPlayerFormRefusalsShowAMessageAndKeepTheInput(): void
+    {
+        $id = $this->makePlayer('Editable', ['sector' => 5, 'credits' => 1000, 'turns' => 50, 'score' => 7]);
+        $other = $this->makePlayer('Taken Name', ['sector' => 5]);
+        $otherEmail = $this->ship($other)['email'];
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $cases = [
+            'blank credits' => [['credits' => ''], 'Credits: enter a whole number'],
+            'text in credits' => [['credits' => 'lots'], 'Credits: enter a whole number'],
+            'decimal turns' => [['turns' => '12.5'], 'Turns: enter a whole number'],
+            'negative credits' => [['credits' => '-5'], 'Credits: must be between 0 and'],
+            'turns over the limit' => [['turns' => '99999999'], 'Turns: must be between 0 and'],
+            'score out of range' => [['score' => '99999999999'], 'Score: must be between'],
+            'blank name' => [['character_name' => '   '], 'Character name: must be 1 to 50 characters'],
+            'long name' => [['character_name' => str_repeat('n', 51)], 'Character name: must be 1 to 50 characters'],
+            'bad email' => [['email' => 'not-an-email'], 'Email: not a valid address'],
+            'name taken' => [['character_name' => 'taken name'], 'Another player already has that character name or email address'],
+            'email taken' => [['email' => $otherEmail], 'Another player already has that character name or email address'],
+            'unknown field' => [['credits' => '1000', 'team' => '3'], 'is not one the player form saves'],
+        ];
+        foreach ($cases as $label => [$over, $expect]) {
+            $typed = $over + ['character_name' => 'Typed Name'];
+            [$r, $page] = $this->adminEditPost($id, 'player', $this->playerForm($id, $typed));
+            $this->assertSame("/admin/players/$id/edit", $r['location'], $label);
+            $this->assertPage($page, $label, ['alert alert-error', 'Player not saved. ', $expect, 'Nothing was changed, and what you typed is still in the form']);
+            $this->assertContains('value="' . htmlspecialchars($typed['character_name']) . '"', $page['body'], "$label keeps the typed name");
+            foreach (['credits', 'turns', 'score', 'email'] as $f) {
+                if (isset($over[$f])) {
+                    $this->assertContains('value="' . htmlspecialchars($over[$f]) . '"', $page['body'], "$label keeps what was typed in $f");
+                }
+            }
+            $row = $this->db()->fetchOne('SELECT character_name, credits, turns, score FROM ships WHERE ship_id = :i', ['i' => $id]);
+            $this->assertSame(['Editable', 1000, 50, 7], [$row['character_name'], (int)$row['credits'], (int)$row['turns'], (int)$row['score']], "$label saves nothing");
+            $this->assertNotContains('Typed Name', $this->web('GET', "/admin/players/$id/edit")['body'], "$label: the typed values are shown once");
+        }
+        // A missing field is reported too, instead of being saved as 0.
+        $fields = $this->playerForm($id);
+        unset($fields['credits']);
+        [, $page] = $this->adminEditPost($id, 'player', $fields);
+        $this->assertContains('Credits: enter a whole number', $page['body']);
+        $this->assertSame(1000, (int)$this->ship($id)['credits']);
+        // Several problems are all listed.
+        [, $page] = $this->adminEditPost($id, 'player', $this->playerForm($id, ['credits' => 'x', 'email' => 'bad']));
+        $this->assertPage($page, 'several', ['Credits: enter a whole number', 'Email: not a valid address']);
+    }
+
+    /** Issue #215: a bad CSRF token no longer goes to the player list with a bare "Invalid request". */
+    public function testPlayerAndShipFormsWithAnExpiredFormShowAMessageOnTheEditPage(): void
+    {
+        $id = $this->makePlayer('Stale Form', ['sector' => 5, 'credits' => 1000]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        foreach (['player' => ['Player', 'character_name', 'Kept Name'], 'ship' => ['Ship', 'ship_name', 'Kept Ship']] as $form => [$what, $field, $typed]) {
+            $r = $this->web('POST', "/admin/players/$id/" . ($form === 'player' ? 'update' : 'ship'),
+                $this->playerForm($id, [$field => $typed, 'csrf_token' => 'expired']));
+            $this->assertSame("/admin/players/$id/edit", $r['location'], $form);
+            $page = $this->web('GET', "/admin/players/$id/edit");
+            $this->assertPage($page, $form, ["$what not saved. The form could not be verified", 'Reload the page and save again', 'value="' . $typed . '"']);
+        }
+        // No token at all, and a token that is not text.
+        $r = $this->web('POST', "/admin/players/$id/update", $this->playerForm($id));
+        $this->assertSame("/admin/players/$id/edit", $r['location']);
+        $r = $this->web('POST', "/admin/players/$id/ship", ['csrf_token' => ['x'], 'hull' => '3']);
+        $this->assertSame("/admin/players/$id/edit", $r['location']);
+        $this->assertPage($this->web('GET', $r['location']), 'array token', ['Ship not saved. The form could not be verified']);
+        $this->assertSame(1000, (int)$this->ship($id)['credits']);
+    }
+
+    /** Issue #215: a save with nothing different says so instead of "updated successfully", and a changed one still saves. */
+    public function testPlayerAndShipSavesThatChangeNothingSayUnchanged(): void
+    {
+        $id = $this->makePlayer('Same As Before', ['sector' => 5, 'credits' => 1000, 'turns' => 50, 'score' => 7]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        [$r, $page] = $this->adminEditPost($id, 'player', $this->playerForm($id));
+        $this->assertSame("/admin/players/$id/edit", $r['location']);
+        $this->assertPage($page, 'player unchanged', ['alert alert-success', 'Player unchanged']);
+        $this->assertNotContains('Player updated successfully', $page['body']);
+        [$r, $page] = $this->adminEditPost($id, 'ship', ['ship_name' => (string)($this->ship($id)['ship_name'] ?? ''), 'hull' => (string)$this->ship($id)['hull']]);
+        $this->assertSame("/admin/players/$id/edit", $r['location'], 'no #ship anchor, which would hide the message at the top');
+        $this->assertPage($page, 'ship unchanged', ['Ship unchanged']);
+        $r = $this->adminEditPost($id, 'player', $this->playerForm($id, ['credits' => '2000']))[0];
+        $this->assertSame('/admin/players', $r['location']);
+        $this->assertSame(2000, (int)$this->ship($id)['credits']);
+    }
+
+    /** Issue #215: a player deleted while the form was open, and an admin session that ended, each say so. */
+    public function testEditOfAMissingPlayerOrAnEndedSessionShowsAMessage(): void
+    {
+        $id = $this->makePlayer('Soon Gone', ['sector' => 5]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $csrf = $this->csrf("/admin/players/$id/edit");
+        $form = $this->playerForm($id, ['character_name' => 'Late Edit']);
+        $this->db()->execute('DELETE FROM ships WHERE ship_id = :i', ['i' => $id]);
+        foreach (['update' => 'Player', 'ship' => 'Ship'] as $path => $what) {
+            $r = $this->web('POST', "/admin/players/$id/$path", ['csrf_token' => $csrf] + $form);
+            $this->assertSame('/admin/players', $r['location'], $path);
+            $this->assertPage($this->web('GET', '/admin/players'), "missing $path", ["$what not saved. Player $id no longer exists"]);
+        }
+
+        // Without a signed-in admin: the sign-in page says the edit was not saved.
+        $id2 = $this->makePlayer('Open Form', ['sector' => 5, 'credits' => 10]);
+        $this->web('GET', '/admin/logout');
+        $r = $this->web('POST', "/admin/players/$id2/update", $this->playerForm($id2, ['credits' => '99', 'csrf_token' => $csrf]));
+        $this->assertSame('/admin/login', $r['location']);
+        $this->assertContains('Player not saved. Your admin session has ended', $this->web('GET', '/admin/login')['body']);
+        $this->assertSame(10, (int)$this->ship($id2)['credits']);
+        $r = $this->web('POST', "/admin/players/$id2/ship", ['csrf_token' => $csrf, 'hull' => '4']);
+        $this->assertSame('/admin/login', $r['location']);
+        $this->assertContains('Ship not saved. Your admin session has ended', $this->web('GET', '/admin/login')['body']);
+        // After signing in again, the typed values are in the form.
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertContains('name="hull"', $this->web('GET', "/admin/players/$id2/edit")['body']);
+    }
+
+    /** Issue #215: every way the ship form can fail names what was not saved and why, saves nothing, and keeps what was typed. */
+    public function testShipFormRefusalsShowAMessageAndKeepTheInput(): void
+    {
+        $id = $this->makePlayer('Ship Refusals', ['sector' => 5, 'hull' => 2, 'ship_ore' => 10]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $cases = [
+            'blank level' => [['hull' => ''], 'Hull level: enter a whole number'],
+            'text in cargo' => [['ship_ore' => 'some'], 'Ore: enter a whole number'],
+            'decimal' => [['ship_fighters' => '1.5'], 'Fighters: enter a whole number'],
+            'level too high' => [['hull' => '9999'], 'Hull level: must be between 0 and'],
+            'negative cargo' => [['ship_goods' => '-1'], 'Goods: must be between 0 and'],
+            'sector 0' => [['sector' => '0'], 'Sector: must be between 1 and'],
+            'no such sector' => [['sector' => '9999'], 'Sector: there is no sector 9999'],
+            'long name' => [['ship_name' => str_repeat('s', 51)], 'Ship name: at most 50 characters'],
+            'bad type' => [['ship_type' => 'raft'], 'Ship type: choose one of'],
+            'device too high' => [['dev_warpedit' => '99999999'], 'must be between 0 and'],
+            'cargo does not fit' => [['hull' => '0', 'ship_ore' => '999999'], 'Cargo:'],
+            'unknown field' => [['hull' => '2', 'rudder' => '5'], 'is not one the ship editor saves'],
+        ];
+        foreach ($cases as $label => [$over, $expect]) {
+            [$r, $page] = $this->adminEditPost($id, 'ship', $over + ['ship_name' => 'Typed Ship']);
+            $this->assertSame("/admin/players/$id/edit", $r['location'], $label);
+            $this->assertPage($page, $label, ['alert alert-error', 'Ship not saved. ', $expect, 'Nothing was changed, and what you typed is still in the form']);
+            $shown = $over + ['ship_name' => 'Typed Ship'];
+            $this->assertContains('value="' . htmlspecialchars($shown['ship_name']) . '"', $page['body'], "$label keeps the typed ship name");
+            foreach (['hull', 'ship_ore', 'ship_fighters', 'ship_goods', 'sector', 'dev_warpedit'] as $f) {
+                if (isset($over[$f])) {
+                    $this->assertContains('name="' . $f . '" value="' . htmlspecialchars($over[$f]) . '"', $page['body'], "$label keeps what was typed in $f");
+                }
+            }
+            $ship = $this->ship($id);
+            $this->assertSame([2, 10, 5], [(int)$ship['hull'], (int)$ship['ship_ore'], (int)$ship['sector']], "$label saves nothing");
+            $this->assertNotContains('Typed Ship', $this->web('GET', "/admin/players/$id/edit")['body'], "$label: the typed values are shown once");
+        }
+        // A typed ship type and an unticked device are kept too.
+        [, $page] = $this->adminEditPost($id, 'ship', ['ship_type' => 'merchant', 'hull' => 'x', 'dev_lssd_present' => '1']);
+        $this->assertPage($page, 'type kept', ['Hull level: enter a whole number']);
+        $this->assertTrue((bool)preg_match('#<option value="merchant"\s+selected#', $page['body']), 'the typed ship type is selected again');
+    }
+
+    /** Issue #215: a database error while saving is shown on the edit page instead of an error page. */
+    public function testADatabaseErrorWhileSavingIsShownOnTheEditPage(): void
+    {
+        $id = $this->makePlayer('Db Refuses', ['sector' => 5, 'credits' => 10]);
+        $this->db()->query('CREATE OR REPLACE FUNCTION bnt_test_refuse() RETURNS trigger AS $f$ BEGIN
+            IF NEW.character_name = \'Refused Name\' OR NEW.ship_name = \'Refused Ship\' THEN RAISE EXCEPTION \'refused by the test trigger\'; END IF; RETURN NEW; END $f$ LANGUAGE plpgsql');
+        $this->db()->query('CREATE TRIGGER bnt_test_refuse BEFORE UPDATE ON ships FOR EACH ROW EXECUTE FUNCTION bnt_test_refuse()');
+        try {
+            $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+            [$r, $page] = $this->adminEditPost($id, 'player', $this->playerForm($id, ['character_name' => 'Refused Name', 'credits' => '55']));
+            $this->assertSame("/admin/players/$id/edit", $r['location']);
+            $this->assertPage($page, 'player db error', ['Player not saved. The database refused the change', 'value="Refused Name"', 'value="55"']);
+            [$r, $page] = $this->adminEditPost($id, 'ship', ['ship_name' => 'Refused Ship', 'hull' => '3']);
+            $this->assertPage($page, 'ship db error', ['Ship not saved. The database refused the change', 'value="Refused Ship"']);
+        } finally {
+            $this->db()->query('DROP TRIGGER IF EXISTS bnt_test_refuse ON ships');
+            $this->db()->query('DROP FUNCTION IF EXISTS bnt_test_refuse()');
+        }
+        $this->assertSame(10, (int)$this->ship($id)['credits']);
     }
 
     public function testAdminCanIssueAResetLink(): void

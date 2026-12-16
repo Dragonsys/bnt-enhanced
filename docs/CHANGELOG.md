@@ -168,6 +168,19 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Fixed
 
+- **Admin player editor says when an edit is not saved (#215)**: on Admin -> Players -> Edit, some edits failed without a
+  word. The browser's own checks (`required`, `min`, `max`, `step`, email format) stopped the form with a hint that was
+  easy to miss, and the server then clamped what got through: a blank or non-numeric Credits, Turns or Score was saved
+  as 0, a negative number became 0, and a number over the limit was cut to the limit. A save that changed nothing said
+  "Player updated successfully", an edit sent after the admin session had ended or with an expired form went to the
+  sign-in page or the player list with no explanation ("Invalid request" at best), editing a player that had been
+  deleted said it worked, a database error showed a blank error page, and any unknown field in the post was dropped
+  silently. Both forms now skip the browser's checks (`novalidate`) so the server is the one source of truth, and every
+  refusal puts a red message at the top of the edit page naming what was not saved and why (for example "Player not
+  saved. Credits: must be between 0 and 9,223,372,036,854,775,807. Nothing was changed, and what you typed is still in
+  the form."). What you typed stays in the form. A save with nothing different says "Player unchanged" or "Ship
+  unchanged", an ended session says so on the sign-in page, and the Ship form no longer jumps down to `#ship`, which
+  hid the message at the top.
 - **Migrations no longer hang on a locked table**: applying a migration on Admin -> Database could run until PHP's 30-second
   limit killed the request ("Maximum execution time of 30 seconds exceeded" in `Migrator.php`) when another database
   connection held a lock on a table the migration changes (for example an `ALTER TABLE ships` behind a transaction left

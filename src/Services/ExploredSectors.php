@@ -115,7 +115,7 @@ final class ExploredSectors
         }
         try {
             $rows = $this->db->fetchAll(
-                'SELECT * FROM ship_explored_sectors WHERE ship_id = :ship AND sector_id = ANY(CAST(:ids AS INT[]))',
+                'SELECT * FROM ship_explored_sectors WHERE ship_id = :ship AND sector_id = ANY(CAST(:ids AS INT[])) ORDER BY sector_id',
                 ['ship' => $shipId, 'ids' => '{' . implode(',', array_map('intval', $sectorIds)) . '}']
             );
         } catch (\Throwable) {

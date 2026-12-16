@@ -11,6 +11,9 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Added
 
+- **Plot course button on the Planets page (#222)**: in the Planets table (`/planets`) each planet's sector has a
+  **Plot course** button next to it that opens the course plotter (`/navigation?to=<sector>`) for that sector. A planet
+  in your current sector shows "(here)" instead. It uses the normal button style in both page styles.
 - **Universe Time (#226)**: the game has its own made-up calendar, the Galactic Standard Date (GSD). The page header shows
   "Universe Time · GSD D.FF" next to "BlackNova Traders" in both page styles (the real server date and time is the tooltip,
   "Galactic Standard Date · <date and time> server time"; on a phone only "GSD D.FF" shows). "GSD 37.73" is day 37 since the

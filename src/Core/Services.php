@@ -170,6 +170,7 @@ class Services
         $s['contentValidator'] = $validator = new ContentValidator($filter, $config);
         $s['rumourService'] = $rumours = new RumourService($db, $graph, $protection, $validator, $config);
         $s['newsService'] = $news = new NewsService($db, $validator, $filter, $press, $protection, $config);
+        $news->setNpcAnswerer([new \BNT\NpcAgent\NpcInterviewAnswerer($db, $config), 'answer']);
         $s['mailer'] = $mailer = new Mailer($config);
         $s['passwordResetService'] = new PasswordResetService($db, $ship, $mailer, new RateLimiter($db), $config);
         $s['contentTasks'] = new ContentSchedulerTasks($protection, $news, $rumours);

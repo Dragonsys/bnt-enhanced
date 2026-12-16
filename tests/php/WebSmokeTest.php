@@ -733,6 +733,37 @@ class WebSmokeTest extends DbTestCase
         $this->assertFalse(str_contains($page['body'], '/planet/manage/' . (int)$this->db()->fetchOne("SELECT planet_id FROM planets WHERE planet_name = 'Clogged'")['planet_id']), 'the filter hides Clogged');
     }
 
+    public function testPlanetScreensOfferAPlotCourseButtonUnlessInThePlanetsSector(): void
+    {
+        // Issue #222: Plot course next to the sector of each row of /planets, linking to /navigation?to=<sector>.
+        $me = $this->makePlayer('Navigator', ['sector' => 2]);
+        $other = $this->makePlayer('Neighbour', ['sector' => 9]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, colonists) VALUES ('Faraway', 5, :a, 1000), ('Homeworld', 2, :a, 1000), ('Theirs', 7, :b, 1000)", ['a' => $me, 'b' => $other]);
+        $id = fn(string $name): int => (int)$this->db()->fetchOne('SELECT planet_id FROM planets WHERE planet_name = :n', ['n' => $name])['planet_id'];
+        $this->login($me);
+
+        // The planet page itself only opens for a ship in the planet's sector (GameController::planet), so there the button
+        // never shows; the list is the place that opens from afar (the manage page has no button, by request).
+        $this->assertSame('/main', $this->web('GET', '/planet/' . $id('Faraway'))['location'], 'the planet page is for ships in its sector');
+        $page = $this->web('GET', '/planet/manage/' . $id('Faraway'));
+        $this->assertSame(200, $page['status'], 'planet manage page');   // it says "Warning:" until the owner lands, so not assertPage
+        $this->assertNotContains('Plot course', $page['body'], 'the manage page has no Plot course button');
+        $list = $this->web('GET', '/planets');
+        $this->assertPage($list, 'planet list', ['<td class="planet-sector">5 <a href="/navigation?to=5" class="btn btn-compact">Plot course</a></td>']);
+        $this->assertNotContains('/navigation?to=2', $list['body'], 'no Plot course for the planet in my own sector');
+        $this->assertSame(1, substr_count($list['body'], 'Plot course'), 'one row needs a course');
+
+
+        // In the planet's own sector the button is hidden on all three screens.
+        $own = $id('Homeworld');
+        $this->assertNotContains('Plot course', $this->web('GET', "/planet/$own")['body'], 'hidden on the planet page');
+        $this->assertNotContains('Plot course', $this->web('GET', "/planet/manage/$own")['body'], 'hidden on the manage page');
+        $this->db()->execute('UPDATE ships SET sector = 5 WHERE ship_id = :s', ['s' => $me]);
+        $list = $this->web('GET', '/planets');
+        $this->assertNotContains('/navigation?to=5', $list['body'], 'no Plot course in the planet list once I am in its sector');
+        $this->assertContains('/navigation?to=2', $list['body'], 'but the other planet now needs one');
+    }
+
     public function testTheSectorSceneShowsTheStationAtATradingPort(): void
     {
         // Issue #193: a sector with a trading port showed no station (or the planet) in the scene at the top of /main.
@@ -2013,6 +2044,40 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/main'), 'game still works after migrating');
     }
 
+    public function testAdminDatabasePageListsAndEndsOpenTransactions(): void
+    {
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertNotContains('Open transactions', $this->web('GET', '/admin/database')['body'], 'nothing is listed while no transaction is open');
+
+        $holder = $this->otherConnection();
+        try {
+            $holder->exec('BEGIN');
+            $holderPid = (int)$holder->query('SELECT pg_backend_pid()')->fetchColumn();
+            $this->assertNotContains('Open transactions', $this->web('GET', '/admin/database')['body'], 'a transaction that only just began is not listed');
+            sleep(\BNT\Services\Migrator::OPEN_TRANSACTION_MIN_AGE + 1);
+            $page = $this->web('GET', '/admin/database');
+            $this->assertPage($page, 'open transactions', ['Open transactions', 'id="open-transactions"', "<code>$holderPid</code>", 'idle in transaction',
+                'action="/admin/database/terminate"', 'name="pid" value="' . $holderPid . '"', 'End connection']);
+
+            // Bad CSRF and a pid that is not listed change nothing.
+            $this->web('POST', '/admin/database/terminate', ['csrf_token' => 'nope', 'pid' => (string)$holderPid]);
+            $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM pg_stat_activity WHERE pid = :p', ['p' => $holderPid])['c']);
+            $r = $this->web('POST', '/admin/database/terminate', ['csrf_token' => $this->csrf('/admin/database'), 'pid' => '1']);
+            $this->assertSame('/admin/database', $r['location']);
+            $this->assertContains('was left alone', $this->web('GET', '/admin/database')['body']);
+            $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM pg_stat_activity WHERE pid = :p', ['p' => $holderPid])['c']);
+
+            // The listed one is ended.
+            $this->web('POST', '/admin/database/terminate', ['csrf_token' => $this->csrf('/admin/database'), 'pid' => (string)$holderPid]);
+            $page = $this->web('GET', '/admin/database');
+            $this->assertPage($page, 'after ending', ["Connection $holderPid was ended"]);
+            usleep(300000);
+            $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM pg_stat_activity WHERE pid = :p', ['p' => $holderPid])['c']);
+            $this->assertNotContains('id="open-transactions"', $this->web('GET', '/admin/database')['body']);
+        } finally {
+            $holder = null;
+        }
+    }
     public function testWebInstallerSetsUpANewServerAndDeletesItself(): void
     {
         $root = dirname(__DIR__, 2);

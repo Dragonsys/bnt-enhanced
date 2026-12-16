@@ -19,8 +19,13 @@ $meta = static function (array $item) use ($h, $when): string {
     return ($by !== null ? 'By <span class="news-reporter">' . $h($by) . '</span>, Galactic Courier &middot; ' : '')
         . '<span class="news-date" title="Galactic Standard Date · ' . $h($when($item)) . ' server time">' . $h(\BNT\Services\UniverseClock::label($when($item))) . '</span>';
 };
+// A Courier story's text, escaped, with the "(NPC)" the Courier puts after a non-player captain drawn as a small tag (#227).
+$prose = static fn(string $text): string => implode('', array_map(
+    static fn(array $part): string => $part[1] ? '<span class="news-npc" title="A non-player captain">' . $h($part[0]) . '</span>' : $h($part[0]),
+    \BNT\Services\NewsFront::withMarkers($text)
+));
 // A story's paragraphs, escaped.
-$paragraphs = static fn(array $parts): string => implode('', array_map(static fn(string $p): string => '<p>' . $h($p) . '</p>', $parts));
+$paragraphs = static fn(array $parts): string => implode('', array_map(static fn(string $p): string => '<p>' . $prose($p) . '</p>', $parts));
 // A name, highlighted.
 $who = static fn(string $name): string => '<span class="news-who">' . $h($name) . '</span>';
 // A wire report as one sentence with its names highlighted; a type with no known wording keeps its headline and text.
@@ -71,7 +76,7 @@ ob_start();
     <article class="news-lead<?= $leadIsStory && ($standfirst !== '' || strlen(implode(' ', $leadText)) > 160) && preg_match('/^\p{L}/u', (string)($leadText[0] ?? '')) === 1 ? ' news-lead-long' : '' ?>">
         <h3 class="news-lead-headline"><?= $h($lead['headline']) ?></h3>
         <?php if ($leadIsStory): ?>
-        <?php if ($standfirst !== ''): ?><p class="news-standfirst news-quote"><?= $h($standfirst) ?></p><?php endif; ?>
+        <?php if ($standfirst !== ''): ?><p class="news-standfirst news-quote"><?= $prose($standfirst) ?></p><?php endif; ?>
         <p class="news-byline"><?= $meta($lead) ?></p>
         <?php if ($leadText): ?><div class="news-text"><?= $paragraphs($leadText) ?></div><?php endif; ?>
         <?php else: ?>

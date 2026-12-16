@@ -212,6 +212,9 @@ body {
 /* A link button and a form button come out the same size: a <button> does not take the page font or line height by itself,
    and a link is content-box while a button is border-box, so the minimum touch height differs. */
 a.btn, button.btn { box-sizing: border-box; font-family: inherit; line-height: inherit; }
+/* A compact button for a table row, next to other buttons that carry the same padding. */
+.btn-compact { padding: 3px 8px; }
+.planet-sector { white-space: nowrap; }
 /* Backups page: Download and Delete sit side by side, the form around Delete adds no box of its own. */
 .backup-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .backup-actions form { display: contents; }
@@ -253,6 +256,7 @@ a.btn, button.btn { box-sizing: border-box; font-family: inherit; line-height: i
 .news-glyph-promo::before { content: "^"; color: #7bd88f; }
 .news-glyph-fed::before { content: "!"; color: #e0a458; }
 .news-who { color: #7ec8e8; font-weight: 700; }
+.news-npc { display: inline-block; margin: 0 .1em; padding: 0 .35em; border: 1px solid #5d7f93; border-radius: 3px; color: #95bdcd; font-family: Arial, Helvetica, sans-serif; font-size: .62em; font-style: normal; font-weight: 700; letter-spacing: .06em; line-height: 1.5; vertical-align: .15em; }
 .news-line { overflow-wrap: anywhere; }
 
 /* Three columns of sections, split by thin vertical rules; a phone gets one. */

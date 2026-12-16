@@ -106,7 +106,7 @@ $adminAuth = new AdminAuth($session, $config);
 
 // A new install goes to the web installer (public/setup/, which deletes itself when done). Admin -> Database applies
 // migrations later. Checked before anything else touches the game's tables.
-$migrator = new \BNT\Services\Migrator($db);
+$migrator = new \BNT\Services\Migrator($db, null, $config['database']);
 $databaseAdminController = new \BNT\Controllers\DatabaseAdminController($migrator, $session, $adminAuth, $config);
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 try {
@@ -467,6 +467,7 @@ $router->get('/admin/logs', fn() => $adminController->logs());
 $router->get('/admin/statistics', fn() => $adminController->statistics());
 $router->get('/admin/database', fn() => $databaseAdminController->index());
 $router->post('/admin/database/migrate', fn() => $databaseAdminController->migrate());
+$router->post('/admin/database/terminate', fn() => $databaseAdminController->terminate());
 $router->get('/admin/performance', fn() => $serverAdminController->performance());
 $router->get('/admin/backups', fn() => $serverAdminController->backups());
 $router->post('/admin/backups', fn() => $serverAdminController->create());

@@ -305,6 +305,10 @@ much heavier return fire), and an attacker must knock it out before the planet c
 **Sharing.** "Share with your team" lets teammates use the planet as a trade-route end, and lists it under Team
 Planets on your teammates' Planets page.
 
+**Getting there.** In the **Planets** table each planet's sector has a **Plot course** button next to it that opens the
+course plotter for that sector, with the route and its turn cost. A planet in your current sector shows "(here)"
+instead.
+
 **Planet Triage.** The **Planets** page lists all your planets in one table you can sort by any column, with checks
 along the top that show only the planets needing attention: **idle production** (part of the production mix goes to a
 store that is already full, so it is wasted), **storage nearly full** (95% or more, credits counted against the credit
@@ -374,7 +378,7 @@ and names are highlighted. When one ship was destroyed several times in a day, o
 line and keeps the single stories under "the gory details". **Previous news** and **Newer news** at the bottom move between days (they skip days
 without news; the address is `/news?day=N`, with 0 being today), and the filters under the paper (From the Courier, Wire reports, Combat,
 Milestones, Events, Federation) keep the day you are reading. Story dates are shown as the **Galactic Standard Date** (GSD, see below); hover one for the real server date and time. The front page shows the latest three Courier headlines. When the server has it on, the **Galactic Courier**, an NPC journalist,
-may ask to interview you; you can opt out on the Status page.
+may ask to interview you; you can opt out on the Status page. It asks the NPCs in a big story the same questions, and they answer at once in their own voice (a Raider sneers, the Federation sounds official), so you may find an NPC's quote in a story next to yours; yours always comes first, and an NPC's quote is marked "(NPC)" after its name.
 
 **Universe Time** (Galactic Standard Date, GSD): the game keeps its own made-up calendar. A date reads `GSD D.FF`: `D` is the number of days since the universe began, counting from 1 (the first 24 hours are day 1), and `FF` is the hundredths of the current day, each hundredth being 14.4 minutes (17:33 into a day is `.73`). So `GSD 37.73` is day 37, .73 into the day. The count starts at the beginning of the current round, so a universe reset starts again at day 1. The current date sits next to the game's name at the top of every page, and the news shows each story's GSD instead of a clock date; hover either one for the real server date and time. News from before the universe began shows as `1.00`. The newspaper's masthead shows only how many happenings the day had, not a calendar date.
 

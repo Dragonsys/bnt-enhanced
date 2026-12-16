@@ -4,6 +4,7 @@
  * @var int $pending
  * @var bool $untracked
  * @var list<array{name:string,ok:bool,ms:int,error?:string}> $results
+ * @var list<array{pid:int,state:string,application_name:string,client_addr:string,age:int,query:string}> $openTransactions
  */
 $title = $title ?? 'Database - Admin';
 $showHeader = false;
@@ -20,6 +21,9 @@ $csrf = htmlspecialchars($session->getCsrfToken());
     .mig-pending { color: #f39c12; font-weight: bold; }
     .mig-fail { color: #e74c3c; }
     .mig-desc { color: #95a5a6; font-size: 13px; }
+    .mig-inline-form { margin: 0; }
+    .mig-heading, .mig-note { margin-bottom: 10px; }
+    .mig-query { font-size: 12px; word-break: break-all; }
 </style>
 
 <p style="color:#95a5a6; margin-bottom: 15px;">
@@ -45,6 +49,35 @@ $csrf = htmlspecialchars($session->getCsrfToken());
                 <td><code><?= htmlspecialchars($r['name']) ?></code></td>
                 <td class="<?= $r['ok'] ? 'mig-ok' : 'mig-fail' ?>"><?= $r['ok'] ? 'Applied' : 'Failed: ' . htmlspecialchars($r['error'] ?? '') ?></td>
                 <td><?= (int)$r['ms'] ?> ms</td>
+            </tr>
+        <?php endforeach; ?>
+    </table>
+<?php endif; ?>
+
+<?php if (!empty($openTransactions)): ?>
+    <h3 class="mig-heading">Open transactions</h3>
+    <p class="mig-desc mig-note">
+        These connections to the database have had a transaction open for a while. One that touches a game table can make a
+        migration wait for a lock; it is then stopped after <?= (int)($config['database']['migration_lock_timeout'] ?? \BNT\Services\Migrator::LOCK_TIMEOUT) ?>
+        seconds and rolled back. Ending a connection rolls its transaction back. Players' own requests last only a moment, so
+        a connection listed here for minutes is stuck.
+    </p>
+    <table class="mig-table" id="open-transactions">
+        <tr><th>Connection</th><th>State</th><th>Open for</th><th>From</th><th>Last query</th><th></th></tr>
+        <?php foreach ($openTransactions as $t): ?>
+            <tr>
+                <td><code><?= (int)$t['pid'] ?></code></td>
+                <td><?= htmlspecialchars($t['state']) ?></td>
+                <td><?= (int)$t['age'] ?> s</td>
+                <td><?= htmlspecialchars(trim($t['application_name'] . ' ' . $t['client_addr'])) ?></td>
+                <td class="mig-query"><code><?= htmlspecialchars($t['query']) ?></code></td>
+                <td>
+                    <form method="POST" action="/admin/database/terminate" class="mig-inline-form">
+                        <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+                        <input type="hidden" name="pid" value="<?= (int)$t['pid'] ?>">
+                        <button class="btn" type="submit" onclick="return confirm('End connection <?= (int)$t['pid'] ?>? Its open transaction is rolled back.');">End connection</button>
+                    </form>
+                </td>
             </tr>
         <?php endforeach; ?>
     </table>

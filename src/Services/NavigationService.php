@@ -29,6 +29,16 @@ class NavigationService
         private ?RealspaceService $realspace = null
     ) {}
 
+    private ?HazardSummary $hazards = null;
+    private ?ExploredSectors $explored = null;
+
+    /** The hazard banner for plotted courses and realspace quotes, and the memory a long-range scan adds to (issue #92). */
+    public function setHazards(HazardSummary $hazards, ExploredSectors $explored): void
+    {
+        $this->hazards = $hazards;
+        $this->explored = $explored;
+    }
+
     public function realspaceEnabled(): bool
     {
         return (bool)$this->realspace?->enabled();
@@ -40,7 +50,11 @@ class NavigationService
         if (!$this->realspace) {
             return ['success' => false, 'error' => 'Realspace travel is switched off on this server', 'code' => 'REALSPACE_DISABLED'];
         }
-        return $this->realspace->quote($ship, $target);
+        $quote = $this->realspace->quote($ship, $target);
+        if ($quote['success'] && $this->hazards) {
+            $quote['hazards'] = $this->hazards->forSector($ship, $target);   // null when the captain switched it off
+        }
+        return $quote;
     }
 
     /**
@@ -90,17 +104,27 @@ class NavigationService
         $credit = (int)($ship['turn_credit'] ?? 0);
         $hops = count($path) - 1;
         $needed = ShipType::jumpTurns($type, $hops, $credit);
+        $steps = $this->describe($path);
+        $extra = [];
+        if ($this->hazards) {
+            // What the captain already knows about each sector on the way (null when switched off): never live data.
+            $summaries = $hops > 0 ? $this->hazards->forPath($ship, $path) : null;
+            foreach ($steps as $i => $step) {
+                $steps[$i]['hazards'] = $i > 0 ? ($summaries[$step['sector_id']] ?? null) : null;
+            }
+            $extra['hazards'] = $summaries[$target] ?? null;
+        }
         return [
             'success' => true,
             'target' => $target,
-            'path' => $this->describe($path),
+            'path' => $steps,
             'hops' => $hops,
             'turns_per_hop' => ShipType::turnsPerJump($type),
             'turns_first_hop' => ShipType::jumpTurns($type, 1, $credit),
             'turns_needed' => $needed,
             'turns_available' => (int)$ship['turns'],
             'enough_turns' => (int)$ship['turns'] >= $needed,
-        ];
+        ] + $extra;
     }
 
     /** Fly the plotted course. Stops early on hazards (see MovementService::goTo). */
@@ -219,6 +243,7 @@ class NavigationService
                 $sectors[$id]['prices_stale'] = $k['stale'] ?? false;
             }
             uasort($sectors, fn($a, $b) => [$a['jumps'], $a['sector_id']] <=> [$b['jumps'], $b['sector_id']]);
+            $this->explored?->recordScan($shipId, array_values($sectors));
         }
         return ['success' => true, 'origin' => (int)$ship['sector'], 'range' => $range, 'turns_used' => $cost,
             'sectors' => array_values($sectors), 'at' => date('c')];

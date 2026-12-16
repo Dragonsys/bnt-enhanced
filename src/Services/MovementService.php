@@ -35,6 +35,13 @@ class MovementService
 
     private ?RealspaceService $realspace = null;
     private ?FuelStarved $fuel = null;
+    private ?ExploredSectors $explored = null;
+
+    /** Players' ships remember each sector they arrive in (issue #92); NPCs do not keep that memory. */
+    public function setExplored(ExploredSectors $explored): void
+    {
+        $this->explored = $explored;
+    }
 
     /** Fuel-Starved rounds: jumps burn energy, or drift at extra turns without it (issue #83). */
     public function setFuel(FuelStarved $fuel): void
@@ -183,6 +190,9 @@ class MovementService
         $out['fuel_scooped'] = $scoopEnergy === 0 || $this->fuel?->active() ? 0 : ($this->devices?->scoopFuel($this->shipModel->find($shipId), $scoopEnergy) ?? 0);
         $this->trade->recordKnownPort($shipId, $destination);
         $this->noteContacts($shipId, $destination);
+        if (empty($ship['is_npc'])) {
+            $this->explored?->recordVisit($shipId, $destination);
+        }
         $out['contraband'] = $this->contraband?->inspectArrival($this->shipModel->find($shipId));
         return $this->finish($out, $shipId, false, null);
     }

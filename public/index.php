@@ -198,6 +198,7 @@ $gameController = new GameController($shipModel, $universeModel, $planetModel, $
 $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
 $gameController->setTurnCap($turnCap);
+$gameController->setHazards($hazardSummary, $exploredSectors);
 $gameController->setUpgradeTarget($upgradeTarget);
 $gameController->setContraband($contrabandService);
 $gameController->setGameRules($gameRules);
@@ -240,6 +241,7 @@ $apiGameController = new ApiGameController($shipModel, $universeModel, $planetMo
     $movementService, $alignmentService, $tradeService, $deviceService);
 $apiGameController->setSalvage($salvageService);
 $apiGameController->setTurnCap($turnCap);
+$apiGameController->setHazards($hazardSummary, $exploredSectors);
 $apiGameController->setUpgradeTarget($upgradeTarget);
 $apiGameController->setContraband($contrabandService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
@@ -327,6 +329,7 @@ $router->post('/devices/genesis', fn() => $deviceController->genesis());
 $router->post('/protection/opt-out', fn() => $contentWebController->optOut());
 $router->post('/settings/interviews', fn() => $contentWebController->interviews());
 $router->post('/settings/turn-reminder', fn() => $contentWebController->turnReminder($turnCap));
+$router->post('/settings/hazard-summary', fn() => $contentWebController->hazardSummary($hazardSummary));
 $router->post('/rumours/buy', fn() => $contentWebController->rumourBuy());
 
 $router->get('/alignment', fn() => $alignmentController->show());
@@ -556,6 +559,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->get('/api/v1/game/rumours/log', fn() => $apiContentController->rumourLog());
     $router->post('/api/v1/game/settings/interviews', fn() => $apiContentController->interviews());
     $router->post('/api/v1/game/settings/turn-reminder', fn() => $apiGameController->turnReminder());
+    $router->post('/api/v1/game/settings/hazard-summary', fn() => $apiGameController->hazardSummary());
 
     // API Routes - NPC agent (NPC accounts only)
     $router->get('/api/v1/agent/observation', fn() => $apiAgentController->observation());

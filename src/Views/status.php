@@ -251,6 +251,18 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
     <small style="color:#7f8c8d;">One message each time your stored turns reach the most a ship can bank.</small>
 </div>
 
+<div class="hazard-setting" id="hazard-setting">
+    <h3>Hazard summary</h3>
+    <form method="POST" action="/settings/hazard-summary">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <?php $hazardsShown = \BNT\Services\HazardSummary::enabled($ship); ?>
+        <span><?= $hazardsShown ? 'Known hazards are shown before a jump.' : 'The hazard summary is hidden.' ?></span>
+        <input type="hidden" name="on" value="<?= $hazardsShown ? '0' : '1' ?>">
+        <button class="btn" type="submit"><?= $hazardsShown ? 'Hide the hazard summary' : 'Show the hazard summary' ?></button>
+    </form>
+    <small class="hazard-setting-note">Mines, fighters, dead ends and one-way exits you have already seen in the sector ahead, with their age.</small>
+</div>
+
 <div style="margin-top: 30px;">
     <h3>Courier interviews</h3>
     <form method="POST" action="/settings/interviews" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">

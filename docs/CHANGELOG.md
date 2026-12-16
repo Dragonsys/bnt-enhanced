@@ -11,6 +11,22 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Added
 
+- **Hazard summary before a jump (#92)**: before you commit to a move, a short "Known hazards" banner tells you what you
+  already know about the sector ahead: mines and sector fighters that are not yours or your team's (how many, and whose),
+  a dead end or a one-way exit (a sector you can enter but not leave the way you came), Federation space, and the round's
+  contested sector. It shows on Main (for the sectors linked from yours, only those with something to warn about) and on the
+  Navigation Computer (every sector on the plotted course, and the destination's Federation note; also for a realspace
+  jump), and the API course preview `GET /api/v1/game/navigation/plot/:sector` (and the realspace quote) gains a
+  `hazards` field. It only uses what your ship has seen itself, never live data: each note says "As of 3h ago", a
+  sector you have never seen says nothing, and a long-range scan shows only that defences are there, not what or whose.
+  A sector's exits are known only once you have been there. **Status** has a "Hazard summary" switch to hide it
+  (`POST /api/v1/game/settings/hazard-summary`; `GET /api/v1/game/status` has `hazard_summary`).
+  **Explored-sector record**: this adds the table `ship_explored_sectors`, one row per ship and sector it has visited (a jump
+  or a scan of its own sector) or scanned from afar (long-range scan), with when it first and last saw the sector and a
+  snapshot of the defences (mines, fighters, owners) and exits it saw. It is the base that later explored-sector features
+  (such as the fog-of-war mode and exploration skills) build on. NPCs keep no such memory. **Needs the update `add_explored_sectors`**
+  (Admin -> Database -> Apply; it also adds the column behind the Hide switch); until it is applied nothing breaks, the summary just
+  stays empty. Logic in `src/Services/ExploredSectors.php` and `src/Services/HazardSummary.php`.
 - **The Courier interviews NPCs too (#227)**: the Galactic Courier now asks the NPCs in a big event the same questions
   it asks players (the same pools in `config/courier_questions.json`). An NPC answers at once, so its quote runs in the
   same story without the reply window and no message is sent. Every NPC has a written answer: `config/courier_npc_answers.json`

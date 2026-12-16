@@ -131,6 +131,8 @@ class Services
         $trade->setEvents($gameEvents);
         $s['knownPorts'] = $knownPorts = new \BNT\Services\KnownPorts($db, $config);
         $trade->setKnownPorts($knownPorts);
+        $s['exploredSectors'] = $explored = new \BNT\Services\ExploredSectors($db);
+        $s['hazardSummary'] = $hazards = new \BNT\Services\HazardSummary($db, $explored, $sectors);
         $s['upgradeTarget'] = new \BNT\Services\UpgradeTarget($db, $config, $trade);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);
@@ -148,7 +150,9 @@ class Services
         $movement->setRealspace($realspace);
         $s['fuelStarved'] = $fuel = new \BNT\Services\FuelStarved($db, $modifiers);
         $movement->setFuel($fuel);
-        $s['navigationService'] = new NavigationService($db, $graph, $movement, $ship, $config, $trade, $realspace);
+        $movement->setExplored($explored);
+        $s['navigationService'] = $navigation = new NavigationService($db, $graph, $movement, $ship, $config, $trade, $realspace);
+        $navigation->setHazards($hazards, $explored);
         $s['tradeRouteService'] = $routes = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config, $realspace);
         $routes->setFuel($fuel);
         $s['policeService'] = $police = new PoliceService($db, $alignment, $npcs, $graph, $config);

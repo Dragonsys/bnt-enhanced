@@ -38,6 +38,7 @@ ob_start();
         <?php if (!$jump['enough_turns']): ?>
             <p style="color:#e67e22;">You do not have enough turns for this jump.</p>
         <?php endif; ?>
+        <?php $hazardItems = !empty($jump['hazards']) ? \BNT\Services\HazardSummary::banner([$jump['hazards']], (int)$jump['target']) : []; include __DIR__ . '/hazard_summary.php'; ?>
         <form method="post" action="/navigation/realspace">
             <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
             <input type="hidden" name="target" value="<?= (int)$jump['target'] ?>">
@@ -67,6 +68,12 @@ ob_start();
         <?php if (!$plot['enough_turns']): ?>
             <p style="color:#e67e22;">You do not have enough turns for the whole trip; the autopilot will stop when they run out.</p>
         <?php endif; ?>
+        <?php
+        // The hazards on the way (a hazard anywhere on the route, or a note about the destination).
+        $routeHazards = array_filter(array_map(fn($step) => $step['hazards'] ?? null, $plot['path']));
+        $hazardItems = \BNT\Services\HazardSummary::banner($routeHazards, (int)$plot['target']);
+        include __DIR__ . '/hazard_summary.php';
+        ?>
         <div class="table-wrapper">
         <table style="margin-bottom: 15px;">
             <thead><tr><th>Jump</th><th>Sector</th><th>Name</th><th>What is there</th></tr></thead>

@@ -26,6 +26,14 @@ class AuthController
         $this->factions = $factions;
     }
 
+    /** The front page's "From the Courier" box: the latest Courier headlines. */
+    private ?\BNT\Models\News $news = null;
+
+    public function setNews(\BNT\Models\News $news): void
+    {
+        $this->news = $news;
+    }
+
     public function setBans(\BNT\Services\BanService $bans): void
     {
         $this->bans = $bans;
@@ -39,6 +47,7 @@ class AuthController
         }
 
         $session = $this->session;
+        $courierHeadlines = $this->news ? array_column($this->news->recent(3, 'journalist'), 'headline') : [];
         ob_start();
         include __DIR__ . '/../Views/login.php';
         return ob_get_clean();
@@ -113,7 +122,7 @@ class AuthController
                 'dev_escapepod' => false,
                 // The other devices went down with the ship.
                 'dev_fuelscoop' => false, 'dev_lssd' => false, 'dev_warpedit' => 0, 'dev_beacon' => 0,
-                'dev_emerwarp' => 0, 'dev_minedeflector' => 0, 'dev_genesis' => 0,
+                'dev_emerwarp' => 0, 'dev_minedeflector' => 0, 'dev_genesis' => 0, 'dev_surveyprobe' => 0,
                 'sector' => 1,
             ]);
             // Respawn shield: a short breather after being rebuilt (once per cooldown)

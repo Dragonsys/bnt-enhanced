@@ -55,22 +55,32 @@ final class ShipEditor
         $errors = [];
         $new = [];
 
+        // A field the editor does not save is reported, never dropped without a word (issue #215).
+        $known = $this->knownFields();
+        foreach (array_keys($input) as $key) {
+            if (!in_array((string)$key, $known, true)) {
+                $errors[] = 'The field "' . mb_substr((string)$key, 0, 40) . '" is not one the ship editor saves';
+            }
+        }
+
         if (array_key_exists('ship_name', $input)) {
-            $name = trim((string)$input['ship_name']);
-            if (mb_strlen($name) > 50) {
+            $name = is_scalar($input['ship_name']) ? trim((string)$input['ship_name']) : '';
+            if (!is_scalar($input['ship_name'])) {
+                $errors[] = 'Ship name: enter text';
+            } elseif (mb_strlen($name) > 50) {
                 $errors[] = 'Ship name: at most 50 characters';
             }
             $new['ship_name'] = $name === '' ? null : $name;
         }
         if (array_key_exists('ship_type', $input)) {
-            $type = (string)$input['ship_type'];
+            $type = is_scalar($input['ship_type']) ? (string)$input['ship_type'] : '';
             if (!ShipType::isValid($type)) {
                 $errors[] = 'Ship type: choose one of ' . implode(', ', ShipType::TYPES);
             }
             $new['ship_type'] = $type;
         }
         if (array_key_exists('sector', $input)) {
-            $sector = $this->whole($input['sector'], 'Sector', 1, self::INT_MAX, $errors);
+            $sector = self::whole($input['sector'], 'Sector', 1, self::INT_MAX, $errors);
             if ($sector !== null && !$this->db->fetchOne('SELECT 1 AS x FROM universe WHERE sector_id = :s', ['s' => $sector])) {
                 $errors[] = "Sector: there is no sector $sector";
             }
@@ -80,17 +90,17 @@ final class ShipEditor
         $class = ShipType::isValid((string)($new['ship_type'] ?? '')) ? (string)$new['ship_type'] : (string)$ship['ship_type'];
         foreach (Upgrade::getComponents() as $col => $info) {
             if (array_key_exists($col, $input)) {
-                $new[$col] = $this->whole($input[$col], $info['name'] . ' level', 0, ShipType::cap($class, $col, $this->config), $errors);
+                $new[$col] = self::whole($input[$col], $info['name'] . ' level', 0, ShipType::cap($class, $col, $this->config), $errors);
             }
         }
         foreach (self::CARGO as $col => $label) {
             if (array_key_exists($col, $input)) {
-                $new[$col] = $this->whole($input[$col], $label, 0, PHP_INT_MAX, $errors);
+                $new[$col] = self::whole($input[$col], $label, 0, PHP_INT_MAX, $errors);
             }
         }
         foreach (self::WEAPONS as $col => [$label]) {
             if (array_key_exists($col, $input)) {
-                $new[$col] = $this->whole($input[$col], $label, 0, self::INT_MAX, $errors);
+                $new[$col] = self::whole($input[$col], $label, 0, self::INT_MAX, $errors);
             }
         }
         $hints = $this->hints($ship);
@@ -100,7 +110,7 @@ final class ShipEditor
                     $new[$col] = !empty($input[$col]);
                 }
             } elseif (array_key_exists($col, $input)) {
-                $new[$col] = $this->whole($input[$col], $d['name'], 0, (int)$d['max'], $errors);
+                $new[$col] = self::whole($input[$col], $d['name'], 0, (int)$d['max'], $errors);
             }
         }
         if ($errors) {
@@ -163,10 +173,21 @@ final class ShipEditor
     }
 
 
-    /** A whole number between $min and $max, or null with an error. */
-    private function whole(mixed $value, string $label, int $min, int $max, array &$errors): ?int
+    /** The names of the form fields the editor saves, besides the CSRF token. */
+    private function knownFields(): array
     {
-        $text = trim((string)$value);
+        $fields = ['csrf_token', 'ship_name', 'ship_type', 'sector', ...array_keys(Upgrade::getComponents()),
+            ...array_keys(self::CARGO), ...array_keys(self::WEAPONS)];
+        foreach (DeviceService::DEVICES as $d) {
+            array_push($fields, $d['column'], $d['column'] . '_present');
+        }
+        return $fields;
+    }
+
+    /** A whole number between $min and $max, or null with an error. Also used by the player form. */
+    public static function whole(mixed $value, string $label, int $min, int $max, array &$errors): ?int
+    {
+        $text = is_scalar($value) ? trim((string)$value) : '';
         if (!preg_match('/^-?\d{1,18}$/', $text)) {
             $errors[] = "$label: enter a whole number";
             return null;

@@ -63,6 +63,28 @@ class ApiGameController
         ApiResponse::success(['upgrade_target' => $r['target']]);
     }
 
+    private ?\BNT\Services\HazardSummary $hazards = null;
+    private ?\BNT\Services\ExploredSectors $explored = null;
+
+    /** The hazard summary setting and the memory a sector scan adds to (issue #92). */
+    public function setHazards(\BNT\Services\HazardSummary $hazards, \BNT\Services\ExploredSectors $explored): void
+    {
+        $this->hazards = $hazards;
+        $this->explored = $explored;
+    }
+
+    /** POST /api/v1/game/settings/hazard-summary  {on: bool}: show or hide the hazards field and the web banner (issue #92) */
+    public function hazardSummary(): void
+    {
+        $ship = $this->requireAuth();
+        $input = json_decode((string)file_get_contents('php://input'), true) ?: $_POST;
+        $on = filter_var($input['on'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if (!$this->hazards?->setShown((int)$ship['ship_id'], $on)) {
+            ApiResponse::error('The hazard summary setting is not available on this server yet', 'UNAVAILABLE', 503);
+        }
+        ApiResponse::success(['hazard_summary' => $on]);
+    }
+
     private ?\BNT\Services\TurnCap $turnCap = null;
 
     public function setTurnCap(\BNT\Services\TurnCap $turnCap): void
@@ -282,6 +304,7 @@ class ApiGameController
         $shipsInSector = $this->shipModel->getShipsInSector((int)$ship['sector'], (int)$ship['ship_id']);
         
         $this->trade?->recordKnownPort((int)$ship['ship_id'], (int)$ship['sector']);
+        $this->explored?->recordVisit((int)$ship['ship_id'], (int)$ship['sector']);   // this scan shows the defences and links here
         foreach ($links as $link) {
             if (($link['port_type'] ?? 'none') !== 'none') {
                 $this->trade?->recordKnownPort((int)$ship['ship_id'], (int)$link['sector_id'], $link['port_type']);
@@ -338,6 +361,7 @@ class ApiGameController
             'score' => $score,
             'turns' => ($this->turnCap?->status($ship) ?? []) + ['reminder' => (bool)($ship['turns_full_reminder'] ?? false)],
             'upgrade_target' => $this->upgradeTarget?->forShip($ship),
+            'hazard_summary' => \BNT\Services\HazardSummary::enabled($ship),
         ]);
     }
     

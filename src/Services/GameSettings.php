@@ -36,6 +36,10 @@ final class GameSettings
             'news.review_mode' => ['bool', 'Journalist stories wait for an admin'],
             'update_check.enabled' => ['bool', 'Daily check for a new release on GitHub'],
         ],
+        'Look' => [
+            'ui.deep_space' => ['bool', 'Deep Space page style (a dark panel with a sidebar menu) instead of the classic style'],
+            'ui.max_width' => ['int', 'Page width cap in pixels: 0 fills the window; 800 or more caps it (1200 is the old look)', 0, 4000],
+        ],
         'New players' => [
             'game.start_turns' => ['int', 'Starting turns', 0, 1000000],
             'game.start_credits' => ['int', 'Starting credits', 0, 1000000000000],
@@ -59,6 +63,7 @@ final class GameSettings
             'starbase.warp_editor_price' => ['int', 'Warp editor', 0, 1000000000000],
             'starbase.beacon_price' => ['int', 'Space beacon', 0, 1000000000000],
             'starbase.genesis_price' => ['int', 'Genesis torpedo', 0, 1000000000000],
+            'starbase.survey_probe_price' => ['int', 'Survey probe', 0, 1000000000000],
             'starbase.max_hull_level' => ['int', 'Ships with hull above this level are towed out of sector 1', 0, 100],
             'starbase.refit_price' => ['int', 'Ship refit (change of ship type): base price', 0, 1000000000000],
             'starbase.refit_price_per_level' => ['int', 'Ship refit: price per total ship level', 0, 1000000000],
@@ -103,6 +108,8 @@ final class GameSettings
             'realspace.engine_factor' => ['float', 'Realspace speed multiplier per engine level', 1, 10],
             'realspace.cost_multiplier' => ['float', 'Realspace turn cost multiplier', 0.01, 100],
             'devices.fuel_scoop_energy' => ['int', 'Fuel scoop energy per warp jump', 0, 1000000],
+            'devices.max_survey_probes' => ['int', 'Survey probes a ship can carry', 0, 1000],
+            'devices.survey_probe_range' => ['int', 'Jumps a survey probe charts around its sector', 1, 10],
         ],
         'Trade routes' => [
             'trade_routes.max_routes' => ['int', 'Routes a player can keep', 0, 1000],

@@ -86,9 +86,17 @@ use BNT\Controllers\ApiEventController;
 use BNT\Controllers\ApiTeamController;
 use BNT\Controllers\ApiNavigationController;
 use BNT\Controllers\NavigationController;
+use BNT\Controllers\ArtAdminController;
 
 // Load configuration
 $config = require __DIR__ . '/../config/config.php';
+
+// The admin's own pictures (Admin -> Images): /art/<slot>.webp is answered here, before the database and the session, so a
+// page's pictures cost no more than a file would. The folder comes from config art.dir.
+\BNT\Core\ArtImages::$dir = (string)($config['art']['dir'] ?? '') ?: null;
+if (\BNT\Core\ArtImages::serve($_SERVER['REQUEST_URI'] ?? '/', $_SERVER['REQUEST_METHOD'] ?? 'GET')) {
+    exit;
+}
 
 // Initialize core components
 $db = new Database($config);
@@ -98,7 +106,7 @@ $adminAuth = new AdminAuth($session, $config);
 
 // A new install goes to the web installer (public/setup/, which deletes itself when done). Admin -> Database applies
 // migrations later. Checked before anything else touches the game's tables.
-$migrator = new \BNT\Services\Migrator($db);
+$migrator = new \BNT\Services\Migrator($db, null, $config['database']);
 $databaseAdminController = new \BNT\Controllers\DatabaseAdminController($migrator, $session, $adminAuth, $config);
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 try {
@@ -168,6 +176,9 @@ if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $
 \BNT\Services\AnnouncementService::$banner = $announcementService->active();
 \BNT\Services\WinConditions::$banner = $gameRules->summary();
 \BNT\Services\RuleNotices::$current = $ruleNotices;
+\BNT\Services\UniverseClock::$current = new \BNT\Services\UniverseClock($db);   // Universe Time in the page header and on the news (issue #226)
+\BNT\Services\PageStyle::$deepSpace = !empty($config['ui']['deep_space']);
+\BNT\Services\PageStyle::$maxWidth = (int)($config['ui']['max_width'] ?? 0);
 
 // Keep "Online" accurate: a logged-in player counts as active on every page load (written at most once a minute).
 if ($session->isLoggedIn() && $session->getUserId()) {
@@ -187,6 +198,8 @@ $gameController = new GameController($shipModel, $universeModel, $planetModel, $
 $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
 $gameController->setTurnCap($turnCap);
+$gameController->setHazards($hazardSummary, $exploredSectors);
+$gameController->setBlind($blindNavigation);
 $gameController->setUpgradeTarget($upgradeTarget);
 $gameController->setContraband($contrabandService);
 $gameController->setGameRules($gameRules);
@@ -198,6 +211,7 @@ $tradeRouteController->setRanking($routeRanking);
 $deviceController = new DeviceController($shipModel, $universeModel, $deviceService, $session, $config);
 $combatController = new CombatController($shipModel, $universeModel, $planetModel, $combatModel, $attackLogModel, $skillModel, $session, $config, $combatService, $alignmentService);
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
+$planetController->setPlanetTransfers($planetTransferService);
 $teamController = new TeamController($shipModel, $teamModel, $session, $config, $teamTreasuryService);
 $messageController = new MessageController($shipModel, $messageModel, $session, $messagingService, $config);
 $rankingController = new RankingController($rankingModel, $shipModel, $session, $config, $alignmentService);
@@ -208,9 +222,12 @@ $playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
 $attackLogController = new AttackLogController($shipModel, $attackLogModel, $session, $config);
 $newsController = new NewsController(new News($db), $shipModel, $session);
+$newsController->setGameRules($gameRules);
+$authController->setNews(new News($db));
 $skillController = new SkillController($shipModel, $skillModel, $session, $config);
 $adminController = new AdminController($shipModel, $universeModel, $planetModel, $teamModel, $session, $adminAuth, $config);
 $adminController->setUniverseGenerator($universeGenerator);
+$artAdminController = new ArtAdminController($session, $adminAuth, $config);
 
 // Initialize API components
 $apiMiddleware = new ApiMiddleware($apiAuth, !empty($config['api']['rate_limit_enabled']) ? new RateLimiter($db) : null, $config);
@@ -225,6 +242,7 @@ $apiGameController = new ApiGameController($shipModel, $universeModel, $planetMo
     $movementService, $alignmentService, $tradeService, $deviceService);
 $apiGameController->setSalvage($salvageService);
 $apiGameController->setTurnCap($turnCap);
+$apiGameController->setHazards($hazardSummary, $exploredSectors);
 $apiGameController->setUpgradeTarget($upgradeTarget);
 $apiGameController->setContraband($contrabandService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
@@ -308,10 +326,12 @@ $router->get('/hall-of-fame', fn() => $roundController->hallOfFame());
 $router->post('/devices/beacon', fn() => $deviceController->beacon());
 $router->post('/devices/warp-edit', fn() => $deviceController->warpEdit());
 $router->post('/devices/genesis', fn() => $deviceController->genesis());
+$router->post('/devices/survey', fn() => $deviceController->survey());
 
 $router->post('/protection/opt-out', fn() => $contentWebController->optOut());
 $router->post('/settings/interviews', fn() => $contentWebController->interviews());
 $router->post('/settings/turn-reminder', fn() => $contentWebController->turnReminder($turnCap));
+$router->post('/settings/hazard-summary', fn() => $contentWebController->hazardSummary($hazardSummary));
 $router->post('/rumours/buy', fn() => $contentWebController->rumourBuy());
 
 $router->get('/alignment', fn() => $alignmentController->show());
@@ -449,6 +469,7 @@ $router->get('/admin/logs', fn() => $adminController->logs());
 $router->get('/admin/statistics', fn() => $adminController->statistics());
 $router->get('/admin/database', fn() => $databaseAdminController->index());
 $router->post('/admin/database/migrate', fn() => $databaseAdminController->migrate());
+$router->post('/admin/database/terminate', fn() => $databaseAdminController->terminate());
 $router->get('/admin/performance', fn() => $serverAdminController->performance());
 $router->get('/admin/backups', fn() => $serverAdminController->backups());
 $router->post('/admin/backups', fn() => $serverAdminController->create());
@@ -456,6 +477,9 @@ $router->post('/admin/backups/upload', fn() => $serverAdminController->upload())
 $router->get('/admin/backups/:name/download', fn($name) => $serverAdminController->download(rawurldecode($name)));
 $router->post('/admin/backups/:name/restore', fn($name) => $serverAdminController->restore(rawurldecode($name)));
 $router->post('/admin/backups/:name/delete', fn($name) => $serverAdminController->delete(rawurldecode($name)));
+$router->get('/admin/images', fn() => $artAdminController->index());
+$router->post('/admin/images/:slot/upload', fn($slot) => $artAdminController->upload((string)$slot));
+$router->post('/admin/images/:slot/restore', fn($slot) => $artAdminController->restore((string)$slot));
 
 // Add CORS middleware for API routes
 $router->addMiddleware(function() use ($apiMiddleware) {
@@ -510,6 +534,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/devices/beacon', fn() => $apiDeviceController->beacon());
     $router->post('/api/v1/game/devices/warp-edit', fn() => $apiDeviceController->warpEdit());
     $router->post('/api/v1/game/devices/genesis', fn() => $apiDeviceController->genesis());
+    $router->post('/api/v1/game/devices/survey', fn() => $apiDeviceController->survey());
     $router->post('/api/v1/game/attack/ship/:id', fn($id) => $apiActionController->attackShip((int)$id));
     $router->post('/api/v1/game/attack/planet/:id', fn($id) => $apiActionController->attackPlanet((int)$id));
     $router->post('/api/v1/game/bomb/planet/:id', fn($id) => $apiActionController->bombPlanet((int)$id));
@@ -537,6 +562,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->get('/api/v1/game/rumours/log', fn() => $apiContentController->rumourLog());
     $router->post('/api/v1/game/settings/interviews', fn() => $apiContentController->interviews());
     $router->post('/api/v1/game/settings/turn-reminder', fn() => $apiGameController->turnReminder());
+    $router->post('/api/v1/game/settings/hazard-summary', fn() => $apiGameController->hazardSummary());
 
     // API Routes - NPC agent (NPC accounts only)
     $router->get('/api/v1/agent/observation', fn() => $apiAgentController->observation());

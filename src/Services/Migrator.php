@@ -23,7 +23,7 @@ class Migrator
         'add_ship_types', 'add_skills', 'add_starbases', 'fix_database_setup', 'fix_planet_owner_nullable', 'add_alignment_npcs',
         'add_contraband', 'add_protection_news_rumours', 'add_password_resets', 'add_trade_routes', 'add_special_devices',
         'add_traderoute_planets', 'add_bounty_extras', 'add_game_events', 'add_milestones', 'add_team_treasury', 'add_admin_tools',
-        'add_schema_migrations', 'add_realspace', 'add_ring_tier', 'add_ironman', 'add_rogue_defences', 'add_salvage', 'add_smuggling_detection', 'add_customs_stops', 'add_customs_dropoff', 'add_rounds', 'add_hall_of_fame', 'add_citadel', 'add_xenobe_swarm', 'add_cold_war', 'add_pirate_havens', 'add_asymmetric_factions', 'add_last_stand', 'add_ascension', 'add_request_metrics', 'add_turn_credit', 'add_message_deletes', 'fix_no_planets_in_sector_1', 'add_ship_refit', 'add_scarcity', 'add_ship_classes', 'add_port_snapshots', 'add_turn_reminder', 'add_upgrade_target',
+        'add_schema_migrations', 'add_realspace', 'add_ring_tier', 'add_ironman', 'add_rogue_defences', 'add_salvage', 'add_smuggling_detection', 'add_customs_stops', 'add_customs_dropoff', 'add_rounds', 'add_hall_of_fame', 'add_citadel', 'add_xenobe_swarm', 'add_cold_war', 'add_pirate_havens', 'add_asymmetric_factions', 'add_last_stand', 'add_ascension', 'add_request_metrics', 'add_turn_credit', 'add_message_deletes', 'fix_no_planets_in_sector_1', 'add_ship_refit', 'add_scarcity', 'add_ship_classes', 'add_port_snapshots', 'add_turn_reminder', 'add_upgrade_target', 'add_explored_sectors', 'add_blind_navigation',
     ];
 
     /** The oldest PostgreSQL the game supports (server_version_num), and how it is shown. */
@@ -33,12 +33,29 @@ class Migrator
     /** Advisory lock key, so two admins clicking at once cannot run the same file twice in parallel. */
     private const LOCK = 7341502;
 
-    private string $dir;
+    /** Seconds a migration waits for a table lock before it gives up (config database.migration_lock_timeout). */
+    public const LOCK_TIMEOUT = 10;
 
-    public function __construct(private Database $db, ?string $root = null)
+    /** Seconds one migration may run before PostgreSQL cancels it (config database.migration_statement_timeout). */
+    public const STATEMENT_TIMEOUT = 120;
+
+    /** A transaction must be at least this many seconds old to be listed as open (and to be ended from the admin page). */
+    public const OPEN_TRANSACTION_MIN_AGE = 5;
+
+    private string $dir;
+    private int $lockTimeout;
+    private int $statementTimeout;
+
+    /**
+     * @param array $options the config 'database' section; only migration_lock_timeout and migration_statement_timeout
+     *                       (seconds) are read, and a missing or invalid value falls back to the default
+     */
+    public function __construct(private Database $db, ?string $root = null, array $options = [])
     {
         $root ??= dirname(__DIR__, 2);
         $this->dir = $root . '/database';
+        $this->lockTimeout = max(1, (int)($options['migration_lock_timeout'] ?? self::LOCK_TIMEOUT));
+        $this->statementTimeout = max(1, (int)($options['migration_statement_timeout'] ?? self::STATEMENT_TIMEOUT));
     }
 
     // ------------------------------------------------------------------ files
@@ -241,6 +258,10 @@ class Migrator
             $start = microtime(true);
             try {
                 $pdo->beginTransaction();
+                // Never wait for ever: an ALTER TABLE queued behind a long transaction would also block every other query on
+                // that table until PHP gave up. SET LOCAL ends with this transaction.
+                $pdo->exec('SET LOCAL lock_timeout = ' . ($this->lockTimeout * 1000));
+                $pdo->exec('SET LOCAL statement_timeout = ' . ($this->statementTimeout * 1000));
                 $pdo->exec('SELECT pg_advisory_xact_lock(' . self::LOCK . ')');
                 // Re-check under the lock: another admin may have applied it meanwhile.
                 $done = $this->db->fetchOne('SELECT checksum FROM schema_migrations WHERE name = :n', ['n' => $name]);
@@ -254,15 +275,83 @@ class Migrator
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
-                $results[] = ['name' => $name, 'ok' => false, 'ms' => (int)round((microtime(true) - $start) * 1000), 'error' => self::clean($e->getMessage())];
+                $state = $e instanceof \PDOException ? (string)($e->errorInfo[0] ?? $e->getCode()) : '';
+                $blockers = $state === '55P03' ? $this->openTransactions(0) : [];
+                $error = match ($state) {
+                    '55P03' => "$name waited {$this->lockTimeout} s for a table another connection is using and was rolled back; nothing changed. "
+                        . 'Try again, or end the connection holding it below.' . self::describeBlockers($blockers),
+                    '57014' => "$name ran longer than {$this->statementTimeout} s and was rolled back; nothing changed.",
+                    default => self::clean($e->getMessage()),
+                };
+                $row = ['name' => $name, 'ok' => false, 'ms' => (int)round((microtime(true) - $start) * 1000), 'error' => $error];
+                if ($blockers) {
+                    $row['blockers'] = $blockers;
+                }
+                $results[] = $row;
                 $left = count($todo) - count($results);
                 return ['success' => false, 'results' => $results,
-                    'error' => "$name failed and was rolled back" . ($left ? "; $left later migration" . ($left === 1 ? ' was' : 's were') . ' not run' : '') . '.'];
+                    'error' => in_array($state, ['55P03', '57014'], true) ? $error
+                        : "$name failed and was rolled back" . ($left ? "; $left later migration" . ($left === 1 ? ' was' : 's were') . ' not run' : '') . '.'];
             }
         }
         $n = count($results);
         return ['success' => true, 'results' => $results,
             'message' => $n === 0 ? 'Nothing to apply: the database is up to date.' : "Applied $n migration" . ($n === 1 ? '' : 's') . '.'];
+    }
+
+    // ------------------------------------------------------------------ open transactions
+
+    /**
+     * Other connections to this database that have had a transaction open for at least $minAgeSeconds, oldest first: the
+     * usual reason a migration cannot get a table lock. Empty when they cannot be read.
+     * @return list<array{pid:int,state:string,application_name:string,client_addr:string,age:int,query:string}>
+     */
+    public function openTransactions(int $minAgeSeconds = self::OPEN_TRANSACTION_MIN_AGE): array
+    {
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT pid, state, application_name, COALESCE(client_addr::text, '') AS client_addr,
+                        EXTRACT(EPOCH FROM (now() - xact_start))::int AS age, LEFT(COALESCE(query, ''), 100) AS query
+                   FROM pg_stat_activity
+                  WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'
+                    AND xact_start IS NOT NULL AND xact_start <= now() - interval '1 second' * " . max(0, $minAgeSeconds) . '
+                  ORDER BY xact_start'
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+        return array_map(fn($r) => [
+            'pid' => (int)$r['pid'], 'state' => (string)$r['state'], 'application_name' => (string)$r['application_name'],
+            'client_addr' => (string)$r['client_addr'], 'age' => (int)$r['age'], 'query' => (string)$r['query'],
+        ], $rows);
+    }
+
+    /**
+     * End one of the connections openTransactions() lists (PostgreSQL rolls its transaction back). Any other pid, this
+     * connection's own included, is refused.
+     * @return array{success: bool, message?: string, error?: string}
+     */
+    public function terminate(int $pid, int $minAgeSeconds = self::OPEN_TRANSACTION_MIN_AGE): array
+    {
+        if (!in_array($pid, array_column($this->openTransactions($minAgeSeconds), 'pid'), true)) {
+            return ['success' => false, 'error' => "Connection $pid is not a long-open transaction on this database (it may have finished already), so it was left alone."];
+        }
+        $ended = $this->db->fetchOne('SELECT pg_terminate_backend(:pid) AS ended', ['pid' => $pid]);
+        return !empty($ended['ended'])
+            ? ['success' => true, 'message' => "Connection $pid was ended and its transaction rolled back. Apply the migrations again."]
+            : ['success' => false, 'error' => "PostgreSQL did not end connection $pid (the database user may not be allowed to)."];
+    }
+
+    /** A short " Blocking: ..." tail for an error message. */
+    private static function describeBlockers(array $blockers): string
+    {
+        if (!$blockers) {
+            return '';
+        }
+        $parts = array_map(fn($b) => "connection {$b['pid']} (" . $b['state'] . ', open ' . $b['age'] . ' s'
+            . ($b['application_name'] !== '' ? ', ' . $b['application_name'] : '') . ($b['client_addr'] !== '' ? ', ' . $b['client_addr'] : '') . ')',
+            array_slice($blockers, 0, 5));
+        return ' Open transactions: ' . implode('; ', $parts) . '.';
     }
 
     private function record(string $name, string $path): void

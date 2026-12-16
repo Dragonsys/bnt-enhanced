@@ -326,21 +326,40 @@ class NewsService
 
     private function startInterviews(int $candidateId, array $sheet): bool
     {
-        $ids = [];
-        foreach (($sheet['facts']['roles'] ?? []) as $role) {
-            $ids[] = (int)$role['ship_id'];
-        }
-        $asked = 0;
-        $max = (int)$this->cfg('interview_max_participants', 2);
-        foreach ($ids as $shipId) {
-            if ($asked >= $max) {
-                break;
-            }
-            $ship = $this->db->fetchOne('SELECT * FROM ships WHERE ship_id = :id AND is_npc = FALSE AND ship_destroyed = FALSE', ['id' => $shipId]);
-            if (!$ship || $ship['interview_opt_out'] || $this->protection->isProtected($ship)) {
+        // Who is asked: players first, then NPCs, up to interview_max_participants between them, each side in story order.
+        $players = $npcs = [];
+        foreach (array_column($sheet['facts']['roles'] ?? [], 'ship_id') as $shipId) {
+            $ship = $this->db->fetchOne(
+                'SELECT s.*, p.controller AS npc_controller, p.faction AS npc_faction, p.persona AS npc_persona, p.model AS npc_model
+                 FROM ships s LEFT JOIN npc_profiles p ON p.ship_id = s.ship_id WHERE s.ship_id = :id',
+                ['id' => (int)$shipId]
+            );
+            if (!$ship) {
                 continue;
             }
+            if (!$ship['is_npc']) {
+                if (!$ship['ship_destroyed'] && !$ship['interview_opt_out'] && !$this->protection->isProtected($ship)) {
+                    $players[] = $ship;
+                }
+            } elseif ($this->cfg('interview_npcs', true) && ($ship['npc_faction'] ?? 'press') !== 'press') {
+                $npcs[] = $ship;
+            }
+        }
+        $asked = 0;
+        foreach (array_slice(array_merge($players, $npcs), 0, (int)$this->cfg('interview_max_participants', 2)) as $ship) {
+            $shipId = (int)$ship['ship_id'];
             $question = $this->question($sheet, $shipId, (string)$ship['character_name']);
+            if ($ship['is_npc']) {
+                $answer = $this->npcAnswer($sheet, $ship, $question);
+                if ($answer === null) {
+                    continue;
+                }
+                // An NPC answers at once: no message, no reply window.
+                $this->db->execute('INSERT INTO interview_requests (candidate_id, ship_id, question, reply, replied_at) VALUES (:c, :s, :q, :r, now())',
+                    ['c' => $candidateId, 's' => $shipId, 'q' => $question, 'r' => mb_substr($answer, 0, 300)]);
+                $asked++;
+                continue;
+            }
             $this->db->execute('INSERT INTO interview_requests (candidate_id, ship_id, question) VALUES (:c, :s, :q)',
                 ['c' => $candidateId, 's' => $shipId, 'q' => $question]);
             $hours = (int)$this->cfg('interview_window_hours', 2);
@@ -356,27 +375,138 @@ class NewsService
         return $asked > 0;
     }
 
-    /** One short question built from the fact sheet (templated, so it cannot add facts either). */
-    private function question(array $sheet, int $shipId, string $name): string
+    /** @var (callable(array, string, int): ?string)|null Writes an LLM-controlled NPC's own answer: (NPC details, question, max words); null = none. */
+    private $npcAnswerer = null;
+
+    /** Wires the AI answers of LLM-controlled NPCs (Services does; a test passes a stub, so nothing reaches the network). */
+    public function setNpcAnswerer(?callable $answerer): void
     {
-        $slots = $sheet['slots'];
-        $where = $slots['sector'] ?? 'the lanes';
-        $role = null;
-        foreach ($sheet['facts']['roles'] as $slot => $r) {
-            if ((int)$r['ship_id'] === $shipId) {
-                $role = $slot;
+        $this->npcAnswerer = $answerer;
+    }
+
+    /** @var array<string, list<string>>|null */
+    private static ?array $npcAnswers = null;
+
+    /**
+     * The NPCs' written answers (config/courier_npc_answers.json): a pool per "faction:side", where side is win for an attacker or
+     * hunter, lose for a defender or target and wanted for the captain of a Wanted notice; then "default:side" and "default".
+     * {name}, {other} and {where} are filled in like the questions'.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function npcAnswers(): array
+    {
+        if (self::$npcAnswers === null) {
+            $pools = json_decode((string)file_get_contents(__DIR__ . '/../../config/courier_npc_answers.json'), true);
+            self::$npcAnswers = is_array($pools) && isset($pools['default']) ? $pools : ['default' => ['No comment, I am afraid.']];
+        }
+        return self::$npcAnswers;
+    }
+
+    /** What an NPC says: its own words when it is LLM-controlled and the model answers, else a written answer. Null if nothing is fit to print. */
+    private function npcAnswer(array $sheet, array $npc, string $question): ?string
+    {
+        if ($this->npcAnswerer !== null && ($npc['npc_controller'] ?? '') === 'llm' && $this->cfg('npc_ai_answers', true)) {
+            try {
+                $text = $this->cleanQuote((string)($this->npcAnswerer)([
+                    'ship_id' => (int)$npc['ship_id'], 'character_name' => (string)$npc['character_name'], 'controller' => 'llm',
+                    'faction' => (string)$npc['npc_faction'], 'persona' => $npc['npc_persona'], 'model' => $npc['npc_model'],
+                ], $question, (int)$this->cfg('quote_max_words', 25)));
+            } catch (\Throwable) {
+                $text = null;   // whatever went wrong, the written answer stands in
+            }
+            if ($text !== null) {
+                return $text;
             }
         }
-        return match ($sheet['facts']['event_type'] . ':' . $role) {
-            'ship_destroyed:attacker' => "$name, you took out " . ($slots['defender'] ?? 'a rival') . " at $where. What drove that?",
-            'ship_destroyed:defender' => "$name, you lost your ship to " . ($slots['attacker'] ?? 'a rival') . " at $where. What do you make of it?",
-            'planet_captured:attacker' => "$name, you took a world from " . ($slots['defender'] ?? 'a rival') . " at $where. Why that one?",
-            'planet_captured:defender' => "$name, " . ($slots['attacker'] ?? 'a rival') . " has taken your world at $where. What next?",
-            'bounty_claimed:hunter' => "$name, you collected the bounty on " . ($slots['target'] ?? 'a target') . ". Was it worth it?",
-            'bounty_claimed:target' => "$name, the bounty on you has been claimed. Any words for the hunter?",
-            'wanted_set:captain' => "$name, the Federation has named you Wanted. Care to respond?",
-            default => "$name, the Courier would like a word about recent events. What is your side?",
+        return $this->cleanQuote($this->writtenAnswer($sheet, (int)$npc['ship_id'], (string)$npc['character_name'], (string)$npc['npc_faction']));
+    }
+
+    /** One written answer for an NPC's kind (its faction) and its side of the story. */
+    public function writtenAnswer(array $sheet, int $shipId, string $name, string $faction): string
+    {
+        $role = $this->roleOf($sheet, $shipId);
+        $side = match ($role) {
+            'attacker', 'hunter' => 'win',
+            'defender', 'target' => 'lose',
+            default => 'wanted',
         };
+        $pools = self::npcAnswers();
+        return strtr($this->pick($pools["$faction:$side"] ?? $pools["default:$side"] ?? $pools['default']), [
+            '{name}' => $name, '{other}' => $this->otherParty($sheet, $role), '{where}' => $sheet['slots']['sector'] ?? 'the lanes',
+        ]);
+    }
+
+    /** @var array<string, list<string>>|null */
+    private static ?array $questions = null;
+
+    /**
+     * The Courier's interview questions (config/courier_questions.json), a pool per "event_type:role" and "default".
+     * {name} is the captain asked, {other} the other party and {where} the sector, all filled from the fact sheet, so a
+     * question cannot add facts. Kept as data, not code, so the pools can grow without touching the service.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function questions(): array
+    {
+        if (self::$questions === null) {
+            $pools = json_decode((string)file_get_contents(__DIR__ . '/../../config/courier_questions.json'), true);
+            self::$questions = is_array($pools) && isset($pools['default']) ? $pools
+                : ['default' => ['{name}, the Courier would like a word about recent events. What is your side?']];
+        }
+        return self::$questions;
+    }
+
+    /** @var (callable(int): int)|null Returns the pool index to use, given the pool size; null picks at random. */
+    private $questionPicker = null;
+
+    /** Test seam: fix which entry of a pool is used, for the questions and the NPCs' written answers. */
+    public function setQuestionPicker(?callable $picker): void
+    {
+        $this->questionPicker = $picker;
+    }
+
+    /** One entry of a pool: random, unless a test fixed the picker. @param list<string> $pool */
+    private function pick(array $pool): string
+    {
+        $count = count($pool);
+        $index = $this->questionPicker !== null ? (int)($this->questionPicker)($count) : random_int(0, $count - 1);
+        return $pool[max(0, min($count - 1, $index))];
+    }
+
+    /** The slot a ship plays in the story (attacker, defender, hunter, target or captain), or null. */
+    private function roleOf(array $sheet, int $shipId): ?string
+    {
+        $role = null;
+        foreach ($sheet['facts']['roles'] ?? [] as $slot => $r) {
+            if ((int)$r['ship_id'] === $shipId) {
+                $role = (string)$slot;
+            }
+        }
+        return $role;
+    }
+
+    /** The name of the party a role faces, from the slots of the fact sheet. */
+    private function otherParty(array $sheet, ?string $role): string
+    {
+        $slots = $sheet['slots'];
+        return match ($sheet['facts']['event_type'] . ':' . $role) {
+            'ship_destroyed:attacker', 'planet_captured:attacker' => $slots['defender'] ?? 'a rival',
+            'ship_destroyed:defender', 'planet_captured:defender' => $slots['attacker'] ?? 'a rival',
+            'bounty_claimed:hunter' => $slots['target'] ?? 'a target',
+            'bounty_claimed:target' => $slots['hunter'] ?? 'the hunter',
+            default => 'a rival',
+        };
+    }
+
+    /** One short question built from the fact sheet and picked from the pool for the event and role (templated, so it cannot add facts either). */
+    public function question(array $sheet, int $shipId, string $name): string
+    {
+        $role = $this->roleOf($sheet, $shipId);
+        $pool = self::questions()[$sheet['facts']['event_type'] . ':' . $role] ?? self::questions()['default'];
+        return strtr($this->pick($pool), [
+            '{name}' => $name, '{other}' => $this->otherParty($sheet, $role), '{where}' => $sheet['slots']['sector'] ?? 'the lanes',
+        ]);
     }
 
     /** Attach the first in-window reply from each interviewed player as {{quote_n}} slots. */
@@ -386,7 +516,11 @@ class NewsService
             return $sheet;
         }
         $n = 0;
-        foreach ($this->db->fetchAll('SELECT * FROM interview_requests WHERE candidate_id = :c ORDER BY id', ['c' => $candidateId]) as $req) {
+        // Players are asked before NPCs (startInterviews), so their quotes come first.
+        foreach ($this->db->fetchAll(
+            'SELECT r.*, s.is_npc FROM interview_requests r JOIN ships s ON s.ship_id = r.ship_id WHERE r.candidate_id = :c ORDER BY r.id',
+            ['c' => $candidateId]
+        ) as $req) {
             $reply = $req['reply'];
             if ($reply === null) {
                 $reply = $this->captureReply($req);
@@ -396,9 +530,51 @@ class NewsService
             }
             $n++;
             $sheet['slots']["quote_$n"] = $reply;
-            $sheet['facts']['quotes']["quote_$n"] = ['speaker_ship_id' => (int)$req['ship_id']];
+            $sheet['facts']['quotes']["quote_$n"] = ['speaker_ship_id' => (int)$req['ship_id']] + ($req['is_npc'] ? ['npc' => true] : []);
         }
         return $sheet;
+    }
+
+    /** The marker the story carries after an NPC's name (the news page draws it as a small tag). */
+    public const NPC_MARKER = '(NPC)';
+
+    /**
+     * Marks the NPCs among the speakers: their first mention in the body gets the marker, "{{attacker}} (NPC)"; a speaker the
+     * body does not name gets it after the quotation instead. The system adds it, so the model never writes it.
+     */
+    private function markNpcSpeakers(string $body, array $sheet): string
+    {
+        foreach ($sheet['facts']['quotes'] ?? [] as $slot => $quote) {
+            if (empty($quote['npc'])) {
+                continue;
+            }
+            $role = $this->roleOf($sheet, (int)$quote['speaker_ship_id']);
+            $named = $role !== null ? '/\{\{\s*' . preg_quote($role, '/') . '\s*\}\}/u' : null;
+            $quoted = '/["“]\s*\{\{\s*' . preg_quote((string)$slot, '/') . '\s*\}\}\s*[,.!?]?\s*["”]/u';
+            $count = 0;
+            $marked = $named !== null ? preg_replace($named, '$0 ' . self::NPC_MARKER, $body, 1, $count) : null;
+            if ($marked !== null && $count > 0) {
+                $body = $marked;
+            } else {
+                $body = preg_replace($quoted, '$0 ' . self::NPC_MARKER, $body, 1) ?? $body;
+            }
+        }
+        return $body;
+    }
+
+    /**
+     * A reply or answer as it may be printed: cut to the quote word limit, without braces, quotation marks or the NPC marker;
+     * null when nothing is left, or it holds profanity or an accusation about other players' conduct.
+     */
+    private function cleanQuote(string $raw): ?string
+    {
+        $words = preg_split('/\s+/u', trim(strip_tags($raw)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $text = implode(' ', array_slice($words, 0, (int)$this->cfg('quote_max_words', 25)));
+        $text = trim((string)preg_replace('/\s+/u', ' ', str_ireplace(['{{', '}}', '"', '“', '”', self::NPC_MARKER], '', $text)));
+        if ($text === '' || $this->filter->hasProfanity($text) || ContentValidator::hasAccusationTerm($text)) {
+            return null;   // profanity and accusations about other players' conduct never reach print
+        }
+        return $text;
     }
 
     /** First reply to the Courier inside the window; 25 words, profanity filtered. */
@@ -416,11 +592,9 @@ class NewsService
         if (!$msg) {
             return null;
         }
-        $words = preg_split('/\s+/u', trim(strip_tags((string)$msg['message'])), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $text = implode(' ', array_slice($words, 0, (int)$this->cfg('quote_max_words', 25)));
-        $text = str_replace(['{{', '}}', '"', '“', '”'], '', $text);
-        if ($text === '' || $this->filter->hasProfanity($text) || ContentValidator::hasAccusationTerm($text)) {
-            return null;   // profanity and accusations about other players' conduct never reach print
+        $text = $this->cleanQuote((string)$msg['message']);
+        if ($text === null) {
+            return null;
         }
         $this->db->execute('UPDATE interview_requests SET reply = :r, replied_at = now() WHERE id = :id', ['r' => mb_substr($text, 0, 300), 'id' => (int)$req['id']]);
         return $text;
@@ -508,7 +682,7 @@ class NewsService
             return ['accepted' => false, 'code' => 'STORY_REJECTED', 'errors' => array_values(array_unique($errors))];
         }
         $values = $sheet['slots'];
-        $text = ContentValidator::fill($body, $values);
+        $text = ContentValidator::fill($this->markNpcSpeakers($body, $sheet), $values);
         $title = ContentValidator::fill($headline, $values);
         $status = $this->cfg('review_mode', true) ? 'pending_review' : 'published';
         $news = $this->db->fetchOne(

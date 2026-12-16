@@ -27,7 +27,8 @@ you. New captains are also covered by **newbie protection** until they have play
 quarter of a typical active player's score; it can be given up early on the Status page, and it ends at once if you
 attack anyone or deploy sector defences.
 
-The menu at the top of every page leads to everything below. **Main** shows your sector: its port, planets, ships,
+The menu at the top of every page leads to everything below (on a server that uses the Deep Space style it is a sidebar,
+grouped, that folds behind a **Menu** button on a phone). **Main** shows your sector: its port, planets, ships,
 links, the round and anything happening near you. While you are docked at a port or landed on a planet, **Main** takes
 you back there instead: press **Exit Port** or **Leave Planet** to return to the sector (moving away also undocks you).
 **Status** shows your ship, cargo, devices and settings.
@@ -138,6 +139,10 @@ Bought at a starbase, used under **Devices** or automatically:
   mode), in Federation space, at a starbase, past `devices.max_planets_per_sector` planets, or where someone outside
   your team has sector defences.
 - **Shielded cargo holds** (Smuggling rounds only): each hides 10 units of contraband.
+- **Survey probe**: sold in every round (25,000 credits, up to 10 carried). Launched from Devices at a sector you know,
+  it charts every sector within 3 jumps of it in full (ports, links, defences, as they are at that moment) from
+  anywhere. A charted sector counts as seen from a distance, not as visited. The ports it finds are added to Known
+  Ports (prices come from docking). In a [Blind Navigation round](#blind-navigation-rounds) it is how you reveal the map.
 
 Escape pods and emergency warp drives are not sold in Sudden Death / Ironman rounds, and warp editors not on The
 Gauntlet map.
@@ -152,6 +157,7 @@ Playing earns **skill points** into one pool, which you spend on any skill on th
 | destroy another ship | 3 |
 | capture a planet | 3 |
 | raise a ship component to a level that is a multiple of 5 | 1 |
+| visit 100 different sectors (every further 100 earns another) | 1 |
 
 | Skill (0-100) | Bonus per level | At 100 |
 |---------------|-----------------|--------|
@@ -159,6 +165,9 @@ Playing earns **skill points** into one pool, which you spend on any skill on th
 | **Combat** | 1% more damage when you attack | double damage |
 | **Engineering** | 0.4% off ship upgrades | 40% off |
 | **Leadership** | 0.25% better port prices for your teammates in the same sector | 25% |
+
+A sector counts the first time your ship is there: coming back to it earns nothing, and a sector you only saw on a
+long-range scan counts once you actually go there. Sectors your ship has already visited count from the start.
 
 Raising a skill from level N costs 1 + N/10 points (rounded down): levels 0-9 cost 1 point each, 10-19 cost 2, and
 so on; 550 points take one skill from 0 to 100. Combat stacks with your ship type: a Warship with Combat 100 deals
@@ -179,6 +188,15 @@ types). Entering a sector can trigger its
 **Navigation computer.** Enter a sector under "Plot a course" on the main page, or pick one on the galaxy map: it
 shows the shortest warp route (up to 20 jumps), every stop and the turns it costs. "Engage autopilot" flies it, and
 drops out of warp early if mines or sector fighters hit you, a hostile ship waits on the way or your turns run out.
+
+**Hazard summary.** Before you jump, a short "Known hazards" banner reminds you what you already know about the
+sector ahead: mines and sector fighters that are not yours or your team's (how many, and whose), a dead end, a one-way
+exit (you can enter but not leave the way you came) and Federation space or the round's contested sector. It shows on Main
+for the sectors linked from yours (only those with something to warn about) and on the navigation computer for the whole
+course. It is only what *you* have seen, from a visit, a scan of your own sector or a long-range scan, and every note says
+how old it is ("As of 3h ago"): defences laid since then are not in it, and a sector you have never seen shows nothing. A
+long-range scan only tells you that defences are there, not what or whose, and a sector's exits are known once you have
+been there. Hide the banner with the **Hazard summary** switch on the Status page.
 
 **Realspace.** Every sector has a place in space, in light-years from sector 1 at the centre. You can jump straight
 to any sector, linked or not: the cost is the distance divided by your speed (every engine level is 20% faster),
@@ -233,6 +251,26 @@ and a realspace jump burns that much for every turn it costs. Buy energy at port
 you run short you are never stuck: your ship drifts, and the jump costs three times the turns. Fuel scoops gather
 nothing in these rounds. Main, Port and Devices remind you of the rule.
 
+### Blind Navigation rounds
+
+With the Blind Navigation modifier you chart the galaxy yourself. The Round page lists the rule, and Main, the galaxy
+map, the Navigation Computer, the long-range scan and Devices remind you of it.
+
+- **The galaxy map** shows only what you have charted. Your own sector, sectors you have visited and sectors a survey
+  probe revealed show normally. A sector seen only by a long-range scan is marked "Seen by long-range scan only" with the
+  number of links leaving it, and any other sector is a dim, unnamed dot with no port, starbase or links; searching for
+  one says it is uncharted. Links are drawn only out of sectors you have charted.
+- **The long-range scan** reaches one jump less than usual (never less than 1) and shows no port, starbase or Federation
+  space for sectors you have not charted. Visiting a sector, or surveying it, charts it.
+- **The Navigation Computer and autopilot** plot courses only along warp links you know: the exits of your own sector and
+  of every sector you have charted. If you know no route it says so; explore towards the sector or launch a survey
+  probe. A route may end at a sector you have not explored (shown as "Unexplored"), but never passes through one. You can
+  always warp along a link out of your own sector, and a realspace jump by sector number always works.
+- **Survey probes** (see [Devices](#devices)) are the quick way to chart an area: pick your own sector or any sector you
+  have visited, scanned or surveyed.
+
+NPC ships are not affected, and the API shows your ship the same things the pages do.
+
 **Colonists, fighters and torpedoes.** Any port or starbase loads colonists into your holds (for your planets) and
 unloads them; starbases sell fighters and torpedoes.
 
@@ -286,7 +324,8 @@ your own with a genesis torpedo. **Planets** in the menu lists yours.
 
 **Production.** On the planet's management page, split its colonists between ore, organics, goods, energy, fighters
 and torpedoes (percentages). Planets also collect tax and interest credits, eat organics, and grow, or starve without
-food. Move goods, colonists, fighters, torpedoes and credits between your ship and the planet from the same page.
+food. Move ore, organics, goods, energy, colonists, fighters and credits between your ship and the planet from the same page (cargo
+needs free holds, and fighters need room under your computer's limit).
 
 **Bases.** For 10 million credits plus 10,000 each of ore, organics and goods from the planet, build a **base**. It
 raises the planet's credit limit (from 10 million to 100 billion) and its defences (500 beams instead of 100, and
@@ -294,6 +333,10 @@ much heavier return fire), and an attacker must knock it out before the planet c
 
 **Sharing.** "Share with your team" lets teammates use the planet as a trade-route end, and lists it under Team
 Planets on your teammates' Planets page.
+
+**Getting there.** In the **Planets** table each planet's sector has a **Plot course** button next to it that opens the
+course plotter for that sector, with the route and its turn cost. A planet in your current sector shows "(here)"
+instead.
 
 **Planet Triage.** The **Planets** page lists all your planets in one table you can sort by any column, with checks
 along the top that show only the planets needing attention: **idle production** (part of the production mix goes to a
@@ -354,9 +397,19 @@ members'.
 read" clears the rest. Deleting removes it from your view only. A message is up to 5,000 characters, passes the
 profanity filter, and you can send 30 an hour (the admin can change that).
 
-**News** (`/news`, open to everyone, signed in or not): the Galactic News reports combat, captures, bounties, milestones (big trades, score, planets, kills, team
-achievements), events and Federation reports, with filters. When the server has it on, the **Galactic Courier**, an NPC journalist,
-may ask to interview you; you can opt out on the Status page.
+**News** (`/news`, open to everyone, signed in or not): the Galactic News is a daily newspaper, the *Galactic Courier*, and one page is one day's paper
+(today's by default). The masthead shows how many happenings the day had (no calendar date) and the edition; under it a strip names the round and its
+day and tallies the day by kind ("2 ships destroyed · 1 planet captured · 3 milestones"). The lead story comes next: the newest Courier story,
+unless a captured planet, a destroyed ship or a galaxy event is newer. The rest is in three columns (one on a phone), in sections: **Front Page**
+(Courier stories, captured planets, galaxy events, round reports, announcements), **Obituaries** (every destroyed ship), **Honours Board**
+(trade, player and team milestones) and **Federation Bulletin** (wanted notices, rulings, the end of newbie protection). An icon starts each item in the sections
+and names are highlighted. When one ship was destroyed several times in a day, or one captain took several planets, the paper prints a single
+line and keeps the single stories under "the gory details". **Previous news** and **Newer news** at the bottom move between days (they skip days
+without news; the address is `/news?day=N`, with 0 being today), and the filters under the paper (From the Courier, Wire reports, Combat,
+Milestones, Events, Federation) keep the day you are reading. Story dates are shown as the **Galactic Standard Date** (GSD, see below); hover one for the real server date and time. The front page shows the latest three Courier headlines. When the server has it on, the **Galactic Courier**, an NPC journalist,
+may ask to interview you; you can opt out on the Status page. It asks the NPCs in a big story the same questions, and they answer at once in their own voice (a Raider sneers, the Federation sounds official), so you may find an NPC's quote in a story next to yours; yours always comes first, and an NPC's quote is marked "(NPC)" after its name.
+
+**Universe Time** (Galactic Standard Date, GSD): the game keeps its own made-up calendar. A date reads `GSD D.FF`: `D` is the number of days since the universe began, counting from 1 (the first 24 hours are day 1), and `FF` is the hundredths of the current day, each hundredth being 14.4 minutes (17:33 into a day is `.73`). So `GSD 37.73` is day 37, .73 into the day. The count starts at the beginning of the current round, so a universe reset starts again at day 1. The current date sits next to the game's name at the top of every page, and the news shows each story's GSD instead of a clock date; hover either one for the real server date and time. News from before the universe began shows as `1.00`. The newspaper's masthead shows only how many happenings the day had, not a calendar date.
 
 **Events** (`/events`): each hour may bring a local event (a space plague, a plasma storm, a meteor swarm, a colonist
 boom or a port windfall); now and then a galaxy-wide event runs for 12-48 hours (a trade boom, a turn surge, a harvest

@@ -46,6 +46,9 @@ class DeviceService
         'genesis' => ['column' => 'dev_genesis', 'kind' => 'count', 'max' => 'max_genesis',
             'price' => 'genesis_price', 'default_price' => 1000000, 'name' => 'Genesis Torpedo',
             'description' => 'Creates a new, empty planet that you own in the current sector. Not usable in Federation space, at a starbase, where another player has sector defences, or in a sector that already has the most planets allowed. Single use.'],
+        'survey_probe' => ['column' => 'dev_surveyprobe', 'kind' => 'count', 'max' => 'max_survey_probes',
+            'price' => 'survey_probe_price', 'default_price' => 25000, 'name' => 'Survey Probe',
+            'description' => 'Launched at a sector you know, it charts every sector within a few jumps of it in full: ports, links and defences, as they are now. Reveals the map in a Blind Navigation round. Works from anywhere. Single use.'],
     ];
 
     private ?UniverseModifiers $modifiers = null;
@@ -53,6 +56,16 @@ class DeviceService
     public function setModifiers(UniverseModifiers $modifiers): void
     {
         $this->modifiers = $modifiers;
+    }
+
+    private ?ExploredSectors $explored = null;
+    private ?BlindNavigation $blind = null;
+
+    /** Survey probes record what they reveal in the explored-sector record (issue #79). */
+    public function setExplored(ExploredSectors $explored, ?BlindNavigation $blind = null): void
+    {
+        $this->explored = $explored;
+        $this->blind = $blind;
     }
 
     private ?ContrabandService $contraband = null;
@@ -138,6 +151,12 @@ class DeviceService
         return $d['max'] === null ? ShipCapacity::COLUMN_MAX : (int)($config['devices'][$d['max']] ?? 10);
     }
 
+    /** How many jumps from the chosen sector a survey probe charts (config devices.survey_probe_range, 3 by default, 1 to 10). */
+    public function surveyRange(): int
+    {
+        return max(1, min(10, (int)($this->config['devices']['survey_probe_range'] ?? 3)));
+    }
+
     public function beaconMaxLength(): int
     {
         return (int)($this->config['devices']['beacon_max_length'] ?? 100);
@@ -188,6 +207,52 @@ class DeviceService
         }
         return ['success' => true, 'device' => $device, 'price' => $price,
             'message' => 'Purchased ' . $d['name'] . ' for ' . number_format($price) . ' credits'];
+    }
+
+    /**
+     * Launch a survey probe at $sector (issue #79): it charts every sector within surveyRange() jumps of it. The
+     * sectors are recorded in the explored-sector record with their full snapshot, as 'scan' (the ship was not there,
+     * so they do not count as visited), and a visited sector is never downgraded. In a Blind Navigation round the
+     * sector must be one the ship knows: its own, or one it visited, scanned or surveyed.
+     * @return array{success: bool, error?: string, code?: string, sector?: int, range?: int, revealed?: int, newly_charted?: int, sectors?: int[], message?: string}
+     */
+    public function launchSurvey(array $ship, int $sector): array
+    {
+        $shipId = (int)$ship['ship_id'];
+        if ((int)($ship['dev_surveyprobe'] ?? 0) < 1) {
+            return $this->fail('You have no survey probes', 'NO_DEVICE');
+        }
+        if (!$this->explored) {
+            return $this->fail('Survey probes are not available', 'DEVICE_UNAVAILABLE');
+        }
+        if (!$this->db->fetchOne('SELECT 1 FROM universe WHERE sector_id = :s', ['s' => $sector])) {
+            return $this->fail('That sector does not exist', 'NOT_FOUND');
+        }
+        if ($this->blind?->appliesTo($ship) && $sector !== (int)$ship['sector'] && !$this->explored->forSectors($shipId, [$sector])) {
+            return $this->fail("Sector $sector is not on your charts. Launch a probe at your own sector or at one you have visited, scanned or surveyed", 'UNKNOWN_SECTOR');
+        }
+        if (!$this->db->execute('UPDATE ships SET dev_surveyprobe = dev_surveyprobe - 1 WHERE ship_id = :id AND dev_surveyprobe > 0', ['id' => $shipId])) {
+            return $this->fail('You have no survey probes', 'NO_DEVICE');
+        }
+        $range = $this->surveyRange();
+        $ids = array_keys($this->graph->distances($sector, $range));
+        $before = $this->explored->forSectors($shipId, $ids);
+        $new = 0;
+        foreach ($ids as $id) {
+            if (!isset($before[$id]) || $before[$id]['links'] === null) {
+                $new++;
+            }
+        }
+        $this->explored->recordSurvey($shipId, $ids);
+        // The ports it found are known ports (without prices: those come from docking).
+        foreach ($this->db->fetchAll("SELECT sector_id, port_type FROM universe WHERE sector_id = ANY(CAST(:ids AS INT[])) AND port_type NOT IN ('none', 'special') ORDER BY sector_id",
+            ['ids' => '{' . implode(',', $ids) . '}']) as $r) {
+            $this->trade->recordKnownPort($shipId, (int)$r['sector_id'], (string)$r['port_type']);
+        }
+        sort($ids);
+        return ['success' => true, 'sector' => $sector, 'range' => $range, 'revealed' => count($ids), 'newly_charted' => $new, 'sectors' => $ids,
+            'message' => 'Survey probe launched at sector ' . $sector . ': ' . number_format(count($ids)) . ' sectors charted within ' . $range
+                . ($range === 1 ? ' jump' : ' jumps') . ' (' . number_format($new) . ' new)'];
     }
 
     /** Use a space beacon to set the current sector's beacon message. */

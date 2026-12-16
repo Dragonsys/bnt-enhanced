@@ -17,7 +17,7 @@ body {
 }
 .sector-scene::before {
     content: ''; position: absolute; inset: 0; z-index: -2;
-    background: url('/assets/art/sector-nebula.webp') center/cover;
+    background: var(--art-nebula, url('/assets/art/sector-nebula.webp')) center/cover;
     opacity: .85;
 }
 .sector-scene::after {
@@ -26,14 +26,14 @@ body {
 }
 .sector-violet::before { filter: hue-rotate(35deg); background-position: 70% 30%; }
 .sector-amber::before { filter: hue-rotate(160deg) saturate(.7); background-position: 15% 65%; }
-.sector-scene-copy { position: relative; z-index: 3; padding: 44px 30px; width: 52%; }
+.sector-scene-copy { position: relative; z-index: 3; padding: 44px 30px; width: 52%; max-width: 760px; }
 .sector-scene-copy h2 { color: #f1f7ff; font-size: clamp(24px, 3vw, 38px); line-height: 1.15; margin-bottom: 14px; overflow-wrap: anywhere; }
 .sector-scene-copy p:not(.space-eyebrow) { color: #c5d9e7; line-height: 1.7; }
 .sector-scene-copy .btn { margin-top: 20px; background: #163f56; border-color: #68c6d9; color: #e9fcff; }
-/* The ship and the station or planet stay inside the scene, 6px from its edge: each picture is pinned to that edge of
+/* The ship and the station or planet stay inside the scene, 4px from its edge: each picture is pinned to that edge of
    its box, so the gap is the same at every width (issues #192, #194). */
-.scene-ship { position: absolute; width: 41%; height: 95%; object-fit: contain; object-position: center bottom; right: 9%; bottom: 6px; z-index: 2; filter: drop-shadow(0 16px 24px #020610); }
-.scene-station, .scene-planet { position: absolute; object-fit: contain; object-position: center top; width: 26%; height: 76%; top: 6px; right: -2%; opacity: .8; }
+.scene-ship { position: absolute; width: 41%; height: 95%; object-fit: contain; object-position: center bottom; right: 9%; bottom: 4px; z-index: 2; filter: drop-shadow(0 16px 24px #020610); }
+.scene-station, .scene-planet { position: absolute; object-fit: contain; object-position: center top; width: 26%; height: 76%; top: 4px; right: -2%; opacity: .8; }
 .world-banner { min-height: 210px; }
 .world-banner .sector-scene-copy { padding-block: 45px; width: 64%; }
 /* The banner's picture fits inside it, 4px from the top and bottom, so the station, starbase or planet shows whole (#179). */
@@ -72,13 +72,43 @@ body {
    padding, so the list keeps its own left space for the bullets (issue #183). */
 .hint-list { margin: 8px 0 0 20px; padding: 0; }
 .skills-earn { color: #bbb; line-height: 1.8; }
+/* Skills page (issue #182): the colours live in classes so each style can restyle them. The classic look is the old
+   inline one; deep-space.css gives the same classes the theme's panels, lines and accent. */
+.skills-intro { background: #2a2a2a; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
+.skills-intro h3 { margin-top: 0; }
+.skills-points { color: #4CAF50; }
+.skills-note { margin-bottom: 0; color: #bbb; }
+.skill-card { background: #1a1a1a; padding: 20px; margin-bottom: 20px; border-radius: 5px; border-left: 4px solid #4CAF50; }
+.skill-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.skill-name { margin: 0; color: #4CAF50; }
+.skill-status { text-align: right; }
+.skill-level { font-size: 24px; font-weight: bold; color: #4CAF50; }
+.skill-max { font-size: 14px; color: #bbb; }
+.skill-desc { color: #bbb; margin-bottom: 15px; }
+.skill-bonus { background: #2a2a2a; padding: 10px; border-radius: 3px; margin-bottom: 15px; }
+.skill-bonus-value { color: #4CAF50; font-size: 18px; }
+.skill-allocate { background: #2a2a2a; padding: 15px; border-radius: 3px; }
+.skill-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.skill-form label { margin: 0; }
+.skill-points-input { width: 80px; margin-left: 5px; padding: 5px; }
+.skill-cost { color: #bbb; font-size: 14px; }
+.skill-cost strong { color: #4CAF50; }
+.skill-upgrade { background: #4CAF50; color: white; border: none; padding: 8px 20px; border-radius: 3px; cursor: pointer; font-weight: bold; }
+.skill-upgrade:disabled { background: #555; color: #999; cursor: not-allowed; }
+.skill-progress { margin-top: 15px; }
+.skill-bar { background: #2a2a2a; height: 20px; border-radius: 10px; overflow: hidden; }
+.skill-bar-fill { background: linear-gradient(90deg, #4CAF50, #45a049); height: 100%; transition: width 0.3s; }
+.skills-earn-box { background: #1a1a1a; padding: 20px; border-radius: 5px; border-left: 4px solid #2196F3; }
+.skills-earn-title { margin-top: 0; color: #2196F3; }
+.skills-back-row { margin-top: 20px; }
+.skills-back { color: #4CAF50; text-decoration: none; }
 .ship-portrait { width: min(100%, 400px); height: 240px; object-fit: contain; display: block; margin: auto; }
 .galaxy-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
 .galaxy-heading h2 { font-size: 32px; color: #f3f8ff; }
 .map-position { padding: 8px 12px; background: #113b36; color: #a5f3cc; border: 1px solid #2d7264; border-radius: 30px; font-size: 13px; }
 .map-intro { margin: 12px 0 24px; color: #a9bdcf; line-height: 1.6; }
 .galaxy-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 18px; }
-.galaxy-chart { min-width: 0; position: relative; border-radius: 12px; border: 1px solid #27475d; overflow: hidden; background: linear-gradient(#06111fd9,#06111fc9), url('/assets/art/sector-nebula.webp') center/cover; }
+.galaxy-chart { min-width: 0; position: relative; border-radius: 12px; border: 1px solid #27475d; overflow: hidden; background: linear-gradient(#06111fd9,#06111fc9), var(--art-nebula, url('/assets/art/sector-nebula.webp')) center/cover; }
 #galaxy-canvas { display: block; width: 100%; height: 530px; touch-action: none; cursor: grab; }
 #galaxy-canvas:active { cursor: grabbing; }
 #galaxy-canvas:focus-visible { outline: 2px solid #94e2ef; outline-offset: -3px; }
@@ -104,6 +134,14 @@ body {
 .map-neighbors a { text-decoration: none; background: #122c40; color: #bde9f6; padding: 8px; border-radius: 4px; font-size: 12px; }
 .map-help, .map-noscript { font-size: 12px; color: #9db0c2; line-height: 1.7; margin-top: 22px; }
 .map-noscript { padding: 20px; }
+/* Wide screens (issue #165): a taller galaxy map with a wider side panel, and the scene art kept to a sensible size. */
+@media(min-width: 1400px) {
+    .galaxy-layout { grid-template-columns: minmax(0, 1fr) 320px; }
+    #galaxy-canvas { height: clamp(530px, 72vh, 900px); }
+    .scene-ship { max-width: 640px; }
+    .scene-station, .scene-planet { max-width: 420px; }
+    .world-art { max-width: 520px; }
+}
 @media(max-width: 850px) {
     .galaxy-layout { grid-template-columns: 1fr; }
     #galaxy-canvas { height: 400px; }
@@ -125,8 +163,174 @@ body {
     #galaxy-canvas { height: 330px; }
     .map-controls label { margin-left: 0; }
 }
+/* Admin universe page: the reset section is the most destructive action, so its heading is page-heading sized.
+   The id keeps it above the generic Deep Space h3 rule. */
+#universe-setup .danger-zone-heading { color: #e74c3c; font-size: 26px; line-height: 1.2; margin: 0 0 12px; overflow-wrap: anywhere; }
 @media(max-width: 768px) {
+    #universe-setup .danger-zone-heading { font-size: 21px; }
     header { padding: 16px; }
     .nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     .nav a { width: auto; margin: 0; padding: 9px 3px; font-size: 11px; text-align: center; }
 }
+
+/* Admin player editor (issue #185): every section fills the content column, in both styles. Only the inputs and the
+   buttons are kept to a sensible width, so a wide screen gets more columns of fields instead of stretched ones. */
+.pe-section { background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; }
+.pe-box { padding: 20px; border: 1px solid rgba(52, 152, 219, 0.4); border-radius: 8px; }
+.pe-box-danger { border-color: rgba(231, 76, 60, 0.4); }
+.pe-gap { margin-top: 30px; }
+.pe-section h3 { margin-top: 0; }
+.pe-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px 40px; }
+.pe-field { margin-bottom: 15px; }
+.pe-field label { display: block; margin-bottom: 5px; }
+.pe-field input { max-width: 30rem; }
+.pe-field input:disabled { background: rgba(127, 140, 141, 0.2); }
+.pe-field small { display: block; margin-top: 5px; color: #7f8c8d; }
+.pe-hint { color: #7f8c8d; }
+.pe-note { color: #95a5a6; }
+.pe-holds { margin: 0 0 10px; }
+.pe-good { color: #2ecc71; }
+.pe-bad { color: #e74c3c; }
+.pe-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+.pe-save { background: rgba(46, 204, 113, 0.3); border-color: #2ecc71; }
+.pe-actions .btn, .pe-section > form > .pe-save { width: 100%; max-width: 20rem; text-align: center; box-sizing: border-box; }
+.pe-section > form > .pe-save { display: block; }
+.pe-link-label { margin: 15px 0 5px; }
+.pe-link { width: 100%; max-width: 48rem; }
+.pe-reset-form { margin-top: 15px; }
+.pe-ban { margin-top: 10px; display: inline-block; }
+.ship-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 16px; margin-bottom: 10px; }
+.ship-field label { display: block; margin-bottom: 4px; }
+.ship-field input[type=number], .ship-field input[type=text], .ship-field select { width: 100%; max-width: 20rem; box-sizing: border-box; }
+.ship-field small { display: block; color: #7f8c8d; margin-top: 3px; }
+#ship fieldset { border: 1px solid rgba(52, 152, 219, 0.25); border-radius: 6px; padding: 12px 15px; margin: 0 0 15px; }
+#ship legend { padding: 0 6px; font-weight: bold; }
+@media(max-width: 480px) {
+    .pe-section { padding: 18px; }
+    .pe-actions .btn, .pe-section > form > .pe-save { max-width: none; }
+}
+/* A link button and a form button come out the same size: a <button> does not take the page font or line height by itself,
+   and a link is content-box while a button is border-box, so the minimum touch height differs. */
+a.btn, button.btn { box-sizing: border-box; font-family: inherit; line-height: inherit; }
+/* A compact button for a table row, next to other buttons that carry the same padding. */
+.btn-compact { padding: 3px 8px; }
+.planet-sector { white-space: nowrap; }
+/* Backups page: Download and Delete sit side by side, the form around Delete adds no box of its own. */
+.backup-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.backup-actions form { display: contents; }
+.backup-actions .btn { width: auto; margin: 0; }
+
+/* Galactic News (issue #184): one day's paper in a classic daily-newspaper layout. The headline face is the system
+   serif stack, no external fonts. deep-space.css puts the same classes on the theme's panel and colours. */
+.news-paper { max-width: 100%; padding: 22px 28px 26px; border: 1px solid #2d485d; border-radius: 10px; background: rgba(5, 11, 23, .55); }
+.news-masthead { position: relative; text-align: center; padding-bottom: 8px; margin-bottom: 0; }
+.news-kicker { margin: 0; color: #95bdcd; font-size: 11px; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; }
+.news-name { margin: 2px 0 6px; font-family: Georgia, 'Times New Roman', 'Liberation Serif', serif; font-size: clamp(32px, 6vw, 56px); font-weight: 700; letter-spacing: .02em; line-height: 1.05; color: #f2f6f9; }
+.news-dateline { margin: 0; color: #cfe3ee; font-variant: small-caps; letter-spacing: .1em; font-size: 16px; }
+.news-edition { position: absolute; right: 0; bottom: 8px; margin: 0; color: #95bdcd; font-variant: small-caps; letter-spacing: .08em; font-size: 13px; }
+.news-guest { margin-bottom: 12px; text-align: center; }
+
+/* The strip: the game's date on the left, the day's tally on the right, between two thin rules. */
+.news-strip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 24px; padding: 6px 0; margin-bottom: 20px; border-top: 1px solid #4d6d84; border-bottom: 1px solid #4d6d84; color: #95bdcd; font-variant: small-caps; letter-spacing: .06em; font-size: 14px; }
+.news-round { text-align: left; }
+.news-tally { text-align: right; }
+.news-tally-item + .news-tally-item::before { content: " \00b7  "; }
+.news-tally-num { color: #f1c40f; font-weight: 700; }
+
+/* The lead story, centred, then a rule. */
+.news-lead { max-width: 760px; margin: 0 auto 22px; padding-bottom: 20px; border-bottom: 1px solid #2d485d; text-align: center; }
+.news-lead-headline { margin: 0 0 8px; font-family: Georgia, 'Times New Roman', 'Liberation Serif', serif; font-size: clamp(26px, 4vw, 40px); line-height: 1.12; color: #fff; }
+.news-standfirst { margin: 0 auto 8px; font-family: Georgia, 'Times New Roman', 'Liberation Serif', serif; font-size: 19px; line-height: 1.4; }
+.news-quote { color: #a8d4a0; font-style: italic; }
+.news-byline { margin: 0 0 10px; color: #95bdcd; font-variant: small-caps; letter-spacing: .04em; font-size: 14px; }
+.news-reporter { font-weight: 700; }
+.news-text p { margin: 0 0 .7em; font-family: Georgia, 'Times New Roman', 'Liberation Serif', serif; line-height: 1.55; }
+.news-lead .news-text { text-align: left; }
+.news-lead-long .news-text p:first-child::first-letter { float: left; margin: 4px 8px 0 0; font-family: Georgia, 'Times New Roman', 'Liberation Serif', serif; font-size: 3.6em; line-height: .8; font-weight: 700; color: #f2f6f9; }
+.news-empty { text-align: center; }
+
+/* Icons: drawn here, so the markup stays plain. */
+.news-glyph::before { display: inline-block; width: 1.3em; text-align: center; font-weight: 700; }
+.news-glyph-big::before { content: "\2726"; color: #f1c40f; }
+.news-glyph-death::before { content: "\00d7"; color: #e57373; }
+.news-glyph-promo::before { content: "^"; color: #7bd88f; }
+.news-glyph-fed::before { content: "!"; color: #e0a458; }
+.news-who { color: #7ec8e8; font-weight: 700; }
+.news-npc { display: inline-block; margin: 0 .1em; padding: 0 .35em; border: 1px solid #5d7f93; border-radius: 3px; color: #95bdcd; font-family: Arial, Helvetica, sans-serif; font-size: .62em; font-style: normal; font-weight: 700; letter-spacing: .06em; line-height: 1.5; vertical-align: .15em; }
+.news-line { overflow-wrap: anywhere; }
+
+/* Three columns of sections, split by thin vertical rules; a phone gets one. */
+.news-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; align-items: start; }
+.news-column { padding: 0 18px; border-left: 1px solid #2d485d; min-width: 0; }
+.news-column:first-child { padding-left: 0; border-left: 0; }
+.news-column:last-child { padding-right: 0; }
+.news-block { margin-bottom: 18px; }
+.news-block-title { margin: 0 0 2px; padding-bottom: 3px; border-bottom: 1px solid #4d6d84; font-family: Georgia, 'Times New Roman', 'Liberation Serif', serif; font-size: 18px; font-weight: 700; color: #f2f6f9; }
+.news-block-note { margin: 3px 0 8px; color: #95bdcd; font-size: 12px; font-style: italic; }
+.news-entries { margin: 0; padding: 0; list-style: none; }
+.news-entry { padding: 6px 0; border-bottom: 1px solid #1d3345; font-size: 14px; line-height: 1.45; }
+.news-entry:last-child { border-bottom: 0; }
+.news-line-headline { font-family: Georgia, 'Times New Roman', 'Liberation Serif', serif; color: #f2f6f9; }
+.news-time { color: #7f9fb2; font-size: 12px; font-variant-numeric: tabular-nums; }
+.news-entry-story .news-text p { font-size: 14px; }
+.news-headline { margin: 0 0 4px; font-family: Georgia, 'Times New Roman', 'Liberation Serif', serif; font-size: 17px; line-height: 1.2; color: #f2f6f9; }
+.news-details { margin: 4px 0 0 1.3em; font-size: 13px; }
+.news-details summary { cursor: pointer; color: #95bdcd; font-style: italic; }
+.news-details-list { margin: 4px 0 0; padding: 0; list-style: none; }
+.news-details-list li { padding: 2px 0; }
+
+.news-ornament { margin: 8px 0 14px; text-align: center; color: #4d6d84; font-size: 18px; letter-spacing: .5em; }
+.news-daynav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding-top: 12px; border-top: 1px solid #2d485d; font-variant: small-caps; letter-spacing: .06em; }
+.news-daynav-older { margin-right: auto; }
+.news-daynav-newer { margin-left: auto; }
+.news-daynav-link { color: #cfe3ee; }
+.news-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #1d3345; }
+.news-filter { padding: 4px 0; color: #95bdcd; text-decoration: none; font-variant: small-caps; letter-spacing: .06em; font-size: 14px; border-bottom: 2px solid transparent; }
+.news-filter:hover { color: #fff; border-bottom-color: #4d6d84; }
+.news-filter[aria-current] { color: #f1c40f; border-bottom-color: #f1c40f; }
+.news-actions { margin: 20px 0 0; }
+
+/* The front page's small "From the Courier" box. */
+.front-courier { margin-bottom: 20px; padding: 12px 16px; border: 1px solid rgba(52, 152, 219, .3); border-radius: 10px; background: rgba(15, 76, 117, .3); }
+.front-courier-title { margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(52, 152, 219, .3); font-family: Georgia, 'Times New Roman', 'Liberation Serif', serif; font-size: 18px; color: #f2f6f9; }
+.front-courier-list { margin: 0 0 6px; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.front-courier-more { margin: 0; font-size: 13px; }
+
+@media (max-width: 900px) {
+    .news-columns { grid-template-columns: 1fr; }
+    .news-column { padding: 0; border-left: 0; }
+}
+@media (max-width: 800px) {
+    .news-paper { padding: 16px 14px 20px; }
+    .news-edition { position: static; margin-top: 2px; }
+    .news-strip { justify-content: center; text-align: center; }
+    .news-tally { text-align: center; }
+    .news-filters { gap: 2px 14px; }
+    .news-filter { padding: 10px 0; }
+    .news-daynav-link { padding: 10px 0; }
+}
+
+/* Universe Time (issue #226): the GSD under the classic page title; small and quiet. */
+.gsd { margin: 2px 0 0; font-size: 13px; color: #95bdcd; letter-spacing: .04em; cursor: help; }
+@media(max-width: 600px) {
+    .gsd { font-size: 12px; }
+    .gsd .gsd-name { display: none; }
+}
+
+/* Hazard summary (issue #92): what the captain already knows about the sectors ahead, before a jump. */
+.hazard-summary { margin: 14px 0; padding: 10px 14px; border-left: 4px solid #e67e22; border-radius: 6px; background: rgba(230, 126, 34, .14); }
+.hazard-summary .hazard-source { margin-left: 8px; color: #95a5a6; }
+.hazard-list { margin: 6px 0 0; padding-left: 18px; }
+.hazard-list li { margin: 2px 0; }
+.hazard-setting { margin-top: 30px; }
+.hazard-setting form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.hazard-setting-note { color: #7f8c8d; }
+.device-note { color: #95a5a6; margin-bottom: 10px; }
+.device-note-last { margin-bottom: 25px; }
+.device-form { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 25px; align-items: center; }
+.device-sector { width: 110px; }
+.map-legend .legend-scanned { color: #8fa4bd; }.map-legend .legend-unknown { color: #5f6b7c; }
+.map-blind-note { color: #ffd28a; font-size: 12px; margin: 6px 0 0; }
+.scan-blind-note { color: #ffd28a; margin-bottom: 15px; }
+.nav-unexplored { color: #95a5a6; font-style: italic; }
+.modifier-note { color: #95a5a6; font-size: 13px; margin: 4px 0 12px 22px; }

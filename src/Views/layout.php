@@ -31,9 +31,21 @@
             color: #aed6f1;
         }
 
+        /* Full width unless the admin caps it (Admin -> Settings -> Look, issue #165). */
         .container {
-            max-width: 1200px;
+            max-width: var(--page-max, none);
             margin: 0 auto;
+        }
+
+        /* Long reading text keeps a comfortable line length on wide screens. */
+        .content article p, .readable {
+            max-width: 80ch;
+        }
+
+        @media screen and (min-width: 1600px) {
+            body {
+                padding: 24px 40px;
+            }
         }
 
         header {
@@ -443,51 +455,25 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="/assets/css/space.css">
+    <link rel="stylesheet" href="<?= \BNT\Services\PageStyle::asset('/assets/css/space.css') ?>">
+    <?php $deepSpace = \BNT\Services\PageStyle::$deepSpace; ?>
+    <?php if ($pageMax = \BNT\Services\PageStyle::maxWidth()): ?>
+    <style>:root { --page-max: <?= $pageMax ?>px; }</style>
+    <?php endif; ?>
+    <?php if ($nebulaUpload = \BNT\Core\GameArtwork::nebula()): ?>
+    <style>:root { --art-nebula: url('<?= htmlspecialchars($nebulaUpload) ?>'); }</style>
+    <?php endif; ?>
+    <?php if ($deepSpace): ?>
+    <link rel="stylesheet" href="<?= \BNT\Services\PageStyle::asset('/assets/css/deep-space.css') ?>">
+    <?php if ($dsBackground = \BNT\Services\PageStyle::backgroundUrl()): ?>
+    <style>body.ds { --ds-bg: url('<?= $dsBackground ?>'); }</style>
+    <?php endif; ?>
+    <?php endif; ?>
 </head>
-<body>
-    <div class="container">
-        <?php if (isset($showHeader) && $showHeader): ?>
-        <header>
-            <h1>BlackNova Traders</h1>
-            <?php if (isset($ship)): ?>
-            <div class="nav">
-                <a href="/main">Main</a>
-                <a href="/status">Status</a>
-                <a href="/scan">Scan</a>
-                <a href="/galaxy">Galaxy</a>
-                <a href="/traderoutes">Routes</a>
-                <a href="/known-ports">Ports</a>
-                <a href="/devices">Devices</a>
-                <a href="/combat">Combat</a>
-                <a href="/defenses">Defenses</a>
-                <a href="/logs">Logs</a>
-                <a href="/news">News</a>
-                <a href="/events">Events</a>
-                <a href="/round">Round</a>
-                <a href="/hall-of-fame">Hall of Fame</a>
-                <a href="/planets">Planets</a>
-                <a href="/teams">Teams</a>
-                <?php $navUnread = \BNT\Models\Message::navUnread(); ?>
-                <?php if ($navUnread > 0): ?>
-                <a href="/messages" class="nav-unread" aria-label="Messages, <?= $navUnread ?> unread" title="<?= $navUnread ?> unread message<?= $navUnread === 1 ? '' : 's' ?>">Messages<span class="nav-badge" aria-hidden="true"><?= $navUnread > 99 ? '99+' : $navUnread ?></span></a>
-                <?php else: ?>
-                <a href="/messages">Messages</a>
-                <?php endif; ?>
-                <a href="/upgrades">Upgrades</a>
-                <a href="/skills">Skills</a>
-                <a href="/alignment">Alignment</a>
-                <a href="/bounties">Bounties</a>
-                <a href="/ibank">IGB</a>
-                <a href="/ranking">Rankings</a>
-                <a href="/help">Help</a>
-                <a href="/logout">Logout</a>
-            </div>
-            <?php endif; ?>
-        </header>
-        <?php endif; ?>
-
-        <div class="content">
+<?php
+// The page's alerts and content, the same in both styles (the classic style, or Deep Space: issue #167).
+ob_start();
+?>
             <?php
             // Display flash messages
             if (isset($session)) {
@@ -546,18 +532,128 @@
                 </div>
             <?php endif; ?>
             <?= $content ?? '' ?>
-        </div>
-
-        <footer>
+<?php $pageBody = ob_get_clean(); ?>
+<?php ob_start(); ?>
             <?php $sourceUrl = $config['game']['source_url'] ?? (getenv('SOURCE_URL') ?: 'https://github.com/Dragonsys/bnt-enhanced'); ?>
             <?php /* The name and version (src/Version.php); "Source code" offers the source: AGPL-3.0 section 13. */ ?>
             <?= htmlspecialchars(\BNT\Version::display()) ?>
             | A Modernized &amp; Enhanced Edition | &copy; <?= date('Y') ?>
             | <a href="<?= htmlspecialchars((string)$sourceUrl) ?>" rel="noopener" style="color: #7f8c8d;">Source code</a> (AGPL-3.0)
             <?php if (isset($session)): ?>
-            | <a href="/admin/login" style="color: #e74c3c; text-decoration: none;">Admin</a>
+            | <a href="/admin/login" class="footer-admin" style="color: #e74c3c; text-decoration: none;">Admin</a>
             <?php endif; ?>
+<?php $pageFooter = ob_get_clean(); ?>
+<?php if ($deepSpace): ?>
+<?php
+$menuPath = \BNT\Services\PageStyle::path($_SERVER['REQUEST_URI'] ?? '/');
+// The sidebar: the admin menu on admin pages (admin_npc_nav.php sets $adminMenu, issue #171), the game menu for a captain.
+$playerMenu = !empty($showHeader) && isset($ship);
+$sideMenu = !empty($adminMenu) ? \BNT\Services\PageStyle::ADMIN_MENU : ($playerMenu ? \BNT\Services\PageStyle::MENU : null);
+$sideHere = $sideMenu !== null ? \BNT\Services\PageStyle::current($sideMenu, $menuPath) : null;
+?>
+<body class="ds">
+    <div class="ds-frame">
+        <header class="ds-top">
+            <a class="ds-brand" href="<?= !empty($adminMenu) ? '/admin' : (isset($ship) ? '/main' : '/') ?>">BlackNova Traders<?= !empty($adminMenu) ? ' <span class="ds-admin-tag">Admin</span>' : '' ?></a>
+            <?php if (\BNT\Services\UniverseClock::$current !== null): ?>
+            <span class="ds-gsd" title="Galactic Standard Date &middot; <?= htmlspecialchars(\BNT\Services\UniverseClock::real()) ?> server time"><span class="gsd-name">Universe Time &middot; </span><?= htmlspecialchars(\BNT\Services\UniverseClock::label()) ?></span>
+            <?php endif; ?>
+            <?php if ($sideMenu !== null): ?>
+            <label class="ds-menu-button" for="ds-menu-toggle">Menu</label>
+            <?php endif; ?>
+            <?php if ($playerMenu && empty($adminMenu)): ?>
+            <div class="ds-chips" aria-label="Your ship">
+                <?php if (!empty($ship['character_name'])): ?><span class="ds-chip"><?= htmlspecialchars((string)$ship['character_name']) ?></span><?php endif; ?>
+                <?php if (isset($ship['sector'])): ?><span class="ds-chip">Sector <?= (int)$ship['sector'] ?></span><?php endif; ?>
+                <?php if (isset($ship['turns'])): ?><span class="ds-chip"><?= number_format((int)$ship['turns']) ?> turns</span><?php endif; ?>
+                <?php if (isset($ship['credits'])): ?><span class="ds-chip"><?= number_format((float)$ship['credits']) ?> cr</span><?php endif; ?>
+            </div>
+            <?php endif; ?>
+        </header>
+        <div class="ds-body<?= $sideMenu !== null ? ' ds-has-menu' : '' ?><?= !empty($adminMenu) ? ' ds-admin' : '' ?>">
+            <?php if ($sideMenu !== null): ?>
+            <?php $sideName = !empty($adminMenu) ? 'admin menu' : 'game menu'; ?>
+            <input type="checkbox" id="ds-menu-toggle" class="ds-menu-toggle" aria-label="Show the <?= $sideName ?>">
+            <nav class="ds-side" aria-label="<?= ucfirst($sideName) ?>">
+                <?php $navUnread = empty($adminMenu) ? \BNT\Models\Message::navUnread() : 0; ?>
+                <?php foreach ($sideMenu as $group => $links): ?>
+                <details class="ds-group" open>
+                    <summary><?= htmlspecialchars($group) ?></summary>
+                    <?php foreach ($links as $href => $label): ?>
+                    <?php $here = $href === $sideHere; ?>
+                    <?php if ($href === '/messages' && $navUnread > 0): ?>
+                    <a href="/messages" class="ds-link nav-unread<?= $here ? ' ds-here' : '' ?>"<?= $here ? ' aria-current="page"' : '' ?> aria-label="Messages, <?= $navUnread ?> unread">Messages<span class="ds-badge" aria-hidden="true"><?= $navUnread > 99 ? '99+' : $navUnread ?></span></a>
+                    <?php else: ?>
+                    <a href="<?= $href ?>" class="ds-link<?= $here ? ' ds-here' : '' ?>"<?= $here ? ' aria-current="page"' : '' ?>><?= htmlspecialchars($label) ?></a>
+                    <?php endif; ?>
+                    <?php endforeach; ?>
+                </details>
+                <?php endforeach; ?>
+            </nav>
+            <?php endif; ?>
+            <main class="ds-main content">
+<?= $pageBody ?>
+            </main>
+        </div>
+        <footer class="ds-footer">
+<?= $pageFooter ?>
         </footer>
     </div>
 </body>
+<?php else: ?>
+<body>
+    <div class="container">
+        <?php if (isset($showHeader) && $showHeader): ?>
+        <header>
+            <h1>BlackNova Traders</h1>
+            <?php if (\BNT\Services\UniverseClock::$current !== null): ?>
+            <p class="gsd" title="Galactic Standard Date &middot; <?= htmlspecialchars(\BNT\Services\UniverseClock::real()) ?> server time"><span class="gsd-name">Universe Time &middot; </span><?= htmlspecialchars(\BNT\Services\UniverseClock::label()) ?></p>
+            <?php endif; ?>
+            <?php if (isset($ship)): ?>
+            <div class="nav">
+                <a href="/main">Main</a>
+                <a href="/status">Status</a>
+                <a href="/scan">Scan</a>
+                <a href="/galaxy">Galaxy</a>
+                <a href="/traderoutes">Routes</a>
+                <a href="/known-ports">Ports</a>
+                <a href="/devices">Devices</a>
+                <a href="/combat">Combat</a>
+                <a href="/defenses">Defenses</a>
+                <a href="/logs">Logs</a>
+                <a href="/news">News</a>
+                <a href="/events">Events</a>
+                <a href="/round">Round</a>
+                <a href="/hall-of-fame">Hall of Fame</a>
+                <a href="/planets">Planets</a>
+                <a href="/teams">Teams</a>
+                <?php $navUnread = \BNT\Models\Message::navUnread(); ?>
+                <?php if ($navUnread > 0): ?>
+                <a href="/messages" class="nav-unread" aria-label="Messages, <?= $navUnread ?> unread" title="<?= $navUnread ?> unread message<?= $navUnread === 1 ? '' : 's' ?>">Messages<span class="nav-badge" aria-hidden="true"><?= $navUnread > 99 ? '99+' : $navUnread ?></span></a>
+                <?php else: ?>
+                <a href="/messages">Messages</a>
+                <?php endif; ?>
+                <a href="/upgrades">Upgrades</a>
+                <a href="/skills">Skills</a>
+                <a href="/alignment">Alignment</a>
+                <a href="/bounties">Bounties</a>
+                <a href="/ibank">IGB</a>
+                <a href="/ranking">Rankings</a>
+                <a href="/help">Help</a>
+                <a href="/logout">Logout</a>
+            </div>
+            <?php endif; ?>
+        </header>
+        <?php endif; ?>
+
+        <div class="content">
+<?= $pageBody ?>
+        </div>
+
+        <footer>
+<?= $pageFooter ?>
+        </footer>
+    </div>
+</body>
+<?php endif; ?>
 </html>

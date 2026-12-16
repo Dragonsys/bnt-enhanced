@@ -623,6 +623,24 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertTrue($r['status'] >= 400);
     }
 
+
+    public function testPlanetTransferMovesFightersThroughTheApi(): void
+    {
+        // Issue #223: fighters were mapped to a ships column that does not exist.
+        [$a, $ta] = $this->player('Quartermaster', ['sector' => 5, 'ship_fighters' => 80]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, fighters) VALUES ('Armory', 5, :o, 30)", ['o' => $a]);
+        $this->assertSame(200, $this->http('POST', '/api/v1/game/land/1', $ta)['status']);
+        $r = $this->http('POST', '/api/v1/game/planet/1/transfer', $ta, ['commodity' => 'fighters', 'amount' => 50, 'direction' => 'to_planet']);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame([30, 80], [(int)$this->ship($a)['ship_fighters'], (int)$this->db()->fetchOne('SELECT fighters FROM planets WHERE planet_id = 1')['fighters']]);
+        $r = $this->http('POST', '/api/v1/game/planet/1/transfer', $ta, ['commodity' => 'fighters', 'amount' => 60, 'direction' => 'to_ship']);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(90, (int)$this->ship($a)['ship_fighters']);
+        // The computer holds 100.
+        $r = $this->http('POST', '/api/v1/game/planet/1/transfer', $ta, ['commodity' => 'fighters', 'amount' => 11, 'direction' => 'to_ship']);
+        $this->assertSame('NO_FIGHTER_ROOM', $r['json']['error']['code'] ?? null, json_encode($r['json']));
+        $this->assertSame(90, (int)$this->ship($a)['ship_fighters']);
+    }
     public function testEventsEndpoint(): void
     {
         [, $t] = $this->player('Watcher', ['sector' => 5]);
@@ -695,6 +713,40 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame('withdraw', $d['treasury']['recent'][0]['action']);
         $this->assertSame(400, $this->http('POST', '/api/v1/game/team/treasury/withdraw', $t, ['amount' => 999999])['status']);
     }
+    /** Issue #92: the course preview carries what the captain already knows about the sectors ahead. */
+    public function testHazardSummaryInTheCoursePreview(): void
+    {
+        [$id, $t] = $this->player('Api Pilot', ['sector' => 5, 'turns' => 40]);
+        [$foe] = $this->player('Api Raider', ['sector' => 11]);
+        $this->db()->execute("INSERT INTO sector_defence (ship_id, sector_id, defence_type, quantity) VALUES (:o, 7, 'M', 25)", ['o' => $foe]);
+
+        $course = $this->http('GET', '/api/v1/game/navigation/plot/9', $t)['json']['data']['course'];
+        $this->assertFalse($course['hazards']['known'], 'nothing seen yet: nothing said');
+        $this->assertSame([], $course['hazards']['notes']);
+
+        $scan = $this->http('GET', '/api/v1/game/scan', $t);   // in sector 5 only
+        $this->assertSame(200, $scan['status']);
+        $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM ship_explored_sectors WHERE ship_id = :i', ['i' => $id])['c']);
+        $this->db()->execute('UPDATE ships SET sector = 7 WHERE ship_id = :i', ['i' => $id]);
+        $this->http('GET', '/api/v1/game/scan', $t);
+        $this->db()->execute('UPDATE ships SET sector = 5 WHERE ship_id = :i', ['i' => $id]);
+        $course = $this->http('GET', '/api/v1/game/navigation/plot/7', $t)['json']['data']['course'];
+        $h = $course['hazards'];
+        $this->assertTrue($h['known'] && $h['hazard']);
+        $this->assertSame(['mines', 25, 'Api Raider'], [$h['hostile_defences'][0]['type'], $h['hostile_defences'][0]['quantity'], $h['hostile_defences'][0]['owner']]);
+        $this->assertSame($h['sector_id'], $course['path'][2]['hazards']['sector_id']);
+        $this->assertNull($course['path'][0]['hazards']);
+        $this->assertSame(true, $this->http('GET', '/api/v1/game/status', $t)['json']['data']['hazard_summary']);
+
+        // The captain can switch it off.
+        $r = $this->http('POST', '/api/v1/game/settings/hazard-summary', $t, ['on' => false]);
+        $this->assertSame([200, false], [$r['status'], $r['json']['data']['hazard_summary']]);
+        $this->assertNull($this->http('GET', '/api/v1/game/navigation/plot/7', $t)['json']['data']['course']['hazards']);
+        $this->assertSame(false, $this->http('GET', '/api/v1/game/status', $t)['json']['data']['hazard_summary']);
+        $this->http('POST', '/api/v1/game/settings/hazard-summary', $t, ['on' => true]);
+        $this->assertTrue(is_array($this->http('GET', '/api/v1/game/navigation/plot/7', $t)['json']['data']['course']['hazards']));
+    }
+
     public function testNavigationApi(): void
     {
         [$id, $t] = $this->player('Api Pilot', ['sector' => 5, 'turns' => 40]);

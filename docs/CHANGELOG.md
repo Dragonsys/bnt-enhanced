@@ -7,6 +7,240 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-16
+
+A feature release: Blind Navigation and survey probes, the hazard summary and explored-sector record, exploration
+skill points, the daily newspaper and Courier interviews with NPCs, the Deep Space page style, full-width pages, Admin ->
+Images and safer database updates.
+
+Upgrading from 3.0.2 (or 3.0.1 or 3.0.0): copy the files over as usual, then open Admin -> Database and apply the two
+pending updates, in this order: `add_explored_sectors` (#92: the table `ship_explored_sectors` and the ships column
+`hide_hazard_summary`) and `add_blind_navigation` (#79: the ships column `dev_surveyprobe`). Both are safe to run again.
+Nothing else in this release changes the database; the new settings under `database`, `news`, `ui`, `art`, `starbase`,
+`devices` and `modifiers` in `config/config.php` all have defaults, so `config/local.php` needs no edit. Until the two
+updates are applied the hazard summary stays empty and exploration points are not awarded, and buying a survey probe or
+starting over after a ship is destroyed fails (it needs `add_blind_navigation`), so apply both right after the update.
+Upgrading from 2.2.0: follow [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300) first; the 3.1.0 updates
+are then listed with the others and apply in one go.
+
+### Added
+
+- **Blind Navigation and survey probes (#79)**: a new universe modifier for rounds where you chart the galaxy yourself,
+  built on the explored-sector record of #92. It is off by default and is switched on like the other modifiers (the
+  **Blind Navigation** tick box on Admin -> Universe, or `--blind-navigation` on the command line). While it is on, for
+  player ships only (NPCs and their decisions are not affected): the **galaxy map** shows only what you have charted: your
+  own sector, sectors you visited and sectors a survey probe revealed show normally, a sector seen only by a long-range scan
+  shows that it exists and how many links leave it, and every other sector is a dim, unnamed dot with no port, starbase or
+  links (a search for it says it is uncharted); links are drawn only out of sectors you have charted. The **long-range scan**
+  reaches one jump less (never below 1; `modifiers.blind_navigation.scan_range_penalty`) and shows no port, starbase or
+  Federation details for sectors you have not charted (and does not add them to Known Ports); it still records what it saw.
+  The **course plotter and autopilot** (`/navigation`, `GET /api/v1/game/navigation/plot/:sector`, `.../go/:sector`) use only
+  the warp links you know, so a course never reveals the way through sectors you have not seen; if you know no route they say
+  so (`NO_KNOWN_ROUTE`) and suggest exploring or a survey probe. A direct warp link out of your sector, and realspace jumps
+  by sector number, always work. The round rule is listed on the Round page and noticed on Main, the galaxy map, the
+  Navigation Computer, the long-range scan and Devices, and `GET /api/v1/game/navigation/plot/:sector` and
+  `POST /api/v1/game/scan/long-range` carry `blind: true`.
+  **Survey probes** are sold at starbases in every round (25,000 credits, up to 10 carried; `starbase.survey_probe_price`,
+  `devices.max_survey_probes`, also on Admin -> Settings). Launched from Devices (`POST /devices/survey`, or
+  `POST /api/v1/game/devices/survey {sector}`), a probe charts every sector within 3 jumps (`devices.survey_probe_range`) of a
+  sector you know (in a Blind Navigation round: your own, or one you visited, scanned or surveyed; otherwise any): each is
+  saved as a full snapshot (defences, whose they are, where the links go), recorded as seen from a distance, never as a
+  visit, so it counts for no visit credit and a visited sector is never downgraded; the ports found become known ports.
+  **Needs the update `add_blind_navigation`** (Admin -> Database -> Apply; it adds the ships column `dev_surveyprobe`), and
+  the survey record needs `add_explored_sectors` from #92 below.
+  Logic in `src/Services/BlindNavigation.php`, `src/Services/ExploredSectors.php` (`recordSurvey`) and
+  `src/Services/DeviceService.php` (`launchSurvey`).
+- **Exploration skill points (#207)**: you earn 1 skill point for every 100 different sectors your ship has visited, and
+  the **Skills** page lists it again under "How to Earn Skill Points" (the number comes from the same setting the game
+  uses). A sector counts once however often you return, and a sector you only saw on a long-range scan or a survey probe
+  counts when you first go there. Ships start from the visited sectors already in their explored-sector record. It uses
+  that record, so it needs the update `add_explored_sectors` (see #92 below); until it is applied no points are awarded.
+  Logic in `src/Services/ExploredSectors.php`.
+- **Hazard summary before a jump (#92)**: before you commit to a move, a short "Known hazards" banner tells you what you
+  already know about the sector ahead: mines and sector fighters that are not yours or your team's (how many, and whose),
+  a dead end or a one-way exit (a sector you can enter but not leave the way you came), Federation space, and the round's
+  contested sector. It shows on Main (for the sectors linked from yours, only those with something to warn about) and on the
+  Navigation Computer (every sector on the plotted course, and the destination's Federation note; also for a realspace
+  jump), and the API course preview `GET /api/v1/game/navigation/plot/:sector` (and the realspace quote) gains a
+  `hazards` field. It only uses what your ship has seen itself, never live data: each note says "As of 3h ago", a
+  sector you have never seen says nothing, and a long-range scan shows only that defences are there, not what or whose.
+  A sector's exits are known only once you have been there or a survey probe has charted it (#79). **Status** has a "Hazard summary" switch to hide it
+  (`POST /api/v1/game/settings/hazard-summary`; `GET /api/v1/game/status` has `hazard_summary`).
+  **Explored-sector record**: this adds the table `ship_explored_sectors`, one row per ship and sector it has visited (a jump
+  or a scan of its own sector) or seen from afar (a long-range scan or a survey probe), with when it first and last saw
+  the sector and a snapshot of the defences (mines, fighters, owners) and exits it saw. It is the base that Blind
+  Navigation (#79) and the exploration skill points (#207) build on. NPCs keep no such memory. **Needs the update `add_explored_sectors`**
+  (Admin -> Database -> Apply; it also adds the column behind the Hide switch); until it is applied nothing breaks, the summary just
+  stays empty. Logic in `src/Services/ExploredSectors.php` and `src/Services/HazardSummary.php`.
+- **The Courier interviews NPCs too (#227)**: the Galactic Courier now asks the NPCs in a big event the same questions
+  it asks players (the same pools in `config/courier_questions.json`). An NPC answers at once, so its quote runs in the
+  same story without the reply window and no message is sent. Every NPC has a written answer: `config/courier_npc_answers.json`
+  holds a pool per kind of NPC (Xenobe Raiders sneer in the hive's voice, Federation Police sound official, Merchant Guild
+  traders talk business, Free Captains are cheerful) and per side of the story (it won, it lost, it was named Wanted),
+  with a default pool. An NPC that is run by the LLM worker writes its own short answer to the actual question instead:
+  it uses the NPC's own model (else the default model), the OpenRouter key, LLM control and the budgets from Admin ->
+  NPCs -> Global, is held to `news.quote_max_words` like a player quote, is filtered the same way, and is logged under the
+  NPC in `npc_action_log`. When LLM control is off, the key or a model is missing, the budget is spent, the call fails
+  or the answer is not fit to print, the written answer is used. Players are asked first and take the places of
+  `news.interview_max_participants` before any NPC; an NPC's quote follows the players' quotes. An NPC's quote is
+  marked in the story: "(NPC)" follows its name, and the news page draws it as a small tag in both page styles
+  (`.news-npc` in `space.css` and `deep-space.css`). The Courier's own ship is never interviewed. New settings
+  in `config/local.php` under `news` (no environment variable): `interview_npcs` (default `true`; `false` asks players
+  only, as before), `npc_ai_answers` (default `true`) and `npc_ai_timeout` (seconds to wait for the model, default 15).
+  No migration. Code: `NewsService::startInterviews()`, `src/NpcAgent/NpcInterviewAnswerer.php`,
+  `config/npc_prompts/interview.md`.
+- **Plot course button on the Planets page (#222)**: in the Planets table (`/planets`) each planet's sector has a
+  **Plot course** button next to it that opens the course plotter (`/navigation?to=<sector>`) for that sector. A planet
+  in your current sector shows "(here)" instead. It uses the normal button style in both page styles.
+- **Universe Time (#226)**: the game has its own made-up calendar, the Galactic Standard Date (GSD). The page header shows
+  "Universe Time · GSD D.FF" next to "BlackNova Traders" in both page styles (the real server date and time is the tooltip,
+  "Galactic Standard Date · <date and time> server time"; on a phone only "GSD D.FF" shows). "GSD 37.73" is day 37 since the
+  universe began, and .73 is hundredths of that day (each hundredth is 14.4 minutes). D counts from 1 (the first 24 hours
+  are day 1), FF is the hundredths of the current day (17:33 into a day is .73; cut, never rounded, so never .100). The start is the newest
+  round's `started_at`, so a universe reset restarts the count; a universe built before rounds existed uses its oldest
+  planet or ship, and with nothing at all the page still shows day 1. No migration. Something dated before the start shows
+  as 1.00. Logic in `src/Services/UniverseClock.php`, looked up once per request.
+- **Deep Space page style (#167)**: a second look for every page, switched on for the whole game in Admin -> Settings
+  -> Look (`ui.deep_space`, off by default). A dark see-through panel over a blue nebula, a sidebar menu in groups
+  with the current page marked and the unread-messages badge, the captain's sector, turns and credits in the top bar,
+  and quieter cards, tables, buttons and forms. On phones the sidebar folds behind a Menu button. The classic style is
+  unchanged.
+- **Full-width pages (#165)**: every page now fills the browser window instead of a 1200-pixel column, in both styles.
+  News stories and messages keep a comfortable line length, the galaxy map is taller with a wider side panel on big
+  screens, and the sector art stays a sensible size. Admins who prefer a narrower page set a cap in pixels in Admin ->
+  Settings -> Look (`ui.max_width`, 0 = full width; 1200 is the old look).
+  The stylesheet links now carry the file's version, so a cache such as Cloudflare serves a changed stylesheet
+  straight away instead of the old copy.
+- **Deep Space background (#175)**: the Deep Space style has its own page background, `public/assets/art/background.webp`
+  (the nebula shows until that file exists). Its link carries the file's version, so a replaced background shows at once.
+- **New artwork (#175)**: newly generated pictures for the six ship classes, the orbital station, the planet and the sector nebula,
+  plus the new Deep Space background. `docs/ARTWORK.md` lists the files and sizes.
+- **Starbase picture (#176)**: a sector with a starbase, and its port, show their own newly generated picture,
+  `station-base.webp`; other trading ports and the contested sector keep the station.
+- **Pirate, Federation, NPC and player planets (#188)**: a planet held by a pirate (Xenobe), by the Federation police,
+  by an NPC of the guild or the free captains, or by a player (outlaws too) now has its own newly generated picture,
+  `planet-pirate.webp`, `planet-federation.webp`, `planet-npc.webp` and `planet-player.webp`, on its planet page, on
+  the management page of a player colony and in the sector scene. Unclaimed planets keep the terran planet. A sector
+  scene with mixed owners shows the most notable one: pirate, then Federation, then NPC, then player. If a picture
+  file is missing the terran picture shows, and a file added later is used straight away, with its version in the link.
+- **Admin -> Images (#166)**: an admin page to replace the game's pictures with your own, without a shell or a file
+  manager. Fifteen slots: the six ship classes, the orbital station, the starbase, the five planet pictures (terran,
+  pirate, Federation, NPC, player), the sector nebula and the Deep Space background. Each slot shows its current picture,
+  its name, the size to aim for, whether it is the original or your upload, an Upload form and a **Restore original**
+  button. The shipped files in `public/assets/art/` are never overwritten. An upload is accepted as PNG, JPEG or WebP by
+  its content (not its name or the browser's claim), up to 8 MB and 4096 pixels or 12 megapixels, and must have the slot's
+  shape (nearly square for ships, stations and planets; wide for the nebula and the background). The server re-encodes it
+  to WebP with GD (Imagick when GD cannot write WebP), keeping transparency and scaling it down to the slot's largest
+  size, so nothing else can ride along in the file; a server that can do neither says so on the page and switches
+  uploads off. Uploads live in `storage/art/` (`art.dir`, or `ART_DIR`), which updates leave alone like `config/local.php`,
+  and are served by the game as `/art/<slot>.webp?v=<time>` with cache headers; a missing or damaged upload falls back to
+  the shipped picture. Uploads and restores are written to the server log like other admin edits. Docs: `docs/ADMIN_GUIDE.md`,
+  `docs/ARTWORK.md`.
+
+### Changed
+
+- **Courier interview questions vary (#225)**: the Galactic Courier no longer asks the same question every time. Each kind
+  of event and role (a ship destroyed, a planet captured, a bounty claimed, a Wanted notice, and the fallback) has a
+  pool of seven questions in the voice of a lively reporter, from motive and regrets to what comes next and a message
+  for the other side. One is picked at random per interview request, and each names the captain and, where it fits, the
+  other party and the sector. The pools live in `config/courier_questions.json`. Replies are quoted exactly as before.
+- **Galactic News dates and lead (#226)**: each story's date line shows its Galactic Standard Date ("GSD 37.73", the real server date
+  and time on hover) instead of "date (server time)", the times in the section lists are GSDs too, and the lead story no longer starts with an icon (the section lists keep
+  theirs). The newspaper masthead no longer shows the calendar date: under "Galactic Courier" it only says how many
+  happenings the day had ("11 happenings"). The drop cap is only used when the lead text starts with a letter, so "[Xenobe] ..." no longer shows a huge "[X".
+- **Galactic News as a daily newspaper (#184)**: `/news`, signed in or not, is now one day's paper, laid out like a daily
+  newspaper. The masthead is the big serif *Galactic Courier* with a small-caps count line ("31
+  happenings", no calendar date, see #226 above) and an edition label (today's, yesterday's or a back edition). Under it a strip between two thin rules
+  shows the round and its day on the left ("Round 3, Standard · Day 5") and a tally of the day by kind on the right
+  ("2 ships destroyed · 1 planet captured · 3 milestones", numbers highlighted, only the kinds that happened). The lead
+  story is centred under the strip, with its standfirst in the quote colour, the byline and a drop cap; it is
+  the newest Courier story, unless a captured planet, a destroyed ship or a galaxy event is newer, and then that event.
+  Below, the sections run in three columns separated by thin rules (one column on a phone), each with a serif heading
+  and a small note: Front Page (Courier stories, retractions, captured planets, galaxy events, round reports and
+  announcements), Obituaries (every destroyed ship; a long section goes on in the next column as "Obituaries
+  (cont'd)"), Honours Board (trade, player and team milestones) and Federation Bulletin (wanted notices, mismatch
+  rulings and the end of newbie protection). Each item in the sections starts with an icon (an x for a death, a star for a big story,
+  a caret for a milestone, an exclamation mark for a Federation notice), names are highlighted and Courier text is in
+  the quote colour. A ship destroyed several times in the day is one line ("Rook was destroyed 3 times this day, by
+  Ana, Vex and Zed.") with the single stories under "the gory details"; a captain who took several planets is one line
+  too. "Previous news" and "Newer news" at the bottom walk the days (`/news?day=N`, 0 or no value is today, a bad value
+  is today and a huge one is capped at 3,650); they skip days with no news, and a day without news still shows the
+  masthead and the links. The filters (From the Courier, Wire reports, Combat, Milestones, Events, Federation) sit
+  under the paper and keep the day. Bylines and byline-free retractions are kept; story dates are GSDs with the server time on hover (see #226). The paper sits on
+  the panel and colours of the Deep Space style. The front page (`/`) gets a small "From the Courier" box with the
+  latest three Courier headlines. The page's inline styles moved into `space.css` and `deep-space.css`.
+- **Player editor width (#185)**: on Admin -> Players -> Edit Player every section (the player form, Ship, Password reset
+  and Ban) now fills the page's column, following the page width or the cap set in Admin -> Settings -> Look, in both
+  styles, instead of sitting in an 800-pixel strip. The player form flows into up to three columns (the details table
+  moved in beside Player Information and Resources), and the ship fields into as many as fit. Inputs, the reset link
+  and the buttons keep a sensible width, and on a phone everything stacks in one column.
+- **Announcement lengths (#187)**: Admin -> Announcements now offers 2 hours and 12 hours in the "Show for" list, so it
+  runs "Until I end it", 1 hour, 2 hours, 6 hours, 12 hours, then 1, 3 and 7 days; 1 day stays the default.
+- **Deep Space footer (#190)**: in the Deep Space style the page footer is now centred and its Admin link is red, as in the
+  classic style, instead of left-aligned and grey. The classic style is unchanged.
+- **Universe page: Danger zone heading (#186)**: the "Danger zone: reset the universe" heading on Admin -> Universe is
+  now page-heading sized (26px, 21px on phones) with a warning mark, in both styles, and keeps its red.
+
+### Fixed
+
+- **"New map, keep the players" forgets the old explored sectors (#241)**: the Admin -> Universe reset that keeps the
+  players now also clears every ship's explored-sector record (`ship_explored_sectors`, from #92). Before, ships kept their
+  record of the old map's sector numbers, so the hazard summary warned about the old map, a Blind Navigation round treated
+  those sectors as charted, and old visits counted toward exploration skill points. Logic in
+  `src/Services/UniverseGenerator.php`.
+- **Admin player editor says when an edit is not saved (#215)**: on Admin -> Players -> Edit, some edits failed without a
+  word. The browser's own checks (`required`, `min`, `max`, `step`, email format) stopped the form with a hint that was
+  easy to miss, and the server then clamped what got through: a blank or non-numeric Credits, Turns or Score was saved
+  as 0, a negative number became 0, and a number over the limit was cut to the limit. A save that changed nothing said
+  "Player updated successfully", an edit sent after the admin session had ended or with an expired form went to the
+  sign-in page or the player list with no explanation ("Invalid request" at best), editing a player that had been
+  deleted said it worked, a database error showed a blank error page, and any unknown field in the post was dropped
+  silently. Both forms now skip the browser's checks (`novalidate`) so the server is the one source of truth, and every
+  refusal puts a red message at the top of the edit page naming what was not saved and why (for example "Player not
+  saved. Credits: must be between 0 and 9,223,372,036,854,775,807. Nothing was changed, and what you typed is still in
+  the form."). What you typed stays in the form. A save with nothing different says "Player unchanged" or "Ship
+  unchanged", an ended session says so on the sign-in page, and the Ship form no longer jumps down to `#ship`, which
+  hid the message at the top.
+- **Migrations no longer hang on a locked table (#232)**: applying a migration on Admin -> Database could run until PHP's 30-second
+  limit killed the request ("Maximum execution time of 30 seconds exceeded" in `Migrator.php`) when another database
+  connection held a lock on a table the migration changes (for example an `ALTER TABLE ships` behind a transaction left
+  open), and while it waited it also held up every other query on that table. Each migration now gives up after
+  `database.migration_lock_timeout` seconds (default 10) and is rolled back with nothing changed, and is stopped after
+  `database.migration_statement_timeout` seconds (default 120) at most; both can be set under `database` in
+  `config/local.php`. The error names the connections that were in the way, and Admin -> Database has a new "Open
+  transactions" section (shown only when a connection has had a transaction open for over 5 seconds) with an **End
+  connection** button for each, so no shell is needed. Applying migrations now also allows up to 300 seconds for the request.
+- **Galactic News columns (#228)**: on a busy day the news page could fill only two of its three columns and leave the third
+  empty while one column ran long (a long Front Page followed by the obituaries, honours and Federation notices). The
+  sections are now laid out by finding the shortest column height that fits the whole paper in three columns: a section
+  stays in one piece when it fits, a long one carries on in the next column ("cont'd"), and no column is left empty or
+  much taller than the others. A quiet day still stays in one column.
+- **Moving fighters between ship and planet (#223)**: the Transfer button for fighters on the planet management page
+  printed a PHP warning ("Undefined array key fighters") and "headers already sent", and moved nothing. The page and the
+  API read a ship column that does not exist; both now use the ship's fighter count, and the page uses the same transfer
+  rules as the API (an amount of 0 is now refused with "Amount must be positive"). A ship also takes only as many
+  fighters off a planet as its computer holds, the same limit as buying them at a starbase (`NO_FIGHTER_ROOM` in the API).
+- **Backups page buttons (#189)**: on Admin -> Backups the Download and Delete buttons are now the same size in both page
+  styles and on phones. A link button and a form button used to differ in font, line height and minimum height; every
+  link button next to a form button now lines up, and the form around Delete no longer adds a box of its own.
+- **Skills page colours (#182)**: the Character Skills page set its colours in inline styles, so the Deep Space style
+  showed flat grey cards with bright green titles, borders and numbers and a grey disabled button. The colours now live
+  in classes: Deep Space uses its own see-through panels, lines, accent and text colours (green stays on the current
+  bonus), and the disabled "Not Enough Points" button and the progress bar match the theme's other disabled buttons and
+  bars. The classic style looks the same, and the header row now wraps on narrow phones.
+- **Skills page: how to earn points (#204)**: the How to Earn Skill Points list now says what the game gives: 3
+  points for each ship you destroy (it said 2-5), 3 for capturing a planet, 1 for every 50,000 credits a single trade
+  is worth, and 1 each time a component reaches a level that is a multiple of 5. The Exploration line was taken off
+  while nothing awarded points for exploring; it is back with #207 (Added above), now backed by the game. The numbers are
+  read from the same constants the game awards with, so the page cannot drift from the rules.
+- **One admin menu (#171)**: every admin page now shows the same menu, with the page you are on marked. Before, the
+  Dashboard, Players, Teams, Universe, Logs and Statistics pages and the player and sector editors had their own shorter
+  copies (Universe had no NPCs, News, Rumours, Protection or Events link), and the shared menu always marked NPCs. In the
+  Deep Space style the admin menu is a sidebar, grouped like the game menu.
+- **Sector scene pictures trimmed (#192, #194)**: on top of the 3.0.2 fix, the ship, station, starbase and planet
+  pictures are trimmed to the artwork, so each sits 4 pixels from the scene's edge, the same for every picture. Their
+  links now carry the file version too, so a replaced picture shows at once behind a cache such as Cloudflare.
+
 ## [3.0.2] - 2026-12-14
 
 A patch release of page fixes: no database changes. Upgrading from 3.0.1 or 3.0.0: copy the files over as usual;

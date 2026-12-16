@@ -79,6 +79,11 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . '<label>Drifting costs (x turns)<br><input type="number" name="modifiers[fuel_starved_drift_multiplier]" min="1" max="20" value="'
         . $fuelValue('drift_multiplier', 3) . '" style="width: 100px;"></label>'
         . '</div>';
+    $blindOn = isset($st['modifiers']['blind_navigation']);
+    $blindFields = '<label><input type="checkbox" name="modifiers[blind_navigation]" value="1"' . ($blindOn ? ' checked' : '') . '> <strong>Blind Navigation</strong></label>'
+        . '<p class="modifier-note">Sectors a player has not explored are hidden on the galaxy map, the long-range scan reaches one jump less and shows no ports'
+        . ' in sectors they have not charted, and courses are plotted only along links they know. Starbases sell survey probes to chart the map.'
+        . ' NPCs are not affected.</p>';
     $current = $st['modifiers']['ironman'] ?? null;
     $penalty = $current['death_penalty'] ?? ($ironmanDefaults['death_penalty'] ?? 'cooldown_reset');
     $penalties = '';
@@ -91,6 +96,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . $smugglingFields
         . $scarcityFields
         . $fuelFields
+        . $blindFields
         . $wreckFields
         . '<label><input type="checkbox" name="modifiers[ironman]" value="1"' . ($current ? ' checked' : '') . '> <strong>Sudden Death / Ironman</strong></label>'
         . '<p style="color:#95a5a6; font-size: 13px; margin: 4px 0 8px 22px;">No escape pods or emergency warp drives (ships kept from the last round lose them).'
@@ -231,7 +237,7 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
 <?php endif; ?>
 
 <div id="universe-setup" style="background: rgba(15, 76, 117, 0.2); padding: 30px; border-radius: 8px; margin-bottom: 30px; border: 1px solid rgba(231, 76, 60, 0.5);">
-    <h3 style="color: #e74c3c;">Danger zone: reset the universe</h3>
+    <h3 class="danger-zone-heading"><span aria-hidden="true">&#9888;</span> Danger zone: reset the universe</h3>
     <p style="margin: 15px 0;">Builds a new universe in place of this one. Choose what happens to the players:</p>
     <form action="/admin/universe/regenerate" method="post" autocomplete="off">
         <input type="hidden" name="csrf_token" value="<?= $csrfU ?>">

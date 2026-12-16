@@ -74,9 +74,15 @@
         offsetX = width / 2 - node.x * scale; offsetY = height / 2 - node.y * scale;
         requestDraw();
     }
+    /* Blind Navigation (issue #79): a node has a state, 'charted', 'scanned' (seen by long-range scan) or 'unknown'. */
+    function kindText(node) {
+        if (node.state === 'unknown') return 'Unexplored sector';
+        if (node.state === 'scanned') return 'Seen by long-range scan only' + (Number.isFinite(node.link_count) ? `: ${node.link_count} links` : '');
+        return node.starbase ? 'Protected starbase' : node.port === 'none' ? 'Empty space' : `${node.port} port`;
+    }
     /** How old this ship's saved prices are for a port (issue #88); the current sector's port is live. */
     function knownText(id, node, known, current) {
-        if (node.port === 'none') return '';
+        if (node.port === 'none' || (node.state && node.state !== 'charted')) return '';
         if (id === current) return 'Live prices at the port: you are here.';
         if (known && known.priced) return `Your prices from ${known.priced}${known.stale ? ' (old)' : ''}.`;
         if (known) return `Seen ${known.seen}; no prices yet (dock there to see them).`;
@@ -85,15 +91,16 @@
     function select(id, focus = false) {
         const node = graph.byId.get(id);
         if (!node) { feedback.textContent = 'That sector does not exist.'; return false; }
-        selected = id; input.value = id; feedback.textContent = '';
+        selected = id; input.value = id; feedback.textContent = node.state === 'unknown' ? `Sector ${id} is uncharted.` : '';
         document.getElementById('map-sector-label').textContent = `SECTOR ${id}`;
         document.getElementById('map-sector-name').textContent = node.name;
-        document.getElementById('map-sector-kind').textContent = node.starbase ? 'Protected starbase' : node.port === 'none' ? 'Empty space' : `${node.port} port`;
+        document.getElementById('map-sector-kind').textContent = kindText(node);
         const knownEl = document.getElementById('map-sector-known');
         if (knownEl) knownEl.textContent = knownText(id, node, (data.known || {})[id], data.current);
         const canMove = outgoingCurrent.has(id) && id !== data.current;
         const routes = (graph.outgoing.get(id) || []).length;
-        document.getElementById('map-route-note').textContent = (id === data.current ? 'You are here. ' : canMove ? 'Direct warp link from your sector. ' : 'No direct outgoing link from your sector. ') + `${routes} outgoing routes.`;
+        const routeText = node.state && node.state !== 'charted' && id !== data.current ? '' : `${routes} outgoing routes.`;
+        document.getElementById('map-route-note').textContent = (id === data.current ? 'You are here. ' : canMove ? 'Direct warp link from your sector. ' : 'No direct outgoing link from your sector. ') + routeText;
         moveForm.hidden = !canMove;
         moveForm.action = `/move/${id}`;
         if (plotLink) { plotLink.hidden = id === data.current; plotLink.href = `/navigation?to=${id}`; }
@@ -146,7 +153,8 @@
             if (p.x < -20 || p.x > width + 20 || p.y < -20 || p.y > height + 20) continue;
             const current = node.id === data.current, active = node.id === selected;
             const radius = current || active ? 5 : Math.max(2, Math.min(3.8, scale * 3));
-            context.fillStyle = current ? '#a5f3cc' : node.starbase ? '#ffd28a' : node.port !== 'none' ? '#7fdef4' : '#8b9db5';
+            const dim = node.state === 'unknown' ? '#3b4658' : node.state === 'scanned' ? '#6f849d' : null;
+            context.fillStyle = current ? '#a5f3cc' : dim || (node.starbase ? '#ffd28a' : node.port !== 'none' ? '#7fdef4' : '#8b9db5');
             context.beginPath();
             if (node.starbase) {
                 context.moveTo(p.x, p.y - radius - 1); context.lineTo(p.x + radius + 1, p.y);
@@ -157,7 +165,7 @@
                 context.strokeStyle = current ? '#a5f3cc' : '#fff'; context.lineWidth = 1.5;
                 context.beginPath(); context.arc(p.x, p.y, 10, 0, Math.PI * 2); context.stroke();
             }
-            if (active || current || neighbors.has(node.id) || scale > .9) {
+            if (active || current || neighbors.has(node.id) || (scale > .9 && node.state !== 'unknown')) {
                 context.fillStyle = active || current ? '#fff' : '#d2e0ec';
                 context.font = `${current ? 'bold ' : ''}11px system-ui`; context.textAlign = 'left';
                 context.fillText(`${node.id}${current ? ' · YOU' : ''}`, p.x + 12, p.y - 9);

@@ -12,6 +12,7 @@ declare(strict_types=1);
  *       [--smuggling | --no-smuggling]   (Smuggling follows contraband.enabled unless given)
  *       [--scarcity] [--quota-min=200000] [--quota-max=800000] [--restock-percent=50]   (Scarcity: port trade limits)
  *       [--fuel-starved] [--energy-per-jump=10] [--drift-multiplier=3]   (Fuel-Starved: jumps burn energy)
+ *       [--blind-navigation]   (Blind Navigation: unexplored sectors are hidden; survey probes chart them)
  *       [--wreck-fields] [--wreck-percent=35] [--wreck-claim-minutes=30] [--wreck-hours=48]   (Wreck Fields: salvage)
  *       [--mode=standard|blitz|...] [--variant=KEY] [--round-hours=N] [--set=SETTING=VALUE ...]   (game mode; settings as in config/game_modes.php)
  *   php scripts/create_universe.php 1000 200 --reset=keep_players   (new map; accounts kept, ships moved to sector 1)
@@ -69,6 +70,8 @@ foreach ($argv as $a) {
         $modifiers['wreck_fields'] = 1;
     } elseif (preg_match('/^--wreck-(percent|claim-minutes|hours)=(.*)$/', $a, $m)) {
         $modifiers['wreck_fields_' . str_replace('-', '_', $m[1])] = $m[2];
+    } elseif ($a === '--blind-navigation') {
+        $modifiers['blind_navigation'] = 1;
     } elseif ($a === '--fuel-starved') {
         $modifiers['fuel_starved'] = 1;
     } elseif (preg_match('/^--(energy-per-jump|drift-multiplier)=(.*)$/', $a, $m)) {

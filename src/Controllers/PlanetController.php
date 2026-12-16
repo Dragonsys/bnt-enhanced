@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace BNT\Controllers;
 
+use BNT\Core\GameArtwork;
 use BNT\Core\Session;
 use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Planet;
+use BNT\Services\PlanetTransferService;
 use BNT\Services\TradeService;
 
 class PlanetController
@@ -20,6 +22,8 @@ class PlanetController
         private array $config,
         private ?\BNT\Services\ProtectionService $protection = null
     ) {}
+
+    private ?PlanetTransferService $transfers = null;
 
     private function requireAuth(): ?array
     {
@@ -62,6 +66,7 @@ class PlanetController
             $ownerName = $owner ? $owner['character_name'] : 'Unknown';
         }
 
+        $planet['owner_faction'] = $this->planetModel->ownerFaction($planet);   // the banner picture follows the owner: an NPC faction or a player (issue #188)
         $isOwner = $planet['owner'] == $ship['ship_id'];
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
 
@@ -169,6 +174,7 @@ class PlanetController
             exit;
         }
 
+        $planet['owner_faction'] = GameArtwork::PLAYER;   // only the player who owns it gets here: the banner shows the player colony (issue #188)
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
 
         // Calculate ship capacity (same rule as port trading and the API: ship type changes cargo space)
@@ -209,118 +215,30 @@ class PlanetController
         exit;
     }
 
+    /** The shared ship-to-planet transfer rules (also behind the API); set by the front controller. */
+    public function setPlanetTransfers(PlanetTransferService $transfers): void
+    {
+        $this->transfers = $transfers;
+    }
+
     /**
-     * Transfer resources between ship and planet
+     * Transfer resources between ship and planet (POST /planet/transfer/:id), by the same rules as the API.
      */
     public function transfer(int $planetId): void
     {
         $ship = $this->requireAuth();
 
-        // Verify CSRF
-        $token = $_POST['csrf_token'] ?? '';
-        if (!$this->session->validateCsrfToken($token)) {
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
             $this->session->set('error', 'Invalid request');
-            header('Location: /planet/manage/' . $planetId);
-            exit;
-        }
-
-        $planet = $this->planetModel->find($planetId);
-
-        if (!$planet || $planet['owner'] != $ship['ship_id']) {
-            $this->session->set('error', 'You do not own this planet');
-            header('Location: /main');
-            exit;
-        }
-
-        // Must be on planet surface
-        if (!$ship['on_planet'] || $ship['planet_id'] != $planetId) {
-            $this->session->set('error', 'You must be on the planet surface to transfer resources');
-            header('Location: /planet/manage/' . $planetId);
-            exit;
-        }
-
-        $direction = $_POST['direction'] ?? ''; // 'to_planet' or 'to_ship'
-        $resourceType = $_POST['resource_type'] ?? '';
-        $amount = max(0, (int)($_POST['amount'] ?? 0));
-
-        $validResources = ['ore', 'organics', 'goods', 'energy', 'colonists', 'fighters', 'credits'];
-        if (!in_array($resourceType, $validResources)) {
-            $this->session->set('error', 'Invalid resource type');
-            header('Location: /planet/manage/' . $planetId);
-            exit;
-        }
-
-        if ($direction === 'to_planet') {
-            $this->transferToPlanet($ship, $planet, $resourceType, $amount, $planetId);
-        } elseif ($direction === 'to_ship') {
-            $this->transferToShip($ship, $planet, $resourceType, $amount, $planetId);
         } else {
-            $this->session->set('error', 'Invalid transfer direction');
+            $this->transfers ??= new PlanetTransferService($this->shipModel->getDb());
+            $r = $this->transfers->transfer($ship, $planetId, (string)($_POST['resource_type'] ?? ''),
+                (int)($_POST['amount'] ?? 0), (string)($_POST['direction'] ?? ''));
+            $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
         }
 
         header('Location: /planet/manage/' . $planetId);
         exit;
-    }
-
-    private function transferToPlanet(array $ship, array $planet, string $resource, int $amount, int $planetId): void
-    {
-        $shipColumn = 'ship_' . $resource;
-        if ($resource === 'credits' || $resource === 'fighters') {
-            $shipColumn = $resource;
-        }
-
-        if ($ship[$shipColumn] < $amount) {
-            $this->session->set('error', 'Not enough ' . $resource . ' on ship');
-            return;
-        }
-
-        // Update planet
-        $this->planetModel->update($planetId, [
-            $resource => $planet[$resource] + $amount
-        ]);
-
-        // Update ship
-        $this->shipModel->update((int)$ship['ship_id'], [
-            $shipColumn => $ship[$shipColumn] - $amount
-        ]);
-
-        $this->session->set('message', "Transferred $amount $resource to planet");
-    }
-
-    private function transferToShip(array $ship, array $planet, string $resource, int $amount, int $planetId): void
-    {
-        if ($planet[$resource] < $amount) {
-            $this->session->set('error', 'Not enough ' . $resource . ' on planet');
-            return;
-        }
-
-        $shipColumn = 'ship_' . $resource;
-        if ($resource === 'credits' || $resource === 'fighters') {
-            $shipColumn = $resource;
-        }
-
-        // Check cargo space for non-credits/fighters
-        if (!in_array($resource, ['credits', 'fighters'])) {
-            $maxHolds = TradeService::holds((int)$ship['hull'], (string)$ship['ship_type']);
-            $usedHolds = TradeService::usedHolds($ship);
-
-            if ($usedHolds + $amount > $maxHolds) {
-                $this->session->set('error', 'Not enough cargo space on ship');
-                return;
-            }
-        }
-
-        // Update planet
-        $this->planetModel->update($planetId, [
-            $resource => $planet[$resource] - $amount
-        ]);
-
-        // Update ship
-        $this->shipModel->update((int)$ship['ship_id'], [
-            $shipColumn => $ship[$shipColumn] + $amount
-        ]);
-
-        $this->session->set('message', "Transferred $amount $resource to ship");
     }
 
     /**

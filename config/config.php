@@ -46,6 +46,10 @@ $config = [
         // True once the connection has been set, by environment variables or by the installer (config/local.php).
         'configured' => getenv('DB_NAME') !== false || getenv('DB_HOST') !== false || $localDb !== [],
         'charset' => 'utf8',
+        // Admin -> Database: how long (seconds) one migration waits for a table another connection is using before it is
+        // rolled back, and how long it may run at all. Set under 'database' in config/local.php to change them.
+        'migration_lock_timeout' => max(1, (int)($localDb['migration_lock_timeout'] ?? 10)),
+        'migration_statement_timeout' => max(1, (int)($localDb['migration_statement_timeout'] ?? 120)),
         'options' => [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -77,6 +81,15 @@ $config = [
         'base_goods' => 10000,
         'starbase_percentage' => 5.0, // Percentage of ports that should be starbases (5% default)
     ],
+
+    // The look of the pages (issue #167). deep_space: the Deep Space style (a dark panel with a sidebar menu) instead of
+    // the classic style. It applies to the whole game; Admin -> Settings -> Look switches it.
+    // max_width (issue #165): 0 fills the browser window; a number of pixels (800 or more) caps the page width instead,
+    // 1200 being the old look.
+    'ui' => [
+        'deep_space' => false,
+        'max_width' => 0,
+    ],
     
     // Starbase Configuration
     // Ship classes (issue #84): each class's highest level per component. The defaults are ShipType::CAPS (strengths
@@ -100,6 +113,7 @@ $config = [
         'warp_editor_price' => 100000,      // Warp editor: one use creates or destroys a warp link
         'beacon_price' => 100,              // Space beacon: one use leaves a message in the current sector
         'genesis_price' => 1000000,         // Genesis torpedo: one use creates a planet in the current sector
+        'survey_probe_price' => 25000,      // Survey probe: one use charts every sector within a few jumps of a sector you know
         'refit_price' => 100000,            // Refit to another ship type: base price ...
         'refit_price_per_level' => 10000,   // ... plus this much per total ship level (sum of all component levels)
         'refit_cooldown_hours' => 24,       // Hours before a ship can be refitted again (0 = no wait)
@@ -342,6 +356,9 @@ $config = [
         'interview_window_hours' => 2,
         'interview_max_participants' => 2,
         'quote_max_words' => 25,
+        'interview_npcs' => true,        // ask NPCs the same questions? They answer at once (config/courier_npc_answers.json)
+        'npc_ai_answers' => true,        // an LLM-controlled NPC writes its own answer (needs the LLM worker set up); else the written ones
+        'npc_ai_timeout' => 15,          // seconds to wait for the model before the written answer is used
         'reporter_name' => 'Talia Venn',
         'reporter_title' => 'Galactic Courier',
         'recency_half_life_hours' => 12,
@@ -530,6 +547,12 @@ $config = [
             'claim_minutes' => 30,
             'hours' => 48,
         ],
+        // Blind Navigation: unexplored sectors are hidden on the galaxy map, the long-range scan reaches scan_range_penalty
+        // jumps less (never below 1) and shows no port details for sectors the player has not charted, and the course
+        // plotter uses only the links the player knows. Players only: NPCs are not affected.
+        'blind_navigation' => [
+            'scan_range_penalty' => 1,
+        ],
         // Fuel-Starved: every warp jump burns energy_per_jump energy from the hold (a realspace jump that much per turn it
         // costs). Without enough energy a ship drifts: the jump costs drift_multiplier times the turns and burns none.
         // Fuel scoops gather nothing in a Fuel-Starved round.
@@ -573,6 +596,12 @@ $config = [
         'dir' => $env('BACKUP_DIR', 'backup.dir') ?: dirname(__DIR__) . '/storage/backups',
         'auto_hours' => (int)(is_numeric($env('BACKUP_AUTO_HOURS', 'backup.auto_hours')) ? $env('BACKUP_AUTO_HOURS', 'backup.auto_hours') : 24),   // hours between the scheduler's automatic backups (0 = off)
         'keep' => 7,                 // automatic backups kept (the oldest beyond this are deleted); manual ones are never deleted
+    ],
+
+    // Admin -> Images (ArtImages, issue #166): the admin's replacement pictures, as WebP files named after their slot. The
+    // game serves them as /art/<slot>.webp; keep the folder outside the web root, writable by the web server, and across updates.
+    'art' => [
+        'dir' => $env('ART_DIR', 'art.dir') ?: dirname(__DIR__) . '/storage/art',
     ],
 
     // Update check (UpdateCheck): once a day, ask the game's GitHub repository for its latest release and show a notice
@@ -626,6 +655,8 @@ $config = [
         'beacon_max_length' => 100,     // characters in a beacon message
         'fuel_scoop_energy' => 100,     // energy gathered per warp jump (limited by free holds)
         'max_genesis' => 10,            // genesis torpedoes a ship can carry
+        'max_survey_probes' => 10,      // survey probes a ship can carry
+        'survey_probe_range' => 3,      // jumps from the chosen sector that a survey probe charts (1-10)
         'max_shielded_holds' => 5,      // levels of shielded cargo holds a ship can fit (Smuggling)
         'max_planets_per_sector' => 5,  // a genesis torpedo cannot add a planet past this
         'planet_name_max_length' => 40, // characters in a genesis planet's name

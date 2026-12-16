@@ -12,9 +12,10 @@ and keeps the original's gameplay while adding a great deal of its own.
   against waves), Cold War (a Stellar Gate or an upgrade race under a ceasefire), Pirate Havens (Infamy or the biggest
   bounty) and Asymmetric Factions (Empire against Rebels). Teams win, rounds end, and the winners and top 10 go to a
   Hall of Fame.
-- **Four map layouts and six universe modifiers.** Random Web, Concentric Rings, The Gauntlet and Dead-End Tycoon;
+- **Four map layouts and seven universe modifiers.** Random Web, Concentric Rings, The Gauntlet and Dead-End Tycoon;
   Living Galaxy, Smuggling, Sudden Death / Ironman (knock-outs, derelict planets, rogue defences and salvage),
-  Scarcity (ports with trade limits), Fuel-Starved (jumps burn energy) and Wreck Fields (salvage in any round).
+  Scarcity (ports with trade limits), Fuel-Starved (jumps burn energy), Wreck Fields (salvage in any round) and Blind Navigation (you chart the galaxy
+  yourself, with survey probes to help).
   [Details](docs/ROUNDS_AND_MODES.md).
 - **Ship classes and character skills.** Scout, Merchant, Warship, Balanced, Phantom (stealth) or Seeker (detection),
   with their own cargo, combat, escape, starting resources and upgrade limits; Trading, Combat, Engineering and Leadership skills earned through play.
@@ -32,8 +33,8 @@ and keeps the original's gameplay while adding a great deal of its own.
 - **A galaxy map**, with sectors at real positions in space, and a navigation computer with autopilot.
 - **A REST API** (`/api/v1`) for every game action, with token login and rate limits, built for a mobile app.
   [API documentation](docs/API_DOCUMENTATION.md).
-- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, about 70
-  gameplay settings, bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin
+- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, 78
+  game settings (the page style among them), bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin
   panel. [Admin Guide](docs/ADMIN_GUIDE.md).
 - **Modern and secure.** PHP 8.4 with strict types, PostgreSQL with foreign keys and transactions, bcrypt passwords,
   prepared statements everywhere, CSRF and XSS protection, a responsive layout, and a test suite.
@@ -69,7 +70,7 @@ php -S localhost:8000 -t public public/router.php
 | [INSTALL.md](docs/INSTALL.md) | Installing, configuring and upgrading a server |
 | [PLAYER_GUIDE.md](docs/PLAYER_GUIDE.md) | How the game plays: ships, skills, travel, trade, planets, combat, the law, teams |
 | [ROUNDS_AND_MODES.md](docs/ROUNDS_AND_MODES.md) | Rounds, every game mode and variant, map layouts and universe modifiers |
-| [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | Running a server: the admin panel, settings, moderation, performance, backups |
+| [ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | Running a server: the admin panel, settings, moderation, performance, backups, replacing the game's pictures |
 | [ALIGNMENT_AND_NPCS.md](docs/ALIGNMENT_AND_NPCS.md) | Alignment, the law, NPC factions, the LLM worker, contraband, newbie protection, the Courier, rumours |
 | [SCHEDULER.md](docs/SCHEDULER.md) | The timed tasks, running them from cron, the planet economy |
 | [API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | The REST API |

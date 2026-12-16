@@ -72,6 +72,20 @@ class ContentWebController
         exit;
     }
 
+    /** POST /settings/hazard-summary: show or hide the hazard banner before a jump (issue #92). */
+    public function hazardSummary(\BNT\Services\HazardSummary $hazards): void
+    {
+        $ship = $this->ship('/status');
+        $on = ($_POST['on'] ?? '') === '1';
+        if (!$hazards->setShown((int)$ship['ship_id'], $on)) {
+            $this->session->set('error', 'That setting is not available yet: the server needs its database updated.');
+        } else {
+            $this->session->set('message', $on ? 'The hazard summary is shown before a jump.' : 'The hazard summary is hidden.');
+        }
+        header('Location: /status');
+        exit;
+    }
+
     public function rumourBuy(): void
     {
         $ship = $this->ship('/port');

@@ -35,6 +35,13 @@ class MovementService
 
     private ?RealspaceService $realspace = null;
     private ?FuelStarved $fuel = null;
+    private ?ExploredSectors $explored = null;
+
+    /** Players' ships remember each sector they arrive in (issue #92); NPCs do not keep that memory. */
+    public function setExplored(ExploredSectors $explored): void
+    {
+        $this->explored = $explored;
+    }
 
     /** Fuel-Starved rounds: jumps burn energy, or drift at extra turns without it (issue #83). */
     public function setFuel(FuelStarved $fuel): void
@@ -183,6 +190,9 @@ class MovementService
         $out['fuel_scooped'] = $scoopEnergy === 0 || $this->fuel?->active() ? 0 : ($this->devices?->scoopFuel($this->shipModel->find($shipId), $scoopEnergy) ?? 0);
         $this->trade->recordKnownPort($shipId, $destination);
         $this->noteContacts($shipId, $destination);
+        if (empty($ship['is_npc'])) {
+            $this->explored?->recordVisit($shipId, $destination);
+        }
         $out['contraband'] = $this->contraband?->inspectArrival($this->shipModel->find($shipId));
         return $this->finish($out, $shipId, false, null);
     }
@@ -193,10 +203,11 @@ class MovementService
      *
      * @return array{success: bool, error?: string, code?: string, path?: int[], steps?: array, stopped_because?: string, sector?: int, turns_used?: int, ship?: array}
      */
-    public function goTo(array $ship, int $target, int $maxHops = 20, bool $scoop = true): array
+    public function goTo(array $ship, int $target, int $maxHops = 20, bool $scoop = true, ?array $route = null): array
     {
         $from = (int)$ship['sector'];
-        $path = $this->graph->path($from, $target, min($maxHops, (int)($this->config['npc']['max_path_depth'] ?? 20)));
+        // $route: a course already plotted (Blind Navigation flies the one built from the links the player knows).
+        $path = $route ?? $this->graph->path($from, $target, min($maxHops, (int)($this->config['npc']['max_path_depth'] ?? 20)));
         if ($path === null) {
             return ['success' => false, 'error' => 'No route to that sector within range', 'code' => 'NO_ROUTE'];
         }

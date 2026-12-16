@@ -38,6 +38,7 @@ ob_start();
         <?php if (!$jump['enough_turns']): ?>
             <p style="color:#e67e22;">You do not have enough turns for this jump.</p>
         <?php endif; ?>
+        <?php $hazardItems = !empty($jump['hazards']) ? \BNT\Services\HazardSummary::banner([$jump['hazards']], (int)$jump['target']) : []; include __DIR__ . '/hazard_summary.php'; ?>
         <form method="post" action="/navigation/realspace">
             <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
             <input type="hidden" name="target" value="<?= (int)$jump['target'] ?>">
@@ -64,9 +65,18 @@ ob_start();
             (<?= rtrim(rtrim(number_format((float)$plot['turns_per_hop'], 2), '0'), '.') ?> per jump for your ship) ·
             you have <?= number_format($plot['turns_available']) ?>
         </p>
+        <?php if (!empty($plot['blind'])): ?>
+            <p class="nav-unexplored">Blind Navigation: this course uses only the warp links you know<?= array_filter($plot['path'], fn($step) => !empty($step['unexplored'])) ? '; the last sector is one you have not explored yet' : '' ?>.</p>
+        <?php endif; ?>
         <?php if (!$plot['enough_turns']): ?>
             <p style="color:#e67e22;">You do not have enough turns for the whole trip; the autopilot will stop when they run out.</p>
         <?php endif; ?>
+        <?php
+        // The hazards on the way (a hazard anywhere on the route, or a note about the destination).
+        $routeHazards = array_filter(array_map(fn($step) => $step['hazards'] ?? null, $plot['path']));
+        $hazardItems = \BNT\Services\HazardSummary::banner($routeHazards, (int)$plot['target']);
+        include __DIR__ . '/hazard_summary.php';
+        ?>
         <div class="table-wrapper">
         <table style="margin-bottom: 15px;">
             <thead><tr><th>Jump</th><th>Sector</th><th>Name</th><th>What is there</th></tr></thead>
@@ -76,7 +86,7 @@ ob_start();
                     <td><?= $i === 0 ? 'Start' : $i ?></td>
                     <td><a href="/galaxy?sector=<?= (int)$step['sector_id'] ?>"><?= (int)$step['sector_id'] ?></a></td>
                     <td><?= htmlspecialchars($step['name']) ?></td>
-                    <td><?= htmlspecialchars($kind($step)) ?><?= $step['federation'] ? ' · <span style="color:#2ecc71;">Federation space</span>' : '' ?></td>
+                    <td><?= !empty($step['unexplored']) ? '<span class="nav-unexplored">Unexplored</span>' : htmlspecialchars($kind($step)) ?><?= $step['federation'] ? ' · <span style="color:#2ecc71;">Federation space</span>' : '' ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

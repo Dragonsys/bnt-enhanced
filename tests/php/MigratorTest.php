@@ -205,6 +205,102 @@ class MigratorTest extends DbTestCase
         $this->assertFalse($m->migrate('nope')['success']);
     }
 
+    /** A scratch migrations folder holding the tracking table's file and the given extra files (name => SQL). */
+    private function scratchRoot(array $files): string
+    {
+        $root = sys_get_temp_dir() . '/bnt_mig_' . bin2hex(random_bytes(4));
+        mkdir($root . '/database/migrations', 0777, true);
+        copy(self::root() . '/database/migrations/add_schema_migrations.sql', $root . '/database/migrations/add_schema_migrations.sql');
+        foreach ($files as $name => $sql) {
+            file_put_contents($root . '/database/migrations/' . $name . '.sql', $sql);
+        }
+        return $root;
+    }
+
+    private function removeScratchRoot(string $root): void
+    {
+        array_map('unlink', glob($root . '/database/migrations/*.sql'));
+        rmdir($root . '/database/migrations');
+        rmdir($root . '/database');
+        rmdir($root);
+    }
+
+    public function testAMigrationBlockedByAnotherConnectionGivesUpAndRollsBack(): void
+    {
+        $root = $this->scratchRoot(['zz_lock' => "CREATE TABLE IF NOT EXISTS zz_lock_new (id INT);\nALTER TABLE zz_locked ADD COLUMN IF NOT EXISTS extra INT;\n"]);
+        $this->db()->execute('CREATE TABLE zz_locked (id INT)');
+        $holder = $this->otherConnection();
+        try {
+            $holder->exec('BEGIN');
+            $holderPid = (int)$holder->query('SELECT pg_backend_pid()')->fetchColumn();
+            $holder->exec('LOCK TABLE zz_locked IN ACCESS EXCLUSIVE MODE');
+
+            $m = new Migrator($this->db(), $root, ['migration_lock_timeout' => 1]);
+            $started = microtime(true);
+            $r = $m->migrate();
+            $this->assertLessThan(8, microtime(true) - $started, 'gives up after the lock timeout instead of waiting for PHP to be killed');
+            $this->assertFalse($r['success']);
+            $this->assertContains('zz_lock waited 1 s for a table another connection is using and was rolled back; nothing changed. '
+                . 'Try again, or end the connection holding it below.', $r['error']);
+            $this->assertContains("connection $holderPid (idle in transaction", $r['error'], 'names the holder');
+            $last = end($r['results']);
+            $this->assertFalse($last['ok']);
+            $this->assertSame($holderPid, $last['blockers'][0]['pid']);
+            $this->assertNull($this->db()->fetchOne("SELECT to_regclass('public.zz_lock_new') AS t")['t'], 'the whole migration was rolled back');
+            $this->assertSame(['zz_lock'], $m->pending(), 'and is still pending');
+
+            // The holder is listed (the default list only shows transactions open for a few seconds), and only listed pids can be ended.
+            $this->assertSame([], array_filter($m->openTransactions(), fn($t) => $t['pid'] === $holderPid), 'a new transaction is not listed by default');
+            $open = array_values(array_filter($m->openTransactions(0), fn($t) => $t['pid'] === $holderPid));
+            $this->assertCount(1, $open);
+            $this->assertSame('idle in transaction', $open[0]['state']);
+            $this->assertContains('LOCK TABLE zz_locked', $open[0]['query']);
+            $own = (int)$this->db()->fetchOne('SELECT pg_backend_pid() AS p')['p'];
+            $this->assertSame([], array_filter($m->openTransactions(0), fn($t) => $t['pid'] === $own), 'never lists this connection');
+            foreach ([$own, 1, 2147483000] as $bad) {
+                $res = $m->terminate($bad, 0);
+                $this->assertFalse($res['success'], "pid $bad refused");
+                $this->assertContains('was left alone', $res['error']);
+            }
+            $this->assertFalse($m->terminate($holderPid)['success'], 'too young for the default list, so refused');
+            $holder->query('SELECT 1');   // still alive after the refusals
+
+            $res = $m->terminate($holderPid, 0);
+            $this->assertTrue($res['success'], $res['error'] ?? '');
+            $this->assertContains("Connection $holderPid was ended", $res['message']);
+            usleep(200000);
+            $this->assertSame([], array_filter($m->openTransactions(0), fn($t) => $t['pid'] === $holderPid));
+
+            $r = $m->migrate();
+            $this->assertTrue($r['success'], $r['error'] ?? '');
+            $this->assertNotNull($this->db()->fetchOne("SELECT to_regclass('public.zz_lock_new') AS t")['t']);
+        } finally {
+            $holder = null;
+            usleep(200000);
+            $this->db()->execute('DROP TABLE IF EXISTS zz_locked, zz_lock_new');
+            $this->removeScratchRoot($root);
+        }
+    }
+
+    public function testASlowMigrationIsStoppedByTheStatementTimeout(): void
+    {
+        $root = $this->scratchRoot(['zz_slow' => "CREATE TABLE IF NOT EXISTS zz_slow_new (id INT);\nSELECT pg_sleep(5);\n"]);
+        try {
+            $m = new Migrator($this->db(), $root, ['migration_statement_timeout' => 1]);
+            $started = microtime(true);
+            $r = $m->migrate();
+            $this->assertLessThan(4, microtime(true) - $started);
+            $this->assertFalse($r['success']);
+            $this->assertContains('zz_slow ran longer than 1 s and was rolled back; nothing changed.', $r['error']);
+            $this->assertNull($this->db()->fetchOne("SELECT to_regclass('public.zz_slow_new') AS t")['t']);
+            $this->assertSame(['zz_slow'], $m->pending());
+            $this->assertSame('0', $this->db()->fetchOne('SHOW lock_timeout')['lock_timeout'], 'SET LOCAL does not outlive the transaction');
+        } finally {
+            $this->db()->execute('DROP TABLE IF EXISTS zz_slow_new');
+            $this->removeScratchRoot($root);
+        }
+    }
+
     public function testChecksumIgnoresLineEndings(): void
     {
         $a = tempnam(sys_get_temp_dir(), 'mig');

@@ -11,6 +11,7 @@ in [INSTALL.md](INSTALL.md); the timed tasks are in [SCHEDULER.md](SCHEDULER.md)
 - [NPCs, news and rumours](#npcs-news-and-rumours)
 - [Server performance](#server-performance)
 - [Backups](#backups)
+- [Images](#images)
 - [Database upgrades](#database-upgrades)
 
 ## The admin panel
@@ -32,7 +33,8 @@ finished round, and a signed-in admin can still play to check the game.
 | **Bans**, **Announcements**, **Maintenance** | Running a live server (below) |
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
-| **Settings** | About 70 gameplay settings |
+| **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
+| **Settings** | 78 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -42,8 +44,10 @@ and the current round.
 
 - **Create the universe** (a new server): game mode and its settings, map layout, modifiers, sectors and planets.
   The modifiers are Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity (each port's trade limit and the
-  restock rate), Fuel-Starved (energy per jump, drift cost) and Wreck Fields (share left in a wreck, first-claim
-  time, how long wrecks last); each one's numbers are set per round on this form
+  restock rate), Fuel-Starved (energy per jump, drift cost), Wreck Fields (share left in a wreck, first-claim
+  time, how long wrecks last) and Blind Navigation (a tick box only: unexplored sectors are hidden on the galaxy map,
+  the long-range scan reaches one jump less and shows no ports in sectors the player has not charted, and the course
+  plotter uses only links the player knows; NPCs are not affected); each one's numbers are set per round on this form
   ([ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md)).
 - **End the round now** (admin password): the team with the highest score wins, the Hall of Fame entry is written
   and the game is locked until the next round.
@@ -71,7 +75,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): about 70 gameplay settings in 12 groups (features, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 78 settings in 13 groups (features, look, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -88,19 +92,39 @@ Settings added in 3.0.0 on Admin -> Settings: **Features** -> route ranking on t
 **Starbase prices** -> the refit price, price per ship level and wait between refits (`starbase.refit_price`,
 `starbase.refit_price_per_level`, `starbase.refit_cooldown_hours`).
 
+Added in 3.1.0: **Look** -> **Deep Space page style** (`ui.deep_space`, off). On, every page uses the Deep Space
+style: a dark see-through panel over a blue nebula, with a sidebar menu grouped by Ship, Trade, Fight, Planets, Talk,
+Round and More, and the captain's sector, turns and credits in the top bar. On phones the sidebar folds behind a Menu
+button. The admin pages get a sidebar too, with the same menu on every admin page (Overview, Players, Universe, NPCs,
+Server and Leave) and the page you are on marked. It applies to the whole game; players do not choose it. Off, the pages
+keep the classic style.
+
+Also in 3.1.0: **Look** -> **Page width cap** (`ui.max_width`, 0). At 0 every page fills the browser window, in both
+styles; news stories and messages keep a comfortable line length, and the galaxy map grows on big screens. A number of
+pixels caps the page width instead (1200 is the look before 3.1.0; anything below 800 counts as 800). Players do not
+choose it.
+
 Some settings are only in `config/local.php`:
 - `ship_types.caps`: the [ship class limits](#ship-class-limits);
 - `known_ports.stale_hours` (24): how old a saved port price may be before the route ranking leaves it out;
 - `trade_routes.ranking_max_ports` (60, at most 500): how many recently priced ports the route ranking compares;
 - `alignment.starbase_paragon_discount_pct` (5, at most 15): above 15 buying levels and selling them back would pay;
-- `modifiers.scarcity`, `modifiers.fuel_starved`, `modifiers.wreck_fields`: the defaults the Universe form starts from.
+- `modifiers.scarcity`, `modifiers.fuel_starved`, `modifiers.wreck_fields`: the defaults the Universe form starts from;
+- `modifiers.blind_navigation.scan_range_penalty` (1): jumps a Blind Navigation round takes off the long-range scan (never below range 1);
+- survey probes, sold at starbases in every round: `starbase.survey_probe_price` (25,000), `devices.max_survey_probes` (10)
+  and `devices.survey_probe_range` (3, at most 10); all three are also on **Admin -> Settings**;
+- the Courier interviewing NPCs: `news.interview_npcs` (true), `news.npc_ai_answers` (true; an LLM-run NPC writes its own
+  answer) and `news.npc_ai_timeout` (15 seconds); see [ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md#the-courier-talia-venn);
+- `database.migration_lock_timeout` (10) and `database.migration_statement_timeout` (120): seconds a migration may wait for
+  a table lock and run at most ([Database upgrades](#database-upgrades)).
 
 ## Players and teams
 
 **Players** lists every player account (banned ones are marked); NPC ships are left out and are managed under
 **NPCs**, and the dashboard's player counts and recent activity leave them out too. A player's **Edit** page changes their ship and account,
-adjusts their alignment or clears Wanted (with a log), links to the ban form, and **Create reset link** makes a
-password-reset link to send by hand when the server has no email. **Teams** lists and deletes teams.
+links to the ban form (**Ban this player...**), and **Create reset link** makes a password-reset link to send by hand
+when the server has no email. The **Alignment** button beside each player opens their alignment page, where you adjust
+their alignment or clear Wanted (a reason is required and goes into the alignment log). **Teams** lists and deletes teams.
 
 The **Ship** section of the Edit page changes the ship itself: its name, type and sector, the ten component levels
 (0 up to the ship class's limit, see [Ship class limits](#ship-class-limits)), cargo, fighters, torpedoes, armour points and devices. Nothing is saved unless every value is a valid whole
@@ -113,6 +137,13 @@ The player part of the Edit page checks the captain's name (1-50 characters), th
 used by another player, and keeps credits, turns and score within what the database holds. **Every saved change to
 a player or a ship is written to the PHP error log** (`BNT admin edit: ...`, with the old and new values and the
 admin's IP address; email addresses are not written), so an edit can be traced later.
+
+An edit that is not saved always says so: a red message at the top of the Edit page names what was not saved and why
+(a value that is not a whole number or is outside its range, a name or email address that is not valid or is taken, a
+load that does not fit the ship, a field the form does not know, an expired form, a player that no longer exists, or a
+database error), nothing is changed, and the form keeps what you typed so you can correct it. The pages use no browser
+pop-up checks, so every message comes from the server. A save that would change nothing says "Player unchanged" or
+"Ship unchanged". If the admin session ended while the form was open, the sign-in page says the edit was not saved.
 
 ### Ship class limits
 
@@ -134,8 +165,8 @@ in on the web or over the API, and their API tokens stop working. An IP ban shut
 sign-up included. Bans can be lifted early, and past bans stay listed. NPCs are not banned (use the NPC pages).
 
 **Announcements.** A message at the top of every game page (the newest three, `admin_tools.banner_limit`) for a set
-time or until ended, as a notice or, in red, as "Important"; it can also be posted to the news. Also served at
-`GET /api/v1/announcements`.
+time (1, 2, 6 or 12 hours, or 1, 3 or 7 days) or until ended, as a notice or, in red, as "Important"; it can also be
+posted to the news. Also served at `GET /api/v1/announcements`.
 
 **Maintenance mode.** Every game page answers 503 with your message and an optional "expected back" time, and every API
 call fails with `MAINTENANCE`. Admin pages keep working and scheduled tasks pause until it is switched off.
@@ -195,12 +226,50 @@ php scripts/backup.php --help
 
 Exit status: 0 done, 1 failed, 2 wrong usage.
 
+## Images
+
+**Admin -> Images** (`/admin/images`) replaces the pictures the game shows with your own, without a shell or a file
+manager. There is one card for each of the 15 pictures: the six ship classes, the orbital station, the starbase, the
+terran, pirate, Federation, NPC and player planets, the sector nebula and the Deep Space background. A card shows the
+picture now on every page, its name, whether it is the **Original** or a **Custom upload**, the size to aim for, an
+upload form and, once you have uploaded one, a **Restore original** button.
+
+- **What to upload.** A PNG, JPEG or WebP, up to 8 MB (less if PHP's `upload_max_filesize` or `post_max_size` is
+  smaller; the page shows the limit). The file's content is checked, so a renamed file does not fool it and a text or
+  PHP file is refused. Ships, stations and planets want a nearly square picture (no more than 1.4 times wider than tall,
+  or the other way round) with a transparent background, so a PNG or WebP; they are scaled down to 1280 pixels on the long
+  side and need at least 256 on the short side. The nebula and the background want a wide landscape (1.3 to 2.4 times
+  wider than tall), 1024 to 2560 pixels wide; the shipped ones are 1536 x 1024 and 1672 x 941. Nothing larger than 4096
+  pixels on a side or 12 megapixels is read.
+- **What happens to it.** The server re-encodes the picture to WebP (transparency kept) and stores that, so nothing else
+  in the file is kept. It shows at once on every page: each link carries the file's version. Uploading again replaces it.
+  **Restore original** deletes the upload and the shipped picture shows again; the shipped files in
+  `public/assets/art/` are never changed.
+- **Where it is kept.** In `storage/art/`, one `<slot>.webp` file per picture (`art.dir` in `config/local.php`, or
+  `ART_DIR`; the web server must be able to write there, and it is created on first use). Updates leave `storage/` alone
+  like `config/local.php`, so uploads survive them; copy the folder when you move the game to another server. The game
+  serves these files itself as `/art/<slot>.webp`, with cache headers. A missing or damaged file falls back to the shipped
+  picture.
+- **WebP support.** Re-encoding needs PHP's GD extension built with WebP (the `php-gd` package has it), or else Imagick. A
+  server with neither shows that on the page and switches uploads off; the shipped pictures keep showing.
+- **Log.** Each upload and restore is written to the server's PHP error log, like other admin edits (`BNT admin image:
+  uploaded ship-scout ...`).
+
 ## Database upgrades
 
 After installing a new version, open **Admin -> Database** (the dashboard reminds you when migrations are pending) and
 **Apply** the pending migrations; see [INSTALL.md](INSTALL.md#upgrading). Coming from 2.2.0, follow
 [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300): new PHP and PostgreSQL minimums, seven
 updates, and ship levels above the new class limits sold back.
+
+Coming from 3.0.x, 3.1.0 has two updates: `add_explored_sectors` (the record of sectors each ship has seen, behind the
+hazard summary, exploration skill points and Blind Navigation) and `add_blind_navigation` (the survey-probe column on
+ships). Until the first is applied the hazard summary just stays empty; survey probes need the second.
+
+If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed (it gives up
+after 10 seconds; `database.migration_lock_timeout` in `config/local.php` changes that), and a migration that runs longer than 120 seconds is stopped too (`database.migration_statement_timeout`). The **Open transactions** section on
+the same page then lists the connections that have held a transaction open for more than a few seconds; **End connection**
+rolls one back, after which you apply the migrations again.
 
 The dashboard also says when a newer release has been published on GitHub (the daily update check, with a **Check now**
 button in Game Information). It only tells you; nothing is downloaded. The version this server runs is set in

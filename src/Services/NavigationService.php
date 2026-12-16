@@ -29,6 +29,30 @@ class NavigationService
         private ?RealspaceService $realspace = null
     ) {}
 
+    private ?HazardSummary $hazards = null;
+    private ?ExploredSectors $explored = null;
+
+    /** The hazard banner for plotted courses and realspace quotes, and the memory a long-range scan adds to (issue #92). */
+    public function setHazards(HazardSummary $hazards, ExploredSectors $explored): void
+    {
+        $this->hazards = $hazards;
+        $this->explored = $explored;
+    }
+
+    private ?BlindNavigation $blind = null;
+
+    /** Blind Navigation rounds (issue #79): courses use only the links a player knows, and scans are weaker. */
+    public function setBlind(BlindNavigation $blind): void
+    {
+        $this->blind = $blind;
+    }
+
+    /** Whether Blind Navigation applies to this ship (a player's ship in a round with the modifier on). */
+    private function blindFor(array $ship): bool
+    {
+        return $this->blind !== null && $this->blind->appliesTo($ship);
+    }
+
     public function realspaceEnabled(): bool
     {
         return (bool)$this->realspace?->enabled();
@@ -40,7 +64,11 @@ class NavigationService
         if (!$this->realspace) {
             return ['success' => false, 'error' => 'Realspace travel is switched off on this server', 'code' => 'REALSPACE_DISABLED'];
         }
-        return $this->realspace->quote($ship, $target);
+        $quote = $this->realspace->quote($ship, $target);
+        if ($quote['success'] && $this->hazards) {
+            $quote['hazards'] = $this->hazards->forSector($ship, $target);   // null when the captain switched it off
+        }
+        return $quote;
     }
 
     /**
@@ -81,7 +109,14 @@ class NavigationService
         if ($target < 1 || !$this->db->fetchOne('SELECT 1 AS x FROM universe WHERE sector_id = :s', ['s' => $target])) {
             return ['success' => false, 'error' => 'There is no sector ' . $target, 'code' => 'SECTOR_NOT_FOUND'];
         }
-        $path = $this->graph->path($from, $target, $this->maxHops());
+        $blind = $this->blindFor($ship);
+        // Blind Navigation: only the links the player knows, so a course never reveals the way through unseen sectors.
+        $path = ($blind ? $this->blind->graph($ship) : $this->graph)->path($from, $target, $this->maxHops());
+        if ($path === null && $blind) {
+            return ['success' => false, 'code' => 'NO_KNOWN_ROUTE',
+                'error' => "You know no warp route to sector $target within " . $this->maxHops() . ' jumps. Explore towards it, '
+                    . 'or launch a survey probe to chart the sectors around it'];
+        }
         if ($path === null) {
             return ['success' => false, 'code' => 'NO_ROUTE',
                 'error' => "No warp route to sector $target within " . $this->maxHops() . ' jumps'];
@@ -90,17 +125,30 @@ class NavigationService
         $credit = (int)($ship['turn_credit'] ?? 0);
         $hops = count($path) - 1;
         $needed = ShipType::jumpTurns($type, $hops, $credit);
+        $steps = $this->describe($path, $blind ? $this->blind->charted($ship) : null);
+        $extra = [];
+        if ($blind) {
+            $extra['blind'] = true;
+        }
+        if ($this->hazards) {
+            // What the captain already knows about each sector on the way (null when switched off): never live data.
+            $summaries = $hops > 0 ? $this->hazards->forPath($ship, $path) : null;
+            foreach ($steps as $i => $step) {
+                $steps[$i]['hazards'] = $i > 0 ? ($summaries[$step['sector_id']] ?? null) : null;
+            }
+            $extra['hazards'] = $summaries[$target] ?? null;
+        }
         return [
             'success' => true,
             'target' => $target,
-            'path' => $this->describe($path),
+            'path' => $steps,
             'hops' => $hops,
             'turns_per_hop' => ShipType::turnsPerJump($type),
             'turns_first_hop' => ShipType::jumpTurns($type, 1, $credit),
             'turns_needed' => $needed,
             'turns_available' => (int)$ship['turns'],
             'enough_turns' => (int)$ship['turns'] >= $needed,
-        ];
+        ] + $extra;
     }
 
     /** Fly the plotted course. Stops early on hazards (see MovementService::goTo). */
@@ -113,7 +161,9 @@ class NavigationService
         if ($plot['hops'] > 0 && (int)$ship['turns'] < $plot['turns_first_hop']) {
             return ['success' => false, 'error' => 'Not enough turns for even one jump', 'code' => 'INSUFFICIENT_TURNS'];
         }
-        $r = $this->movement->goTo($ship, $target, $this->maxHops());
+        // Blind Navigation: fly the course that was plotted from the known links, not the shortest real one.
+        $route = $this->blindFor($ship) ? array_map(fn(array $s) => (int)$s['sector_id'], $plot['path']) : null;
+        $r = $this->movement->goTo($ship, $target, $this->maxHops(), true, $route);
         if (!$r['success']) {
             return $r;
         }
@@ -153,7 +203,8 @@ class NavigationService
         $base = max(1, (int)($nav['lrscan_range'] ?? 2));
         $per = (int)($nav['lrscan_sensors_per_jump'] ?? 10);
         $bonus = $per > 0 ? intdiv(max(0, (int)($ship['sensors'] ?? 0)), $per) : 0;
-        return min(max($base, (int)($nav['lrscan_max_range'] ?? 4)), $base + $bonus);
+        $range = min(max($base, (int)($nav['lrscan_max_range'] ?? 4)), $base + $bonus);
+        return $this->blindFor($ship) ? $this->blind->reducedRange($range) : $range;
     }
 
     /**
@@ -191,41 +242,50 @@ class NavigationService
                  WHERE u.sector_id = ANY(CAST(:ids AS INT[]))",
                 ['ids' => $ids, 'me' => $shipId, 'sensors' => $sensors]
             );
+            // Blind Navigation: a sector the player has not charted shows no port details (nor Federation space).
+            $blind = $this->blindFor($ship);
+            $charted = $blind ? $this->blind->charted($ship) : [];
             foreach ($rows as $r) {
                 $id = (int)$r['sector_id'];
+                $hidden = $blind && !isset($charted[$id]);
                 $sectors[$id] = [
                     'sector_id' => $id,
                     'name' => (string)$r['sector_name'],
                     'jumps' => $dist[$id],
-                    'port_type' => (string)$r['port_type'],
-                    'starbase' => (bool)$r['is_starbase'],
-                    'federation' => (bool)$r['federation'],
+                    'port_type' => $hidden ? 'none' : (string)$r['port_type'],
+                    'starbase' => !$hidden && (bool)$r['is_starbase'],
+                    'federation' => !$hidden && (bool)$r['federation'],
                     'planets' => (int)$r['planets'],
                     'ships' => (int)$r['ships'],
                     'defended' => (bool)$r['defended'],
                     'links' => (int)$r['links'],
                     'beacon' => (string)($r['beacon'] ?? ''),
-                ];
-                if ($r['port_type'] !== 'none') {
+                ] + ($blind ? ['charted' => !$hidden] : []);
+                if ($r['port_type'] !== 'none' && !$hidden) {
                     $this->trade?->recordKnownPort($shipId, $id, (string)$r['port_type']);
                 }
             }
             // The scan shows port types; the prices are only what this ship saw when it last docked (issue #88).
             $known = $this->trade?->knownPorts()?->bySector($shipId, array_keys($sectors)) ?? [];
             foreach ($sectors as $id => $s) {
-                $k = $known[$id] ?? null;
+                $k = ($sectors[$id]['charted'] ?? true) ? ($known[$id] ?? null) : null;
                 $sectors[$id]['prices_seen_at'] = $k && $k['priced_at'] !== null ? date('c', (int)strtotime($k['priced_at'])) : null;
                 $sectors[$id]['prices_ago'] = $k && $k['priced_at'] !== null ? $k['priced_ago'] : null;
                 $sectors[$id]['prices_stale'] = $k['stale'] ?? false;
             }
             uasort($sectors, fn($a, $b) => [$a['jumps'], $a['sector_id']] <=> [$b['jumps'], $b['sector_id']]);
+            $this->explored?->recordScan($shipId, array_values($sectors));
         }
         return ['success' => true, 'origin' => (int)$ship['sector'], 'range' => $range, 'turns_used' => $cost,
-            'sectors' => array_values($sectors), 'at' => date('c')];
+            'sectors' => array_values($sectors), 'at' => date('c')] + ($this->blindFor($ship) ? ['blind' => true] : []);
     }
 
-    /** Sector details for each step of a path. */
-    private function describe(array $path): array
+    /**
+     * Sector details for each step of a path. With $charted (Blind Navigation: the sectors the player has charted),
+     * a step on a sector they have not charted shows only its number.
+     * @param ?array<int, true> $charted
+     */
+    private function describe(array $path, ?array $charted = null): array
     {
         $ids = '{' . implode(',', $path) . '}';
         $rows = [];
@@ -236,12 +296,18 @@ class NavigationService
         ) as $r) {
             $rows[(int)$r['sector_id']] = $r;
         }
-        return array_map(fn(int $id) => [
-            'sector_id' => $id,
-            'name' => (string)($rows[$id]['sector_name'] ?? ''),
-            'port_type' => (string)($rows[$id]['port_type'] ?? 'none'),
-            'starbase' => (bool)($rows[$id]['is_starbase'] ?? false),
-            'federation' => (bool)($rows[$id]['federation'] ?? false),
-        ], $path);
+        return array_map(function (int $id) use ($rows, $charted): array {
+            if ($charted !== null && !isset($charted[$id])) {
+                return ['sector_id' => $id, 'name' => 'Sector ' . $id, 'port_type' => 'none', 'starbase' => false, 'federation' => false,
+                    'unexplored' => true];
+            }
+            return [
+                'sector_id' => $id,
+                'name' => (string)($rows[$id]['sector_name'] ?? ''),
+                'port_type' => (string)($rows[$id]['port_type'] ?? 'none'),
+                'starbase' => (bool)($rows[$id]['is_starbase'] ?? false),
+                'federation' => (bool)($rows[$id]['federation'] ?? false),
+            ];
+        }, $path);
     }
 }

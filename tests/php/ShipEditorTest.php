@@ -95,6 +95,26 @@ class ShipEditorTest extends DbTestCase
         self::$config = $saved;
     }
 
+    /** Issue #215: a posted field the editor does not save, or a value that is not text or a number, is reported, never dropped. */
+    public function testUnknownFieldsAndWrongKindsOfValueAreReported(): void
+    {
+        $id = $this->makePlayer('Odd Post', ['sector' => 1, 'hull' => 2]);
+        $r = $this->editor()->apply($id, ['csrf_token' => 'x', 'hull' => '3', 'cloak_colour' => 'red']);
+        $this->assertFalse($r['success']);
+        $this->assertContains('is not one the ship editor saves', implode(' ', $r['errors']));
+        $this->assertSame(2, (int)$this->ship($id)['hull']);
+
+        $r = $this->editor()->apply($id, ['hull' => ['3'], 'ship_name' => ['a'], 'ship_type' => ['balanced']]);
+        $this->assertFalse($r['success']);
+        $errors = implode(' ', $r['errors']);
+        $this->assertContains('Hull level: enter a whole number', $errors);
+        $this->assertContains('Ship name: enter text', $errors);
+        $this->assertContains('Ship type: choose one of', $errors);
+
+        // The form's own fields, the CSRF token and the device markers are all known.
+        $this->assertTrue($this->editor()->apply($id, ['csrf_token' => 'x', 'ship_name' => 'Fine', 'dev_lssd_present' => '1', 'dev_lssd' => '1'])['success']);
+    }
+
     public function testMovingTheShipTakesItOffItsPlanet(): void
     {
         $id = $this->makePlayer('Lander', ['sector' => 3, 'on_planet' => true, 'planet_id' => 7]);

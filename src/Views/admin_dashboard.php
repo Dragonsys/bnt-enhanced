@@ -4,64 +4,7 @@ $showHeader = false;
 ob_start();
 ?>
 
-<style>
-    .admin-nav {
-        background: rgba(231, 76, 60, 0.2);
-        padding: 15px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-        border: 1px solid rgba(231, 76, 60, 0.5);
-    }
-
-    .admin-nav a {
-        color: #e74c3c;
-        margin-right: 15px;
-        text-decoration: none;
-        padding: 8px 15px;
-        border-radius: 5px;
-        transition: background 0.3s;
-    }
-
-    .admin-nav a:hover {
-        background: rgba(231, 76, 60, 0.3);
-    }
-
-    .admin-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 30px;
-    }
-</style>
-
-<div class="admin-header">
-    <h2 style="color: #e74c3c;">🛡️ Admin Dashboard</h2>
-    <a href="/admin/logout" class="btn" style="background: rgba(231, 76, 60, 0.3); border-color: #e74c3c;">
-        Logout
-    </a>
-</div>
-
-<div class="admin-nav">
-    <a href="/admin"><strong>Dashboard</strong></a>
-    <a href="/admin/players">Players</a>
-    <a href="/admin/teams">Teams</a>
-    <a href="/admin/universe">Universe</a>
-    <a href="/admin/npcs">NPCs</a>
-    <a href="/admin/news">News</a>
-    <a href="/admin/rumours">Rumours</a>
-    <a href="/admin/protection">Protection</a>
-    <a href="/admin/events">Events</a>
-    <a href="/admin/bans">Bans</a>
-    <a href="/admin/announcements">Announcements</a>
-    <a href="/admin/maintenance">Maintenance</a>
-    <a href="/admin/database">Database</a>
-    <a href="/admin/performance">Performance</a>
-    <a href="/admin/backups">Backups</a>
-    <a href="/admin/settings">Settings</a>
-    <a href="/admin/logs">Logs</a>
-    <a href="/admin/statistics">Statistics</a>
-    <a href="/">← Game</a>
-</div>
+<?php $heading = 'Admin Dashboard'; include __DIR__ . '/admin_npc_nav.php'; ?>
 
 <?php if ((int)$stats['total_sectors'] === 0): ?>
 <div class="alert alert-error" style="margin-bottom: 20px;">

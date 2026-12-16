@@ -200,6 +200,20 @@ class AdminController
         }
 
         $shipHints = (new ShipEditor($this->shipModel->getDb(), $this->config))->hints($player);
+
+        // What the admin typed in a save that was refused, shown again instead of the saved values (issue #215).
+        $oldPlayer = [];
+        $oldShip = [];
+        $kept = $this->session->get('admin_edit_input');
+        $this->session->remove('admin_edit_input');
+        if (is_array($kept) && (int)($kept['ship_id'] ?? 0) === $shipId) {
+            if (($kept['form'] ?? '') === 'player') {
+                $oldPlayer = (array)$kept['values'];
+            } else {
+                $oldShip = (array)$kept['values'];
+            }
+        }
+
         $session = $this->session;
         $config = $this->config;
         $title = 'Edit Player - Admin - BlackNova Traders';
@@ -211,56 +225,129 @@ class AdminController
     }
 
     /**
+     * Stop an edit that arrives without a signed-in admin (the session ended while the form was open) and say so on the
+     * sign-in page, keeping what was typed for when the admin opens the player again.
+     */
+    private function requireAuthForEdit(int $shipId, string $form, string $what): void
+    {
+        if (!$this->adminAuth->isAuthenticated()) {
+            $this->keepInput($shipId, $form);
+            $this->session->set('error', "$what not saved. Your admin session has ended. Sign in again and open the player; what you typed will still be in the form.");
+        }
+        $this->adminAuth->requireAuth();
+    }
+
+    /** Keep the posted text fields in the session so the edit page can fill the form with them again. */
+    private function keepInput(int $shipId, string $form): void
+    {
+        $values = [];
+        foreach ($_POST as $key => $value) {
+            if ($key !== 'csrf_token' && is_string($value)) {
+                $values[(string)$key] = mb_substr($value, 0, 200);
+            }
+        }
+        $this->session->set('admin_edit_input', ['ship_id' => $shipId, 'form' => $form, 'values' => $values]);
+    }
+
+    /** Refuse an edit: say what was not saved and why, keep what was typed, and go back to the edit page. */
+    private function refuseEdit(int $shipId, string $form, string $what, array $reasons): never
+    {
+        $this->keepInput($shipId, $form);
+        $this->session->set('error', "$what not saved. " . implode('. ', $reasons) . '. Nothing was changed, and what you typed is still in the form.');
+        header("Location: /admin/players/$shipId/edit");
+        exit;
+    }
+
+    /** The edit page of a player that no longer exists is a dead end, so the message goes on the players list. */
+    private function editTargetGone(int $shipId, string $what): never
+    {
+        $this->session->set('error', "$what not saved. Player $shipId no longer exists (it may have been deleted).");
+        header('Location: /admin/players');
+        exit;
+    }
+
+    /**
      * Update player
      */
     public function updatePlayer(int $shipId): void
     {
-        $this->adminAuth->requireAuth();
+        $this->requireAuthForEdit($shipId, 'player', 'Player');
 
         $token = $_POST['csrf_token'] ?? '';
-        if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
-            header('Location: /admin/players');
-            exit;
+        if (!is_string($token) || !$this->session->validateCsrfToken($token)) {
+            $this->refuseEdit($shipId, 'player', 'Player', ['The form could not be verified: it had expired, was opened in another tab after a sign-in, or was too large. Reload the page and save again']);
         }
 
-        // Checked before saving (security review, issue #125): text fields as text, numbers within their columns.
+        try {
+            $this->savePlayer($shipId);
+        } catch (\PDOException $e) {
+            error_log('BNT admin edit: player ' . $shipId . ' not saved: ' . $e->getMessage());
+            $this->refuseEdit($shipId, 'player', 'Player', [$e->getCode() === '23505'
+                ? 'Another player already has that character name or email address'
+                : 'The database refused the change (error ' . $e->getCode() . '; see the PHP error log)']);
+        }
+    }
+
+    /** Check and save the player form; ends with a redirect. A database error is left to updatePlayer(). */
+    private function savePlayer(int $shipId): never
+    {
+        $db = $this->shipModel->getDb();
+        $before = $db->fetchOne('SELECT character_name, email, credits, turns, score FROM ships WHERE ship_id = :id', ['id' => $shipId]);
+        if (!$before) {
+            $this->editTargetGone($shipId, 'Player');
+        }
+
+        // Checked before saving (security review, issue #125; every refusal says why, issue #215).
+        $errors = [];
+        foreach (array_keys($_POST) as $key) {
+            if (!in_array((string)$key, ['csrf_token', 'character_name', 'email', 'score', 'credits', 'turns'], true)) {
+                $errors[] = 'The field "' . mb_substr((string)$key, 0, 40) . '" is not one the player form saves';
+            }
+        }
         $text = static fn(string $k): string => is_string($_POST[$k] ?? null) ? trim($_POST[$k]) : '';
-        $whole = static fn(string $k, int $max): int => max(0, min($max, (int)(is_string($_POST[$k] ?? null) ? $_POST[$k] : 0)));
+        // The turns limit is the one the form shows; a value already above it (a changed game mode) may stay as it is.
+        $turnsMax = (int)($this->config['game']['max_turns'] ?? 2147483647);
+        if (is_string($_POST['turns'] ?? null) && $_POST['turns'] === (string)$before['turns']) {
+            $turnsMax = max($turnsMax, (int)$before['turns']);
+        }
         $updates = [
             'character_name' => $text('character_name'),
             'email' => $text('email'),
-            'credits' => $whole('credits', PHP_INT_MAX),
-            'turns' => $whole('turns', 2147483647),
-            'score' => max(-2147483648, min(2147483647, (int)(is_string($_POST['score'] ?? null) ? $_POST['score'] : 0))),
+            'credits' => ShipEditor::whole($_POST['credits'] ?? null, 'Credits', 0, PHP_INT_MAX, $errors),
+            'turns' => ShipEditor::whole($_POST['turns'] ?? null, 'Turns', 0, min(2147483647, $turnsMax), $errors),
+            'score' => ShipEditor::whole($_POST['score'] ?? null, 'Score', -2147483648, 2147483647, $errors),
         ];
-        $errors = [];
         if ($updates['character_name'] === '' || mb_strlen($updates['character_name']) > 50) {
-            $errors[] = 'The character name must be 1 to 50 characters';
+            $errors[] = 'Character name: must be 1 to 50 characters';
         }
         if (!filter_var($updates['email'], FILTER_VALIDATE_EMAIL) || strlen($updates['email']) > 100) {
-            $errors[] = 'The email address is not valid';
+            $errors[] = 'Email: not a valid address (at most 100 characters)';
         }
-        $db = $this->shipModel->getDb();
         if (!$errors && $db->fetchOne('SELECT 1 FROM ships WHERE ship_id <> :id AND (LOWER(character_name) = LOWER(:n) OR LOWER(email) = LOWER(:e))',
             ['id' => $shipId, 'n' => $updates['character_name'], 'e' => $updates['email']])) {
-            $errors[] = 'Another player already has that name or email address';
+            $errors[] = 'Another player already has that character name or email address';
         }
         if ($errors) {
-            $this->session->set('error', 'Player not saved. ' . implode('. ', $errors) . '.');
-            header("Location: /admin/players/$shipId/edit");
-            exit;
+            $this->refuseEdit($shipId, 'player', 'Player', $errors);
         }
 
-        $before = $db->fetchOne('SELECT character_name, email, credits, turns, score FROM ships WHERE ship_id = :id', ['id' => $shipId]);
-        $this->shipModel->update($shipId, $updates);
         $changed = [];
         foreach ($updates as $k => $v) {
             if ((string)($before[$k] ?? '') !== (string)$v) {
                 $changed[$k] = [$before[$k] ?? null, $v];
             }
         }
+        if (!$changed) {
+            $this->session->remove('admin_edit_input');
+            $this->session->set('message', 'Player unchanged: the values are the same as the ones already saved.');
+            header("Location: /admin/players/$shipId/edit");
+            exit;
+        }
+        if (!$this->shipModel->update($shipId, array_map(static fn(array $c) => $c[1], $changed))) {
+            $this->editTargetGone($shipId, 'Player');
+        }
         self::auditLog($shipId, 'player', $changed);
+        $this->session->remove('admin_edit_input');
         $this->session->set('message', 'Player updated successfully');
 
         header('Location: /admin/players');
@@ -288,26 +375,35 @@ class AdminController
      */
     public function updateShip(int $shipId): void
     {
-        $this->adminAuth->requireAuth();
-        $back = "/admin/players/$shipId/edit";
+        $this->requireAuthForEdit($shipId, 'ship', 'Ship');
 
-        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
-            header("Location: $back");
-            exit;
+        $token = $_POST['csrf_token'] ?? '';
+        if (!is_string($token) || !$this->session->validateCsrfToken($token)) {
+            $this->refuseEdit($shipId, 'ship', 'Ship', ['The form could not be verified: it had expired, was opened in another tab after a sign-in, or was too large. Reload the page and save again']);
+        }
+        if (!$this->shipModel->find($shipId)) {
+            $this->editTargetGone($shipId, 'Ship');
         }
 
-        $result = (new ShipEditor($this->shipModel->getDb(), $this->config))->apply($shipId, $_POST);
-        $count = count($result['changed']);
+        try {
+            $result = (new ShipEditor($this->shipModel->getDb(), $this->config))->apply($shipId, $_POST);
+        } catch (\PDOException $e) {
+            error_log('BNT admin edit: ship ' . $shipId . ' not saved: ' . $e->getMessage());
+            $result = ['success' => false, 'changed' => [], 'errors' => ['The database refused the change (error ' . $e->getCode() . '; see the PHP error log)']];
+        }
         if (!$result['success']) {
-            $this->session->set('error', 'Ship not saved. ' . implode('. ', $result['errors']) . '.');
-        } elseif ($count === 0) {
-            $this->session->set('message', 'Ship unchanged');
+            $this->refuseEdit($shipId, 'ship', 'Ship', $result['errors']);
+        }
+        $this->session->remove('admin_edit_input');
+        $count = count($result['changed']);
+        if ($count === 0) {
+            $this->session->set('message', 'Ship unchanged: the values are the same as the ones already saved.');
         } else {
             self::auditLog($shipId, 'ship', $result['changed']);
             $this->session->set('message', sprintf('Ship saved (%d field%s changed)', $count, $count === 1 ? '' : 's'));
         }
-        header("Location: $back#ship");
+        // No #ship anchor: the message is at the top of the page, and the anchor would scroll it out of sight.
+        header("Location: /admin/players/$shipId/edit");
         exit;
     }
 

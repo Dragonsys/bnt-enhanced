@@ -20,6 +20,12 @@ class TradeService
 {
     public const COMMODITIES = ['ore', 'organics', 'goods', 'energy'];
 
+    /** A single trade earns one skill point for every this many credits it is worth. */
+    public const TRADE_CREDITS_PER_SKILL_POINT = 50000;
+
+    /** An upgrade earns one skill point each time a component reaches a multiple of this level. */
+    public const UPGRADE_LEVELS_PER_SKILL_POINT = 5;
+
     public function __construct(
         private Database $db,
         private Ship $shipModel,
@@ -316,7 +322,7 @@ class TradeService
             }
             $traded = abs($delta);
             $this->db->execute('UPDATE ships SET trade_volume = trade_volume + :t WHERE ship_id = :id', ['t' => $traded, 'id' => $shipId]);
-            $points = (int)floor($traded / 50000);
+            $points = (int)floor($traded / self::TRADE_CREDITS_PER_SKILL_POINT);
             if ($points > 0) {
                 $this->skills->awardSkillPoints($shipId, $points);
             }
@@ -400,8 +406,9 @@ class TradeService
         if (!$result['success']) {
             return $this->fail($result['error'] ?? 'Upgrade failed', $result['code'] ?? 'UPGRADE_FAILED') + ['details' => $result];
         }
-        // One skill point for every fifth level reached, however many levels one order buys.
-        $points = intdiv((int)$result['new_level'], 5) - intdiv((int)$result['old_level'], 5);
+        // One skill point for every fifth level reached (UPGRADE_LEVELS_PER_SKILL_POINT), however many levels one order buys.
+        $points = intdiv((int)$result['new_level'], self::UPGRADE_LEVELS_PER_SKILL_POINT)
+            - intdiv((int)$result['old_level'], self::UPGRADE_LEVELS_PER_SKILL_POINT);
         if ($points > 0) {
             $this->skills->awardSkillPoints((int)$ship['ship_id'], $points);
         }

@@ -75,7 +75,7 @@ Login and receive an API token.
 
 **Error Responses:**
 - `401` `INVALID_CREDENTIALS` - Wrong email or password
-- `403` - Ship destroyed (no escape pod), or `BANNED`
+- `403` `SHIP_DESTROYED` - Ship destroyed (no escape pod), or `BANNED`
 - `422` - Validation error
 
 ---
@@ -313,12 +313,21 @@ Get detailed sector scan information.
         "defence_id": 1,
         "defence_type": "M",
         "quantity": 10,
-        "character_name": "Defender Name"
+        "character_name": "Defender Name",
+        "rogue": false
       }
-    ]
+    ],
+    "salvage": [ ... ],
+    "customs_stop": null
   }
 }
 ```
+
+`salvage` and `customs_stop` are described under the salvage and customs endpoints below (`last_ship_seen` is added with a
+long-range ship detector). A scan of your own sector also records it in the ship's explored-sector record (the defences and
+exits it shows, with the time), which is what the `hazards` field of the navigation course reads; a move into a sector does
+the same for player ships (NPCs keep no such record). The record also earns exploration skill points (1 per 100 different
+sectors visited), which the API does not report.
 
 ---
 
@@ -353,7 +362,8 @@ Get ship status and statistics.
       "warning_pct": 90,
       "reminder": false
     },
-    "upgrade_target": null
+    "upgrade_target": null,
+    "hazard_summary": true
   }
 }
 ```
@@ -361,6 +371,9 @@ Get ship status and statistics.
 `turns.state` is `ok`, `near` (at or above `warning_pct` of the cap) or `full` (new turns are being lost);
 `minutes_to_full` is null when full. `reminder` is the opt-in inbox message when the bank fills, switched with
 `POST /api/v1/game/settings/turn-reminder` `{"on": true|false}`, which returns `{turns_full_reminder: true|false}`.
+`hazard_summary` is whether this captain wants the hazard summary (see `hazards` under the navigation course; true by default), switched with
+`POST /api/v1/game/settings/hazard-summary` `{"on": true|false}`, which returns `{hazard_summary: true|false}` (503 `UNAVAILABLE` until the
+`add_explored_sectors` update is applied).
 
 ---
 
@@ -409,7 +422,7 @@ Get planet information.
 ```
 
 **Error Responses:**
-- `400` - Wrong sector
+- `400` `WRONG_SECTOR` - The planet is in another sector
 - `404` - Planet not found
 
 ---
@@ -448,7 +461,8 @@ No token needed. `game/round` describes the current round: `round_id`, `mode`, `
 `description`, `win`, `win_condition`, `layout`, `layout_label`, `modifiers`, `state`, `started_at` and the rest of
 `GameRules::summary()`, plus `results` once the round is over (else null), and `rules`: the mode and modifier rules in
 force, each `{key, pages, text}`, where `pages` lists the web pages that show it (`main`, `combat`, `defenses`,
-`devices`, `upgrades`, `port`, `planet`, `traderoutes`). Rules that depend on your ship (the contested sector, contraband scan odds)
+`devices`, `upgrades`, `port`, `planet`, `traderoutes`, `galaxy`, `navigation`, `scan/long-range`). `modifiers` is a one-line text; a
+Blind Navigation round names it there, and `rules` has its rule under the key `blind_navigation`. Rules that depend on your ship (the contested sector, contraband scan odds)
 are shown only on the web. `game/hall-of-fame` returns `{entries}`:
 every finished round's winner and final top 10.
 
@@ -511,7 +525,7 @@ Leave current planet.
 ```
 
 **Error Responses:**
-- `400` - Not on a planet
+- `400` `NOT_ON_PLANET` - Not on a planet
 
 ---
 
@@ -629,7 +643,7 @@ ends, priced like a realspace jump; no warp path needed). Neither kind scoops fu
 The same rules as the port shop and the web `/devices` page.
 
 - `GET /api/v1/game/devices` - `{devices: [{device, name, description, kind: count|flag, owned, max, price, can_buy}], sector,
-  usable_here, beacon_max_length}`. Devices: `emergency_warp`, `mine_deflector`, `escape_pod`, `fuel_scoop`, `lssd`, `warp_editor`, `beacon`, `genesis`, and
+  usable_here, beacon_max_length}`. Devices: `emergency_warp`, `mine_deflector`, `escape_pod`, `fuel_scoop`, `lssd`, `warp_editor`, `beacon`, `genesis`, `survey_probe`, and
   `shielded_holds` when Smuggling is on. Each also has `unavailable` (why it can't be bought in this round, or null).
 - `POST /api/v1/game/devices/buy` - body `{"device": "escape_pod"}`, at a starbase. Returns the updated `ship`.
   Errors: `NOT_STARBASE`, `SERVICE_REFUSED`, `INVALID_DEVICE`, `ALREADY_OWNED`, `DEVICE_LIMIT`, `INSUFFICIENT_CREDITS`,
@@ -644,6 +658,14 @@ The same rules as the port shop and the web `/devices` page.
   `RESTRICTED_SECTOR` (403), `SECTOR_DEFENDED` (403, another player's sector defences), `TOO_MANY_PLANETS`, `INVALID_NAME`.
   `GET /api/v1/game/devices` also returns `genesis_blocked` (null, or `{error, code}`), `max_planets_per_sector` and
   `planet_name_max_length`.
+- `POST /api/v1/game/devices/survey` - body `{"sector": 42}`: launches one survey probe (device `survey_probe`, bought like
+  the others; 25,000 credits and up to 10 carried by default) at a sector. It charts every sector within
+  `survey_probe_range` jumps (3 by default; returned by `GET /api/v1/game/devices`) of it, and the ship's explored-sector
+  record keeps each as a full snapshot seen from a distance (never as a visit). Returns `sector`, `range`, `revealed`,
+  `newly_charted`, `sectors` (every sector charted, ascending) and the updated `ship` (`dev_surveyprobe` is the count
+  left). Errors: `NO_DEVICE`, `NOT_FOUND` (404, no such sector), `UNKNOWN_SECTOR` (in a Blind Navigation round the
+  sector must be your own or one you visited, scanned or surveyed; other rounds allow any sector; 400), and, until the database update `add_blind_navigation` is applied (Admin -> Database), the device
+  cannot be bought. It works from anywhere, in every round, and costs no turns. Probes are sold at starbases like the other devices (`devices.max_survey_probes`, `starbase.survey_probe_price`).
 
 In a Fuel-Starved round, `POST /api/v1/game/move/:sector` reports `movement.fuel_burned` (energy the jump took) and
 `movement.drifting` (true when the ship lacked the energy and paid the multiplied turns instead); the realspace jump
@@ -679,6 +701,9 @@ Mines use your torpedo stock. Errors also include `INVALID_DEFENCE_TYPE`, `INVAL
 ### POST `/api/v1/game/planet/:id/transfer`
 Move cargo between your ship and a planet you own and are landed on. Body:
 `{"commodity": "ore|organics|goods|energy|colonists|fighters|credits", "amount": 10, "direction": "to_planet|to_ship"}`.
+Errors: `INVALID_RESOURCE`, `INVALID_DIRECTION`, `INVALID_AMOUNT` (the amount must be above 0), `NOT_OWNER`, `NOT_ON_PLANET`,
+`INSUFFICIENT_SHIP` / `INSUFFICIENT_PLANET` (not enough of it there), `NO_CARGO_SPACE` (the ship's holds are full) and
+`NO_FIGHTER_ROOM` (the ship's computer holds no more fighters).
 
 ### POST `/api/v1/game/planet/:id/gate`
 Cold War rounds: start the next tier of the Stellar Gate on a planet you own. Returns `{tier, cost}`. Errors:
@@ -770,10 +795,11 @@ payments. They show up in the normal port, alignment and fine responses while th
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/v1/game/navigation/plot/:sector` | Shortest course, moves nothing: `course` = `{target, path: [{sector_id, name, port_type, starbase, federation}], hops, turns_per_hop, turns_first_hop, turns_needed, turns_available, enough_turns}` (`turns_per_hop` is the ship type's average, e.g. 0.5 for a Scout; `turns_needed` and `turns_first_hop` count the turn credit the ship carries). 404 `SECTOR_NOT_FOUND`, 400 `NO_ROUTE` (more than `navigation.max_hops` jumps) |
-| `POST /api/v1/game/navigation/go/:sector` | Fly it: `{arrived, stopped_because, sector, turns_used, path, steps, ship}`. `stopped_because` is `arrived`, `already_there`, `defences`, `hostile_ship`, `insufficient_turns`, `defences_block_protected` or `destroyed`; each step carries its `mine` and `fighter` results |
-| `GET /api/v1/game/navigation/realspace/:sector` | Price a realspace jump straight to the sector, moves nothing: `jump` = `{target, distance, speed, turns_needed, turns_available, enough_turns, scoop_energy}`. `distance` and `speed` (per turn) are in light-years; turns = ceil(distance / speed), times the ship type's turn cost and `realspace.cost_multiplier`, at least 1; speed = `realspace.base_speed` x `realspace.engine_factor` ^ engines. 404 `SECTOR_NOT_FOUND`, 400 `ALREADY_THERE`, 403 `REALSPACE_DISABLED` |
+| `GET /api/v1/game/navigation/plot/:sector` | Shortest course, moves nothing: `course` = `{target, path: [{sector_id, name, port_type, starbase, federation, hazards}], hops, turns_per_hop, turns_first_hop, turns_needed, turns_available, enough_turns, hazards}` (`turns_per_hop` is the ship type's average, e.g. 0.5 for a Scout; `turns_needed` and `turns_first_hop` count the turn credit the ship carries). `hazards` (on the course, for the target, and on each `path` step after the start; null when the captain switched the summary off, or on the start) is what the ship already knows about that sector, never live data: `{sector_id, known, how, seen_at, seen_ago, hostile_defences: [{type: mines|fighters, quantity, owner_id, owner, rogue}], defended_unknown, dead_end, one_way, federation, contested, hazard, notes}`. Defences that are the captain's or their team's are left out; `known` is false for a sector never visited or scanned (then only Federation and contested notes appear); `defended_unknown` is a long-range scan's "defences there, owner unknown"; `dead_end` and `one_way` come only from links the ship saw (one-way: no link back to the previous sector on the course); `how` is `visit` (the ship was there) or `scan` (seen from afar: a long-range scan or a survey probe); `seen_at` and `seen_ago` say when the snapshot was taken; `hazard` is true when anything worth a warning is known (hostile defences, unknown defences, a dead end, a one-way exit or the contested sector; Federation space alone is only a note); `owner` is `"rogue"` (with `owner_id` null and `rogue` true) for defences whose owner is gone; `notes` is the short banner text, ending with "As of 3h ago." when it describes a snapshot. `hazards` is null on a zero-jump course (you are already there). 404 `SECTOR_NOT_FOUND`, 400 `NO_ROUTE` (more than `navigation.max_hops` jumps) or `NO_KNOWN_ROUTE` (Blind Navigation, below) |
+| `POST /api/v1/game/navigation/go/:sector` | Fly it: `{arrived, stopped_because, sector, turns_used, path, steps, ship}`. `stopped_because` is `arrived`, `already_there`, `defences`, `customs` (a customs stop is waiting), `hostile_ship`, `destroyed`, or the lower-cased code of the jump that was refused (`insufficient_turns`, `defences_block_protected`, `customs_stop`, ...); each step carries its `mine` and `fighter` results. 404 `SECTOR_NOT_FOUND`, 400 `NO_ROUTE`, `NO_KNOWN_ROUTE` or `INSUFFICIENT_TURNS` (not enough for even one jump) |
+| `GET /api/v1/game/navigation/realspace/:sector` | Price a realspace jump straight to the sector, moves nothing: `jump` = `{target, distance, speed, turns_needed, turns_available, enough_turns, scoop_energy, hazards}` (`hazards` as above, for the target). `distance` and `speed` (per turn) are in light-years; turns = ceil(distance / speed), times the ship type's turn cost and `realspace.cost_multiplier`, at least 1; speed = `realspace.base_speed` x `realspace.engine_factor` ^ engines. 404 `SECTOR_NOT_FOUND`, 400 `ALREADY_THERE`, 403 `REALSPACE_DISABLED` |
 | `POST /api/v1/game/navigation/realspace/:sector` | Jump there: `{arrived, destroyed, destroyed_by, sector, distance, turns_used, mine, fighter, fuel_scooped, fuel_burned, drifting, contraband, ship}`. All turns are paid up front (400 `INSUFFICIENT_TURNS` otherwise, nothing spent); arrival is the same as a warp jump (mines, sector fighters, inspections, protected ships turned back with `DEFENCES_BLOCK_PROTECTED`). A fuel scoop gathers `realspace.scoop_energy_per_ly` energy per light-year, up to free holds |
+| *Blind Navigation rounds* | A modifier (see `GET /api/v1/game/round`) that applies to player ships only. Courses use only the warp links the ship knows (its own sector's exits and the exits of the sectors it visited or surveyed): `plot` and `go` fail with `NO_KNOWN_ROUTE` (400) when there is none, a course gets `blind: true`, and a step on a sector the ship has not explored has `unexplored: true`, `port_type: none`, no port or Federation details and the name `Sector N`. `go` flies the course that was plotted from the known links. The long-range scan reaches `modifiers.blind_navigation.scan_range_penalty` (1) jump less, never below 1, has `blind: true`, and each sector has `charted`: for a sector that is not charted `port_type` is `none`, `starbase` and `federation` are false and no prices are given. Direct warp links, `move` and realspace jumps are unchanged |
 | `POST /api/v1/game/scan/long-range` | Costs `navigation.lrscan_turns` (1). `scan` = `{origin, range, turns_used, at, sectors: [{sector_id, name, jumps, port_type, starbase, federation, planets, ships, defended, links, beacon, prices_seen_at, prices_ago, prices_stale}]}`, nearest first; `prices_seen_at` is when this ship last saw that port's prices (`GET /api/v1/game/known-ports`), or null. Ships cloaked beyond your sensors are not counted. 400 `INSUFFICIENT_TURNS`, 403 `LRSCAN_DISABLED` |
 
 ### GET `/api/v1/game/team`  ·  team treasury
@@ -811,9 +837,10 @@ flagged `npc: true` with their faction; whether an LLM drives them is never expo
 | --- | --- |
 | `GET /api/v1/game/protection` | Protection state, progress text, thresholds, grace/respawn shield times |
 | `POST /api/v1/game/protection/opt-out` | Give up protection permanently |
-| `GET /api/v1/game/news?source=journalist` | Courier stories (`source` omitted = all; `limit`; `type` = `combat`, `milestones`, `events` or `federation` filters by kind; milestone items have `news_type` `trade_milestone`, `player_milestone` or `team_milestone`) |
+| `GET /api/v1/game/news?source=journalist` | Courier stories (`source` omitted = all; `limit`; `type` = `combat`, `milestones`, `events` or `federation` filters by kind; milestone items have `news_type` `trade_milestone`, `player_milestone` or `team_milestone`). `data.news` = `[{news_id, headline, newstext, date, news_type, source, byline}]`, newest first, `limit` 1-100 (30 by default). Since 3.1.0 the Courier's interview stories also quote NPCs: an NPC speaker is marked with `(NPC)` after its first mention in `newstext` (or after its quotation) |
 | `POST /api/v1/game/settings/interviews` | `{"opt_out": true|false}` interview requests |
 | `POST /api/v1/game/settings/turn-reminder` | `{"on": true|false}` an inbox message when your stored turns are full |
+| `POST /api/v1/game/settings/hazard-summary` | `{"on": true|false}` show or hide the `hazards` field and the web hazard banner |
 | `GET /api/v1/game/rumours` | Offers at the current port (tiers, prices, bought today) |
 | `POST /api/v1/game/rumours/buy` | `{"tier": "tavern"|"informant"}`; 429 `RUMOUR_LIMIT` at the daily port limit |
 | `GET /api/v1/game/rumours/log` | Your purchases, with truth revealed once expired |
@@ -944,7 +971,7 @@ These are only on the web pages so far:
 - the rankings and the IGB (bank);
 - selling upgrade levels back (Downgrade), and buying fighters and torpedoes at a starbase;
 - loading and unloading colonists at a port;
-- skills;
+- skills (including the exploration points) and the galaxy map (including what Blind Navigation hides on it);
 - colonising planets, their production settings and base building;
 - creating a team, inviting and removing members.
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace BNT\Models;
 
+use BNT\Core\GameArtwork;
+
 class Planet extends Model
 {
     protected string $table = 'planets';
@@ -11,13 +13,26 @@ class Planet extends Model
 
     public function getPlanetsInSector(int $sectorId): array
     {
-        $sql = "SELECT p.*, s.character_name as owner_name
+        // owner_faction: the NPC faction, 'player' for an owner without an NPC profile, NULL for an unowned planet (issue #188)
+        $sql = "SELECT p.*, s.character_name as owner_name,
+                       CASE WHEN p.owner IS NULL THEN NULL ELSE COALESCE(np.faction, '" . GameArtwork::PLAYER . "') END AS owner_faction
                 FROM {$this->table} p
                 LEFT JOIN ships s ON p.owner = s.ship_id
+                LEFT JOIN npc_profiles np ON np.ship_id = p.owner
                 WHERE p.sector_id = :sector_id
                 ORDER BY p.planet_name";
 
         return $this->db->fetchAll($sql, ['sector_id' => $sectorId]);
+    }
+
+    /** Who owns this planet, for its picture: the NPC faction (xenobe, police, guild, free), 'player', or null when unowned. */
+    public function ownerFaction(array $planet): ?string
+    {
+        if ((int)($planet['owner'] ?? 0) <= 0) {
+            return null;
+        }
+        $row = $this->db->fetchOne('SELECT faction FROM npc_profiles WHERE ship_id = :id', ['id' => (int)$planet['owner']]);
+        return $row ? (string)$row['faction'] : GameArtwork::PLAYER;
     }
 
     public function getPlayerPlanets(int $shipId): array

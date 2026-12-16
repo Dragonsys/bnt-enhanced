@@ -11,6 +11,7 @@ use BNT\Models\Planet;
 use BNT\Models\Combat;
 use BNT\Models\ShipType;
 use BNT\Services\AlignmentService;
+use BNT\Services\HazardSummary;
 use BNT\Services\MovementService;
 use BNT\Services\TradeService;
 
@@ -69,6 +70,16 @@ class GameController
     public function setUpgradeTarget(\BNT\Services\UpgradeTarget $target): void
     {
         $this->upgradeTarget = $target;
+    }
+
+    private ?\BNT\Services\HazardSummary $hazards = null;
+    private ?\BNT\Services\ExploredSectors $explored = null;
+
+    /** The hazard banner on Main and the memory a sector scan adds to (issue #92). */
+    public function setHazards(\BNT\Services\HazardSummary $hazards, \BNT\Services\ExploredSectors $explored): void
+    {
+        $this->hazards = $hazards;
+        $this->explored = $explored;
     }
 
     private ?\BNT\Services\TurnCap $turnCap = null;
@@ -218,13 +229,15 @@ class GameController
         $contrabandName = (string)($this->config['contraband']['name'] ?? 'Void Relics');
         $customs = $this->contraband?->pendingStop((int)$ship['ship_id']);
         $round = $this->gameRules?->summary();
+        // What the captain already knows about the sectors linked from here: only the ones with something to warn about.
+        $hazardBanner = HazardSummary::banner($this->hazards?->forSectors($ship, array_fill_keys(array_map(fn($l) => (int)$l['sector_id'], $links), (int)$ship['sector'])) ?? []);
         
         $session = $this->session;
         $title = 'Main - BlackNova Traders';
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship), 'upgradeTarget' => $this->upgradeTarget?->forShip($ship)]);
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'hazardBanner', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship), 'upgradeTarget' => $this->upgradeTarget?->forShip($ship)]);
         
         ob_start();
         include __DIR__ . '/../Views/main.php';
@@ -275,6 +288,14 @@ class GameController
         exit;
     }
 
+    private ?\BNT\Services\BlindNavigation $blind = null;
+
+    /** Blind Navigation rounds: the galaxy map shows only what the player has charted (issue #79). */
+    public function setBlind(\BNT\Services\BlindNavigation $blind): void
+    {
+        $this->blind = $blind;
+    }
+
     private ?\BNT\Services\RealspaceService $realspace = null;
 
     public function setRealspace(\BNT\Services\RealspaceService $realspace): void
@@ -287,6 +308,10 @@ class GameController
         $ship = $this->requireAuth();
         $this->realspace?->ensureCoordinates();
         $galaxy = $this->universeModel->getGalaxyMap();
+        $blind = $this->blind?->appliesTo($ship) ?? false;
+        if ($blind) {
+            $galaxy = $this->blind->galaxyMap($galaxy, $ship);
+        }
         // What the map needs to price a realspace jump to the selected sector (RealspaceService::turnsFor).
         $galaxy['realspace'] = $this->realspace?->enabled() ? [
             'speed' => $this->realspace->speed($ship),
@@ -342,6 +367,7 @@ class GameController
         $defenses = $this->shipModel->getDb()->fetchAll($sql, ['sector_id' => $ship['sector']]);
 
         $this->trade?->recordKnownPort((int)$ship['ship_id'], (int)$ship['sector']);
+        $this->explored?->recordVisit((int)$ship['ship_id'], (int)$ship['sector']);   // this scan shows the defences and links here
         foreach ($links as $link) {
             if (($link['port_type'] ?? 'none') !== 'none') {
                 $this->trade?->recordKnownPort((int)$ship['ship_id'], (int)$link['sector_id'], $link['port_type']);
@@ -389,6 +415,7 @@ class GameController
             $ownerName = $owner ? $owner['character_name'] : 'Unknown';
         }
 
+        $planet['owner_faction'] = $this->planetModel->ownerFaction($planet);   // the banner picture follows the owner: an NPC faction or a player (issue #188)
         $isOwner = $planet['owner'] == $ship['ship_id'];
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
 

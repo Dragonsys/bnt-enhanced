@@ -1129,3 +1129,25 @@ ALTER TABLE ships ADD COLUMN IF NOT EXISTS refit_at TIMESTAMP;
 ALTER TABLE universe ADD COLUMN IF NOT EXISTS trade_quota BIGINT;
 ALTER TABLE universe ADD COLUMN IF NOT EXISTS trade_used BIGINT NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_messages_from ON messages(from_id);
+
+-- Explored sectors (identical to database/migrations/add_explored_sectors.sql, issue #92): what each ship saw in the
+-- sectors it visited or scanned; the hazard summary reads it. Plus the captain's switch to hide that summary.
+CREATE TABLE IF NOT EXISTS ship_explored_sectors (
+  ship_id       INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  sector_id     INTEGER NOT NULL,
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  how           TEXT NOT NULL DEFAULT 'visit' CHECK (how IN ('visit', 'scan')),
+  defended      BOOLEAN NOT NULL DEFAULT FALSE,
+  mines         INTEGER NULL,
+  fighters      INTEGER NULL,
+  defences      JSONB NULL,
+  links         INTEGER[] NULL,
+  link_count    INTEGER NULL,
+  PRIMARY KEY (ship_id, sector_id)
+);
+
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS hide_hazard_summary BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Blind Navigation and survey probes (identical to database/migrations/add_blind_navigation.sql, issue #79).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS dev_surveyprobe INTEGER NOT NULL DEFAULT 0;

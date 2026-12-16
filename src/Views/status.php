@@ -181,6 +181,10 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
         <td><?= (int)$ship['dev_genesis'] ?></td>
     </tr>
     <tr>
+        <td>Survey Probes</td>
+        <td><?= (int)($ship['dev_surveyprobe'] ?? 0) ?></td>
+    </tr>
+    <tr>
         <td>Beacons</td>
         <td><?= (int)$ship['dev_beacon'] ?></td>
     </tr>
@@ -249,6 +253,18 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
         <button class="btn" type="submit"><?= $reminderOn ? 'Turn the reminder off' : 'Remind me when my turns are full' ?></button>
     </form>
     <small style="color:#7f8c8d;">One message each time your stored turns reach the most a ship can bank.</small>
+</div>
+
+<div class="hazard-setting" id="hazard-setting">
+    <h3>Hazard summary</h3>
+    <form method="POST" action="/settings/hazard-summary">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <?php $hazardsShown = \BNT\Services\HazardSummary::enabled($ship); ?>
+        <span><?= $hazardsShown ? 'Known hazards are shown before a jump.' : 'The hazard summary is hidden.' ?></span>
+        <input type="hidden" name="on" value="<?= $hazardsShown ? '0' : '1' ?>">
+        <button class="btn" type="submit"><?= $hazardsShown ? 'Hide the hazard summary' : 'Show the hazard summary' ?></button>
+    </form>
+    <small class="hazard-setting-note">Mines, fighters, dead ends and one-way exits you have already seen in the sector ahead, with their age.</small>
 </div>
 
 <div style="margin-top: 30px;">

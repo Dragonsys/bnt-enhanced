@@ -23,6 +23,7 @@ needs no terminal on the server (shared hosting, a NAS), and the **command line*
   - `pdo_pgsql`, the PostgreSQL driver;
   - `mbstring`;
   - `zlib`, for backups;
+  - `gd` with WebP support, only for Admin -> Images (uploading your own pictures); without it the page says so and the shipped pictures keep showing;
   - `openssl`, for SMTP over TLS;
   - `curl`, only for the optional LLM NPCs (in the web server's PHP, which runs the LLM worker from webcron, and in
     the command-line PHP if you run `bin/` scripts).
@@ -109,6 +110,7 @@ common ones with a comment; `config/config.php` shows every one next to its sett
 | `CRON_KEY` | from `config/local.php`, else none | Turns on `/cron`, so cron can run the tasks with curl ([SCHEDULER.md](SCHEDULER.md#cron-with-curl-no-command-line-php)) |
 | `SCHEDULER_ON_PAGE_LOAD` | from `config/local.php`, else `true` | Set to `false` once cron runs the scheduler ([step 7](#7-run-the-scheduler-from-cron)) |
 | `BACKUP_DIR`, `BACKUP_AUTO_HOURS` | `storage/backups`, `24` | Where backups go and how often one is made automatically (`0` = never) |
+| `ART_DIR` | `storage/art` | Where the pictures uploaded on Admin -> Images are kept (`art.dir` in `config/local.php` does the same) |
 | `MAIL_*` | email off | See [Outgoing email](#outgoing-email) |
 
 There is no built-in admin password: the installer asks for one. Change it on **Admin -> Settings -> Admin password**,
@@ -208,7 +210,7 @@ php -S localhost:8000 -t public public/router.php
 ```
 
 **Permissions.** The web server's user must be able to read the whole folder. It must be able to write `storage/`
-(backups, and the LLM worker's token and lock files; created on first use) and PHP's session folder.
+(backups, uploaded pictures, and the LLM worker's token and lock files; created on first use) and PHP's session folder.
 
 ## 5. Install the database schema
 
@@ -268,7 +270,7 @@ universe yet it shows **Create the universe**, where you choose:
 
 - **game mode** and its settings (round length, starting turns and credits, production, the mode's target);
 - **map layout**;
-- **modifiers** (Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity, Fuel-Starved, Wreck Fields);
+- **modifiers** (Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity, Fuel-Starved, Wreck Fields, Blind Navigation);
 - number of **sectors** and **planets** (default 1,000 and 200; up to 5,000 sectors, config `game.sector_max`).
 
 Creating it takes a few seconds and starts round 1. The admin dashboard reminds you while there is no universe.
@@ -293,6 +295,7 @@ The options match the browser form; the comment at the top of the script lists t
 | `--scarcity` | off | Scarcity, with `--quota-min=200000`, `--quota-max=800000`, `--restock-percent=50` |
 | `--fuel-starved` | off | Fuel-Starved, with `--energy-per-jump=10`, `--drift-multiplier=3` |
 | `--wreck-fields` | off | Wreck Fields, with `--wreck-percent=35`, `--wreck-claim-minutes=30`, `--wreck-hours=48` |
+| `--blind-navigation` | off | Blind Navigation: unexplored sectors are hidden; survey probes chart them |
 | `--reset=keep_players`, `--reset=wipe_all` | | Rebuild an existing universe (below) |
 
 **Starting over** is on the same page: reset the universe and either keep the players (a new map; accounts, ships,
@@ -358,12 +361,18 @@ for the sending domain so the messages are not marked as spam.
 
 1. **Back up:** Admin -> Backups -> Make a backup, or `php scripts/backup.php --note="before upgrading"`.
 2. Replace the code with the new version: download the new release's zip and copy its folder over the old one, or
-   `git pull`. `config/local.php` is yours and is never in a release, so it is not replaced. If you copy the files over
+   `git pull`. `config/local.php` is yours and is never in a release, so it is not replaced; neither is `storage/` (backups and
+   the pictures uploaded on Admin -> Images). If you copy the files over
    by hand, you may leave out `public/setup/`.
 3. **Apply the migrations.** A patch release (3.0.1, 3.0.2) has none: copying the files is enough, and Admin ->
-   Database shows nothing pending. Otherwise open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
+   Database shows nothing pending. Otherwise (3.1.0 has two, see [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310)) open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
    lists every file in `database/migrations/` as applied or pending. **Apply** runs the pending ones in order, each in
-   its own transaction. If one fails, it is rolled back, the ones after it are not run, and the error is shown.
+   its own transaction. If one fails, it is rolled back, the ones after it are not run, and the error is shown. A migration that
+   cannot get a table lock within 10 seconds is rolled back the same way, and one that runs for more than 120 seconds is
+   stopped (set `database.migration_lock_timeout` and `database.migration_statement_timeout`, in seconds, in
+   `config/local.php` to change them). **Open transactions** on that page then lists the database connections that
+   have held a transaction open for 5 seconds or more, each with an **End connection** button, so a stuck one can be
+   ended without a shell.
 
    A server installed before migrations were recorded shows them all as pending the first time. Applying them all is
    safe, because every migration can run again without changing what is already there.
@@ -381,7 +390,9 @@ Read [CHANGELOG.md](CHANGELOG.md) for what changed. Moving from the original PHP
 ### Upgrading from 2.2.0 to 3.0.0
 
 3.0.0 is the first release with breaking changes. Read this before you start. These steps also take 2.2.0 straight to
-the latest 3.0.x release (3.0.2): 3.0.1 and 3.0.2 add no database updates, so the same seven are pending.
+the latest 3.0.x release (3.0.2): 3.0.1 and 3.0.2 add no database updates, so the same seven are pending. To go on to
+3.1.0, the two updates under [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310) are pending too, nine in all,
+and one **Apply** runs them together.
 
 **1. Check the server first.** 3.0.0 needs **PHP 8.4 or newer** and **PostgreSQL 16 or newer** (2.2.0 ran on PHP 8.1
 and PostgreSQL 12). On an older PHP the game does not start: pages fail with a server error, and the PHP error log
@@ -469,6 +480,38 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 **If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
 2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.
+
+### Upgrading from 3.0.x to 3.1.0
+
+3.1.0 has no breaking changes: PHP 8.4 and PostgreSQL 16 stay the minimums, `config/local.php` keeps working as it is, and
+every new setting has a default. It needs **two database updates**. Copy the release over the old folder as in
+[Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply**:
+
+| Update | What it does |
+|---|---|
+| `add_explored_sectors` | The table `ship_explored_sectors` (each ship's record of the sectors it has visited or scanned, with what it saw), and the switch to hide the hazard summary |
+| `add_blind_navigation` | The survey probes a ship carries (the column `ships.dev_surveyprobe`) |
+
+Neither deletes data and each can be run again safely. Until they are applied nothing breaks, but the hazard summary
+stays empty and survey probes cannot be bought. The explored-sector record fills as captains travel and scan. If an update says it could not get a table lock, **Open
+transactions** on that page lists the connections in the way; the wait and the run time are the new
+`database.migration_lock_timeout` (default 10 seconds) and `database.migration_statement_timeout` (default 120) in
+`config/local.php`.
+
+What else is new in 3.1.0, all without anything to set:
+- **Page look:** every page fills the browser window, and an admin can cap the width (Admin -> Settings -> Look, `ui.max_width`,
+  0 = the whole window). Admin -> Settings -> Look also has the **Deep Space** page style (`ui.deep_space`, off by
+  default), a dark panel with a sidebar menu for the game and the admin pages.
+- **Admin -> Images:** replace the game's pictures with your own. Uploads are kept in `storage/art/` (`art.dir`, or `ART_DIR`),
+  which upgrades leave alone like `config/local.php`; the PHP `gd` extension with WebP support is needed (see Requirements).
+- **Blind Navigation:** a seventh universe modifier (Admin -> Universe, or `--blind-navigation`); survey probes are sold at
+  starbases in every round (25,000 credits each, `starbase.survey_probe_price`, and `devices.max_survey_probes`,
+  `devices.survey_probe_range`, all on Admin -> Settings).
+- **The Galactic Courier interviews NPCs** in big events. Three settings under `news` in `config/local.php`:
+  `interview_npcs` (default `true`), `npc_ai_answers` (`true`) and `npc_ai_timeout` (15 seconds).
+- **Admin -> Settings** now lists 78 settings.
+
+The full list is in [CHANGELOG.md](CHANGELOG.md). If something goes wrong, restore the backup you made first.
 
 ## Production checklist
 

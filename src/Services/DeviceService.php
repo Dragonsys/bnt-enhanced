@@ -110,6 +110,9 @@ class DeviceService
      */
     public function unavailable(string $device): ?string
     {
+        if ($note = $this->updateNeeded($device)) {
+            return $note;
+        }
         if ($device === 'fuel_scoop' && $this->modifiers?->fuelStarved() !== null) {
             return 'Fuel scoops gather nothing in a Fuel-Starved round';
         }
@@ -124,6 +127,18 @@ class DeviceService
         }
         $row = $this->db->fetchOne('SELECT value FROM npc_settings WHERE key = :k', ['k' => UniverseGenerator::LAYOUT_KEY]);
         return ($row['value'] ?? '') === 'the_gauntlet' ? 'Warp editors are not available on The Gauntlet map' : null;
+    }
+
+    /**
+     * The survey probe is kept in ships.dev_surveyprobe, which the database update add_blind_navigation adds: until the
+     * admin has applied it the probe cannot be bought or launched. Returns the note to show, or null.
+     */
+    public function updateNeeded(string $device): ?string
+    {
+        if ($device !== 'survey_probe' || $this->db->hasColumn('ships', self::DEVICES['survey_probe']['column'])) {
+            return null;
+        }
+        return 'Survey probes need the database update add_blind_navigation (the admin applies it in Admin -> Database)';
     }
 
     public function priceFor(string $device, array $ship): int
@@ -168,6 +183,9 @@ class DeviceService
         $d = self::DEVICES[$device] ?? null;
         if (!$d) {
             return $this->fail('Unknown device', 'INVALID_DEVICE');
+        }
+        if ($note = $this->updateNeeded($device)) {
+            return $this->fail($note, 'UPDATE_NEEDED');
         }
         if ($why = $this->unavailable($device)) {
             return $this->fail($why, 'DEVICE_UNAVAILABLE');
@@ -219,6 +237,9 @@ class DeviceService
     public function launchSurvey(array $ship, int $sector): array
     {
         $shipId = (int)$ship['ship_id'];
+        if ($note = $this->updateNeeded('survey_probe')) {
+            return $this->fail($note, 'UPDATE_NEEDED');
+        }
         if ((int)($ship['dev_surveyprobe'] ?? 0) < 1) {
             return $this->fail('You have no survey probes', 'NO_DEVICE');
         }

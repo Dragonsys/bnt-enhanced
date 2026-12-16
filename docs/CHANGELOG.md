@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
+### Fixed
+
+- **Starting over works before the `add_blind_navigation` update (#246)**: after copying 3.1.0 over an older install,
+  a player whose escape pod saved them (web or API sign-in) or who started over in a Sudden Death / Ironman round got a
+  database error until the admin applied `add_blind_navigation`, because the reset also cleared the new ships column
+  `dev_surveyprobe`. The reset now leaves that column out while it does not exist, and so does the admin ship editor.
+  Buying or launching a survey probe is refused with a clear note instead of a database error: Devices and the port's
+  device list show the probe as unavailable ("Survey probes need the database update `add_blind_navigation`"), and the
+  API answers `UPDATE_NEEDED` (409) from `POST /api/v1/game/devices/buy` and `POST /api/v1/game/devices/survey`. Once the
+  update is applied everything works as before. Logic in `src/Core/Database.php` (`hasColumn`),
+  `src/Services/DeviceService.php` (`updateNeeded`), `src/Services/IronmanService.php`,
+  `src/Controllers/AuthController.php` and `src/Controllers/ApiAuthController.php`.
+
 ## [3.1.0] - 2026-12-16
 
 A feature release: Blind Navigation and survey probes, the hazard summary and explored-sector record, exploration

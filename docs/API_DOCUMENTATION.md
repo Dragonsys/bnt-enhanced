@@ -647,7 +647,8 @@ The same rules as the port shop and the web `/devices` page.
   `shielded_holds` when Smuggling is on. Each also has `unavailable` (why it can't be bought in this round, or null).
 - `POST /api/v1/game/devices/buy` - body `{"device": "escape_pod"}`, at a starbase. Returns the updated `ship`.
   Errors: `NOT_STARBASE`, `SERVICE_REFUSED`, `INVALID_DEVICE`, `ALREADY_OWNED`, `DEVICE_LIMIT`, `INSUFFICIENT_CREDITS`,
-  `DEVICE_UNAVAILABLE` (Ironman bans pods and emergency warp; The Gauntlet map bans warp editors).
+  `DEVICE_UNAVAILABLE` (Ironman bans pods and emergency warp; The Gauntlet map bans warp editors),
+  `UPDATE_NEEDED` (409, `survey_probe` only: the database update `add_blind_navigation` has not been applied; Admin -> Database).
 - `POST /api/v1/game/devices/beacon` - body `{"text": "..."}`: uses one beacon to set the current sector's beacon.
   Errors: `NO_DEVICE`, `RESTRICTED_SECTOR` (403, Federation space or a starbase), `INVALID_TEXT`.
 - `POST /api/v1/game/devices/warp-edit` - body `{"target": 42, "action": "create|destroy", "both_ways": true}`: uses one warp
@@ -664,8 +665,8 @@ The same rules as the port shop and the web `/devices` page.
   record keeps each as a full snapshot seen from a distance (never as a visit). Returns `sector`, `range`, `revealed`,
   `newly_charted`, `sectors` (every sector charted, ascending) and the updated `ship` (`dev_surveyprobe` is the count
   left). Errors: `NO_DEVICE`, `NOT_FOUND` (404, no such sector), `UNKNOWN_SECTOR` (in a Blind Navigation round the
-  sector must be your own or one you visited, scanned or surveyed; other rounds allow any sector; 400), and, until the database update `add_blind_navigation` is applied (Admin -> Database), the device
-  cannot be bought. It works from anywhere, in every round, and costs no turns. Probes are sold at starbases like the other devices (`devices.max_survey_probes`, `starbase.survey_probe_price`).
+  sector must be your own or one you visited, scanned or surveyed; other rounds allow any sector; 400), and `UPDATE_NEEDED` (409, until the database update `add_blind_navigation` is applied in Admin -> Database the
+  device can be neither bought nor launched, and `GET /api/v1/game/devices` lists it with `can_buy` false and the reason in `unavailable`). It works from anywhere, in every round, and costs no turns. Probes are sold at starbases like the other devices (`devices.max_survey_probes`, `starbase.survey_probe_price`).
 
 In a Fuel-Starved round, `POST /api/v1/game/move/:sector` reports `movement.fuel_burned` (energy the jump took) and
 `movement.drifting` (true when the ship lacked the energy and paid the multiplied turns instead); the realspace jump

@@ -5,9 +5,15 @@ ob_start();
 ?>
 
 <?php $heading = 'Edit Player: ' . $player['character_name']; include __DIR__ . '/admin_npc_nav.php'; ?>
+<?php
+// After a refused save the form shows what was typed, not the saved values (issue #215).
+$oldPlayer = $oldPlayer ?? [];
+$oldShip = $oldShip ?? [];
+$typed = static fn(array $old, string $name, string $saved): string => htmlspecialchars((string)($old[$name] ?? $saved));
+?>
 
 <div class="pe-section">
-    <form action="/admin/players/<?= (int)$player['ship_id'] ?>/update" method="post">
+    <form action="/admin/players/<?= (int)$player['ship_id'] ?>/update" method="post" novalidate>
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
 
         <div class="pe-columns">
@@ -18,7 +24,7 @@ ob_start();
                     <label for="f-character-name">Character Name:</label>
                     <input id="f-character-name" type="text"
                            name="character_name"
-                           value="<?= htmlspecialchars($player['character_name']) ?>"
+                           value="<?= $typed($oldPlayer, 'character_name', (string)$player['character_name']) ?>"
                            required>
                 </div>
 
@@ -26,7 +32,7 @@ ob_start();
                     <label for="f-email">Email:</label>
                     <input id="f-email" type="email"
                            name="email"
-                           value="<?= htmlspecialchars($player['email']) ?>"
+                           value="<?= $typed($oldPlayer, 'email', (string)$player['email']) ?>"
                            required>
                 </div>
 
@@ -34,7 +40,7 @@ ob_start();
                     <label for="f-score">Score:</label>
                     <input id="f-score" type="number"
                            name="score"
-                           value="<?= (int)$player['score'] ?>">
+                           value="<?= $typed($oldPlayer, 'score', (string)(int)$player['score']) ?>">
                 </div>
 
                 <div class="pe-field">
@@ -56,7 +62,7 @@ ob_start();
                     <label for="f-credits">Credits:</label>
                     <input id="f-credits" type="number"
                            name="credits"
-                           value="<?= (int)$player['credits'] ?>"
+                           value="<?= $typed($oldPlayer, 'credits', (string)(int)$player['credits']) ?>"
                            min="0">
                 </div>
 
@@ -64,7 +70,7 @@ ob_start();
                     <label for="f-turns">Turns:</label>
                     <input id="f-turns" type="number"
                            name="turns"
-                           value="<?= (int)$player['turns'] ?>"
+                           value="<?= $typed($oldPlayer, 'turns', (string)(int)$player['turns']) ?>"
                            min="0"
                            max="<?= $config['game']['max_turns'] ?>">
                 </div>
@@ -125,8 +131,9 @@ foreach (\BNT\Services\ShipEditor::CARGO as $col => $label) {
     $cargoUsed += (int)$player[$col];
 }
 $cargoUsed += (int)($player['ship_contraband'] ?? 0);
-$numberField = function (string $name, string $label, $value, int $min, ?int $max, string $hint = ''): string {
+$numberField = function (string $name, string $label, $value, int $min, ?int $max, string $hint = '') use ($oldShip): string {
     $id = 'ship-' . str_replace('_', '-', $name);
+    $value = $oldShip[$name] ?? $value;
     return '<div class="ship-field"><label for="' . $id . '">' . htmlspecialchars($label) . '</label>'
         . '<input id="' . $id . '" type="number" name="' . $name . '" value="' . htmlspecialchars((string)$value) . '" min="' . $min . '"'
         . ($max !== null ? ' max="' . $max . '"' : '') . ' step="1" required>'
@@ -138,7 +145,7 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
     <p class="pe-note">Change this player's ship. Nothing is saved unless every value is valid and the cargo, energy,
         fighters, torpedoes and armour fit the ship at its new levels; the limits shown are for the levels it has now.
         Moving the ship to another sector takes it off any planet it is on.</p>
-    <form action="/admin/players/<?= (int)$player['ship_id'] ?>/ship" method="post">
+    <form action="/admin/players/<?= (int)$player['ship_id'] ?>/ship" method="post" novalidate>
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
 
         <fieldset>
@@ -146,13 +153,13 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
             <div class="ship-grid">
                 <div class="ship-field">
                     <label for="ship-name">Ship name</label>
-                    <input id="ship-name" type="text" name="ship_name" maxlength="50" value="<?= htmlspecialchars((string)($player['ship_name'] ?? '')) ?>">
+                    <input id="ship-name" type="text" name="ship_name" value="<?= $typed($oldShip, 'ship_name', (string)($player['ship_name'] ?? '')) ?>">
                 </div>
                 <div class="ship-field">
                     <label for="ship-type">Ship type</label>
                     <select id="ship-type" name="ship_type">
                         <?php foreach (\BNT\Models\ShipType::getAllTypes() as $key => $info): ?>
-                            <option value="<?= htmlspecialchars($key) ?>" <?= ($player['ship_type'] ?? 'balanced') === $key ? 'selected' : '' ?>><?= htmlspecialchars($info['name'] ?? ucfirst($key)) ?></option>
+                            <option value="<?= htmlspecialchars($key) ?>" <?= ($oldShip['ship_type'] ?? $player['ship_type'] ?? 'balanced') === $key ? 'selected' : '' ?>><?= htmlspecialchars($info['name'] ?? ucfirst($key)) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -167,7 +174,7 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
             foreach (\BNT\Models\ShipType::TYPES as $t) {
                 $classCaps[$t] = \BNT\Models\ShipType::caps($t, $config);
             }
-            $shipCaps = $classCaps[$player['ship_type'] ?? 'balanced'] ?? $classCaps['balanced'];
+            $shipCaps = $classCaps[$oldShip['ship_type'] ?? $player['ship_type'] ?? 'balanced'] ?? $classCaps['balanced'];
             ?>
             <legend>Component levels (limits depend on the ship type)</legend>
             <div class="ship-grid" id="ship-levels" data-caps="<?= htmlspecialchars(json_encode($classCaps)) ?>">
@@ -219,7 +226,7 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
                     <?php if ($d['kind'] === 'flag'): ?>
                         <div class="ship-field">
                             <input type="hidden" name="<?= $col ?>_present" value="1">
-                            <label><input type="checkbox" name="<?= $col ?>" value="1" <?= !empty($player[$col]) && $player[$col] !== 'f' ? 'checked' : '' ?>> <?= htmlspecialchars($d['name']) ?></label>
+                            <label><input type="checkbox" name="<?= $col ?>" value="1" <?= (isset($oldShip[$col . '_present']) ? !empty($oldShip[$col]) : (!empty($player[$col]) && $player[$col] !== 'f')) ? 'checked' : '' ?>> <?= htmlspecialchars($d['name']) ?></label>
                         </div>
                     <?php else: ?>
                         <?= $numberField($col, $d['name'], (int)($player[$col] ?? 0), 0, $d['max'], 'Up to ' . number_format($d['max'])) ?>

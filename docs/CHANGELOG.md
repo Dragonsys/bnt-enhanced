@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
+
 ## [3.1.0] - 2026-12-16
 
 A feature release: Blind Navigation and survey probes, the hazard summary and explored-sector record, exploration

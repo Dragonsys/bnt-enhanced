@@ -63,6 +63,7 @@ class DeviceController
         $beaconMax = $this->devices->beaconMaxLength();
         $genesisBlocked = $this->devices->genesisBlocked($ship);
         $planetNameMax = $this->devices->planetNameMaxLength();
+        $surveyRange = $this->devices->surveyRange();
         $planetsHere = (int)($this->shipModel->getDb()->fetchOne('SELECT COUNT(*) AS n FROM planets WHERE sector_id = :s', ['s' => $here])['n'] ?? 0);
         $maxPlanets = $this->devices->maxPlanetsPerSector();
         $lastSeen = $this->devices->lastShipsSeen($ship, array_merge([$here], array_map(fn($l) => (int)$l['sector_id'], $links)));
@@ -71,7 +72,7 @@ class DeviceController
         $showHeader = true;
         $config = $this->config;
 
-        extract(compact('ship', 'sector', 'catalogue', 'restriction', 'links', 'maxLinks', 'beaconMax', 'genesisBlocked', 'planetNameMax', 'planetsHere', 'maxPlanets', 'lastSeen', 'session', 'title', 'showHeader', 'config'));
+        extract(compact('ship', 'sector', 'catalogue', 'restriction', 'links', 'maxLinks', 'beaconMax', 'genesisBlocked', 'planetNameMax', 'surveyRange', 'planetsHere', 'maxPlanets', 'lastSeen', 'session', 'title', 'showHeader', 'config'));
         ob_start();
         include __DIR__ . '/../Views/devices.php';
         $content = ob_get_clean();
@@ -96,6 +97,13 @@ class DeviceController
         $this->session->set('message', $result['message']);
         header('Location: /planet/' . (int)$result['planet_id']);
         exit;
+    }
+
+    /** POST /devices/survey  sector: launch a survey probe (issue #79) */
+    public function survey(): void
+    {
+        $ship = $this->requirePost();
+        $this->back($this->devices->launchSurvey($ship, (int)($_POST['sector'] ?? 0)));
     }
 
     /** POST /devices/warp-edit  target, action (create|destroy), both_ways */

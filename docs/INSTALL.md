@@ -270,7 +270,7 @@ universe yet it shows **Create the universe**, where you choose:
 
 - **game mode** and its settings (round length, starting turns and credits, production, the mode's target);
 - **map layout**;
-- **modifiers** (Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity, Fuel-Starved, Wreck Fields);
+- **modifiers** (Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity, Fuel-Starved, Wreck Fields, Blind Navigation);
 - number of **sectors** and **planets** (default 1,000 and 200; up to 5,000 sectors, config `game.sector_max`).
 
 Creating it takes a few seconds and starts round 1. The admin dashboard reminds you while there is no universe.
@@ -295,6 +295,7 @@ The options match the browser form; the comment at the top of the script lists t
 | `--scarcity` | off | Scarcity, with `--quota-min=200000`, `--quota-max=800000`, `--restock-percent=50` |
 | `--fuel-starved` | off | Fuel-Starved, with `--energy-per-jump=10`, `--drift-multiplier=3` |
 | `--wreck-fields` | off | Wreck Fields, with `--wreck-percent=35`, `--wreck-claim-minutes=30`, `--wreck-hours=48` |
+| `--blind-navigation` | off | Blind Navigation: unexplored sectors are hidden; survey probes chart them |
 | `--reset=keep_players`, `--reset=wipe_all` | | Rebuild an existing universe (below) |
 
 **Starting over** is on the same page: reset the universe and either keep the players (a new map; accounts, ships,

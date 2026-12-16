@@ -1148,3 +1148,6 @@ CREATE TABLE IF NOT EXISTS ship_explored_sectors (
 );
 
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS hide_hazard_summary BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Blind Navigation and survey probes (identical to database/migrations/add_blind_navigation.sql, issue #79).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS dev_surveyprobe INTEGER NOT NULL DEFAULT 0;

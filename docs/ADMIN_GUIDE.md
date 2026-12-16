@@ -44,8 +44,10 @@ and the current round.
 
 - **Create the universe** (a new server): game mode and its settings, map layout, modifiers, sectors and planets.
   The modifiers are Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity (each port's trade limit and the
-  restock rate), Fuel-Starved (energy per jump, drift cost) and Wreck Fields (share left in a wreck, first-claim
-  time, how long wrecks last); each one's numbers are set per round on this form
+  restock rate), Fuel-Starved (energy per jump, drift cost), Wreck Fields (share left in a wreck, first-claim
+  time, how long wrecks last) and Blind Navigation (a tick box only: unexplored sectors are hidden on the galaxy map,
+  the long-range scan reaches one jump less and shows no ports in sectors the player has not charted, and the course
+  plotter uses only links the player knows; NPCs are not affected); each one's numbers are set per round on this form
   ([ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md)).
 - **End the round now** (admin password): the team with the highest score wins, the Hall of Fame entry is written
   and the game is locked until the next round.
@@ -105,7 +107,10 @@ Some settings are only in `config/local.php`:
 - `known_ports.stale_hours` (24): how old a saved port price may be before the route ranking leaves it out;
 - `trade_routes.ranking_max_ports` (60, at most 500): how many recently priced ports the route ranking compares;
 - `alignment.starbase_paragon_discount_pct` (5, at most 15): above 15 buying levels and selling them back would pay;
-- `modifiers.scarcity`, `modifiers.fuel_starved`, `modifiers.wreck_fields`: the defaults the Universe form starts from.
+- `modifiers.scarcity`, `modifiers.fuel_starved`, `modifiers.wreck_fields`: the defaults the Universe form starts from;
+- `modifiers.blind_navigation.scan_range_penalty` (1): jumps a Blind Navigation round takes off the long-range scan (never below range 1);
+- survey probes, sold at starbases in every round: `starbase.survey_probe_price` (25,000), `devices.max_survey_probes` (10)
+  and `devices.survey_probe_range` (3, at most 10); all three are also on **Admin -> Settings**.
 
 ## Players and teams
 

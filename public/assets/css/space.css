@@ -325,3 +325,12 @@ a.btn, button.btn { box-sizing: border-box; font-family: inherit; line-height: i
 .hazard-setting { margin-top: 30px; }
 .hazard-setting form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .hazard-setting-note { color: #7f8c8d; }
+.device-note { color: #95a5a6; margin-bottom: 10px; }
+.device-note-last { margin-bottom: 25px; }
+.device-form { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 25px; align-items: center; }
+.device-sector { width: 110px; }
+.map-legend .legend-scanned { color: #8fa4bd; }.map-legend .legend-unknown { color: #5f6b7c; }
+.map-blind-note { color: #ffd28a; font-size: 12px; margin: 6px 0 0; }
+.scan-blind-note { color: #ffd28a; margin-bottom: 15px; }
+.nav-unexplored { color: #95a5a6; font-style: italic; }
+.modifier-note { color: #95a5a6; font-size: 13px; margin: 4px 0 12px 22px; }

@@ -204,6 +204,18 @@ Jumps burn energy from the hold (issue #83).
   Without enough energy the ship drifts: `drift_multiplier` (default 3) times the turns, no energy burned. Fuel scoops
   gather nothing and are not sold. Trade routes and NPC traders keep 20 jumps of fuel aboard and refuel at energy ports.
 
+### Blind Navigation
+Unexplored sectors are hidden (issue #79; the explored-sector record is #92).
+- **Exists:** each ship's explored-sector record (`ship_explored_sectors`): the sectors it visited, and the ones it saw
+  by long-range scan, with a snapshot of what it saw.
+- **Added:** a switch with no settings, for player ships only (NPCs keep the whole map). The galaxy map shows only
+  charted sectors in full (own sector, visited, surveyed); a sector seen only by a scan shows that it exists and its link
+  count; the rest are unknown dots with no port, starbase, zone or links. The long-range scan reaches one jump less
+  (never below 1) and shows no ports in sectors that are not charted. The course plotter and autopilot use only the
+  warp links the player knows (exits of their own sector and of charted sectors) and say so when there is no known route;
+  direct warps and realspace jumps are unchanged. **Survey probes** (a device sold in every round) chart every sector
+  within 3 jumps of a known sector in full, recorded as seen from a distance, never as a visit.
+
 ### Sudden Death / Ironman
 - Escape pods and emergency warp are not sold at starbases, and new ships start without them.
 - When a player's ship is destroyed, the admin's choice for the round decides what happens to the player (decision 2):
@@ -284,7 +296,7 @@ Admins may want `computer_players_join_humans` off on a busy server, where recru
 1. **Foundation:** preset file, `rounds` table, `GameRules`, the form fields on Admin -> Universe, the win-condition handler with round lock, Hall of Fame and results page, and the Standard and Blitz modes. The Living Galaxy, Alignment & Bounties and Smuggling modifiers as switches on the existing systems.
 2. **Topologies:** Concentric Rings, The Gauntlet and Dead-End Tycoon in `UniverseGenerator`, with the reachability tests.
 3. **Modes,** one PR each: Citadel Control, Xenobe Swarm, Cold War, Pirate Havens, Asymmetric Factions.
-4. **Modifiers:** Ironman, then the smuggling additions; later Scarcity, Fuel-Starved and Wreck Fields (all built).
+4. **Modifiers:** Ironman, then the smuggling additions; later Scarcity, Fuel-Starved, Wreck Fields and Blind Navigation (all built).
 5. **Computer players:** the `player` archetype and its admin page, then the whole-game strategy one area at a time (trading and upgrades, planets, combat, teams), then LLM chat.
 
 ## Open questions

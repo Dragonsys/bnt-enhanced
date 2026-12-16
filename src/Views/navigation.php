@@ -65,6 +65,9 @@ ob_start();
             (<?= rtrim(rtrim(number_format((float)$plot['turns_per_hop'], 2), '0'), '.') ?> per jump for your ship) ·
             you have <?= number_format($plot['turns_available']) ?>
         </p>
+        <?php if (!empty($plot['blind'])): ?>
+            <p class="nav-unexplored">Blind Navigation: this course uses only the warp links you know<?= array_filter($plot['path'], fn($step) => !empty($step['unexplored'])) ? '; the last sector is one you have not explored yet' : '' ?>.</p>
+        <?php endif; ?>
         <?php if (!$plot['enough_turns']): ?>
             <p style="color:#e67e22;">You do not have enough turns for the whole trip; the autopilot will stop when they run out.</p>
         <?php endif; ?>
@@ -83,7 +86,7 @@ ob_start();
                     <td><?= $i === 0 ? 'Start' : $i ?></td>
                     <td><a href="/galaxy?sector=<?= (int)$step['sector_id'] ?>"><?= (int)$step['sector_id'] ?></a></td>
                     <td><?= htmlspecialchars($step['name']) ?></td>
-                    <td><?= htmlspecialchars($kind($step)) ?><?= $step['federation'] ? ' · <span style="color:#2ecc71;">Federation space</span>' : '' ?></td>
+                    <td><?= !empty($step['unexplored']) ? '<span class="nav-unexplored">Unexplored</span>' : htmlspecialchars($kind($step)) ?><?= $step['federation'] ? ' · <span style="color:#2ecc71;">Federation space</span>' : '' ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

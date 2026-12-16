@@ -138,6 +138,10 @@ Bought at a starbase, used under **Devices** or automatically:
   mode), in Federation space, at a starbase, past `devices.max_planets_per_sector` planets, or where someone outside
   your team has sector defences.
 - **Shielded cargo holds** (Smuggling rounds only): each hides 10 units of contraband.
+- **Survey probe**: sold in every round (25,000 credits, up to 10 carried). Launched from Devices at a sector you know,
+  it charts every sector within 3 jumps of it in full (ports, links, defences, as they are at that moment) from
+  anywhere. A charted sector counts as seen from a distance, not as visited. The ports it finds are added to Known
+  Ports (prices come from docking). In a [Blind Navigation round](#blind-navigation-rounds) it is how you reveal the map.
 
 Escape pods and emergency warp drives are not sold in Sudden Death / Ironman rounds, and warp editors not on The
 Gauntlet map.
@@ -245,6 +249,26 @@ ship doesn't cost you your credits in these rounds, only the cargo you carried.
 and a realspace jump burns that much for every turn it costs. Buy energy at ports that sell it before a long trip. If
 you run short you are never stuck: your ship drifts, and the jump costs three times the turns. Fuel scoops gather
 nothing in these rounds. Main, Port and Devices remind you of the rule.
+
+### Blind Navigation rounds
+
+With the Blind Navigation modifier you chart the galaxy yourself. The Round page lists the rule, and Main, the galaxy
+map, the Navigation Computer, the long-range scan and Devices remind you of it.
+
+- **The galaxy map** shows only what you have charted. Your own sector, sectors you have visited and sectors a survey
+  probe revealed show normally. A sector seen only by a long-range scan is marked "Seen by long-range scan only" with the
+  number of links leaving it, and any other sector is a dim, unnamed dot with no port, starbase or links; searching for
+  one says it is uncharted. Links are drawn only out of sectors you have charted.
+- **The long-range scan** reaches one jump less than usual (never less than 1) and shows no port, starbase or Federation
+  space for sectors you have not charted. Visiting a sector, or surveying it, charts it.
+- **The Navigation Computer and autopilot** plot courses only along warp links you know: the exits of your own sector and
+  of every sector you have charted. If you know no route it says so; explore towards the sector or launch a survey
+  probe. A route may end at a sector you have not explored (shown as "Unexplored"), but never passes through one. You can
+  always warp along a link out of your own sector, and a realspace jump by sector number always works.
+- **Survey probes** (see [Devices](#devices)) are the quick way to chart an area: pick your own sector or any sector you
+  have visited, scanned or surveyed.
+
+NPC ships are not affected, and the API shows your ship the same things the pages do.
 
 **Colonists, fighters and torpedoes.** Any port or starbase loads colonists into your holds (for your planets) and
 unloads them; starbases sell fighters and torpedoes.

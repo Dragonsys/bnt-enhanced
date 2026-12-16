@@ -113,6 +113,7 @@ $config = [
         'warp_editor_price' => 100000,      // Warp editor: one use creates or destroys a warp link
         'beacon_price' => 100,              // Space beacon: one use leaves a message in the current sector
         'genesis_price' => 1000000,         // Genesis torpedo: one use creates a planet in the current sector
+        'survey_probe_price' => 25000,      // Survey probe: one use charts every sector within a few jumps of a sector you know
         'refit_price' => 100000,            // Refit to another ship type: base price ...
         'refit_price_per_level' => 10000,   // ... plus this much per total ship level (sum of all component levels)
         'refit_cooldown_hours' => 24,       // Hours before a ship can be refitted again (0 = no wait)
@@ -546,6 +547,12 @@ $config = [
             'claim_minutes' => 30,
             'hours' => 48,
         ],
+        // Blind Navigation: unexplored sectors are hidden on the galaxy map, the long-range scan reaches scan_range_penalty
+        // jumps less (never below 1) and shows no port details for sectors the player has not charted, and the course
+        // plotter uses only the links the player knows. Players only: NPCs are not affected.
+        'blind_navigation' => [
+            'scan_range_penalty' => 1,
+        ],
         // Fuel-Starved: every warp jump burns energy_per_jump energy from the hold (a realspace jump that much per turn it
         // costs). Without enough energy a ship drifts: the jump costs drift_multiplier times the turns and burns none.
         // Fuel scoops gather nothing in a Fuel-Starved round.
@@ -648,6 +655,8 @@ $config = [
         'beacon_max_length' => 100,     // characters in a beacon message
         'fuel_scoop_energy' => 100,     // energy gathered per warp jump (limited by free holds)
         'max_genesis' => 10,            // genesis torpedoes a ship can carry
+        'max_survey_probes' => 10,      // survey probes a ship can carry
+        'survey_probe_range' => 3,      // jumps from the chosen sector that a survey probe charts (1-10)
         'max_shielded_holds' => 5,      // levels of shielded cargo holds a ship can fit (Smuggling)
         'max_planets_per_sector' => 5,  // a genesis torpedo cannot add a planet past this
         'planet_name_max_length' => 40, // characters in a genesis planet's name

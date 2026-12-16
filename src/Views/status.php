@@ -181,6 +181,10 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
         <td><?= (int)$ship['dev_genesis'] ?></td>
     </tr>
     <tr>
+        <td>Survey Probes</td>
+        <td><?= (int)($ship['dev_surveyprobe'] ?? 0) ?></td>
+    </tr>
+    <tr>
         <td>Beacons</td>
         <td><?= (int)$ship['dev_beacon'] ?></td>
     </tr>

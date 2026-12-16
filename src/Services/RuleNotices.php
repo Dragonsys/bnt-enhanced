@@ -18,7 +18,8 @@ final class RuleNotices
 {
     /** Page key => label, for the pages that show notices. */
     public const PAGES = ['main' => 'Main', 'combat' => 'Combat', 'defenses' => 'Defenses', 'devices' => 'Devices',
-        'upgrades' => 'Upgrades', 'port' => 'Port', 'planet' => 'Planet', 'traderoutes' => 'Trade routes'];
+        'upgrades' => 'Upgrades', 'port' => 'Port', 'planet' => 'Planet', 'traderoutes' => 'Trade routes',
+        'galaxy' => 'Galaxy map', 'navigation' => 'Navigation', 'scan/long-range' => 'Long-range scan'];
 
     /** Set by public/index.php so the layout can show the current page's notices (like EventService::$banner). */
     public static ?self $current = null;
@@ -111,6 +112,12 @@ final class RuleNotices
                 . ' energy, and a realspace jump uses the same for every turn it takes. If you run short of energy, your ship '
                 . 'drifts instead and each jump takes ' . (int)($f['drift_multiplier'] ?? 3) . ' times as many turns. '
                 . 'Fuel scoops collect nothing this round.');
+        }
+        if (is_array($mods['blind_navigation'] ?? null)) {
+            $penalty = max(0, (int)($this->config['modifiers']['blind_navigation']['scan_range_penalty'] ?? 1));
+            $out[] = $this->rule('blind_navigation', ['main', 'galaxy', 'navigation', 'scan/long-range', 'devices'], 'Blind Navigation: sectors you have not explored are hidden on the galaxy map. '
+                . 'Your long-range scan reaches ' . $penalty . ($penalty === 1 ? ' jump' : ' jumps') . ' less and shows no ports in sectors you have not charted, '
+                . 'and the course plotter uses only the warp links you know. Visit sectors, or buy survey probes at a starbase, to chart the map.');
         }
         if (is_array($mods['scarcity'] ?? null)) {
             $out[] = $this->rule('scarcity', ['port'], 'Scarcity: each port can trade only so many units this round, bought and sold together, and ports restock at '

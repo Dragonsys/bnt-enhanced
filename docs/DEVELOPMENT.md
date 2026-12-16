@@ -27,6 +27,8 @@ bnt/
 │   ├── local.php            # this server's overrides of any config.php setting (the installer writes the
 │   │                        #   database and admin password); not in git
 │   ├── game_modes.php       # game-mode and variant presets
+│   ├── courier_questions.json   # the Galactic Courier's interview questions
+│   ├── courier_npc_answers.json # the written answers NPCs give the Courier
 │   └── npc_prompts/         # the LLM prompts (rules, persona, journalist, rumours, ...)
 ├── database/
 │   ├── schema.sql           # the complete schema for a new database
@@ -49,7 +51,7 @@ bnt/
 │   ├── Controllers/         # web pages (*Controller) and the API (Api*Controller)
 │   ├── Models/              # table access: Ship, Planet, Universe, ShipType, Skill, Upgrade, ...
 │   ├── Services/            # the game rules: trade, combat, movement, rounds and win conditions, NPCs,
-│   │                        #   alignment, events, backups, mail, migrations and ~60 more
+│   │                        #   alignment, events, backups, mail, migrations and ~70 more
 │   ├── NpcAgent/            # the LLM worker: the llm_worker task (LlmWorkerTask), AgentFactory, API client,
 │   │                        #   OpenRouter client, tools, prompts
 │   └── Views/               # PHP templates
@@ -122,7 +124,7 @@ class WidgetController
 ```
 
 POST handlers check the CSRF token (`$session->validateCsrfToken($_POST['csrf_token'] ?? '')`), and game actions
-call `refuseIfLocked()` or rely on `AccessGate` so a finished round stays locked.
+rely on `AccessGate` so a finished round stays locked (`TeamController` also checks with its own `refuseIfLocked()`).
 
 **A view** in `src/Views`. A full page sets its title, captures its HTML and includes the layout:
 
@@ -157,7 +159,9 @@ Every change needs both:
 `SchemaTest` fails if the two disagree or a migration is missing from `Migrator::ORDER`. It also upgrades a 2.2.0
 database (`tests/fixtures/schema-2.2.0.sql`, with the migrations 2.2.0 recorded in `migrations-2.2.0.txt`) through
 `Migrator`, as Admin -> Database does, and checks that it ends up the same as a fresh install, so a change made only in
-`schema.sql` fails there. Never edit those two fixtures. Always use prepared
+`schema.sql` fails there. Never edit those two fixtures. Each migration runs in its own transaction, and gives up if it waits more than `database.migration_lock_timeout`
+seconds (default 10) for a table lock or runs longer than `database.migration_statement_timeout` seconds (default 120),
+so keep one short: a big data change belongs in a scheduled task. Always use prepared
 statements (`$db->fetchAll($sql, $params)` and friends), never string-built SQL with user input.
 
 ## Timed tasks

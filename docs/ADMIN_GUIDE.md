@@ -34,7 +34,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 75 game settings, including the page style and width |
+| **Settings** | 78 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -75,7 +75,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 75 settings in 13 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 78 settings in 13 groups (features, look, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -95,7 +95,9 @@ Settings added in 3.0.0 on Admin -> Settings: **Features** -> route ranking on t
 Added in 3.1.0: **Look** -> **Deep Space page style** (`ui.deep_space`, off). On, every page uses the Deep Space
 style: a dark see-through panel over a blue nebula, with a sidebar menu grouped by Ship, Trade, Fight, Planets, Talk,
 Round and More, and the captain's sector, turns and credits in the top bar. On phones the sidebar folds behind a Menu
-button. It applies to the whole game; players do not choose it. Off, the pages keep the classic style.
+button. The admin pages get a sidebar too, with the same menu on every admin page (Overview, Players, Universe, NPCs,
+Server and Leave) and the page you are on marked. It applies to the whole game; players do not choose it. Off, the pages
+keep the classic style.
 
 Also in 3.1.0: **Look** -> **Page width cap** (`ui.max_width`, 0). At 0 every page fills the browser window, in both
 styles; news stories and messages keep a comfortable line length, and the galaxy map grows on big screens. A number of
@@ -110,14 +112,19 @@ Some settings are only in `config/local.php`:
 - `modifiers.scarcity`, `modifiers.fuel_starved`, `modifiers.wreck_fields`: the defaults the Universe form starts from;
 - `modifiers.blind_navigation.scan_range_penalty` (1): jumps a Blind Navigation round takes off the long-range scan (never below range 1);
 - survey probes, sold at starbases in every round: `starbase.survey_probe_price` (25,000), `devices.max_survey_probes` (10)
-  and `devices.survey_probe_range` (3, at most 10); all three are also on **Admin -> Settings**.
+  and `devices.survey_probe_range` (3, at most 10); all three are also on **Admin -> Settings**;
+- the Courier interviewing NPCs: `news.interview_npcs` (true), `news.npc_ai_answers` (true; an LLM-run NPC writes its own
+  answer) and `news.npc_ai_timeout` (15 seconds); see [ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md#the-courier-talia-venn);
+- `database.migration_lock_timeout` (10) and `database.migration_statement_timeout` (120): seconds a migration may wait for
+  a table lock and run at most ([Database upgrades](#database-upgrades)).
 
 ## Players and teams
 
 **Players** lists every player account (banned ones are marked); NPC ships are left out and are managed under
 **NPCs**, and the dashboard's player counts and recent activity leave them out too. A player's **Edit** page changes their ship and account,
-adjusts their alignment or clears Wanted (with a log), links to the ban form, and **Create reset link** makes a
-password-reset link to send by hand when the server has no email. **Teams** lists and deletes teams.
+links to the ban form (**Ban this player...**), and **Create reset link** makes a password-reset link to send by hand
+when the server has no email. The **Alignment** button beside each player opens their alignment page, where you adjust
+their alignment or clear Wanted (a reason is required and goes into the alignment log). **Teams** lists and deletes teams.
 
 The **Ship** section of the Edit page changes the ship itself: its name, type and sector, the ten component levels
 (0 up to the ship class's limit, see [Ship class limits](#ship-class-limits)), cargo, fighters, torpedoes, armour points and devices. Nothing is saved unless every value is a valid whole
@@ -255,8 +262,12 @@ After installing a new version, open **Admin -> Database** (the dashboard remind
 [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300): new PHP and PostgreSQL minimums, seven
 updates, and ship levels above the new class limits sold back.
 
+Coming from 3.0.x, 3.1.0 has two updates: `add_explored_sectors` (the record of sectors each ship has seen, behind the
+hazard summary, exploration skill points and Blind Navigation) and `add_blind_navigation` (the survey-probe column on
+ships). Until the first is applied the hazard summary just stays empty; survey probes need the second.
+
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed (it gives up
-after 10 seconds; `database.migration_lock_timeout` in `config/local.php` changes that). The **Open transactions** section on
+after 10 seconds; `database.migration_lock_timeout` in `config/local.php` changes that), and a migration that runs longer than 120 seconds is stopped too (`database.migration_statement_timeout`). The **Open transactions** section on
 the same page then lists the connections that have held a transaction open for more than a few seconds; **End connection**
 rolls one back, after which you apply the migrations again.
 

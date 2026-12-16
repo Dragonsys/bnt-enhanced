@@ -7,7 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
+## [3.1.0] - 2026-12-16
+
+A feature release: Blind Navigation and survey probes, the hazard summary and explored-sector record, exploration
+skill points, the daily newspaper and Courier interviews with NPCs, the Deep Space page style, full-width pages, Admin ->
+Images and safer database updates.
+
+Upgrading from 3.0.2 (or 3.0.1 or 3.0.0): copy the files over as usual, then open Admin -> Database and apply the two
+pending updates, in this order: `add_explored_sectors` (#92: the table `ship_explored_sectors` and the ships column
+`hide_hazard_summary`) and `add_blind_navigation` (#79: the ships column `dev_surveyprobe`). Both are safe to run again.
+Nothing else in this release changes the database; the new settings under `database`, `news`, `ui`, `art`, `starbase`,
+`devices` and `modifiers` in `config/config.php` all have defaults, so `config/local.php` needs no edit. Until the two
+updates are applied the hazard summary stays empty and exploration points are not awarded, and buying a survey probe or
+starting over after a ship is destroyed fails (it needs `add_blind_navigation`), so apply both right after the update.
+Upgrading from 2.2.0: follow [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300) first; the 3.1.0 updates
+are then listed with the others and apply in one go.
 
 ### Added
 
@@ -32,14 +46,16 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   sector you know (in a Blind Navigation round: your own, or one you visited, scanned or surveyed; otherwise any): each is
   saved as a full snapshot (defences, whose they are, where the links go), recorded as seen from a distance, never as a
   visit, so it counts for no visit credit and a visited sector is never downgraded; the ports found become known ports.
-  **Needs the update `add_blind_navigation`** (Admin -> Database -> Apply; it adds the ships column `dev_surveyprobe`).
+  **Needs the update `add_blind_navigation`** (Admin -> Database -> Apply; it adds the ships column `dev_surveyprobe`), and
+  the survey record needs `add_explored_sectors` from #92 below.
   Logic in `src/Services/BlindNavigation.php`, `src/Services/ExploredSectors.php` (`recordSurvey`) and
   `src/Services/DeviceService.php` (`launchSurvey`).
 - **Exploration skill points (#207)**: you earn 1 skill point for every 100 different sectors your ship has visited, and
   the **Skills** page lists it again under "How to Earn Skill Points" (the number comes from the same setting the game
-  uses). A sector counts once however often you return, and a sector you only saw on a long-range scan counts when you
-  first go there. Ships start from the sectors already in their explored-sector record. Logic in
-  `src/Services/ExploredSectors.php`.
+  uses). A sector counts once however often you return, and a sector you only saw on a long-range scan or a survey probe
+  counts when you first go there. Ships start from the visited sectors already in their explored-sector record. It uses
+  that record, so it needs the update `add_explored_sectors` (see #92 below); until it is applied no points are awarded.
+  Logic in `src/Services/ExploredSectors.php`.
 - **Hazard summary before a jump (#92)**: before you commit to a move, a short "Known hazards" banner tells you what you
   already know about the sector ahead: mines and sector fighters that are not yours or your team's (how many, and whose),
   a dead end or a one-way exit (a sector you can enter but not leave the way you came), Federation space, and the round's
@@ -48,12 +64,12 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   jump), and the API course preview `GET /api/v1/game/navigation/plot/:sector` (and the realspace quote) gains a
   `hazards` field. It only uses what your ship has seen itself, never live data: each note says "As of 3h ago", a
   sector you have never seen says nothing, and a long-range scan shows only that defences are there, not what or whose.
-  A sector's exits are known only once you have been there. **Status** has a "Hazard summary" switch to hide it
+  A sector's exits are known only once you have been there or a survey probe has charted it (#79). **Status** has a "Hazard summary" switch to hide it
   (`POST /api/v1/game/settings/hazard-summary`; `GET /api/v1/game/status` has `hazard_summary`).
   **Explored-sector record**: this adds the table `ship_explored_sectors`, one row per ship and sector it has visited (a jump
-  or a scan of its own sector) or scanned from afar (long-range scan), with when it first and last saw the sector and a
-  snapshot of the defences (mines, fighters, owners) and exits it saw. It is the base that later explored-sector features
-  (such as the fog-of-war mode and exploration skills) build on. NPCs keep no such memory. **Needs the update `add_explored_sectors`**
+  or a scan of its own sector) or seen from afar (a long-range scan or a survey probe), with when it first and last saw
+  the sector and a snapshot of the defences (mines, fighters, owners) and exits it saw. It is the base that Blind
+  Navigation (#79) and the exploration skill points (#207) build on. NPCs keep no such memory. **Needs the update `add_explored_sectors`**
   (Admin -> Database -> Apply; it also adds the column behind the Hide switch); until it is applied nothing breaks, the summary just
   stays empty. Logic in `src/Services/ExploredSectors.php` and `src/Services/HazardSummary.php`.
 - **The Courier interviews NPCs too (#227)**: the Galactic Courier now asks the NPCs in a big event the same questions
@@ -80,8 +96,7 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   "Universe Time · GSD D.FF" next to "BlackNova Traders" in both page styles (the real server date and time is the tooltip,
   "Galactic Standard Date · <date and time> server time"; on a phone only "GSD D.FF" shows). "GSD 37.73" is day 37 since the
   universe began, and .73 is hundredths of that day (each hundredth is 14.4 minutes). D counts from 1 (the first 24 hours
-  are day 1), FF the
-  hundredths of the current day (17:33 into a day is .73; cut, never rounded, so never .100). The start is the newest
+  are day 1), FF is the hundredths of the current day (17:33 into a day is .73; cut, never rounded, so never .100). The start is the newest
   round's `started_at`, so a universe reset restarts the count; a universe built before rounds existed uses its oldest
   planet or ship, and with nothing at all the page still shows day 1. No migration. Something dated before the start shows
   as 1.00. Logic in `src/Services/UniverseClock.php`, looked up once per request.
@@ -135,23 +150,23 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   happenings the day had ("11 happenings"). The drop cap is only used when the lead text starts with a letter, so "[Xenobe] ..." no longer shows a huge "[X".
 - **Galactic News as a daily newspaper (#184)**: `/news`, signed in or not, is now one day's paper, laid out like a daily
   newspaper. The masthead is the big serif *Galactic Courier* with a small-caps count line ("31
-  happenings", no calendar date, see above) and an edition label (today's, yesterday's or a back edition). Under it a strip between two thin rules
+  happenings", no calendar date, see #226 above) and an edition label (today's, yesterday's or a back edition). Under it a strip between two thin rules
   shows the round and its day on the left ("Round 3, Standard · Day 5") and a tally of the day by kind on the right
   ("2 ships destroyed · 1 planet captured · 3 milestones", numbers highlighted, only the kinds that happened). The lead
-  story is centred under the strip, with its icon, its standfirst in the quote colour, the byline and a drop cap; it is
+  story is centred under the strip, with its standfirst in the quote colour, the byline and a drop cap; it is
   the newest Courier story, unless a captured planet, a destroyed ship or a galaxy event is newer, and then that event.
   Below, the sections run in three columns separated by thin rules (one column on a phone), each with a serif heading
   and a small note: Front Page (Courier stories, retractions, captured planets, galaxy events, round reports and
   announcements), Obituaries (every destroyed ship; a long section goes on in the next column as "Obituaries
   (cont'd)"), Honours Board (trade, player and team milestones) and Federation Bulletin (wanted notices, mismatch
-  rulings and the end of newbie protection). Each item starts with an icon (an x for a death, a star for a big story,
+  rulings and the end of newbie protection). Each item in the sections starts with an icon (an x for a death, a star for a big story,
   a caret for a milestone, an exclamation mark for a Federation notice), names are highlighted and Courier text is in
   the quote colour. A ship destroyed several times in the day is one line ("Rook was destroyed 3 times this day, by
   Ana, Vex and Zed.") with the single stories under "the gory details"; a captain who took several planets is one line
   too. "Previous news" and "Newer news" at the bottom walk the days (`/news?day=N`, 0 or no value is today, a bad value
   is today and a huge one is capped at 3,650); they skip days with no news, and a day without news still shows the
   masthead and the links. The filters (From the Courier, Wire reports, Combat, Milestones, Events, Federation) sit
-  under the paper and keep the day. Bylines, "(server time)" and byline-free retractions are kept. The paper sits on
+  under the paper and keep the day. Bylines and byline-free retractions are kept; story dates are GSDs with the server time on hover (see #226). The paper sits on
   the panel and colours of the Deep Space style. The front page (`/`) gets a small "From the Courier" box with the
   latest three Courier headlines. The page's inline styles moved into `space.css` and `deep-space.css`.
 - **Player editor width (#185)**: on Admin -> Players -> Edit Player every section (the player form, Ship, Password reset
@@ -159,8 +174,8 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   styles, instead of sitting in an 800-pixel strip. The player form flows into up to three columns (the details table
   moved in beside Player Information and Resources), and the ship fields into as many as fit. Inputs, the reset link
   and the buttons keep a sensible width, and on a phone everything stacks in one column.
-- **Announcement lengths (#187)**: Admin -> Announcements now offers 2 hours and 12 hours in the "Show for" list, so the
-  short choices are 1 hour, 2 hours, 6 hours and 12 hours, followed by 1, 3 and 7 days and "Until I end it".
+- **Announcement lengths (#187)**: Admin -> Announcements now offers 2 hours and 12 hours in the "Show for" list, so it
+  runs "Until I end it", 1 hour, 2 hours, 6 hours, 12 hours, then 1, 3 and 7 days; 1 day stays the default.
 - **Deep Space footer (#190)**: in the Deep Space style the page footer is now centred and its Admin link is red, as in the
   classic style, instead of left-aligned and grey. The classic style is unchanged.
 - **Universe page: Danger zone heading (#186)**: the "Danger zone: reset the universe" heading on Admin -> Universe is
@@ -186,7 +201,7 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   the form."). What you typed stays in the form. A save with nothing different says "Player unchanged" or "Ship
   unchanged", an ended session says so on the sign-in page, and the Ship form no longer jumps down to `#ship`, which
   hid the message at the top.
-- **Migrations no longer hang on a locked table**: applying a migration on Admin -> Database could run until PHP's 30-second
+- **Migrations no longer hang on a locked table (#232)**: applying a migration on Admin -> Database could run until PHP's 30-second
   limit killed the request ("Maximum execution time of 30 seconds exceeded" in `Migrator.php`) when another database
   connection held a lock on a table the migration changes (for example an `ALTER TABLE ships` behind a transaction left
   open), and while it waited it also held up every other query on that table. Each migration now gives up after
@@ -215,9 +230,9 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   bars. The classic style looks the same, and the header row now wraps on narrow phones.
 - **Skills page: how to earn points (#204)**: the How to Earn Skill Points list now says what the game gives: 3
   points for each ship you destroy (it said 2-5), 3 for capturing a planet, 1 for every 50,000 credits a single trade
-  is worth, and 1 each time a component reaches a level that is a multiple of 5. The Exploration line is gone, because
-  nothing awards points for exploring. The numbers are read from the same constants the game awards with, so the page
-  cannot drift from the rules.
+  is worth, and 1 each time a component reaches a level that is a multiple of 5. The Exploration line was taken off
+  while nothing awarded points for exploring; it is back with #207 (Added above), now backed by the game. The numbers are
+  read from the same constants the game awards with, so the page cannot drift from the rules.
 - **One admin menu (#171)**: every admin page now shows the same menu, with the page you are on marked. Before, the
   Dashboard, Players, Teams, Universe, Logs and Statistics pages and the player and sector editors had their own shorter
   copies (Universe had no NPCs, News, Rumours, Protection or Events link), and the shared menu always marked NPCs. In the

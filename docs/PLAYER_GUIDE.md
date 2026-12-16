@@ -27,7 +27,8 @@ you. New captains are also covered by **newbie protection** until they have play
 quarter of a typical active player's score; it can be given up early on the Status page, and it ends at once if you
 attack anyone or deploy sector defences.
 
-The menu at the top of every page leads to everything below. **Main** shows your sector: its port, planets, ships,
+The menu at the top of every page leads to everything below (on a server that uses the Deep Space style it is a sidebar,
+grouped, that folds behind a **Menu** button on a phone). **Main** shows your sector: its port, planets, ships,
 links, the round and anything happening near you. While you are docked at a port or landed on a planet, **Main** takes
 you back there instead: press **Exit Port** or **Leave Planet** to return to the sector (moving away also undocks you).
 **Status** shows your ship, cargo, devices and settings.

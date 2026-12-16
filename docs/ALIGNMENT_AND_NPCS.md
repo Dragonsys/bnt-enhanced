@@ -97,7 +97,8 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
 * Round modifiers: in a Scarcity round scripted traders keep within each port's trade limit and skip ports that have
   reached it; in a Fuel-Starved round they keep a reserve of 20 jumps' energy, top it up at ports that sell energy and
   never sell it. An NPC docking at a port saves its prices like a player, and `find_trade` ranks only those saved
-  prices (empty, with a note, when `trade_routes.ranking` is off or in Sudden Death / Ironman).
+  prices (empty, with a note, when `trade_routes.ranking` is off or in Sudden Death / Ironman). Blind Navigation does
+  not apply to NPCs: they see the whole map and keep no explored-sector record.
 * Fallback: an LLM NPC runs scripted when `npc.llm_enabled` is off, its daily or the global budget is spent, three
   OpenRouter calls in a row failed, or the worker's heartbeat is older than 15 minutes. The worker retries a
   failing NPC after a 30-minute cool-down.
@@ -153,7 +154,7 @@ environment variable (`OPENROUTER_API_KEY`, `NPC_TOKENS_FILE`, `NPC_API_BASE_URL
   `deploy_defences`, `land`, `leave`, `planet_transfer`, `buy_upgrade`, `send_message`, `update_notebook`,
   `end_turn`. There is no tool that moves credits to another player, touches the IGB, or manages teams.
 * Prompts live in `config/npc_prompts/` (rules digest, persona, untrusted-data rule, output contract, and the
-  Courier's journalist and rumour prompts).
+  Courier's journalist, rumour and interview prompts).
 * Everything is in `npc_action_log` (observation, every model call with tokens and cost, every tool call with
   arguments and result); admins can replay any wake from the NPC page. Retention: `npc.log_retention_days` (30).
 
@@ -232,7 +233,7 @@ A rare, very valuable, illegal trade good. Off by default (`contraband.enabled` 
   `bribe_min` (5,000), keep everything; alignment -250 (`contraband_bribe`). **Flee:** `flee_base` 40% + 3% per
   engine level (10-90%); getting away keeps the cargo but costs alignment -500 (`contraband_flee`) and sets Wanted
   with a Federation bounty; getting caught means confiscation and twice the fine (`flee_fail_multiplier`). A stop not
-  answered within `customs.decide_minutes` (15) counts as a submission. Computer players always submit.
+  answered within `customs.decide_minutes` (15) counts as a submission. NPC ships always submit.
   Fines are never more than the credits you have. **Shielded Cargo Holds**
   (a starbase device, up to `devices.max_shielded_holds` = 5 at `starbase.shielded_holds_price` = 250,000 each, sold only
   when Smuggling is on) each hide `contraband.shielded_hold_units` = 10 units: hidden units are never found or taken,
@@ -290,10 +291,10 @@ and rumours (`RUMOURS_ENABLED`) are off by default and can also be switched from
     and `{where}`, filled from the fact sheet only.
   * **AI answers:** an NPC with `controller = 'llm'` writes its own short in-character reply to the actual question
     (`NpcAgent\NpcInterviewAnswerer`, prompt `config/npc_prompts/interview.md`), through the same OpenRouter settings as the NPC
-    worker: LLM control on, the key, the NPC's own model (else the default model) and the daily budgets, all on Admin -> NPCs -> Global.
+    worker: LLM control on, the key, the NPC's own model (else the default model) and the daily budgets, all on Admin -> NPC Controls.
     The call is logged under the NPC in `npc_action_log` (tool `courier_interview`) and the question reaches the model as `<<< >>>` data.
     The answer is cut to `news.quote_max_words` and filtered like a player's reply. `news.npc_ai_answers = false` turns AI answers
-    off; `news.npc_ai_timeout` (default 15 s) is how long the scan waits for the model. With the AI off, no key or model, the budget
+    off; `news.npc_ai_timeout` (default 15 s) is how long the Courier waits for the model. With the AI off, no key or model, the budget
     spent, a failed call or an answer that is not fit to print, the written answer is used. `NewsService::setNpcAnswerer()` is the test seam, so
     tests never reach the network.
   * **Marker:** the story gets "(NPC)" after the NPC's name where it is first mentioned (added by the server, never by the model;
@@ -301,7 +302,7 @@ and rumours (`RUMOURS_ENABLED`) are off by default and can also be switched from
 * The worker (`ContentWorker`, part of the LLM worker) gets a fact sheet and writes prose with `{{slot}}` placeholders. The **server** validates it
   (no digits, capitalised words, unknown or missing slots, accusations next to player names, profanity, real-world terms, length), substitutes the
   real names/sectors/quotes, then publishes (or queues it when review mode is on). One retry with the validator's feedback, then the template news item stands.
-  Quotations are only ever player replies via `{{quote_n}}`. Everything the model saw, said and was told is in `npc_action_log` under the Courier.
+  Quotations are only ever a captain's own reply (a player's, or an NPC's answer) via `{{quote_n}}`. Everything the model saw, said and was told is in `npc_action_log` under the Courier.
 * Admins can approve, reject (with reason) or retract (publishes a correction) from `/admin/news`.
 * **Turning the Courier on:** switch on the Journalist on `/admin/news`, then set up the LLM worker as above (OpenRouter key,
   webcron, LLM control); the worker gives the Courier its token by itself. While the Journalist is on and any of these is

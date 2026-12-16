@@ -103,6 +103,15 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Fixed
 
+- **Migrations no longer hang on a locked table**: applying a migration on Admin -> Database could run until PHP's 30-second
+  limit killed the request ("Maximum execution time of 30 seconds exceeded" in `Migrator.php`) when another database
+  connection held a lock on a table the migration changes (for example an `ALTER TABLE ships` behind a transaction left
+  open), and while it waited it also held up every other query on that table. Each migration now gives up after
+  `database.migration_lock_timeout` seconds (default 10) and is rolled back with nothing changed, and is stopped after
+  `database.migration_statement_timeout` seconds (default 120) at most; both can be set under `database` in
+  `config/local.php`. The error names the connections that were in the way, and Admin -> Database has a new "Open
+  transactions" section (shown only when a connection has had a transaction open for over 5 seconds) with an **End
+  connection** button for each, so no shell is needed. Applying migrations now also allows up to 300 seconds for the request.
 - **Galactic News columns (#228)**: on a busy day the news page could fill only two of its three columns and leave the third
   empty while one column ran long (a long Front Page followed by the obituaries, honours and Federation notices). The
   sections are now laid out by finding the shortest column height that fits the whole paper in three columns: a section

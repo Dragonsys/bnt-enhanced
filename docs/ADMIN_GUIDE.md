@@ -243,6 +243,11 @@ After installing a new version, open **Admin -> Database** (the dashboard remind
 [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300): new PHP and PostgreSQL minimums, seven
 updates, and ship levels above the new class limits sold back.
 
+If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed (it gives up
+after 10 seconds; `database.migration_lock_timeout` in `config/local.php` changes that). The **Open transactions** section on
+the same page then lists the connections that have held a transaction open for more than a few seconds; **End connection**
+rolls one back, after which you apply the migrations again.
+
 The dashboard also says when a newer release has been published on GitHub (the daily update check, with a **Check now**
 button in Game Information). It only tells you; nothing is downloaded. The version this server runs is set in
 `src/Version.php`; see [VERSIONING.md](VERSIONING.md).

@@ -366,7 +366,9 @@ for the sending domain so the messages are not marked as spam.
 3. **Apply the migrations.** A patch release (3.0.1, 3.0.2) has none: copying the files is enough, and Admin ->
    Database shows nothing pending. Otherwise open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
    lists every file in `database/migrations/` as applied or pending. **Apply** runs the pending ones in order, each in
-   its own transaction. If one fails, it is rolled back, the ones after it are not run, and the error is shown.
+   its own transaction. If one fails, it is rolled back, the ones after it are not run, and the error is shown. A migration that
+   cannot get a table lock within 10 seconds is rolled back the same way; **Open transactions** on that page then lists the
+   database connections in the way, each with an **End connection** button.
 
    A server installed before migrations were recorded shows them all as pending the first time. Applying them all is
    safe, because every migration can run again without changing what is already there.

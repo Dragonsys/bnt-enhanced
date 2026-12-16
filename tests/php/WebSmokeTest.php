@@ -2013,6 +2013,40 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/main'), 'game still works after migrating');
     }
 
+    public function testAdminDatabasePageListsAndEndsOpenTransactions(): void
+    {
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertNotContains('Open transactions', $this->web('GET', '/admin/database')['body'], 'nothing is listed while no transaction is open');
+
+        $holder = $this->otherConnection();
+        try {
+            $holder->exec('BEGIN');
+            $holderPid = (int)$holder->query('SELECT pg_backend_pid()')->fetchColumn();
+            $this->assertNotContains('Open transactions', $this->web('GET', '/admin/database')['body'], 'a transaction that only just began is not listed');
+            sleep(\BNT\Services\Migrator::OPEN_TRANSACTION_MIN_AGE + 1);
+            $page = $this->web('GET', '/admin/database');
+            $this->assertPage($page, 'open transactions', ['Open transactions', 'id="open-transactions"', "<code>$holderPid</code>", 'idle in transaction',
+                'action="/admin/database/terminate"', 'name="pid" value="' . $holderPid . '"', 'End connection']);
+
+            // Bad CSRF and a pid that is not listed change nothing.
+            $this->web('POST', '/admin/database/terminate', ['csrf_token' => 'nope', 'pid' => (string)$holderPid]);
+            $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM pg_stat_activity WHERE pid = :p', ['p' => $holderPid])['c']);
+            $r = $this->web('POST', '/admin/database/terminate', ['csrf_token' => $this->csrf('/admin/database'), 'pid' => '1']);
+            $this->assertSame('/admin/database', $r['location']);
+            $this->assertContains('was left alone', $this->web('GET', '/admin/database')['body']);
+            $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM pg_stat_activity WHERE pid = :p', ['p' => $holderPid])['c']);
+
+            // The listed one is ended.
+            $this->web('POST', '/admin/database/terminate', ['csrf_token' => $this->csrf('/admin/database'), 'pid' => (string)$holderPid]);
+            $page = $this->web('GET', '/admin/database');
+            $this->assertPage($page, 'after ending', ["Connection $holderPid was ended"]);
+            usleep(300000);
+            $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM pg_stat_activity WHERE pid = :p', ['p' => $holderPid])['c']);
+            $this->assertNotContains('id="open-transactions"', $this->web('GET', '/admin/database')['body']);
+        } finally {
+            $holder = null;
+        }
+    }
     public function testWebInstallerSetsUpANewServerAndDeletesItself(): void
     {
         $root = dirname(__DIR__, 2);

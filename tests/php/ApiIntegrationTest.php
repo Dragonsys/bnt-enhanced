@@ -536,6 +536,71 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame("Grudge: Vex.\nFind him.", $this->svc('npcService')->profile($nid)['notebook']);
     }
 
+    /** Issue #157: moving credits between your own planets through the bank over the API. */
+    public function testPlanetCreditsEndpoints(): void
+    {
+        [$a, $ta] = $this->player('Cashier', ['sector' => 2, 'turns' => 30]);
+        [, $tb] = $this->player('Other Cashier', ['sector' => 2, 'turns' => 30]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, credits, base) VALUES
+            ('Keep', 3, :a, 10000, TRUE), ('Hold', 4, :b, 500, TRUE), ('Bare', 5, :c, 7000, FALSE)", ['a' => $a, 'b' => $a, 'c' => $a]);
+        $ids = array_column($this->db()->fetchAll('SELECT planet_id, planet_name FROM planets'), 'planet_id', 'planet_name');
+        $credits = fn(string $n): int => (int)$this->db()->fetchOne('SELECT credits FROM planets WHERE planet_id = :id', ['id' => $ids[$n]])['credits'];
+
+        $r = $this->http('GET', '/api/v1/game/planets/credits', $ta);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $d = $r['json']['data'];
+        $this->assertSame(['Bare', 'Hold', 'Keep'], array_column($d['planets'], 'name'));
+        $this->assertSame([false, true, true], array_column($d['planets'], 'base'));
+        $this->assertSame([5.0, 1, 1, 0, null, 30], [(float)$d['fee_pct'], $d['move_turns'], $d['sweep_turns_per_10'], $d['daily_cap'], $d['remaining_today'], $d['turns']]);
+        $this->assertSame(401, $this->http('GET', '/api/v1/game/planets/credits', '')['status']);
+        $this->assertSame(401, $this->http('POST', '/api/v1/game/planets/credits/move', '', ['from_planet' => 1, 'to_planet' => 2, 'amount' => 5])['status']);
+
+        $r = $this->http('POST', '/api/v1/game/planets/credits/move', $ta, ['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 2000]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame([2000, 100, 1900, 1, 8000, 2400], [$r['json']['data']['amount'], $r['json']['data']['fee'], $r['json']['data']['received'],
+            $r['json']['data']['turns_used'], $r['json']['data']['from_credits'], $r['json']['data']['to_credits']]);
+        $this->assertSame([8000, 2400, 29], [$credits('Keep'), $credits('Hold'), (int)$this->ship($a)['turns']]);
+
+        // Error codes and their statuses.
+        $move = fn(array $b, ?string $tok = null) => $this->http('POST', '/api/v1/game/planets/credits/move', $tok ?? $ta, $b);
+        $r = $move(['from_planet' => $ids['Bare'], 'to_planet' => $ids['Hold'], 'amount' => 100]);
+        $this->assertSame([409, 'NO_BASE'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Keep'], 'amount' => 100]);
+        $this->assertSame([400, 'SAME_PLANET'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 0]);
+        $this->assertSame([400, 'INVALID_AMOUNT'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 9000]);
+        $this->assertSame([400, 'INSUFFICIENT_CREDITS'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => 99999, 'amount' => 100]);
+        $this->assertSame([404, 'PLANET_NOT_FOUND'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 100], $tb);
+        $this->assertSame([403, 'NOT_OWNER'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null], 'not your planets');
+        $this->assertSame([8000, 2400], [$credits('Keep'), $credits('Hold')]);
+
+        // Sweep: Keep gives at most 3,000, Bare has no base and is skipped.
+        $r = $this->http('POST', '/api/v1/game/planets/credits/sweep', $ta, ['to_planet' => $ids['Hold'], 'min' => 1000, 'max' => 3000]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $d = $r['json']['data'];
+        $this->assertSame([3000, 150, 2850, 1, 1, 1, 0], [$d['amount'], $d['fee'], $d['received'], $d['planets_swept'], $d['turns_used'], $d['skipped']['no_base'], $d['skipped']['below_minimum']]);
+        $this->assertSame([5000, 5250, 7000, 28], [$credits('Keep'), $credits('Hold'), $credits('Bare'), (int)$this->ship($a)['turns']]);
+        $r = $this->http('POST', '/api/v1/game/planets/credits/sweep', $ta, ['to_planet' => $ids['Bare']]);
+        $this->assertSame([409, 'NO_BASE'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $this->http('POST', '/api/v1/game/planets/credits/sweep', $tb, ['to_planet' => $ids['Hold']]);
+        $this->assertSame([403, 'NOT_OWNER'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+
+        // The daily cap answers 429, and turns run out as INSUFFICIENT_TURNS.
+        \BNT\Services\GameSettings::set($this->db(), 'ibank.planet_daily_cap', 4000);
+        try {
+            $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 1500]);
+            $this->assertSame([429, 'DAILY_CAP'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null], json_encode($r['json']));
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ibank.planet_daily_cap');
+        }
+        $this->db()->execute('UPDATE ships SET turns = 0 WHERE ship_id = :id', ['id' => $a]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 100]);
+        $this->assertSame([400, 'INSUFFICIENT_TURNS'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+    }
+
     public function testPlanetTriageEndpoint(): void
     {
         [$a, $ta] = $this->player('Steward', ['sector' => 2]);

@@ -172,6 +172,11 @@ $config = [
         'loan_fee' => 0.10,        // one-time origination fee, kept back from a new loan
         'loan_limit' => 0.25,      // total outstanding loans may not exceed this share of net worth (the score squared)
         'min_net_worth' => 10000,  // net worth used for the loan limit when a ship's own is lower
+        // Moving credits between your own planets through the bank (issue #157); both planets need a base.
+        'planet_fee' => 0.05,        // share of the credits moved that the bank keeps (the target planet gets the rest)
+        'planet_move_turns' => 1,    // turns one move costs
+        'planet_sweep_turns' => 1,   // turns a sweep costs for every ten planets it takes from (rounded up)
+        'planet_daily_cap' => 0,     // most credits (before the fee) one ship may move per real day; 0 = no limit
     ],
 
     // Public address used in emailed links (password resets). Set APP_URL in production; when unset the links use the

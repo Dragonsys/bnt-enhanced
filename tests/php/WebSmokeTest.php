@@ -2283,6 +2283,66 @@ class WebSmokeTest extends DbTestCase
             $holder = null;
         }
     }
+    /** Issue #157: the Planet credits section on the IGB page and its move and sweep forms. */
+    public function testIbankPlanetCreditsMoveAndSweep(): void
+    {
+        $me = $this->makePlayer('Treasurer', ['turns' => 50]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/ibank'), 'IGB without planets', ['Planet credits', 'You do not own any planets yet']);
+
+        $planet = function (string $name, int $credits, bool $base) use ($me): int {
+            $this->db()->execute('INSERT INTO planets (planet_name, sector_id, owner, credits, base) VALUES (:n, 5, :o, :c, :b)',
+                ['n' => $name, 'o' => $me, 'c' => $credits, 'b' => $base ? 'true' : 'false']);
+            return (int)$this->db()->fetchOne('SELECT MAX(planet_id) AS id FROM planets')['id'];
+        };
+        $a = $planet('Treasury', 10000, true);
+        $this->assertPage($this->web('GET', '/ibank'), 'IGB with one base', ['You need at least two planets with a base']);
+        $b = $planet('Vault', 500, true);
+        $c = $planet('Outpost', 3000, false);
+        $d = $planet('Mine', 4000, true);
+
+        $page = $this->web('GET', '/ibank');
+        $this->assertPage($page, 'IGB planet credits', ['id="planet-credits"', 'Planet credits', 'action="/ibank/planet-move"', 'action="/ibank/planet-sweep"',
+            'name="from_planet"', 'name="to_planet"', 'name="min"', 'name="max"', 'Move Credits', 'Sweep Credits', 'Treasury (sector 5, 10,000 CR)',
+            'Your planets', 'The bank keeps <strong>5%</strong>', '<strong>1 turn</strong>', 'You have 50 turns']);
+        $this->assertNotContains('left today', $page['body'], 'no cap line while the cap is 0');
+
+        // Move 2,000 from Treasury to Vault: 100 fee, 1,900 arrive, one turn.
+        $r = $this->web('POST', '/ibank/planet-move', ['csrf_token' => $this->csrf('/ibank'), 'from_planet' => (string)$a, 'to_planet' => (string)$b, 'amount' => '2000']);
+        $this->assertSame('/ibank', $r['location']);
+        $this->assertPage($this->web('GET', '/ibank'), 'after the move', ['Moved 2,000 credits from Treasury to Vault']);
+        $credits = fn(int $id): int => (int)$this->db()->fetchOne('SELECT credits FROM planets WHERE planet_id = :id', ['id' => $id])['credits'];
+        $this->assertSame([8000, 2400, 49], [$credits($a), $credits($b), (int)$this->ship($me)['turns']]);
+
+        // A planet without a base is refused, and so is a bad token.
+        $this->web('POST', '/ibank/planet-move', ['csrf_token' => $this->csrf('/ibank'), 'from_planet' => (string)$c, 'to_planet' => (string)$b, 'amount' => '100']);
+        $this->assertPage($this->web('GET', '/ibank'), 'no base', ['Outpost has no base']);
+        $this->web('POST', '/ibank/planet-move', ['csrf_token' => 'wrong', 'from_planet' => (string)$a, 'to_planet' => (string)$b, 'amount' => '100']);
+        $this->assertPage($this->web('GET', '/ibank'), 'bad token', ['Invalid request']);
+        $this->assertSame([8000, 2400], [$credits($a), $credits($b)]);
+
+        // Sweep into Vault, only planets holding at least 5,000: Treasury (8,000) gives at most 6,000; Mine (4,000) is below the minimum.
+        $this->web('POST', '/ibank/planet-sweep', ['csrf_token' => $this->csrf('/ibank'), 'to_planet' => (string)$b, 'min' => '5000', 'max' => '6000']);
+        $this->assertPage($this->web('GET', '/ibank'), 'after the sweep', ['Swept 6,000 credits from 1 planet into Vault', 'Skipped 1 planet without a base']);
+        $this->assertSame([2000, 2400 + 5700, 4000, 3000, 48], [$credits($a), $credits($b), $credits($d), $credits($c), (int)$this->ship($me)['turns']]);
+
+        // The daily cap shows on the page.
+        \BNT\Services\GameSettings::set($this->db(), 'ibank.planet_daily_cap', 20000);
+        try {
+            $this->assertPage($this->web('GET', '/ibank'), 'cap', ['at most <strong>20,000</strong> credits', '<strong>12,000</strong> left today', 'only what is left of the daily limit']);
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ibank.planet_daily_cap');
+        }
+
+        // The Deep Space style carries the same section.
+        \BNT\Services\GameSettings::set($this->db(), 'ui.deep_space', true);
+        try {
+            $this->assertPage($this->web('GET', '/ibank'), 'Deep Space IGB', ['class="ds-side"', 'id="planet-credits"', 'Sweep Credits']);
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
+        }
+    }
+
     public function testWebInstallerSetsUpANewServerAndDeletesItself(): void
     {
         $root = dirname(__DIR__, 2);

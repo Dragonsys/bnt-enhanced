@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
+### Added
+
+- **Move credits between your planets through the bank (#157)**: the IGB page has a new **Planet credits** section, and the
+  API has `GET /api/v1/game/planets/credits`, `POST /api/v1/game/planets/credits/move` and
+  `POST /api/v1/game/planets/credits/sweep`. **Move** takes credits from one of your planets to another; **Sweep** takes
+  them from all your other planets that have a base into one planet, optionally only from planets holding at least a
+  minimum and at most a maximum from each. Both planets of a move, and every planet a sweep takes from or fills, need a
+  base: a sweep skips the others and says how many it skipped and why. Planets only (nothing goes to or from the bank
+  account), and only planets you own (a planet shared with your team is not yours). The bank keeps a fee out of the
+  credits moved, `ibank.planet_fee` (default 5%), rounded up to a whole credit so that rounding never creates credits, and
+  the action costs turns: `ibank.planet_move_turns` (1) for a move, `ibank.planet_sweep_turns` (1) for every ten planets a
+  sweep takes from, rounded up. `ibank.planet_daily_cap` (default 0 = no limit) is the most credits, before the fee, one
+  ship may move per real day; a move that would pass it is refused, and a sweep takes only what is left of it (richest
+  planets first). The daily total is counted in the existing `igb_transfers` table (a move is a row with the ship as both
+  sender and recipient, which the player transfers and newbie protection's transfer cap never produce or count), so there
+  is no database update to apply. Each move and sweep is also written to `logs` (type 101). One transaction locks the
+  planets in `planet_id` order and then the ship, so concurrent moves cannot overdraw a planet or the cap. The four
+  settings are on Admin -> Settings -> Bank (82 settings now). New API errors: `NO_BASE` (409), `DAILY_CAP` (429),
+  `SAME_PLANET`, `NOTHING_TO_SWEEP`. Logic in `src/Services/PlanetCreditTransfer.php`, wired in `src/Core/Services.php`;
+  `src/Controllers/IBankController.php`, `src/Controllers/ApiActionController.php`, `src/Views/ibank.php`; tests in
+  `tests/php/PlanetCreditTransferTest.php`, `WebSmokeTest` and `ApiIntegrationTest`.
+
 ### Fixed
 
 - **Starting over works before the `add_blind_navigation` update (#246)**: after copying 3.1.0 over an older install,

@@ -241,11 +241,131 @@ $pct = static fn(float $rate): string => rtrim(rtrim(number_format($rate * 100, 
     </div>
 </div>
 
+<?php if (!empty($planetCredits)):
+    $pc = $planetCredits;
+    $basePlanets = array_values(array_filter($pc['planets'], static fn(array $p): bool => $p['base']));
+    $turnWord = static fn(int $n): string => $n . ($n === 1 ? ' turn' : ' turns');
+?>
+<div id="planet-credits" style="margin-bottom: 30px; background: rgba(15, 76, 117, 0.3); padding: 20px; border-radius: 8px; border: 1px solid rgba(46, 204, 113, 0.4);">
+    <h3 style="color: #2ecc71; margin: 0 0 10px 0;">🪐 Planet credits</h3>
+    <p style="color: #95a5a6; font-size: 13px; margin-bottom: 15px;">
+        Move credits between your own planets through the bank. Both planets need a base. Nothing goes to or from your bank account.
+        The bank keeps <strong><?= $pct($pc['fee_pct'] / 100) ?>%</strong> of the credits moved (the target planet receives the rest), and
+        a move costs <strong><?= $turnWord($pc['move_turns']) ?></strong>; a sweep costs <strong><?= $turnWord($pc['sweep_turns_per_10']) ?></strong>
+        for every ten planets it takes from. You have <?= number_format($pc['turns']) ?> turns.
+        <?php if ($pc['daily_cap'] > 0): ?>
+        The bank moves at most <strong><?= number_format($pc['daily_cap']) ?></strong> credits (before the fee) per day for your ship;
+        <strong><?= number_format((int)$pc['remaining_today']) ?></strong> left today.
+        <?php endif; ?>
+    </p>
+
+    <?php if (empty($pc['planets'])): ?>
+    <div class="alert alert-info" style="margin: 0;">You do not own any planets yet.</div>
+    <?php else: ?>
+    <table style="width: 100%; margin-bottom: 20px;">
+        <caption style="text-align: left; color: #95a5a6; font-size: 13px; padding-bottom: 5px;">Your planets</caption>
+        <thead>
+            <tr>
+                <th scope="col">Planet</th>
+                <th scope="col">Sector</th>
+                <th scope="col">Base</th>
+                <th scope="col">Credits</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($pc['planets'] as $p): ?>
+            <tr>
+                <th scope="row"><a href="/planet/<?= (int)$p['planet_id'] ?>"><?= htmlspecialchars($p['name']) ?></a></th>
+                <td><?= (int)$p['sector'] ?></td>
+                <td><?= $p['base'] ? 'Yes' : 'No' ?></td>
+                <td><?= number_format($p['credits']) ?></td>
+            </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+    <?php endif; ?>
+
+    <?php if (count($basePlanets) < 2): ?>
+    <div class="alert alert-info" style="margin: 0;">You need at least two planets with a base to move credits between them.</div>
+    <?php else: ?>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
+        <!-- Move Form -->
+        <div style="padding: 15px; border-radius: 8px; border: 1px solid rgba(52, 152, 219, 0.3);">
+            <h4 style="color: #2ecc71; margin: 0 0 10px 0;">Move</h4>
+            <form action="/ibank/planet-move" method="post">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                <div style="margin-bottom: 10px;">
+                    <label for="f-pc-from" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">From planet:</label>
+                    <select id="f-pc-from" name="from_planet" required style="width: 100%;">
+                        <?php foreach ($basePlanets as $p): ?>
+                        <option value="<?= (int)$p['planet_id'] ?>"><?= htmlspecialchars($p['name']) ?> (sector <?= (int)$p['sector'] ?>, <?= number_format($p['credits']) ?> CR)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div style="margin-bottom: 10px;">
+                    <label for="f-pc-to" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">To planet:</label>
+                    <select id="f-pc-to" name="to_planet" required style="width: 100%;">
+                        <?php foreach ($basePlanets as $i => $p): ?>
+                        <option value="<?= (int)$p['planet_id'] ?>"<?= $i === 1 ? ' selected' : '' ?>><?= htmlspecialchars($p['name']) ?> (sector <?= (int)$p['sector'] ?>, <?= number_format($p['credits']) ?> CR)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="f-pc-amount" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Amount (before the fee):</label>
+                    <input id="f-pc-amount" type="number" name="amount" min="1" value="" placeholder="Enter amount" required style="width: 100%;">
+                    <small style="color: #7f8c8d; display: block; margin-top: 5px;">
+                        Fee: <?= $pct($pc['fee_pct'] / 100) ?>% taken out of the amount, rounded up. Costs <?= $turnWord($pc['move_turns']) ?>.
+                    </small>
+                </div>
+                <button type="submit" class="btn" style="width: 100%; margin: 0; background: rgba(46, 204, 113, 0.3); border-color: #2ecc71; color: #2ecc71;">
+                    Move Credits
+                </button>
+            </form>
+        </div>
+
+        <!-- Sweep Form -->
+        <div style="padding: 15px; border-radius: 8px; border: 1px solid rgba(52, 152, 219, 0.3);">
+            <h4 style="color: #3498db; margin: 0 0 10px 0;">Sweep</h4>
+            <form action="/ibank/planet-sweep" method="post">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                <div style="margin-bottom: 10px;">
+                    <label for="f-pc-target" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Into planet:</label>
+                    <select id="f-pc-target" name="to_planet" required style="width: 100%;">
+                        <?php foreach ($basePlanets as $p): ?>
+                        <option value="<?= (int)$p['planet_id'] ?>"><?= htmlspecialchars($p['name']) ?> (sector <?= (int)$p['sector'] ?>, <?= number_format($p['credits']) ?> CR)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div style="margin-bottom: 10px;">
+                    <label for="f-pc-min" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Only planets holding at least (optional):</label>
+                    <input id="f-pc-min" type="number" name="min" min="1" value="" placeholder="No minimum" style="width: 100%;">
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label for="f-pc-max" style="color: #95a5a6; font-size: 13px; display: block; margin-bottom: 5px;">Take at most from each planet (optional):</label>
+                    <input id="f-pc-max" type="number" name="max" min="1" value="" placeholder="Take everything" style="width: 100%;">
+                    <small style="color: #7f8c8d; display: block; margin-top: 5px;">
+                        Takes from every other planet with a base; planets without one are skipped. Fee: <?= $pct($pc['fee_pct'] / 100) ?>%.
+                        Costs <?= $turnWord($pc['sweep_turns_per_10']) ?> for every ten planets it takes from.<?= $pc['daily_cap'] > 0 ? ' It takes only what is left of the daily limit.' : '' ?>
+                    </small>
+                </div>
+                <button type="submit" class="btn" style="width: 100%; margin: 0; background: rgba(52, 152, 219, 0.3); border-color: #3498db; color: #3498db;">
+                    Sweep Credits
+                </button>
+            </form>
+        </div>
+    </div>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
+
 <div style="margin-top: 30px; padding: 20px; background: rgba(230, 126, 34, 0.1); border-left: 4px solid #e67e22; border-radius: 5px;">
     <h3 style="color: #e67e22; margin: 0 0 10px 0;">⚠️ Important Notes</h3>
     <ul style="margin: 0; padding-left: 20px; color: #e0e0e0; font-size: 13px;">
         <li style="margin-bottom: 5px;">Interest on deposits and loans is calculated every game tick (scheduler update)</li>
         <li style="margin-bottom: 5px;">Transfers include a <?= $pct($bank['transfer_fee']) ?>% fee paid by the sender</li>
+        <?php if (!empty($planetCredits)): ?>
+        <li style="margin-bottom: 5px;">Moving credits between your planets costs a <?= $pct($planetCredits['fee_pct'] / 100) ?>% fee and turns, and both planets need a base</li>
+        <?php endif; ?>
         <li style="margin-bottom: 5px;">New loans include a <?= $pct($bank['loan_fee']) ?>% origination fee deducted from the loan amount</li>
         <li style="margin-bottom: 5px;">Maximum loan is <?= $pct($bank['loan_limit']) ?>% of your net worth (based on score)</li>
         <li style="margin-bottom: 5px;">Loan interest is added to what you owe each tick, so repay early to keep the debt down</li>

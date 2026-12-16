@@ -716,6 +716,33 @@ Share one of your planets with your team, or stop sharing it: body `{"shared": t
 then use it as a trade route end. Returns `{shared, team_id}`. Errors: `PLANET_NOT_FOUND`, `NOT_OWNER` (403),
 `NOT_IN_TEAM` (403).
 
+### GET `/api/v1/game/planets/credits`  ·  POST `/api/v1/game/planets/credits/move`  ·  POST `/api/v1/game/planets/credits/sweep`
+Move credits between your own planets through the Intergalactic Bank (planets only: nothing goes to or from your bank
+account). Both planets of a move, and every planet a sweep takes from, need a base, and so does the planet a sweep
+fills. The bank keeps a fee out of the credits moved (`ibank.planet_fee`, 5%, rounded up to a whole credit; the target
+receives the rest), and the action costs turns: `ibank.planet_move_turns` (1) for a move, `ibank.planet_sweep_turns` (1)
+for every ten planets a sweep takes from (rounded up). Newbie protection's transfer cap does not apply.
+
+`GET` returns `planets` (`[{planet_id, name, sector, base, credits}]`, all your planets), `fee_pct`, `move_turns`,
+`sweep_turns_per_10`, `daily_cap` (0 = none), `moved_today`, `remaining_today` (null when there is no cap) and `turns`.
+
+`POST .../move` takes `{"from_planet": id, "to_planet": id, "amount": n}`; `amount` is what leaves the sending planet,
+before the fee. It returns `{amount, fee, received, turns_used, from_credits, to_credits, remaining_today}`.
+
+`POST .../sweep` takes `{"to_planet": id, "min": n, "max": n}`; `min` and `max` are optional. It takes credits from every
+other planet of yours that has a base and holds at least `min` (default 1), and at most `max` from each (default all),
+richest planets first. It returns `{amount, fee, received, planets_swept, turns_used, skipped, to_credits,
+remaining_today}`, where `skipped` counts the planets it left alone: `no_base`, `below_minimum` (under `min`, or empty),
+`too_small` (the fee would take all of it) and `daily_cap`. A sweep that finds nothing to take fails and costs no turns.
+
+Daily cap: `ibank.planet_daily_cap` is the most credits (before the fee) one ship may move per real day, counting moves
+and sweeps together; 0 (the default) is no limit. A move that would pass the cap is refused; a sweep takes only what is
+left of the cap and reports the planets it left out under `skipped.daily_cap`.
+
+Errors: `INVALID_AMOUNT` (also when the fee would take the whole amount, or `max` is below `min`), `SAME_PLANET`,
+`PLANET_NOT_FOUND` (404), `NOT_OWNER` (403; a planet that is not yours, including one shared with your team), `NO_BASE`
+(409), `INSUFFICIENT_CREDITS`, `INSUFFICIENT_TURNS`, `DAILY_CAP` (429), `NOTHING_TO_SWEEP` and `SHIP_DESTROYED`.
+
 ### POST `/api/v1/game/upgrade/:component`
 Buy upgrade levels (`hull`, `engines`, `power`, `computer`, `sensors`, `beams`, `torp_launchers`, `shields`, `armor`,
 `cloak`): one by default, or `{"levels": N}` for 1-100 in one all-or-nothing order, each level priced as if bought on its
@@ -969,7 +996,7 @@ curl -X POST https://yourdomain.com/api/v1/game/move/2 \
 ## Not in the API yet
 
 These are only on the web pages so far:
-- the rankings and the IGB (bank);
+- the rankings and the IGB (bank), apart from moving credits between your planets;
 - selling upgrade levels back (Downgrade), and buying fighters and torpedoes at a starbase;
 - loading and unloading colonists at a port;
 - skills (including the exploration points) and the galaxy map (including what Blind Navigation hides on it);

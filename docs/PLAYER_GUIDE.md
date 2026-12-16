@@ -317,6 +317,16 @@ them, transfer them to another player (5% fee, paid by the sender) and take loan
 added every two minutes). Your total debt may not exceed 25% of your net worth (counted as at least 10,000 credits, so anyone can borrow
 2,500).
 
+**Planet credits.** The bottom of the IGB page moves credits between your own planets, which is the only way to shift them
+without flying there (nothing goes to or from your bank account). Both planets need a base.
+**Move** takes an amount from one planet to another; **Sweep** gathers credits from all your other planets that have a
+base into one you pick, optionally only from planets holding at least a minimum and taking at most a maximum from each (planets
+without a base are skipped, and the result tells you how many). The bank keeps 5% of the credits moved (rounded up to a whole
+credit; the target planet gets the rest), and a move costs 1 turn, a sweep 1 turn for every ten planets it takes from.
+The same also works from the API. An admin can set a daily limit on the credits one ship may move this way: the page shows
+what is left of it, a move over the limit is refused, and a sweep takes only what is left. Newbie protection's transfer cap does
+not apply, because the credits stay with you.
+
 ## Planets
 
 **Claiming one.** Carry at least 100 colonists (loaded at any port) to an unowned planet and **Colonize** it, or create

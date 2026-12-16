@@ -5,11 +5,11 @@
 The game's version is set in one place, [`src/Version.php`](../src/Version.php):
 
 ```php
-public const CURRENT = '3.0.2';   // on dev: the next version with -dev, such as '3.1.0-dev'
+public const CURRENT = '3.1.0';   // on dev: the next version with -dev, such as '3.2.0-dev'
 ```
 
 Everything else reads it from there:
-- the footer on every page ("BlackNova Traders 3.0.2", next to its "Source code" link);
+- the footer on every page ("BlackNova Traders 3.1.0", next to its "Source code" link);
 - Admin -> Dashboard;
 - backups (`game_version` in a backup's header);
 - the update check;
@@ -78,8 +78,8 @@ patch release, because it would throw away the features waiting on `dev`.
 
 1. **Pick the number.** The highest kind of change in the CHANGELOG's `[Unreleased]` section decides it (see [which number goes up](#which-number-goes-up)). Move those entries under a new heading, `## [2.1.0] - YYYY-MM-DD`, and leave `[Unreleased]` empty above it.
 2. **Set it.** On `dev`, change `CURRENT` in `src/Version.php` from `2.1.0-dev` to `2.1.0`.
-3. **Test and merge.** Run the tests. Open a pull request from `dev` into `main`, titled `Release 2.1.0`, and merge it.
-4. **Tag it.** Tag the merge commit `v2.1.0` and push the tag (`git tag v2.1.0 && git push origin v2.1.0`).
+3. **Test and merge.** Run the tests. Open a pull request from `dev` into `main`, titled `Release 2.1.0`, wait for its checks (syntax, PHPStan, the test suite and the SonarQube Cloud scan) to pass, and merge it.
+4. **Tag it.** Once the SonarQube Cloud scan of `main` shows its quality gate as passed, tag the merge commit `v2.1.0` and push the tag (`git tag v2.1.0 && git push origin v2.1.0`).
 5. **Build the package.** Run `php scripts/build_release.php --ref=v2.1.0`. It writes `dist/bnt-enhanced-2.1.0.zip` and `dist/bnt-enhanced-2.1.0.zip.sha256` (see [the release package](#the-release-package)).
 6. **Publish it.** On GitHub, open **Releases -> Draft a new release** and choose the tag `v2.1.0`:
    - **Title:** `BlackNova Traders 2.1.0`.
@@ -87,6 +87,7 @@ patch release, because it would throw away the features waiting on `dev`.
    - **Attach** the two files from `dist/`.
    - Leave **Set as a pre-release** unticked for a full release; tick it for an `-rc.N` build, so the update check ignores it.
    - Publish.
+   - Close the release's milestone. Move any issue still open in it to the next milestone first.
 7. **Start the next version.** Delete the `dev` branch, then create it again from `main`. Its first commit sets `CURRENT` to the next MINOR with `-dev` (`2.2.0-dev`).
 
 The update check looks at GitHub's latest **published, non-pre-release** release. A tag on its own, a draft or a pre-release does not count.

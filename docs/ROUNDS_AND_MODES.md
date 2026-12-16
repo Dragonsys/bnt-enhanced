@@ -366,7 +366,11 @@ The galaxy is not handed to you: captains chart it as they go.
 - *Survey probes.* Sold at starbases in every round (`starbase.survey_probe_price`, 25,000; `devices.max_survey_probes`,
   10). A probe charts every sector within `devices.survey_probe_range` (3) jumps of a sector the player knows, as a full
   snapshot recorded as seen from a distance (never a visit).
+- *Where it shows.* The rule is listed on the Round page and noticed on Main, the galaxy map, the Navigation Computer,
+  the long-range scan and Devices. The API's course preview (`GET /api/v1/game/navigation/plot/:sector`) and long-range
+  scan (`POST /api/v1/game/scan/long-range`) carry `blind: true`.
 - *NPCs* and their decision code are not affected; the web pages and the API show a player the same things.
+- *Needs the update* `add_blind_navigation` (Admin -> Database), which adds the survey-probe count to ships.
 
 ### Sudden Death / Ironman
 

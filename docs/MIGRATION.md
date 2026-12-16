@@ -197,10 +197,11 @@ function checklogin() {
 
 **New:**
 ```php
-class AuthController {
+class GameController {
     public function __construct(
         private Ship $shipModel,
-        private Session $session
+        private Session $session,
+        // ... the other models, the config and the services
     ) {}
 
     private function requireAuth(): ?array {

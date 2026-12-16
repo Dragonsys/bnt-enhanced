@@ -68,7 +68,7 @@ The scheduler handles the following tasks:
 ### Rankings Update
 - **Interval**: Every 30 minutes
 - **Function**: Recalculates every ship's score, so the rankings board is current for players who have not logged in
-- **Details**: Uses the same calculation as the player's status page (`Ship::calculateScore`). It used to fill a `rankings` table that never existed, so before this fix it failed on every run.
+- **Details**: Uses the same calculation as the player's status page (`Ship::calculateScore`).
 - **Method**: `SchedulerTasks::updateRankings()`
 
 ### News Generation

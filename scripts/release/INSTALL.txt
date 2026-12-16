@@ -18,7 +18,8 @@ It should print "bnt-enhanced-{VERSION}.zip: OK".
 
 You need
 --------
-- PHP 8.4 or newer, with pdo_pgsql, mbstring and zlib (and openssl for email over TLS)
+- PHP 8.4 or newer, with pdo_pgsql, mbstring and zlib (and openssl for email over TLS, gd with WebP support for
+  uploading your own pictures in Admin -> Images)
 - PostgreSQL 16 or newer, with an empty database and a user that owns it
 - A web server that sends requests for missing files to public/index.php (Apache with mod_rewrite, nginx, or
   Synology Web Station)
@@ -43,8 +44,10 @@ Upgrading from an earlier version
 ---------------------------------
 Upgrading from 2.x to 3.0 needs PHP 8.4 and PostgreSQL 16 or newer: check them before you copy anything, or the site
 stops with a server error. Turn on maintenance mode (Admin -> Maintenance) while you upgrade. The full steps, and what
-changes for players, are in docs/INSTALL.md, "Upgrading from 2.2.0 to 3.0.0". From 3.0.0 or 3.0.1 there are no
-migrations: copying the files is enough.
+changes for players, are in docs/INSTALL.md, "Upgrading from 2.2.0 to 3.0.0". From 3.0.x to 3.1.0 two database
+updates are pending (add_explored_sectors and add_blind_navigation): step 3 below applies them. Between patch
+releases of the same minor version (for example 3.1.0 to 3.1.1) there is normally nothing to apply: copying the
+files is enough.
 
 1. Back up the database: Admin -> Backups, or php scripts/backup.php.
 2. Copy these files over the old ones. Keep your config/local.php (it is not in this package). You may leave out

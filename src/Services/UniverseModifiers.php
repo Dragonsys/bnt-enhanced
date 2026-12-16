@@ -10,13 +10,13 @@ use BNT\Core\Database;
  * Universe modifiers: switches chosen when a universe is created or reset (Admin -> Universe or
  * scripts/create_universe.php) and fixed until the next reset. Stored as JSON in npc_settings under KEY, beside the
  * map layout: Living Galaxy (the NPC factions run this round, NpcService / NpcSettings), Smuggling (contraband trading,
- * ContrabandService) and Sudden Death / Ironman (IronmanService).
+ * ContrabandService), Sudden Death / Ironman (IronmanService) and Blind Navigation (BlindNavigation).
  */
 class UniverseModifiers
 {
     public const KEY = 'universe.modifiers';
     public const LABELS = ['living_galaxy' => 'Living Galaxy', 'smuggling' => 'Smuggling', 'ironman' => 'Sudden Death / Ironman',
-        'scarcity' => 'Scarcity', 'fuel_starved' => 'Fuel-Starved', 'wreck_fields' => 'Wreck Fields'];
+        'scarcity' => 'Scarcity', 'fuel_starved' => 'Fuel-Starved', 'wreck_fields' => 'Wreck Fields', 'blind_navigation' => 'Blind Navigation'];
     public const DEATH_PENALTIES = [
         'cooldown_reset' => 'Start over after a cooldown',
         'permadeath_spectator' => 'Out for the rest of the round (spectator)',
@@ -56,6 +56,12 @@ class UniverseModifiers
         return $this->active()['fuel_starved'] ?? null;
     }
 
+    /** Blind Navigation (a switch with no settings of its own) when the modifier is on, else null. */
+    public function blindNavigation(): ?array
+    {
+        return $this->active()['blind_navigation'] ?? null;
+    }
+
     /** Ironman settings when the modifier is on, else null. */
     public function ironman(): ?array
     {
@@ -84,6 +90,9 @@ class UniverseModifiers
         }
         if (!empty($input['smuggling'])) {
             $mods['smuggling'] = [];
+        }
+        if (!empty($input['blind_navigation'])) {
+            $mods['blind_navigation'] = [];
         }
         if (!empty($input['scarcity'])) {
             $d = $config['modifiers']['scarcity'] ?? [];
@@ -169,6 +178,9 @@ class UniverseModifiers
         }
         if (isset($mods['smuggling'])) {
             $parts[] = self::LABELS['smuggling'];
+        }
+        if (isset($mods['blind_navigation'])) {
+            $parts[] = self::LABELS['blind_navigation'] . ' (unexplored sectors are hidden on the map; weaker long-range scan)';
         }
         if (isset($mods['scarcity'])) {
             $s = $mods['scarcity'];

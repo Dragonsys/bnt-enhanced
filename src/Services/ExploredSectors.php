@@ -141,6 +141,119 @@ final class ExploredSectors
         return $out;
     }
 
+    /**
+     * Sectors revealed by a survey probe (GitHub issue #79): the sectors' full snapshot (defences and where the links
+     * go) is saved as if the ship had looked at them, but they are recorded as 'scan', never 'visit', because the ship
+     * was not there. A visited sector keeps 'visit' (a survey never downgrades it); its snapshot is refreshed.
+     * @param int[] $sectorIds
+     * @return int how many sectors were recorded
+     */
+    public function recordSurvey(int $shipId, array $sectorIds): int
+    {
+        $ids = array_values(array_unique(array_map('intval', $sectorIds)));
+        sort($ids);
+        $done = 0;
+        foreach (array_chunk($ids, 100) as $chunk) {
+            try {
+                $done += $this->surveyChunk($shipId, $chunk);
+            } catch (\Throwable) {
+                // not migrated yet: the probe's reveal is lost, which is why launching one checks for the table first
+            }
+        }
+        return $done;
+    }
+
+    /** @param int[] $ids */
+    private function surveyChunk(int $shipId, array $ids): int
+    {
+        $list = '{' . implode(',', $ids) . '}';
+        $owners = [];
+        $totals = [];
+        foreach ($this->db->fetchAll(
+            'SELECT sd.sector_id, sd.ship_id, sd.defence_type, sd.quantity, (sd.rogue_since IS NOT NULL) AS rogue, s.character_name, s.team
+             FROM sector_defence sd JOIN ships s ON s.ship_id = sd.ship_id
+             WHERE sd.sector_id = ANY(CAST(:ids AS INT[])) AND sd.quantity > 0 ORDER BY sd.sector_id, sd.defence_id',
+            ['ids' => $list]
+        ) as $r) {
+            $sec = (int)$r['sector_id'];
+            $rogue = (bool)$r['rogue'];
+            $key = $rogue ? 'rogue' : (string)(int)$r['ship_id'];   // rogue defences answer to no one
+            $owners[$sec][$key] ??= ['owner' => $rogue ? 0 : (int)$r['ship_id'], 'name' => $rogue ? '' : (string)$r['character_name'],
+                'team' => $rogue ? 0 : (int)$r['team'], 'rogue' => $rogue, 'mines' => 0, 'fighters' => 0];
+            $totals[$sec] ??= ['mines' => 0, 'fighters' => 0];
+            $field = $r['defence_type'] === 'M' ? 'mines' : 'fighters';
+            $owners[$sec][$key][$field] += (int)$r['quantity'];
+            $totals[$sec][$field] += (int)$r['quantity'];
+        }
+        $links = [];
+        foreach ($this->db->fetchAll(
+            'SELECT link_start, link_dest FROM links WHERE link_start = ANY(CAST(:ids AS INT[])) ORDER BY link_start, link_dest',
+            ['ids' => $list]
+        ) as $r) {
+            $links[(int)$r['link_start']][] = (int)$r['link_dest'];
+        }
+        $existing = $this->db->fetchAll('SELECT sector_id FROM universe WHERE sector_id = ANY(CAST(:ids AS INT[])) ORDER BY sector_id', ['ids' => $list]);
+        $values = [];
+        $params = ['ship' => $shipId];
+        foreach ($existing as $i => $row) {
+            $sec = (int)$row['sector_id'];
+            $t = $totals[$sec] ?? ['mines' => 0, 'fighters' => 0];
+            $out = $links[$sec] ?? [];
+            $values[] = "(:ship, :s$i, 'scan', :def$i, :m$i, :f$i, CAST(:o$i AS JSONB), CAST(:l$i AS INT[]), :c$i)";
+            $params["s$i"] = $sec;
+            $params["def$i"] = $t['mines'] + $t['fighters'] > 0;
+            $params["m$i"] = $t['mines'];
+            $params["f$i"] = $t['fighters'];
+            $params["o$i"] = json_encode(array_values($owners[$sec] ?? []));
+            $params["l$i"] = '{' . implode(',', $out) . '}';
+            $params["c$i"] = count($out);
+        }
+        if (!$values) {
+            return 0;
+        }
+        $this->db->execute(
+            'INSERT INTO ship_explored_sectors (ship_id, sector_id, how, defended, mines, fighters, defences, links, link_count) VALUES '
+            . implode(', ', $values) . "
+             ON CONFLICT (ship_id, sector_id) DO UPDATE SET last_seen_at = now(),
+                how = CASE WHEN ship_explored_sectors.how = 'visit' THEN 'visit' ELSE 'scan' END,
+                defended = EXCLUDED.defended, mines = EXCLUDED.mines, fighters = EXCLUDED.fighters,
+                defences = EXCLUDED.defences, links = EXCLUDED.links, link_count = EXCLUDED.link_count",
+            $params
+        );
+        return count($values);
+    }
+
+    /**
+     * Everything this ship remembers, keyed by sector id (see forSectors for the row).
+     * @return array<int, array>
+     */
+    public function allForShip(int $shipId): array
+    {
+        try {
+            $ids = array_map(fn(array $r) => (int)$r['sector_id'],
+                $this->db->fetchAll('SELECT sector_id FROM ship_explored_sectors WHERE ship_id = :ship ORDER BY sector_id', ['ship' => $shipId]));
+        } catch (\Throwable) {
+            return [];
+        }
+        return $this->forSectors($shipId, $ids);
+    }
+
+    /**
+     * The links this ship knows: out of every sector it saw in full (visited, or revealed by a survey probe), as
+     * sector => [destinations]. A sector seen only by a long-range scan has no known exits.
+     * @return array<int, int[]>
+     */
+    public function knownLinks(int $shipId): array
+    {
+        $out = [];
+        foreach ($this->allForShip($shipId) as $id => $row) {
+            if ($row['links'] !== null) {
+                $out[$id] = $row['links'];
+            }
+        }
+        return $out;
+    }
+
     /** How many sectors this ship has explored. */
     public function count(int $shipId): int
     {

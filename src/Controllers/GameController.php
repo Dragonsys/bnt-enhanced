@@ -288,6 +288,14 @@ class GameController
         exit;
     }
 
+    private ?\BNT\Services\BlindNavigation $blind = null;
+
+    /** Blind Navigation rounds: the galaxy map shows only what the player has charted (issue #79). */
+    public function setBlind(\BNT\Services\BlindNavigation $blind): void
+    {
+        $this->blind = $blind;
+    }
+
     private ?\BNT\Services\RealspaceService $realspace = null;
 
     public function setRealspace(\BNT\Services\RealspaceService $realspace): void
@@ -300,6 +308,10 @@ class GameController
         $ship = $this->requireAuth();
         $this->realspace?->ensureCoordinates();
         $galaxy = $this->universeModel->getGalaxyMap();
+        $blind = $this->blind?->appliesTo($ship) ?? false;
+        if ($blind) {
+            $galaxy = $this->blind->galaxyMap($galaxy, $ship);
+        }
         // What the map needs to price a realspace jump to the selected sector (RealspaceService::turnsFor).
         $galaxy['realspace'] = $this->realspace?->enabled() ? [
             'speed' => $this->realspace->speed($ship),

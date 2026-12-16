@@ -11,6 +11,30 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Added
 
+- **Blind Navigation and survey probes (#79)**: a new universe modifier for rounds where you chart the galaxy yourself,
+  built on the explored-sector record of #92. It is off by default and is switched on like the other modifiers (the
+  **Blind Navigation** tick box on Admin -> Universe, or `--blind-navigation` on the command line). While it is on, for
+  player ships only (NPCs and their decisions are not affected): the **galaxy map** shows only what you have charted: your
+  own sector, sectors you visited and sectors a survey probe revealed show normally, a sector seen only by a long-range scan
+  shows that it exists and how many links leave it, and every other sector is a dim, unnamed dot with no port, starbase or
+  links (a search for it says it is uncharted); links are drawn only out of sectors you have charted. The **long-range scan**
+  reaches one jump less (never below 1; `modifiers.blind_navigation.scan_range_penalty`) and shows no port, starbase or
+  Federation details for sectors you have not charted (and does not add them to Known Ports); it still records what it saw.
+  The **course plotter and autopilot** (`/navigation`, `GET /api/v1/game/navigation/plot/:sector`, `.../go/:sector`) use only
+  the warp links you know, so a course never reveals the way through sectors you have not seen; if you know no route they say
+  so (`NO_KNOWN_ROUTE`) and suggest exploring or a survey probe. A direct warp link out of your sector, and realspace jumps
+  by sector number, always work. The round rule is listed on the Round page and noticed on Main, the galaxy map, the
+  Navigation Computer, the long-range scan and Devices, and `GET /api/v1/game/navigation/plot/:sector` and
+  `POST /api/v1/game/scan/long-range` carry `blind: true`.
+  **Survey probes** are sold at starbases in every round (25,000 credits, up to 10 carried; `starbase.survey_probe_price`,
+  `devices.max_survey_probes`, also on Admin -> Settings). Launched from Devices (`POST /devices/survey`, or
+  `POST /api/v1/game/devices/survey {sector}`), a probe charts every sector within 3 jumps (`devices.survey_probe_range`) of a
+  sector you know (in a Blind Navigation round: your own, or one you visited, scanned or surveyed; otherwise any): each is
+  saved as a full snapshot (defences, whose they are, where the links go), recorded as seen from a distance, never as a
+  visit, so it counts for no visit credit and a visited sector is never downgraded; the ports found become known ports.
+  **Needs the update `add_blind_navigation`** (Admin -> Database -> Apply; it adds the ships column `dev_surveyprobe`).
+  Logic in `src/Services/BlindNavigation.php`, `src/Services/ExploredSectors.php` (`recordSurvey`) and
+  `src/Services/DeviceService.php` (`launchSurvey`).
 - **Hazard summary before a jump (#92)**: before you commit to a move, a short "Known hazards" banner tells you what you
   already know about the sector ahead: mines and sector fighters that are not yours or your team's (how many, and whose),
   a dead end or a one-way exit (a sector you can enter but not leave the way you came), Federation space, and the round's

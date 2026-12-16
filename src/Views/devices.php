@@ -93,6 +93,21 @@ $editors = (int)($ship['dev_warpedit'] ?? 0);
 </form>
 <?php endif; ?>
 
+<h3>Survey Probe</h3>
+<p class="device-note">
+    A probe charts every sector within <?= (int)$surveyRange ?> <?= (int)$surveyRange === 1 ? 'jump' : 'jumps' ?> of the sector you choose: ports, links and defences, as they are now.
+    It works from anywhere and is spent when launched. In a Blind Navigation round, choose your own sector or one you have visited, scanned or surveyed.
+</p>
+<?php if ((int)($ship['dev_surveyprobe'] ?? 0) < 1): ?>
+    <p class="device-note device-note-last">You have no survey probes. Buy them at a starbase.</p>
+<?php else: ?>
+<form method="POST" action="/devices/survey" class="device-form">
+    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+    <label>Launch at sector <input type="number" name="sector" min="1" required value="<?= $here ?>" class="device-sector"></label>
+    <button type="submit" class="btn">Launch survey probe (<?= (int)$ship['dev_surveyprobe'] ?> left)</button>
+</form>
+<?php endif; ?>
+
 <?php if (!empty($ship['dev_lssd'])): ?>
 <h3>Long-Range Ship Detector</h3>
 <div class="table-wrapper">

@@ -33,6 +33,7 @@ class ApiDeviceController extends ApiBaseController
             'genesis_blocked' => ($b = $this->devices->genesisBlocked($ship)) ? ['error' => $b[0], 'code' => $b[1]] : null,
             'max_planets_per_sector' => $this->devices->maxPlanetsPerSector(),
             'planet_name_max_length' => $this->devices->planetNameMaxLength(),
+            'survey_probe_range' => $this->devices->surveyRange(),
         ]);
     }
 
@@ -59,6 +60,15 @@ class ApiDeviceController extends ApiBaseController
         $result = $this->devices->launchGenesis($ship, (string)($this->body()['name'] ?? ''));
         $this->respondWithShip($result, (int)$ship['ship_id'], ['planet_id' => $result['planet_id'] ?? null,
             'sector' => $result['sector'] ?? null, 'name' => $result['name'] ?? null]);
+    }
+
+    /** POST /game/devices/survey  {sector}: launch a survey probe at a sector you know (issue #79) */
+    public function survey(): void
+    {
+        $ship = $this->requireAuth();
+        $result = $this->devices->launchSurvey($ship, $this->intParam($this->body(), 'sector'));
+        $this->respondWithShip($result, (int)$ship['ship_id'], ['sector' => $result['sector'] ?? null, 'range' => $result['range'] ?? null,
+            'revealed' => $result['revealed'] ?? null, 'newly_charted' => $result['newly_charted'] ?? null, 'sectors' => $result['sectors'] ?? null]);
     }
 
     /** POST /game/devices/warp-edit  {target, action: create|destroy, both_ways?} */

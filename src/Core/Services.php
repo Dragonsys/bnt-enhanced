@@ -133,6 +133,7 @@ class Services
         $trade->setKnownPorts($knownPorts);
         $s['exploredSectors'] = $explored = new \BNT\Services\ExploredSectors($db);
         $s['hazardSummary'] = $hazards = new \BNT\Services\HazardSummary($db, $explored, $sectors);
+        $s['blindNavigation'] = $blind = new \BNT\Services\BlindNavigation($db, $modifiers, $explored, $config);
         $s['upgradeTarget'] = new \BNT\Services\UpgradeTarget($db, $config, $trade);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);
@@ -145,6 +146,7 @@ class Services
         $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);
         $devices->setModifiers($modifiers);
         $devices->setContraband($contraband);
+        $devices->setExplored($explored, $blind);
         $s['movementService'] = $movement = new MovementService($db, $ship, $universe, $combat, $alignment,
             $sectors, $trade, $events, $graph, $config, $contraband, $protection, $devices);
         $movement->setRealspace($realspace);
@@ -153,6 +155,7 @@ class Services
         $movement->setExplored($explored);
         $s['navigationService'] = $navigation = new NavigationService($db, $graph, $movement, $ship, $config, $trade, $realspace);
         $navigation->setHazards($hazards, $explored);
+        $navigation->setBlind($blind);
         $s['tradeRouteService'] = $routes = new TradeRouteService($db, $ship, $trade, $movement, $graph, $config, $realspace);
         $routes->setFuel($fuel);
         $s['policeService'] = $police = new PoliceService($db, $alignment, $npcs, $graph, $config);

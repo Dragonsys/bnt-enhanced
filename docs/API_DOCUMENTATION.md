@@ -632,7 +632,7 @@ ends, priced like a realspace jump; no warp path needed). Neither kind scoops fu
 The same rules as the port shop and the web `/devices` page.
 
 - `GET /api/v1/game/devices` - `{devices: [{device, name, description, kind: count|flag, owned, max, price, can_buy}], sector,
-  usable_here, beacon_max_length}`. Devices: `emergency_warp`, `mine_deflector`, `escape_pod`, `fuel_scoop`, `lssd`, `warp_editor`, `beacon`, `genesis`, and
+  usable_here, beacon_max_length}`. Devices: `emergency_warp`, `mine_deflector`, `escape_pod`, `fuel_scoop`, `lssd`, `warp_editor`, `beacon`, `genesis`, `survey_probe`, and
   `shielded_holds` when Smuggling is on. Each also has `unavailable` (why it can't be bought in this round, or null).
 - `POST /api/v1/game/devices/buy` - body `{"device": "escape_pod"}`, at a starbase. Returns the updated `ship`.
   Errors: `NOT_STARBASE`, `SERVICE_REFUSED`, `INVALID_DEVICE`, `ALREADY_OWNED`, `DEVICE_LIMIT`, `INSUFFICIENT_CREDITS`,
@@ -647,6 +647,13 @@ The same rules as the port shop and the web `/devices` page.
   `RESTRICTED_SECTOR` (403), `SECTOR_DEFENDED` (403, another player's sector defences), `TOO_MANY_PLANETS`, `INVALID_NAME`.
   `GET /api/v1/game/devices` also returns `genesis_blocked` (null, or `{error, code}`), `max_planets_per_sector` and
   `planet_name_max_length`.
+- `POST /api/v1/game/devices/survey` - body `{"sector": 42}`: launches one survey probe (device `survey_probe`, bought like
+  the others; 25,000 credits and up to 10 carried by default) at a sector. It charts every sector within
+  `survey_probe_range` jumps (3 by default; returned by `GET /api/v1/game/devices`) of it, and the ship's explored-sector
+  record keeps each as a full snapshot seen from a distance (never as a visit). Returns `sector`, `range`, `revealed`,
+  `newly_charted`, `sectors` (every sector charted, ascending) and the updated `ship` (`dev_surveyprobe` is the count
+  left). Errors: `NO_DEVICE`, `NOT_FOUND` (404, no such sector), `UNKNOWN_SECTOR` (in a Blind Navigation round the
+  sector must be your own or one you visited, scanned or surveyed; other rounds allow any sector). It works from anywhere.
 
 In a Fuel-Starved round, `POST /api/v1/game/move/:sector` reports `movement.fuel_burned` (energy the jump took) and
 `movement.drifting` (true when the ship lacked the energy and paid the multiplied turns instead); the realspace jump
@@ -780,6 +787,7 @@ payments. They show up in the normal port, alignment and fine responses while th
 | `POST /api/v1/game/navigation/go/:sector` | Fly it: `{arrived, stopped_because, sector, turns_used, path, steps, ship}`. `stopped_because` is `arrived`, `already_there`, `defences`, `hostile_ship`, `insufficient_turns`, `defences_block_protected` or `destroyed`; each step carries its `mine` and `fighter` results |
 | `GET /api/v1/game/navigation/realspace/:sector` | Price a realspace jump straight to the sector, moves nothing: `jump` = `{target, distance, speed, turns_needed, turns_available, enough_turns, scoop_energy, hazards}` (`hazards` as above, for the target). `distance` and `speed` (per turn) are in light-years; turns = ceil(distance / speed), times the ship type's turn cost and `realspace.cost_multiplier`, at least 1; speed = `realspace.base_speed` x `realspace.engine_factor` ^ engines. 404 `SECTOR_NOT_FOUND`, 400 `ALREADY_THERE`, 403 `REALSPACE_DISABLED` |
 | `POST /api/v1/game/navigation/realspace/:sector` | Jump there: `{arrived, destroyed, destroyed_by, sector, distance, turns_used, mine, fighter, fuel_scooped, fuel_burned, drifting, contraband, ship}`. All turns are paid up front (400 `INSUFFICIENT_TURNS` otherwise, nothing spent); arrival is the same as a warp jump (mines, sector fighters, inspections, protected ships turned back with `DEFENCES_BLOCK_PROTECTED`). A fuel scoop gathers `realspace.scoop_energy_per_ly` energy per light-year, up to free holds |
+| *Blind Navigation rounds* | A modifier (see `GET /api/v1/game/round`) that applies to player ships only. Courses use only the warp links the ship knows (its own sector's exits and the exits of the sectors it visited or surveyed): `plot` and `go` fail with `NO_KNOWN_ROUTE` (400) when there is none, a course gets `blind: true`, and a step on a sector the ship has not explored has `unexplored: true`, `port_type: none` and no name. The long-range scan reaches `modifiers.blind_navigation.scan_range_penalty` (1) jump less, never below 1, has `blind: true`, and each sector has `charted`: for a sector that is not charted `port_type` is `none`, `starbase` and `federation` are false and no prices are given. Direct warp links, `move` and realspace jumps are unchanged |
 | `POST /api/v1/game/scan/long-range` | Costs `navigation.lrscan_turns` (1). `scan` = `{origin, range, turns_used, at, sectors: [{sector_id, name, jumps, port_type, starbase, federation, planets, ships, defended, links, beacon, prices_seen_at, prices_ago, prices_stale}]}`, nearest first; `prices_seen_at` is when this ship last saw that port's prices (`GET /api/v1/game/known-ports`), or null. Ships cloaked beyond your sensors are not counted. 400 `INSUFFICIENT_TURNS`, 403 `LRSCAN_DISABLED` |
 
 ### GET `/api/v1/game/team`  ·  team treasury

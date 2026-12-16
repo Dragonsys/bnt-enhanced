@@ -9,6 +9,9 @@ ob_start();
     and deployed defences. Better sensors reach further, and ships cloaked beyond your sensors stay hidden.
     A scan costs <?= $cost ?> <?= $cost === 1 ? 'turn' : 'turns' ?>; you have <?= number_format((int)$ship['turns']) ?>.
 </p>
+<?php if (!empty($scan['blind'])): ?>
+<p class="scan-blind-note">Blind Navigation: your scanner reaches one jump less, and shows no ports in sectors you have not charted. Visit a sector, or launch a survey probe, to chart it.</p>
+<?php endif; ?>
 <form method="post" action="/scan/long-range" style="margin-bottom: 25px;">
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
     <button type="submit" class="btn">Run long-range scan</button>
@@ -37,7 +40,7 @@ ob_start();
                     <?php if ($s['federation']): ?><br><small style="color:#2ecc71;">Federation space</small><?php endif; ?>
                     <?php if ($s['beacon'] !== ''): ?><br><small title="Beacon">📡 <?= htmlspecialchars($s['beacon']) ?></small><?php endif; ?>
                 </td>
-                <td><?= $s['starbase'] ? '<span style="color:#2ecc71;">Starbase</span>' : ($s['port_type'] !== 'none' ? htmlspecialchars(ucfirst($s['port_type'])) : '-') ?>
+                <td><?= isset($s['charted']) && !$s['charted'] ? '<span class="nav-unexplored">unknown</span>' : ($s['starbase'] ? '<span style="color:#2ecc71;">Starbase</span>' : ($s['port_type'] !== 'none' ? htmlspecialchars(ucfirst($s['port_type'])) : '-')) ?>
                     <?php if ($s['port_type'] !== 'none' || $s['starbase']): ?><br><small style="color:<?= !empty($s['prices_stale']) ? '#7f8c8d' : '#95a5a6' ?>;"><?= !empty($s['prices_ago'])
                         ? '<a href="/known-ports#port-' . (int)$s['sector_id'] . '">your prices ' . htmlspecialchars($s['prices_ago']) . '</a>' : 'no prices yet' ?></small><?php endif; ?></td>
                 <td><?= $s['planets'] ?: '-' ?></td>

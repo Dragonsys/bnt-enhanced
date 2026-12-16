@@ -227,3 +227,7 @@ body.ds {
 .ds .hazard-summary { background: rgba(255, 176, 74, .09); border-left: 3px solid #ffb04a; border-radius: 8px; color: #dfe7f3; }
 .ds .hazard-summary .hazard-source { color: var(--ds-muted); }
 .ds .hazard-setting-note { color: var(--ds-muted); }
+.ds .device-note, .ds .nav-unexplored { color: var(--ds-muted); }
+.ds .map-legend .legend-scanned { color: #8fa4bd; }.ds .map-legend .legend-unknown { color: #5f6b7c; }
+.ds .map-blind-note, .ds .scan-blind-note { color: #ffb04a; }
+.ds .modifier-note { color: var(--ds-muted); }

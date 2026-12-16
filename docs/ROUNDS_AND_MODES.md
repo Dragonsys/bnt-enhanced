@@ -349,6 +349,25 @@ Energy becomes fuel: every jump burns some, so captains plan their trips around 
   shows as a refuel line in the route report) and never sell or unload it.
 - *Defaults* are under `modifiers.fuel_starved.*`.
 
+### Blind Navigation
+
+The galaxy is not handed to you: captains chart it as they go.
+
+- *Options.* A tick box on Admin -> Universe (command line: `--blind-navigation`); nothing else is set per round. The
+  scan penalty is `modifiers.blind_navigation.scan_range_penalty` (default 1).
+- *Galaxy map.* Only charted sectors show in full: the player's own sector, sectors they visited and sectors a survey
+  probe revealed. A sector seen only by a long-range scan shows that it exists and its link count; every other sector is
+  a dim dot with no name, port, starbase or links. Links are drawn only out of charted sectors.
+- *Long-range scan.* One jump less (never below 1), and no port, starbase or Federation details for sectors that are not
+  charted. It still records what it saw.
+- *Course plotter and autopilot.* Only the links the player knows: the exits of their own sector, and of every sector
+  they visited or surveyed. With no known route they answer `NO_KNOWN_ROUTE`. A direct warp out of the current sector and
+  a realspace jump by sector number always work.
+- *Survey probes.* Sold at starbases in every round (`starbase.survey_probe_price`, 25,000; `devices.max_survey_probes`,
+  10). A probe charts every sector within `devices.survey_probe_range` (3) jumps of a sector the player knows, as a full
+  snapshot recorded as seen from a distance (never a visit).
+- *NPCs* and their decision code are not affected; the web pages and the API show a player the same things.
+
 ### Sudden Death / Ironman
 
 Losing your ship knocks you out. Escape pods and emergency warp drives are not sold or carried; ships kept from the last

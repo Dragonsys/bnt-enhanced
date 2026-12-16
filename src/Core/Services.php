@@ -167,6 +167,7 @@ class Services
         $s['npcTasks'] = new NpcSchedulerTasks($db, $config, $settings, $npcs, $brain, $control, $monitor, $police, $alignment, $graph);
         $s['messagingService'] = new MessagingService($db, $filter, $events, $config);
         $s['planetTransferService'] = new PlanetTransferService($db);
+        $s['planetCreditTransfer'] = new \BNT\Services\PlanetCreditTransfer($db, $config);
         $s['routeRanking'] = $ranking = new \BNT\Services\RouteRanking($config, $graph, $knownPorts, $ironman);
         $s['agentService'] = new AgentService($db, $trade, $graph, $config);
         $s['agentService']->setRanking($ranking);

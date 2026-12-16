@@ -58,6 +58,37 @@ class ApiActionController extends ApiBaseController
             (string)($_GET['sort'] ?? 'name'), (string)($_GET['dir'] ?? 'asc')));
     }
 
+    private ?\BNT\Services\PlanetCreditTransfer $planetCredits = null;
+
+    public function setPlanetCredits(\BNT\Services\PlanetCreditTransfer $planetCredits): void
+    {
+        $this->planetCredits = $planetCredits;
+    }
+
+    /** GET /game/planets/credits: your planets with base and credits, the fee, the turn costs and what is left of the daily cap. */
+    public function planetCredits(): void
+    {
+        $ship = $this->requireAuth();
+        ApiResponse::success($this->planetCredits->overview((int)$ship['ship_id']));
+    }
+
+    /** POST /game/planets/credits/move  {from_planet, to_planet, amount}: credits from one of your planets to another, through the bank. */
+    public function planetCreditsMove(): void
+    {
+        $ship = $this->requireAuth();
+        $b = $this->body();
+        $this->respond($this->planetCredits->move((int)$ship['ship_id'], $this->intParam($b, 'from_planet'), $this->intParam($b, 'to_planet'), $this->intParam($b, 'amount')));
+    }
+
+    /** POST /game/planets/credits/sweep  {to_planet, min?, max?}: credits from all your planets with a base into one planet. */
+    public function planetCreditsSweep(): void
+    {
+        $ship = $this->requireAuth();
+        $b = $this->body();
+        $this->respond($this->planetCredits->sweep((int)$ship['ship_id'], $this->intParam($b, 'to_planet'),
+            isset($b['min']) && $b['min'] !== '' ? (int)$b['min'] : null, isset($b['max']) && $b['max'] !== '' ? (int)$b['max'] : null));
+    }
+
     private ?\BNT\Services\QuickTradeService $quickTrade = null;
 
     public function setQuickTrade(\BNT\Services\QuickTradeService $quickTrade): void

@@ -76,6 +76,10 @@ final class GameSettings
             'ibank.loan_fee' => ['pct', 'Fee kept back from a new loan', 0, 100],
             'ibank.loan_limit' => ['pct', 'Most a ship may owe, as a share of net worth', 0, 1000],
             'ibank.min_net_worth' => ['int', 'Net worth assumed for the loan limit when a ship has less', 0, 1000000000000],
+            'ibank.planet_fee' => ['pct', 'Fee on credits moved between your own planets', 0, 100],
+            'ibank.planet_move_turns' => ['int', 'Turns one move between planets costs', 0, 1000],
+            'ibank.planet_sweep_turns' => ['int', 'Turns a sweep costs per ten planets it takes from', 0, 1000],
+            'ibank.planet_daily_cap' => ['int', 'Credits a ship may move between its planets per day (0 = no limit)', 0, 1000000000000],
         ],
         'Planets' => [
             'planet_economy.production_rate' => ['pct', 'Production per colonist, per tick', 0, 100],

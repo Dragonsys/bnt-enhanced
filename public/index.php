@@ -220,6 +220,7 @@ $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillMode
 $upgradeController->setUpgradeTarget($upgradeTarget);
 $playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService);
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
+$ibankController->setPlanetCredits($planetCreditTransfer);
 $attackLogController = new AttackLogController($shipModel, $attackLogModel, $session, $config);
 $newsController = new NewsController(new News($db), $shipModel, $session);
 $newsController->setGameRules($gameRules);
@@ -252,6 +253,7 @@ $apiActionController->setQuickTrade($quickTradeService);
 $portController->setQuickTrade($quickTradeService);
 $planetController->setTriage($planetTriageService);
 $apiActionController->setPlanetTriage($planetTriageService);
+$apiActionController->setPlanetCredits($planetCreditTransfer);
 $planetController->setStellarGate($stellarGate);
 $apiAgentController = new ApiAgentController($shipModel, $observationBuilder, $movementService, $agentService, $apiMiddleware, $config,
     $db, $newsService, $rumourService);
@@ -402,6 +404,8 @@ $router->post('/ibank/withdraw', fn() => $ibankController->withdraw());
 $router->post('/ibank/transfer', fn() => $ibankController->transfer());
 $router->post('/ibank/loan', fn() => $ibankController->loan());
 $router->post('/ibank/repay', fn() => $ibankController->repay());
+$router->post('/ibank/planet-move', fn() => $ibankController->planetMove());
+$router->post('/ibank/planet-sweep', fn() => $ibankController->planetSweep());
 
 $router->get('/logs', fn() => $attackLogController->index());
 $router->get('/logs/made', fn() => $attackLogController->attacksMade());
@@ -540,6 +544,9 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/bomb/planet/:id', fn($id) => $apiActionController->bombPlanet((int)$id));
     $router->post('/api/v1/game/defences', fn() => $apiActionController->defences());
     $router->get('/api/v1/game/planets', fn() => $apiActionController->planets());
+    $router->get('/api/v1/game/planets/credits', fn() => $apiActionController->planetCredits());
+    $router->post('/api/v1/game/planets/credits/move', fn() => $apiActionController->planetCreditsMove());
+    $router->post('/api/v1/game/planets/credits/sweep', fn() => $apiActionController->planetCreditsSweep());
     $router->post('/api/v1/game/planet/:id/transfer', fn($id) => $apiActionController->planetTransfer((int)$id));
     $router->post('/api/v1/game/planet/:id/share', fn($id) => $apiActionController->planetShare((int)$id));
     $router->post('/api/v1/game/planet/:id/gate', fn($id) => $apiActionController->planetGate((int)$id));

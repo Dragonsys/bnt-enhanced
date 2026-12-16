@@ -115,7 +115,7 @@ $badges = function (array $row) use ($flagLabels): string {
             <?php foreach ($tr['planets'] as $r): ?>
             <tr>
                 <th scope="row" style="text-align: left;"><a href="/planet/<?= $r['planet_id'] ?>" style="color: #ecf0f1;"><?= htmlspecialchars($r['name']) ?></a><?= $badges($r) ?></th>
-                <td><?= $r['sector'] ?><?= $r['sector'] === (int)$ship['sector'] ? ' <span style="color: #2ecc71;">(here)</span>' : '' ?></td>
+                <td class="planet-sector"><?= $r['sector'] ?><?= $r['sector'] === (int)$ship['sector'] ? ' <span style="color: #2ecc71;">(here)</span>' : ' <a href="/navigation?to=' . (int)$r['sector'] . '" class="btn btn-compact">Plot course</a>' ?></td>
                 <td><?= number_format($r['colonists']) ?></td>
                 <td title="<?= htmlspecialchars(implode(', ', array_map(fn($k, $v) => "$k " . (float)$v . '%', array_keys($r['production_mix']), $r['production_mix']))) ?>"><?= number_format($r['production']) ?></td>
                 <td style="color: <?= $r['idle_percent'] > 0 ? '#e67e22' : 'inherit' ?>;"><?= $r['idle_percent'] > 0 ? $r['idle_percent'] . '%' : '-' ?></td>

@@ -296,6 +296,10 @@ much heavier return fire), and an attacker must knock it out before the planet c
 **Sharing.** "Share with your team" lets teammates use the planet as a trade-route end, and lists it under Team
 Planets on your teammates' Planets page.
 
+**Getting there.** In the **Planets** table each planet's sector has a **Plot course** button next to it that opens the
+course plotter for that sector, with the route and its turn cost. A planet in your current sector shows "(here)"
+instead.
+
 **Planet Triage.** The **Planets** page lists all your planets in one table you can sort by any column, with checks
 along the top that show only the planets needing attention: **idle production** (part of the production mix goes to a
 store that is already full, so it is wasted), **storage nearly full** (95% or more, credits counted against the credit

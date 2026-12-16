@@ -280,6 +280,24 @@ and rumours (`RUMOURS_ENABLED`) are off by default and can also be switched from
   of score 50 or more may generate interview requests (messages to the participants; replies of at most 25 words are quoted).
   Each request is one short question picked at random from a pool of seven for the kind of event and the player's role
   (`config/courier_questions.json`, read by `NewsService::questions()`), filled in from the fact sheet only: the captain's name, the other party and the sector.
+* **NPCs are interviewed too** (`news.interview_npcs`, default on; the Courier's own ship never is). They get the same questions but
+  answer at once, so their quote runs in the same story with no reply window and no message. Players are asked first and fill
+  the `news.interview_max_participants` places (default 2) before any NPC; quotes are numbered in that order.
+  * **Written answers (always available):** `config/courier_npc_answers.json`, read by `NewsService::npcAnswers()`, holds a pool per
+    `faction:side`, where the faction is the kind of NPC (`xenobe` Raiders sneer in the hive's alien voice, `police` sound official,
+    `guild` talk business, `free` captains are cheerful) and the side is `win` (attacker or hunter), `lose` (defender or target) or
+    `wanted` (the captain of a Wanted notice). `default:<side>` and `default` cover anything else. Placeholders are `{name}`, `{other}`
+    and `{where}`, filled from the fact sheet only.
+  * **AI answers:** an NPC with `controller = 'llm'` writes its own short in-character reply to the actual question
+    (`NpcAgent\NpcInterviewAnswerer`, prompt `config/npc_prompts/interview.md`), through the same OpenRouter settings as the NPC
+    worker: LLM control on, the key, the NPC's own model (else the default model) and the daily budgets, all on Admin -> NPCs -> Global.
+    The call is logged under the NPC in `npc_action_log` (tool `courier_interview`) and the question reaches the model as `<<< >>>` data.
+    The answer is cut to `news.quote_max_words` and filtered like a player's reply. `news.npc_ai_answers = false` turns AI answers
+    off; `news.npc_ai_timeout` (default 15 s) is how long the scan waits for the model. With the AI off, no key or model, the budget
+    spent, a failed call or an answer that is not fit to print, the written answer is used. `NewsService::setNpcAnswerer()` is the test seam, so
+    tests never reach the network.
+  * **Marker:** the story gets "(NPC)" after the NPC's name where it is first mentioned (added by the server, never by the model;
+    a player cannot type it into a quote), and `/news` draws it as a small tag (`.news-npc`).
 * The worker (`ContentWorker`, part of the LLM worker) gets a fact sheet and writes prose with `{{slot}}` placeholders. The **server** validates it
   (no digits, capitalised words, unknown or missing slots, accusations next to player names, profanity, real-world terms, length), substitutes the
   real names/sectors/quotes, then publishes (or queues it when review mode is on). One retry with the validator's feedback, then the template news item stands.

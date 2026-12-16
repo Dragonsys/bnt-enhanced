@@ -471,6 +471,27 @@ final class NewsFront
         return array_values(array_filter(array_map('trim', preg_split('/\R{2,}/', $text) ?: []), static fn(string $p): bool => $p !== ''));
     }
 
+    /**
+     * A story's text as segments, each with a flag that says whether it is the NPC marker the Courier puts after a
+     * non-player captain (NewsService::NPC_MARKER): the view draws that one as a small tag.
+     *
+     * @return list<array{0: string, 1: bool}>
+     */
+    public static function withMarkers(string $text): array
+    {
+        $parts = explode(NewsService::NPC_MARKER, $text);
+        $segments = [];
+        foreach ($parts as $i => $part) {
+            if ($i > 0) {
+                $segments[] = [NewsService::NPC_MARKER, true];
+            }
+            if ($part !== '') {
+                $segments[] = [$part, false];
+            }
+        }
+        return $segments;
+    }
+
     /** The reporter's name without a team tag, for a Courier story; null for wire reports, retractions and unsigned stories. */
     public static function byline(array $item): ?string
     {

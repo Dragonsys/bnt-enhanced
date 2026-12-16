@@ -168,6 +168,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Fixed
 
+- **"New map, keep the players" forgets the old explored sectors (#241)**: the Admin -> Universe reset that keeps the
+  players now also clears every ship's explored-sector record (`ship_explored_sectors`, from #92). Before, ships kept their
+  record of the old map's sector numbers, so the hazard summary warned about the old map, a Blind Navigation round treated
+  those sectors as charted, and old visits counted toward exploration skill points. Logic in
+  `src/Services/UniverseGenerator.php`.
 - **Admin player editor says when an edit is not saved (#215)**: on Admin -> Players -> Edit, some edits failed without a
   word. The browser's own checks (`required`, `min`, `max`, `step`, email format) stopped the form with a hint that was
   easy to miss, and the server then clamped what got through: a blank or non-numeric Credits, Turns or Score was saved

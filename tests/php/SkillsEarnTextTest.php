@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace BNT\Tests;
 
 use BNT\Services\CombatService;
+use BNT\Services\ExploredSectors;
 use BNT\Services\TradeService;
 
 /**
  * Issue #204: the How to Earn Skill Points list promised "2-5 points" for a kill and points for exploring, and the game
- * gives neither. The list now reads its numbers from the constants the awarding code uses.
+ * gives neither. The list now reads its numbers from the constants the awarding code uses. Issue #207 brought the
+ * Exploration line back, once the game really awarded those points.
  */
 final class SkillsEarnTextTest extends TestCase
 {
@@ -49,14 +51,15 @@ final class SkillsEarnTextTest extends TestCase
         $this->assertTrue(str_contains($text, 'Earn ' . CombatService::CAPTURE_SKILL_POINTS . ' points for capturing a planet'), $text);
         $this->assertTrue(str_contains($text, 'every ' . number_format(TradeService::TRADE_CREDITS_PER_SKILL_POINT) . ' credits a single trade is worth'), $text);
         $this->assertTrue(str_contains($text, 'multiple of ' . TradeService::UPGRADE_LEVELS_PER_SKILL_POINT), $text);
+        $this->assertSame(100, ExploredSectors::SECTORS_PER_SKILL_POINT, 'exploration pays per 100 sectors');
+        $this->assertTrue(str_contains($text, 'Exploration: Earn 1 point for every ' . ExploredSectors::SECTORS_PER_SKILL_POINT . ' different sectors you visit'), $text);
     }
 
     public function testTheListPromisesNothingTheGameDoesNotGive(): void
     {
         $items = $this->earnList();
         $text = implode("\n", $items);
-        $this->assertFalse(stripos($text, 'Exploration') !== false, 'no Exploration line: nothing awards points for exploring');
         $this->assertFalse(str_contains($text, '2-5'), 'no 2-5 range: every kill is worth the same');
-        $this->assertSame(4, count($items), 'trading, combat, planet capture and upgrades only');
+        $this->assertSame(5, count($items), 'trading, combat, planet capture, upgrades and exploration only');
     }
 }

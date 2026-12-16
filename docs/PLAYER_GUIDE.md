@@ -152,6 +152,7 @@ Playing earns **skill points** into one pool, which you spend on any skill on th
 | destroy another ship | 3 |
 | capture a planet | 3 |
 | raise a ship component to a level that is a multiple of 5 | 1 |
+| visit 100 different sectors (every further 100 earns another) | 1 |
 
 | Skill (0-100) | Bonus per level | At 100 |
 |---------------|-----------------|--------|
@@ -159,6 +160,9 @@ Playing earns **skill points** into one pool, which you spend on any skill on th
 | **Combat** | 1% more damage when you attack | double damage |
 | **Engineering** | 0.4% off ship upgrades | 40% off |
 | **Leadership** | 0.25% better port prices for your teammates in the same sector | 25% |
+
+A sector counts the first time your ship is there: coming back to it earns nothing, and a sector you only saw on a
+long-range scan counts once you actually go there. Sectors your ship has already visited count from the start.
 
 Raising a skill from level N costs 1 + N/10 points (rounded down): levels 0-9 cost 1 point each, 10-19 cost 2, and
 so on; 550 points take one skill from 0 to 100. Combat stacks with your ship type: a Warship with Combat 100 deals

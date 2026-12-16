@@ -86,6 +86,7 @@ ob_start();
         <li><strong>Combat Victory:</strong> Earn <?= \BNT\Services\CombatService::KILL_SKILL_POINTS ?> points for each ship you destroy</li>
         <li><strong>Planet Capture:</strong> Earn <?= \BNT\Services\CombatService::CAPTURE_SKILL_POINTS ?> points for capturing a planet</li>
         <li><strong>Upgrades:</strong> Earn 1 point each time a ship component reaches a level that is a multiple of <?= \BNT\Services\TradeService::UPGRADE_LEVELS_PER_SKILL_POINT ?></li>
+        <li><strong>Exploration:</strong> Earn 1 point for every <?= \BNT\Services\ExploredSectors::SECTORS_PER_SKILL_POINT ?> different sectors you visit (sectors only seen on a long-range scan do not count)</li>
     </ul>
 </div>
 

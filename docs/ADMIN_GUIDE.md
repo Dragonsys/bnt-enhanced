@@ -264,7 +264,9 @@ updates, and ship levels above the new class limits sold back.
 
 Coming from 3.0.x, 3.1.0 has two updates: `add_explored_sectors` (the record of sectors each ship has seen, behind the
 hazard summary, exploration skill points and Blind Navigation) and `add_blind_navigation` (the survey-probe column on
-ships). Until the first is applied the hazard summary just stays empty; survey probes need the second.
+ships). Until the first is applied the hazard summary just stays empty; until the second is applied survey probes are
+shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
+destroyed ship or in an Ironman round works as usual.
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed (it gives up
 after 10 seconds; `database.migration_lock_timeout` in `config/local.php` changes that), and a migration that runs longer than 120 seconds is stopped too (`database.migration_statement_timeout`). The **Open transactions** section on

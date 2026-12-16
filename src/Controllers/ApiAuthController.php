@@ -99,7 +99,9 @@ class ApiAuthController
                 'dev_escapepod' => false,
                 // The other devices went down with the ship.
                 'dev_fuelscoop' => false, 'dev_lssd' => false, 'dev_warpedit' => 0, 'dev_beacon' => 0,
-                'dev_emerwarp' => 0, 'dev_minedeflector' => 0, 'dev_genesis' => 0, 'dev_surveyprobe' => 0,
+                'dev_emerwarp' => 0, 'dev_minedeflector' => 0, 'dev_genesis' => 0,
+                // dev_surveyprobe exists once the database update add_blind_navigation has been applied (#246)
+                ...($this->shipModel->getDb()->hasColumn('ships', 'dev_surveyprobe') ? ['dev_surveyprobe' => 0] : []),
                 'sector' => 1,
             ]);
             // Respawn shield: a short breather after being rebuilt (once per cooldown)

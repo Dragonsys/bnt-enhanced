@@ -493,7 +493,7 @@ every new setting has a default. It needs **two database updates**. Copy the rel
 | `add_blind_navigation` | The survey probes a ship carries (the column `ships.dev_surveyprobe`) |
 
 Neither deletes data and each can be run again safely. Until they are applied nothing breaks, but the hazard summary
-stays empty and survey probes cannot be bought. The explored-sector record fills as captains travel and scan. If an update says it could not get a table lock, **Open
+stays empty and survey probes are shown as unavailable (they cannot be bought or launched until `add_blind_navigation` is applied). The explored-sector record fills as captains travel and scan. If an update says it could not get a table lock, **Open
 transactions** on that page lists the connections in the way; the wait and the run time are the new
 `database.migration_lock_timeout` (default 10 seconds) and `database.migration_statement_timeout` (default 120) in
 `config/local.php`.

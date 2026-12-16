@@ -716,8 +716,16 @@ class UniverseGenerator
         }
         $seen = [];
         $exit = function (int $from, int $to) use (&$oneWay, &$seen, $clusters): void {
-            $a = $clusters[$from][array_rand($clusters[$from])];
-            $b = $clusters[$to][array_rand($clusters[$to])];
+            // Not the reverse of an exit already made: two opposite one-way exits between the same two sectors would be
+            // a two-way link between clusters, which only the wormholes are (#252). Clusters so small that every pair is
+            // taken keep the last pick, since the exit itself matters more.
+            for ($try = 0; $try < 50; $try++) {
+                $a = $clusters[$from][array_rand($clusters[$from])];
+                $b = $clusters[$to][array_rand($clusters[$to])];
+                if (!isset($seen["$b-$a"])) {
+                    break;
+                }
+            }
             if (!isset($seen["$a-$b"])) {
                 $seen["$a-$b"] = true;
                 $oneWay[] = [$a, $b];

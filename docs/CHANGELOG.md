@@ -33,6 +33,10 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Fixed
 
+- **Dead-End Tycoon clusters are joined only one way (#252)**: two one-way exits between the same two sectors
+  could point at each other, which made an extra two-way passage between clusters on a rare new map (only the one or two
+  wormholes should be two-way). Each exit now avoids the reverse of one already made. Maps made before keep their links.
+
 - **Starting over works before the `add_blind_navigation` update (#246)**: after copying 3.1.0 over an older install,
   a player whose escape pod saved them (web or API sign-in) or who started over in a Sudden Death / Ironman round got a
   database error until the admin applied `add_blind_navigation`, because the reset also cleared the new ships column

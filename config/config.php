@@ -46,6 +46,10 @@ $config = [
         // True once the connection has been set, by environment variables or by the installer (config/local.php).
         'configured' => getenv('DB_NAME') !== false || getenv('DB_HOST') !== false || $localDb !== [],
         'charset' => 'utf8',
+        // Admin -> Database: how long (seconds) one migration waits for a table another connection is using before it is
+        // rolled back, and how long it may run at all. Set under 'database' in config/local.php to change them.
+        'migration_lock_timeout' => max(1, (int)($localDb['migration_lock_timeout'] ?? 10)),
+        'migration_statement_timeout' => max(1, (int)($localDb['migration_statement_timeout'] ?? 120)),
         'options' => [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

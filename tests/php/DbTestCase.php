@@ -94,6 +94,14 @@ abstract class DbTestCase extends TestCase
 
     // ------------------------------------------------------------ fixtures
 
+    /** A second, independent connection to the test database (to hold a lock or an open transaction from "another client"). */
+    protected function otherConnection(): \PDO
+    {
+        $c = self::$config['database'];
+        return new \PDO(sprintf('pgsql:host=%s;port=%d;dbname=%s', $c['host'], $c['port'], $c['database']), $c['username'], $c['password'],
+            [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+    }
+
     protected function db(): Database
     {
         return self::$db;

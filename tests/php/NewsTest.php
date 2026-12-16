@@ -20,6 +20,11 @@ class NewsTest extends DbTestCase
         self::$config['news']['journalist_enabled'] = false;
         self::$config['news']['review_mode'] = true;
         self::$config['news']['include_npc_only'] = false;
+        self::$config['news']['interview_max_participants'] = 2;
+        self::$config['news']['interview_npcs'] = true;
+        self::$config['news']['interview_score'] = 50;
+        self::$config['news']['min_score'] = 20;
+        self::$config['news']['npc_ai_answers'] = true;
         self::$svc = \BNT\Core\Services::create(self::$config, self::$db);
     }
 
@@ -517,5 +522,271 @@ class NewsTest extends DbTestCase
         $this->assertSame('Any regrets about Pete, Vex, or would you do it all again?', $q);
         $msg = $this->db()->fetchOne('SELECT message FROM messages WHERE to_id = :v', ['v' => $vex])['message'];
         $this->assertContains($q, $msg);
+    }
+
+    // ------------------------------------------------------------ NPC interviews (#227)
+
+    private function npc(string $faction, array $opts = []): int
+    {
+        $npc = $this->svc('npcService')->spawn($faction, ['sector' => 8] + $opts);
+        $this->db()->execute('UPDATE ships SET score = 90000 WHERE ship_id = :id', ['id' => $npc['ship_id']]);
+        return (int)$npc['ship_id'];
+    }
+
+    private function reconfigure(array $news): void
+    {
+        self::$config['news'] = $news + self::$config['news'];
+        self::$svc = \BNT\Core\Services::create(self::$config, self::$db);
+    }
+
+    /** The reply the player sends to the Courier, as a message from the player to the press NPC. */
+    private function reply(int $shipId, string $text): void
+    {
+        $this->db()->execute("INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :p, 're', :m)",
+            ['f' => $shipId, 'p' => $this->svc('pressService')->reporterId(false), 'm' => $text]);
+    }
+
+    public function testNpcsAreAskedTheSameQuestionsAndAnswerAtOnce(): void
+    {
+        $vex = $this->human('Vex', 90000);
+        $raider = $this->npc('xenobe');
+        $this->kill($vex, $raider);
+        $this->n()->setQuestionPicker(fn(int $count): int => 0);
+        $this->assertSame(1, $this->n()->scan()['interviews']);
+        $this->n()->setQuestionPicker(null);
+        $reqs = $this->db()->fetchAll('SELECT * FROM interview_requests ORDER BY id');
+        $this->assertCount(2, $reqs);
+        $this->assertSame($vex, (int)$reqs[0]['ship_id'], 'the player is asked first');
+        $this->assertSame($raider, (int)$reqs[1]['ship_id']);
+        $this->assertNull($reqs[0]['reply']);
+        $this->assertNotNull($reqs[1]['reply'], 'the NPC has answered already');
+        $this->assertNotNull($reqs[1]['replied_at']);
+        $this->assertContains(' Vex', $reqs[1]['question'], 'the NPC got a question from the same pools, naming the other captain');
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages WHERE to_id = :n', ['n' => $raider])['c'], 'no message to an NPC');
+        $this->assertSame([], $this->n()->readyCandidates(), 'the story still waits for the player');
+        $this->reply($vex, 'Sector 8 is ours');
+        $ready = $this->n()->readyCandidates();
+        $this->assertCount(1, $ready);
+        $this->assertSame('<<<Sector 8 is ours>>>', $ready[0]['slots']['quote_1']);
+        $this->assertSame($reqs[1]['reply'], trim($ready[0]['slots']['quote_2'], '<>'), 'the NPC quote is the second one');
+        $this->assertTrue($ready[0]['facts']['quotes']['quote_2']['npc'], 'the model is told the speaker is an NPC');
+        $this->assertTrue(!isset($ready[0]['facts']['quotes']['quote_1']['npc']));
+    }
+
+    public function testAnNpcOnlyInterviewRunsInTheSameStoryWithoutTheReplyWindow(): void
+    {
+        $this->reconfigure(['include_npc_only' => true, 'min_score' => 5, 'interview_score' => 10]);   // no player in the event: no rank bonus, so lower bars
+        $x = $this->npc('xenobe');
+        $g = $this->npc('guild');
+        $this->kill($x, $g);
+        $this->assertSame(1, $this->n()->scan()['interviews']);
+        $this->assertSame(2, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM interview_requests WHERE reply IS NOT NULL')['c']);
+        $ready = $this->n()->readyCandidates();
+        $this->assertCount(1, $ready, 'nobody to wait for: the story is ready at once');
+        $this->assertTrue(isset($ready[0]['slots']['quote_1']) && isset($ready[0]['slots']['quote_2']));
+    }
+
+    public function testTheWrittenAnswerFollowsTheKindAndTheRoleOfTheNpc(): void
+    {
+        $n = $this->n();
+        $n->setQuestionPicker(fn(int $count): int => 0);
+        $pools = \BNT\Services\NewsService::npcAnswers();
+        $sheet = $this->questionSheet('ship_destroyed', ['attacker' => 1, 'defender' => 2], ['attacker' => 'Vex', 'defender' => 'Pete', 'sector' => 'sector 8']);
+        $fill = fn(string $s, string $name, string $other): string => strtr($s, ['{name}' => $name, '{other}' => $other, '{where}' => 'sector 8']);
+        $this->assertSame($fill($pools['xenobe:win'][0], 'Kor', 'Pete'), $n->writtenAnswer($sheet, 1, 'Kor', 'xenobe'), 'a Raider who won');
+        $this->assertSame($fill($pools['xenobe:lose'][0], 'Kor', 'Vex'), $n->writtenAnswer($sheet, 2, 'Kor', 'xenobe'), 'a Raider who lost');
+        $this->assertSame($fill($pools['police:win'][0], 'Ward', 'Pete'), $n->writtenAnswer($sheet, 1, 'Ward', 'police'), 'the Federation sounds official');
+        $this->assertSame($fill($pools['guild:lose'][0], 'Bo', 'Vex'), $n->writtenAnswer($sheet, 2, 'Bo', 'guild'));
+        $this->assertSame($fill($pools['free:win'][0], 'Jax', 'Pete'), $n->writtenAnswer($sheet, 1, 'Jax', 'free'));
+        $this->assertTrue($n->writtenAnswer($sheet, 1, 'X', 'xenobe') !== $n->writtenAnswer($sheet, 1, 'X', 'police'), 'every kind has its own voice');
+        $this->assertSame($fill($pools['default:win'][0], 'Odd', 'Pete'), $n->writtenAnswer($sheet, 1, 'Odd', 'unknown_faction'), 'a kind with no pool of its own uses the default');
+        $wanted = $this->questionSheet('wanted_set', ['captain' => 3], ['captain' => 'Zed', 'sector' => 'sector 8']);
+        $this->assertSame($fill($pools['xenobe:wanted'][0], 'Kor', 'a rival'), $n->writtenAnswer($wanted, 3, 'Kor', 'xenobe'));
+        $hunt = $this->questionSheet('bounty_claimed', ['hunter' => 4, 'target' => 5], ['hunter' => 'Hal', 'target' => 'Tim']);
+        $this->assertSame(strtr($pools['guild:win'][0], ['{other}' => 'Tim', '{where}' => 'the lanes']), $n->writtenAnswer($hunt, 4, 'Bo', 'guild'));
+        $n->setQuestionPicker(null);
+
+        // And the stored reply of a real interview comes from the Raider's pool.
+        $vex = $this->human('Vex', 90000);
+        $raider = $this->npc('xenobe');
+        $this->kill($raider, $vex);
+        $this->n()->scan();
+        $reply = $this->db()->fetchOne('SELECT reply FROM interview_requests WHERE ship_id = :s', ['s' => $raider])['reply'];
+        $winners = array_map(fn($line) => strtr($line, ['{other}' => 'Vex', '{where}' => 'sector 8']), $pools['xenobe:win']);
+        $this->assertTrue(in_array($reply, $winners, true), 'the Raider attacked and won, so it answers from the Raider winners');
+    }
+
+    public function testEveryWrittenAnswerIsFitToPrint(): void
+    {
+        $pools = \BNT\Services\NewsService::npcAnswers();
+        $this->assertSame(['xenobe', 'police', 'guild', 'free', 'default'], array_values(array_unique(array_map(fn($k) => explode(':', $k)[0], array_keys($pools)))));
+        foreach (['xenobe', 'police', 'guild', 'free', 'default'] as $kind) {
+            foreach (['win', 'lose', 'wanted'] as $side) {
+                $this->assertTrue(isset($pools["$kind:$side"]), "$kind:$side has a pool");
+                $this->assertGreaterThan(3, count($pools["$kind:$side"]));
+            }
+        }
+        $this->assertTrue(isset($pools['default']));
+        $filter = $this->svc('textFilter');
+        $limit = (int)self::$config['news']['quote_max_words'];
+        $seen = [];
+        foreach ($pools as $key => $lines) {
+            $this->assertSame(count($lines), count(array_unique($lines)), "$key has no repeats");
+            foreach ($lines as $line) {
+                $this->assertFalse(isset($seen[$line]), "'$line' is used once");
+                $seen[$line] = true;
+                $filled = strtr($line, ['{name}' => '[Xenobe] Longname Hivemind', '{other}' => '[Fed] Longname Warden', '{where}' => 'sector 12345']);
+                $this->assertNotContains('{', $filled, "$key fills every placeholder");
+                $this->assertNotContains('"', $filled);
+                $this->assertLessThan($limit + 1, count(explode(" ", $filled)), "$key: '$line' fits the quote limit");
+                $this->assertFalse($filter->hasProfanity($filled), "$key: '$line' is clean");
+                $this->assertFalse(\BNT\Services\ContentValidator::hasAccusationTerm($filled), "$key: '$line' accuses nobody");
+            }
+        }
+    }
+
+    public function testAnAiNpcWritesItsOwnAnswerHeldToTheWordLimit(): void
+    {
+        $vex = $this->human('Vex', 90000);
+        $raider = $this->npc('xenobe', ['controller' => 'llm', 'model' => 'mock/raider']);
+        $this->kill($vex, $raider);
+        $calls = [];
+        $long = '"The hive does not forgive" ' . implode(' ', array_map(fn($i) => "word$i", range(1, 40)));
+        $this->n()->setNpcAnswerer(function (array $npc, string $question, int $maxWords) use (&$calls, $long): ?string {
+            $calls[] = [$npc, $question, $maxWords];
+            return $long;
+        });
+        $this->n()->scan();
+        $this->assertCount(1, $calls, 'one AI call, for the one LLM-controlled NPC');
+        $this->assertSame($raider, $calls[0][0]['ship_id']);
+        $this->assertSame('llm', $calls[0][0]['controller']);
+        $this->assertSame('xenobe', $calls[0][0]['faction']);
+        $this->assertSame('mock/raider', $calls[0][0]['model']);
+        $this->assertSame(25, $calls[0][2]);
+        $req = $this->db()->fetchOne('SELECT * FROM interview_requests WHERE ship_id = :s', ['s' => $raider]);
+        $this->assertSame($req['question'], $calls[0][1], 'the model answers the question that was asked');
+        $words = explode(' ', $req['reply']);
+        $this->assertSame(25, count($words), 'cut to the same limit as player quotes');
+        $this->assertSame('The hive does not forgive word1', implode(' ', array_slice($words, 0, 6)), 'quotation marks are removed');
+    }
+
+    public function testWrittenAnswersStandInWhenTheAiIsOffOrFails(): void
+    {
+        $vex = $this->human('Vex', 90000);
+        $pools = \BNT\Services\NewsService::npcAnswers();
+        $winners = array_map(fn($line) => strtr($line, ['{other}' => 'Vex', '{where}' => 'sector 8']), $pools['xenobe:win']);
+        $cases = [
+            'returns nothing' => fn(array $npc, string $q, int $w): ?string => null,
+            'throws' => function (array $npc, string $q, int $w): ?string { throw new \RuntimeException('network down'); },
+            'swears' => fn(array $npc, string $q, int $w): ?string => 'You piece of shit',
+            'accuses' => fn(array $npc, string $q, int $w): ?string => 'Vex is a cheater and everyone knows',
+            'says nothing' => fn(array $npc, string $q, int $w): ?string => '  ',
+        ];
+        foreach ($cases as $what => $answerer) {
+            $this->db()->execute('DELETE FROM news_candidates');
+            $this->db()->execute('DELETE FROM attack_logs');
+            $raider = $this->npc('xenobe', ['controller' => 'llm']);
+            $this->kill($raider, $vex);
+            $this->n()->setNpcAnswerer($answerer);
+            $this->assertSame(1, $this->n()->scan()['interviews'], "the AI $what");
+            $reply = $this->db()->fetchOne('SELECT reply FROM interview_requests WHERE ship_id = :s', ['s' => $raider])['reply'];
+            $this->assertTrue(in_array($reply, $winners, true), "the AI $what: a written answer is used");
+        }
+        // A scripted NPC never calls the AI, and with the AI switched off in the settings nothing is called either.
+        $calls = 0;
+        $this->n()->setNpcAnswerer(function () use (&$calls): ?string { $calls++; return 'AI words'; });
+        $this->db()->execute('DELETE FROM news_candidates');
+        $this->db()->execute('DELETE FROM attack_logs');
+        $scripted = $this->npc('xenobe');
+        $this->kill($scripted, $vex);
+        $this->n()->scan();
+        $this->assertSame(0, $calls, 'a scripted NPC is not an AI NPC');
+        $this->reconfigure(['npc_ai_answers' => false]);
+        $this->n()->setNpcAnswerer(function () use (&$calls): ?string { $calls++; return 'AI words'; });
+        $this->db()->execute('DELETE FROM news_candidates');
+        $this->db()->execute('DELETE FROM attack_logs');
+        $llm = $this->npc('guild', ['controller' => 'llm']);
+        $this->kill($llm, $vex);
+        $this->n()->scan();
+        $this->assertSame(0, $calls, 'news.npc_ai_answers = false');
+        $this->assertNotContains('AI words', $this->db()->fetchOne('SELECT reply FROM interview_requests WHERE ship_id = :s', ['s' => $llm])['reply']);
+    }
+
+    public function testPlayerQuotesComeFirstAndTheParticipantCapIsRespected(): void
+    {
+        $vex = $this->human('Vex', 90000);
+        $raider = $this->npc('xenobe');
+        $this->kill($raider, $vex);   // the NPC is the attacker, so it comes first in the story, but a player is asked first
+        $this->reconfigure(['interview_max_participants' => 1]);
+        $this->n()->scan();
+        $reqs = $this->db()->fetchAll('SELECT ship_id FROM interview_requests');
+        $this->assertCount(1, $reqs, 'a cap of one');
+        $this->assertSame($vex, (int)$reqs[0]['ship_id'], 'the player takes the place, not the NPC');
+
+        $this->db()->execute('DELETE FROM news_candidates');
+        $this->db()->execute('DELETE FROM attack_logs');
+        $this->reconfigure(['interview_max_participants' => 2]);
+        $this->kill($raider, $vex);
+        $this->n()->scan();
+        $reqs = $this->db()->fetchAll('SELECT ship_id FROM interview_requests ORDER BY id');
+        $this->assertSame([$vex, $raider], array_map(fn($r) => (int)$r['ship_id'], $reqs), 'players first when both sides are asked');
+
+        // Two NPCs and one player with a cap of two: the player and the first NPC.
+        $this->db()->execute('DELETE FROM news_candidates');
+        $this->db()->execute('DELETE FROM attack_logs');
+        $guild = $this->npc('guild');
+        $this->db()->execute("INSERT INTO attack_logs (attacker_id, attacker_name, defender_id, defender_name, attack_type, result, damage_dealt, sector, timestamp)
+            VALUES (:a, 'a', :d, 'd', 'ship', 'destroyed', 500, 8, now())", ['a' => $raider, 'd' => $guild]);
+        $this->reconfigure(['include_npc_only' => true, 'min_score' => 5, 'interview_score' => 10, 'interview_max_participants' => 1]);
+        $this->n()->scan();
+        $this->assertSame([$raider], array_map(fn($r) => (int)$r['ship_id'], $this->db()->fetchAll('SELECT ship_id FROM interview_requests')), 'with NPCs only, story order');
+        $this->reconfigure(['include_npc_only' => false, 'min_score' => 20, 'interview_score' => 50, 'interview_max_participants' => 2]);
+
+        // Interviewing NPCs can be switched off.
+        $this->db()->execute('DELETE FROM news_candidates');
+        $this->db()->execute('DELETE FROM attack_logs');
+        $this->reconfigure(['interview_npcs' => false]);
+        $this->kill($raider, $vex);
+        $this->n()->scan();
+        $this->assertSame([$vex], array_map(fn($r) => (int)$r['ship_id'], $this->db()->fetchAll('SELECT ship_id FROM interview_requests')), 'news.interview_npcs = false');
+    }
+
+    public function testTheCourierDoesNotInterviewItself(): void
+    {
+        $vex = $this->human('Vex', 90000);
+        $press = $this->svc('pressService')->reporterId(true);
+        $this->assertNotNull($press);
+        $this->db()->execute('UPDATE ships SET score = 90000 WHERE ship_id = :id', ['id' => $press]);
+        $this->kill($vex, $press);
+        $this->n()->scan();
+        $this->assertSame([$vex], array_map(fn($r) => (int)$r['ship_id'], $this->db()->fetchAll('SELECT ship_id FROM interview_requests')));
+    }
+
+    public function testAnNpcQuoteIsMarkedInThePublishedStoryAndPlayersCannotFakeTheMarker(): void
+    {
+        $vex = $this->human('Vex', 90000);
+        $raider = $this->npc('xenobe');
+        $this->kill($vex, $raider);
+        $this->n()->scan();
+        $this->reply($vex, 'Mine now (NPC) said the "captain"');
+        $c = $this->db()->fetchOne('SELECT id FROM news_candidates');
+        $story = $this->n()->submitStory((int)$c['id'], '{{attacker}} and {{defender}} clash',
+            'Fighting at {{sector}} left {{defender}} furious. "{{quote_1}}", said {{attacker}}. "{{quote_2}}", replied {{defender}}.');
+        $this->assertTrue($story['accepted'], json_encode($story));
+        $text = $this->db()->fetchOne('SELECT newstext FROM news WHERE news_id = :id', ['id' => $story['news_id']])['newstext'];
+        $name = $this->ship($raider)['character_name'];
+        $this->assertContains("left $name (NPC) furious.", $text, 'the NPC is marked where it is first named');
+        $this->assertSame(1, substr_count($text, '(NPC)'), 'only the NPC is marked, once, and the player quote cannot carry the marker');
+        $this->assertContains('"Mine now said the captain", said Vex.', $text);
+        $this->assertNotContains('"Mine now said the captain", said Vex (NPC)', $text);
+    }
+
+    public function testASpeakerTheBodyDoesNotNameIsMarkedAfterTheQuotation(): void
+    {
+        $sheet = $this->questionSheet('ship_destroyed', ['attacker' => 1, 'defender' => 2], []);
+        $sheet['facts']['quotes'] = ['quote_1' => ['speaker_ship_id' => 2, 'npc' => true]];
+        $mark = new \ReflectionMethod($this->n(), 'markNpcSpeakers');
+        $this->assertSame('Fighting. "{{quote_1}}," (NPC) it was said.', $mark->invoke($this->n(), 'Fighting. "{{quote_1}}," it was said.', $sheet));
+        $this->assertSame('{{attacker}} won. {{defender}} (NPC) lost. {{defender}} sulks.', $mark->invoke($this->n(), '{{attacker}} won. {{defender}} lost. {{defender}} sulks.', $sheet));
     }
 }

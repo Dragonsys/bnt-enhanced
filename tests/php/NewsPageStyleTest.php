@@ -286,4 +286,20 @@ final class NewsPageStyleTest extends TestCase
         }
         $this->assertSame(1, preg_match('/\.ds \.front-courier\b[^{]*\{/', $deep), 'deep-space.css restyles the box');
     }
+
+    public function testAnNpcQuoteShowsTheMarkerAsAStyledTagInBothStyles(): void
+    {
+        $story = $this->item('NPC story', 'journalist', 'journalist',
+            'Raiders strike. "Weakness is a debt," said [Xenobe] Kor (NPC) with a sneer.' . "\n\n" . 'Later, "No comment," replied [Fed] Ward (NPC) <b>quickly</b>.');
+        $html = $this->render([$story, $this->item('Other', 'journalist', 'journalist', 'Plain. Nothing marked here.')]);
+        $this->assertSame(2, substr_count($html, '<span class="news-npc"'), 'each marker is a tag, in the lead story as well as in the columns');
+        $this->assertContains('Kor <span class="news-npc" title="A non-player captain">(NPC)</span> with a sneer', $html);
+        $this->assertNotContains('Kor (NPC)', $html, 'the plain text marker is not left behind');
+        $this->assertNotContains('<b>quickly</b>', $html, 'the rest of the text is still escaped');
+        $this->assertSame(0, preg_match('/<span class="news-npc"[^>]*\bstyle\s*=/i', $html), 'the tag carries no inline style');
+        $this->assertSame(1, preg_match('/(?<![.\w-])\.news-npc\b[^{]*\{/', (string)file_get_contents($this->root() . '/public/assets/css/space.css')), 'space.css styles the tag');
+        $this->assertSame(1, preg_match('/\.ds \.news-npc\b[^{]*\{/', (string)file_get_contents($this->root() . '/public/assets/css/deep-space.css')), 'deep-space.css restyles it');
+        $this->assertSame([['Plain.', false]], NewsFront::withMarkers('Plain.'));
+        $this->assertSame([['Kor ', false], ['(NPC)', true], [' won.', false]], NewsFront::withMarkers('Kor (NPC) won.'));
+    }
 }

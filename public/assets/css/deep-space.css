@@ -205,6 +205,7 @@ body.ds {
 .ds .news-strip { border-color: var(--ds-line-strong); }
 .ds .news-tally-num, .ds .news-who { color: var(--ds-accent); }
 .ds .news-quote { color: #9ac7a4; }
+.ds .news-npc { border-color: var(--ds-line-strong); color: var(--ds-muted); }
 .ds .news-lead, .ds .news-column, .ds .news-entry, .ds .news-daynav, .ds .news-filters { border-color: var(--ds-line); }
 .ds .news-block-title { border-bottom-color: var(--ds-line-strong); }
 .ds .news-ornament { color: var(--ds-line-strong); }

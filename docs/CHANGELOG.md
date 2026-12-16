@@ -11,6 +11,23 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
 
 ### Added
 
+- **The Courier interviews NPCs too (#227)**: the Galactic Courier now asks the NPCs in a big event the same questions
+  it asks players (the same pools in `config/courier_questions.json`). An NPC answers at once, so its quote runs in the
+  same story without the reply window and no message is sent. Every NPC has a written answer: `config/courier_npc_answers.json`
+  holds a pool per kind of NPC (Xenobe Raiders sneer in the hive's voice, Federation Police sound official, Merchant Guild
+  traders talk business, Free Captains are cheerful) and per side of the story (it won, it lost, it was named Wanted),
+  with a default pool. An NPC that is run by the LLM worker writes its own short answer to the actual question instead:
+  it uses the NPC's own model (else the default model), the OpenRouter key, LLM control and the budgets from Admin ->
+  NPCs -> Global, is held to `news.quote_max_words` like a player quote, is filtered the same way, and is logged under the
+  NPC in `npc_action_log`. When LLM control is off, the key or a model is missing, the budget is spent, the call fails
+  or the answer is not fit to print, the written answer is used. Players are asked first and take the places of
+  `news.interview_max_participants` before any NPC; an NPC's quote follows the players' quotes. An NPC's quote is
+  marked in the story: "(NPC)" follows its name, and the news page draws it as a small tag in both page styles
+  (`.news-npc` in `space.css` and `deep-space.css`). The Courier's own ship is never interviewed. New settings
+  in `config/local.php` under `news` (no environment variable): `interview_npcs` (default `true`; `false` asks players
+  only, as before), `npc_ai_answers` (default `true`) and `npc_ai_timeout` (seconds to wait for the model, default 15).
+  No migration. Code: `NewsService::startInterviews()`, `src/NpcAgent/NpcInterviewAnswerer.php`,
+  `config/npc_prompts/interview.md`.
 - **Plot course button on the Planets page (#222)**: in the Planets table (`/planets`) each planet's sector has a
   **Plot course** button next to it that opens the course plotter (`/navigation?to=<sector>`) for that sector. A planet
   in your current sector shows "(here)" instead. It uses the normal button style in both page styles.

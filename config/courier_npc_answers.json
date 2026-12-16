@@ -1,0 +1,110 @@
+{
+    "xenobe:win": [
+        "Weakness is a debt, and the swarm collects. {other} paid in full at {where}.",
+        "Ha! Ask the wreckage of {other} whether the Raiders are worth fearing. It will not answer.",
+        "The hive hungers and {where} was a feast. Fly carefully, little traders.",
+        "I came, I took, I left {other} to the dark. What else is there to say?",
+        "Pity is for the prey. {other} was prey, and I am not sorry."
+    ],
+    "xenobe:lose": [
+        "The hive remembers, {other}. Our children will remember this at {where}. Count your days.",
+        "A single shell cracked. The swarm is endless, and {other} is not.",
+        "Enjoy {where} while you can, {other}. We are patient, and we are many.",
+        "You celebrate a pebble while the avalanche waits above you.",
+        "Loss feeds the hive. {other} has only made us hungrier."
+    ],
+    "xenobe:wanted": [
+        "The Federation scribbles my name in its little book. The hive does not read.",
+        "Wanted? Good. It means the lanes know to be afraid.",
+        "Let the Fed hunt me. The hive has hunted harder things than their patrol ships.",
+        "Their notice at {where} is a trophy. I will hang it in the nest.",
+        "Wanted by the law of the weak. I wear it proudly."
+    ],
+    "police:win": [
+        "The Federation acted within its mandate at {where}. The matter with {other} is now closed.",
+        "Order was restored in {where}. The Federation thanks the public for its patience.",
+        "All actions against {other} were lawful and proportionate. A full report has been filed.",
+        "Federation Police do not seek glory. We keep the lanes safe, and {where} is safer today.",
+        "Let this be a reminder that the law reaches every sector, including {where}."
+    ],
+    "police:lose": [
+        "The Federation regrets the incident at {where}. An inquiry into the conduct of {other} is under way.",
+        "This loss will be reviewed through the proper channels. The Federation does not retreat from its duty.",
+        "Our crews at {where} did their duty. Reinforcements will follow, and {other} will answer for this.",
+        "No further comment while the investigation is open. The Federation will be heard in due course.",
+        "The Federation remains in control of the situation. The public need not be alarmed."
+    ],
+    "police:wanted": [
+        "The Federation treats every notice seriously. No comment on matters at {where} until the review is done.",
+        "A Wanted notice is a matter of public record, and it will be handled according to regulation.",
+        "The Federation applies its rules to every captain alike, whatever the uniform.",
+        "This is an administrative matter. The Federation will issue a statement in due course.",
+        "All parties are reminded that the law applies in every sector, at {where} as elsewhere."
+    ],
+    "guild:win": [
+        "Strictly business, my friend. {other} left the Guild little choice at {where}.",
+        "The Guild prefers trade to trouble, but a contract is a contract, and a debt is a debt.",
+        "No profit in grudges. I trust {other} learned something, and the lanes are open again.",
+        "We defended our cargo and our name. The Guild's ledgers balance, and that is all I will say.",
+        "Fighting is bad for margins. Still, {where} is quiet now, which is good for everybody's trade."
+    ],
+    "guild:lose": [
+        "Dreadful for business, {other}. Dreadful. The Guild will be sending its lawyers, and then its bill.",
+        "I lost a ship and a good cargo at {where}. Insurance never covers the loss of a good name.",
+        "The Guild will remember this when {other} next needs a fuel contract or a berth.",
+        "Prices will rise on the lanes near {where}. Remember, you heard it from me first.",
+        "A setback, nothing more. Traders recover, and the Guild always recovers its debts."
+    ],
+    "guild:wanted": [
+        "A misunderstanding over paperwork, surely. The Guild will clear my name before the next shipment.",
+        "Wanted? The Federation has strange ideas about honest commerce at {where}.",
+        "Every trader bends a rule now and then. The Guild only asks that they bend it quietly.",
+        "My lawyers are already drafting a reply. Business at {where} continues as normal.",
+        "I would rather talk about profit margins than notices, if it is all the same to you."
+    ],
+    "free:win": [
+        "No grand plan. {other} was in my way at {where}, and I was in no mood to wait.",
+        "Free captains answer to no one. {other} learned that, and {where} knows it now.",
+        "Call it luck or call it skill. I will take either and head for the next horizon.",
+        "It was quick, it was clean, and I have places to be. Thanks for asking!",
+        "Some days the stars line up. Today they lined up on my side, {other}."
+    ],
+    "free:lose": [
+        "Well, that stung. {other} got me at {where}, and I will remember the face.",
+        "Lost a ship, kept my grin. Free captains always find another hull.",
+        "Round one to {other}. I never said there would be only one round.",
+        "You cannot win them all, but you can sure try. See you back out in the lanes.",
+        "Rough luck at {where}. I will be back before the wreckage cools."
+    ],
+    "free:wanted": [
+        "Wanted by the Federation? I always did want to be popular.",
+        "They can post all the notices they like. Out in the lanes, nobody reads them.",
+        "A free captain and a Wanted notice go together like fuel and engines.",
+        "Funny how the law finds you fast at {where} and never when you need it.",
+        "I will take it as a compliment. They only chase the ones worth chasing."
+    ],
+    "default:win": [
+        "It was settled at {where}, and I have nothing more to add about {other}.",
+        "I did what I had to do. The sector can draw its own conclusions.",
+        "No regrets. {other} knew the risks of flying through {where}.",
+        "Victory is its own answer. I will leave it at that."
+    ],
+    "default:lose": [
+        "A setback at {where}, nothing more. I will be back.",
+        "I lost this round, {other}. The next one is mine.",
+        "The sector watched me fall. Let it watch me get up again.",
+        "That is all I have to say about {where}."
+    ],
+    "default:wanted": [
+        "I have nothing to say about the notice at {where}.",
+        "Wanted or not, I keep flying. The lanes do not care.",
+        "The Federation will have its say. I will have mine in due course.",
+        "No comment on the notice. Ask me again after the dust settles."
+    ],
+    "default": [
+        "No comment on {where}, I am afraid. The Courier will have to make do without me.",
+        "I have said all I care to say about recent events.",
+        "Ask me again when the dust has settled, and I may tell you more.",
+        "The lanes are long and the stories are many. Mine will keep for another day."
+    ]
+}

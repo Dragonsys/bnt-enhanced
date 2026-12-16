@@ -36,6 +36,7 @@ class DatabaseAdminController
             'results' => $results,
             'serverVersion' => $this->migrator->serverVersion(),
             'serverTooOld' => $this->migrator->serverTooOld(),
+            'openTransactions' => $this->migrator->openTransactions(),
             'title' => 'Database - Admin',
         ]);
     }
@@ -48,9 +49,26 @@ class DatabaseAdminController
             header('Location: /admin/database');
             exit;
         }
+        // A slow migration (or one waiting for a lock) may outlast the default 30 seconds.
+        @set_time_limit(300);
         $only = trim((string)($_POST['name'] ?? ''));
         $result = $this->migrator->migrate($only !== '' ? $only : null);
         $this->session->set('migration_results', $result['results']);
+        $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
+        header('Location: /admin/database');
+        exit;
+    }
+
+    /** POST /admin/database/terminate: end one long-open connection that is listed on the page, so a migration can get its lock. */
+    public function terminate(): void
+    {
+        $this->adminAuth->requireAuth();
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /admin/database');
+            exit;
+        }
+        $result = $this->migrator->terminate((int)($_POST['pid'] ?? 0));
         $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
         header('Location: /admin/database');
         exit;

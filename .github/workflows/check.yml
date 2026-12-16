@@ -62,7 +62,7 @@ jobs:
         php: ['8.4', '8.5', '8.6']   # every supported PHP, against the oldest supported PostgreSQL
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16   # the Docker Official Image from the ECR Public mirror; Docker Hub refused anonymous pulls (#250)
         env:
           POSTGRES_USER: bnt
           POSTGRES_PASSWORD: bnt

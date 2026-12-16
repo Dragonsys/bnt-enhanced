@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BNT\Services;
 
 use BNT\Core\Database;
+use BNT\Models\Skill;
 
 /**
  * What each ship remembers about the sectors it has been to or scanned (GitHub issue #92): one row per ship and sector
@@ -16,10 +17,17 @@ use BNT\Core\Database;
  * This is the shared explored-sector record: the hazard summary (HazardSummary) reads it today, and later explored-sector
  * features build on the same rows. It is a memory, so a missing table (a server that has not applied the migration yet)
  * never stops a jump or a scan: writes are skipped and reads find nothing.
+ *
+ * Exploration skill points (GitHub issue #207): a ship earns 1 skill point for every SECTORS_PER_SKILL_POINT distinct
+ * sectors it has visited. A sector counts once however often the ship returns, and a sector only scanned from afar does
+ * not count until the ship goes there.
  */
 final class ExploredSectors
 {
-    public function __construct(private Database $db) {}
+    /** Distinct sectors a ship must have visited for each skill point (the Skills page reads this too). */
+    public const SECTORS_PER_SKILL_POINT = 100;
+
+    public function __construct(private Database $db, private ?Skill $skills = null) {}
 
     /**
      * The ship is in the sector: save its defences (with their owners) and the links that leave it, as they are now.
@@ -28,6 +36,8 @@ final class ExploredSectors
     public function recordVisit(int $shipId, int $sectorId): void
     {
         try {
+            $before = $this->db->fetchOne('SELECT how FROM ship_explored_sectors WHERE ship_id = :ship AND sector_id = :sec',
+                ['ship' => $shipId, 'sec' => $sectorId]);
             $owners = [];
             $rows = $this->db->fetchAll(
                 'SELECT sd.ship_id, sd.defence_type, sd.quantity, (sd.rogue_since IS NOT NULL) AS rogue, s.character_name, s.team
@@ -60,8 +70,25 @@ final class ExploredSectors
                 ['ship' => $shipId, 'sec' => $sectorId, 'def' => $mines + $fighters > 0, 'mines' => $mines, 'fighters' => $fighters,
                     'owners' => json_encode(array_values($owners)), 'links' => '{' . implode(',', $links) . '}', 'lc' => count($links)]
             );
+            // A sector never seen, or only scanned, is now visited for the first time: count the ship's visited sectors.
+            if (($before['how'] ?? null) !== 'visit') {
+                $this->awardExploration($shipId);
+            }
         } catch (\Throwable) {
             // not migrated yet: the jump goes on without a memory
+        }
+    }
+
+    /** One skill point each time the ship's count of visited sectors reaches a multiple of SECTORS_PER_SKILL_POINT. */
+    private function awardExploration(int $shipId): void
+    {
+        if ($this->skills === null) {
+            return;
+        }
+        $visited = (int)($this->db->fetchOne("SELECT COUNT(*) AS c FROM ship_explored_sectors WHERE ship_id = :ship AND how = 'visit'",
+            ['ship' => $shipId])['c'] ?? 0);
+        if ($visited > 0 && $visited % self::SECTORS_PER_SKILL_POINT === 0) {
+            $this->skills->awardSkillPoints($shipId, 1);
         }
     }
 

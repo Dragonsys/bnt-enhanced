@@ -35,6 +35,11 @@ Work toward 3.1.0 on the `dev` branch (`src/Version.php`: `3.1.0-dev`).
   **Needs the update `add_blind_navigation`** (Admin -> Database -> Apply; it adds the ships column `dev_surveyprobe`).
   Logic in `src/Services/BlindNavigation.php`, `src/Services/ExploredSectors.php` (`recordSurvey`) and
   `src/Services/DeviceService.php` (`launchSurvey`).
+- **Exploration skill points (#207)**: you earn 1 skill point for every 100 different sectors your ship has visited, and
+  the **Skills** page lists it again under "How to Earn Skill Points" (the number comes from the same setting the game
+  uses). A sector counts once however often you return, and a sector you only saw on a long-range scan counts when you
+  first go there. Ships start from the sectors already in their explored-sector record. Logic in
+  `src/Services/ExploredSectors.php`.
 - **Hazard summary before a jump (#92)**: before you commit to a move, a short "Known hazards" banner tells you what you
   already know about the sector ahead: mines and sector fighters that are not yours or your team's (how many, and whose),
   a dead end or a one-way exit (a sector you can enter but not leave the way you came), Federation space, and the round's

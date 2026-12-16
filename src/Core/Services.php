@@ -131,7 +131,7 @@ class Services
         $trade->setEvents($gameEvents);
         $s['knownPorts'] = $knownPorts = new \BNT\Services\KnownPorts($db, $config);
         $trade->setKnownPorts($knownPorts);
-        $s['exploredSectors'] = $explored = new \BNT\Services\ExploredSectors($db);
+        $s['exploredSectors'] = $explored = new \BNT\Services\ExploredSectors($db, $skill);
         $s['hazardSummary'] = $hazards = new \BNT\Services\HazardSummary($db, $explored, $sectors);
         $s['blindNavigation'] = $blind = new \BNT\Services\BlindNavigation($db, $modifiers, $explored, $config);
         $s['upgradeTarget'] = new \BNT\Services\UpgradeTarget($db, $config, $trade);

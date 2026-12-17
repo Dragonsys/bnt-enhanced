@@ -9,7 +9,7 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, g:i A', strtotime($t)
 <?php else: ?>
 
 <p style="color:#95a5a6; margin-bottom: 20px;">
-    Now and then the galaxy throws something at its captains: a plague on a crowded planet, a storm, a meteor swarm, a
+    Now and then the galaxy throws something at its captains: a plague on a crowded planet, a storm, a meteor swarm, pirates after a rich planet, a
     boom. Every so often a server-wide event changes the rules for everyone for a day or two.
     Everything that happens is also reported in the <a href="/news">news</a>.
 </p>
@@ -58,7 +58,7 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, g:i A', strtotime($t)
     </tbody>
 </table>
 </div>
-<p style="color:#95a5a6; font-size: 13px;">Plagues, storms and meteor swarms never hit players under newbie protection.</p>
+<p style="color:#95a5a6; font-size: 13px;">Plagues, storms and meteor swarms never hit players under newbie protection. Pirate raids do not spare anyone: any planet holding a fortune can be raided, so strong defences and a base help.</p>
 <?php endif; ?>
 
 <div style="margin-top: 20px;"><a href="/main" class="btn">← Back to Main</a></div>

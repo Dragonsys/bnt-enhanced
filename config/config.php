@@ -647,9 +647,11 @@ $config = [
         'random_chance_pct' => 25,      // chance each hour that a random local event happens somewhere
         'global_chance_pct' => 4,       // chance each hour that a server-wide event starts (when none is running)
         'global_hours' => [12, 48],     // length of a server-wide event, picked at random
+        'pirate_min_credits' => 1000000000, // pirate raids (#156) only target planets holding at least this many credits
         // Per-kind overrides, e.g. 'random' => ['space_plague' => ['weight' => 0]] turns one kind off,
         // 'global' => ['trade_boom' => ['effects' => ['sell_bonus_pct' => 30]]] changes an effect.
-        // Kinds and defaults: EventService::RANDOM and EventService::GLOBAL.
+        // Kinds and defaults: EventService::RANDOM and EventService::GLOBAL. A pirate raid's repel chance can be tuned
+        // with 'random' => ['pirate_raid' => ['repel_scale' => 10000, 'repel_max' => 75, 'pct' => [1, 20]]].
         'random' => [],
         'global' => [],
     ],

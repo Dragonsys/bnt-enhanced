@@ -489,7 +489,7 @@ as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply
 
 It deletes nothing and can be run again safely. Until it is applied nothing breaks, but the free rebuild for small ships
 does not happen: a destroyed ship without an escape pod is gone, as before. The three settings are in the **Free rebuild** group on
-**Admin -> Settings** (`rebuild.enabled`, `rebuild.max_average_level`, `rebuild.cooldown_days`), which lists 85 settings.
+**Admin -> Settings** (`rebuild.enabled`, `rebuild.max_average_level`, `rebuild.cooldown_days`), which lists 86 settings.
 
 **If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
 2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.

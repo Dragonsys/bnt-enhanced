@@ -126,7 +126,9 @@ devices.
 Bought at a starbase, used under **Devices** or automatically:
 
 - **Escape pod**: if your ship is destroyed, a basic ship is rebuilt in sector 1 at your next login (other devices are
-  lost with the ship). Without one, a destroyed ship is gone and you have to sign up again.
+  lost with the ship). The pod is used up, every ship level goes back to 0, and you get a short respawn shield.
+  Without a pod, a destroyed ship is gone and you have to sign up again, unless it was small enough for the **free
+  rebuild** below.
 - **Emergency warp drive**: fires when you are attacked and throws you to a random sector.
 - **Mine deflector**: absorbs a minefield hit (hull 8 or more).
 - **Fuel scoop**: gathers energy into free holds on every jump (not on trade-route runs), and 1 energy per light-year
@@ -143,6 +145,16 @@ Bought at a starbase, used under **Devices** or automatically:
   it charts every sector within 3 jumps of it in full (ports, links, defences, as they are at that moment) from
   anywhere. A charted sector counts as seen from a distance, not as visited. The ports it finds are added to Known
   Ports (prices come from docking). In a [Blind Navigation round](#blind-navigation-rounds) it is how you reveal the map.
+
+**Free rebuild for small ships.** A ship destroyed without an escape pod is not always the end: if the average of its ten
+component levels (hull, engines, power, computer, sensors, beams, torpedo launchers, shields, armour, cloak) is 8 or
+less, it is rebuilt for free at your next login, and you keep your account. You get the **same ship** back: every
+component keeps its level. It is repaired and reloaded as after an escape pod (100 fighters, 100 armour points, 1,000
+energy, no torpedoes), but its cargo and all its devices are lost, and it starts again in sector 1. Your credits, bank
+account and planets stay as they were. Unlike an escape pod it gives no respawn shield, and it works once every 7 days
+for the same ship: if it is destroyed again sooner, you sign up again, and the sign-in message tells you when the next
+free rebuild is possible. An escape pod always comes first when you have one. Sudden Death / Ironman rounds have no free
+rebuild. An admin can change the limit and the wait (Admin -> Settings) or switch it off.
 
 Escape pods and emergency warp drives are not sold in Sudden Death / Ironman rounds, and warp editors not on The
 Gauntlet map.

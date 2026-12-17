@@ -69,50 +69,14 @@ class ApiAuthController
             ApiResponse::error(\BNT\Services\BanService::describe($ban), 'BANNED', 403);
         }
         
+        $restart = null;
         if ($ship['ship_destroyed']) {
-            if (!$ship['dev_escapepod']) {
-                ApiResponse::error('Ship destroyed. Please create a new account.', 'SHIP_DESTROYED', 403);
+            // Escape pod, free rebuild for a small ship, or gone: Ship::restartAfterDestruction decides.
+            $restart = $this->shipModel->restartAfterDestruction($ship, $this->config);
+            if ($restart['outcome'] === 'gone') {
+                ApiResponse::error(trim('Ship destroyed. Please create a new account. ' . $restart['note']), 'SHIP_DESTROYED', 403);
             }
-            
-            // Respawn with escape pod
-            $this->shipModel->update((int)$ship['ship_id'], [
-                'hull' => 0,
-                'engines' => 0,
-                'power' => 0,
-                'computer' => 0,
-                'sensors' => 0,
-                'beams' => 0,
-                'torp_launchers' => 0,
-                'shields' => 0,
-                'armor' => 0,
-                'cloak' => 0,
-                'torps' => 0,
-                'armor_pts' => 100,
-                'ship_ore' => 0,
-                'ship_organics' => 0,
-                'ship_goods' => 0,
-                'ship_energy' => 1000,
-                'ship_colonists' => 0,
-                'ship_fighters' => 100,
-                'ship_damage' => 0,
-                'ship_destroyed' => false,
-                'dev_escapepod' => false,
-                // The other devices went down with the ship.
-                'dev_fuelscoop' => false, 'dev_lssd' => false, 'dev_warpedit' => 0, 'dev_beacon' => 0,
-                'dev_emerwarp' => 0, 'dev_minedeflector' => 0, 'dev_genesis' => 0,
-                // dev_surveyprobe exists once the database update add_blind_navigation has been applied (#246)
-                ...($this->shipModel->getDb()->hasColumn('ships', 'dev_surveyprobe') ? ['dev_surveyprobe' => 0] : []),
-                'sector' => 1,
-            ]);
-            // Respawn shield: a short breather after being rebuilt (once per cooldown)
-            if (!empty($this->config['protection']['enabled'])) {
-                $this->shipModel->grantRespawnShield(
-                    (int)$ship['ship_id'],
-                    (int)$this->config['protection']['respawn_shield_hours'],
-                    (int)$this->config['protection']['respawn_shield_cooldown_days']
-                );
-            }
-            
+
             // Reload ship after respawn
             $ship = $this->shipModel->find((int)$ship['ship_id']);
         }
@@ -123,11 +87,16 @@ class ApiAuthController
         // Remove sensitive data
         unset($ship['password_hash']);
         
-        ApiResponse::success([
+        $response = [
             'token' => $tokenData['token'],
             'expires_at' => $tokenData['expires_at'],
             'ship' => $ship
-        ]);
+        ];
+        // A ship that was destroyed started over at this sign-in: 'pod' (escape pod) or 'rebuild' (free rebuild of a small ship).
+        if ($restart !== null) {
+            $response['restart'] = ['type' => $restart['outcome'], 'message' => $restart['message']];
+        }
+        ApiResponse::success($response);
     }
     
     /**

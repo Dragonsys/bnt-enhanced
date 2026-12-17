@@ -34,7 +34,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 82 game settings, including the page style and width |
+| **Settings** | 85 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -75,8 +75,8 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 82 settings in 13 groups (features, look, new players, turns,
-   starbase prices, bank, planets, law and bounties, newbie protection, travel, trade routes, events and combat,
+5. **Admin -> Settings** (`/admin/settings`): 85 settings in 14 groups (features, look, new players, turns,
+   starbase prices, bank, planets, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
    round starts.
@@ -103,6 +103,16 @@ Also in 3.1.0: **Look** -> **Page width cap** (`ui.max_width`, 0). At 0 every pa
 styles; news stories and messages keep a comfortable line length, and the galaxy map grows on big screens. A number of
 pixels caps the page width instead (1200 is the look before 3.1.0; anything below 800 counts as 800). Players do not
 choose it.
+
+Added in 3.2.0: the **free rebuild for small ships** (#160): the **Free rebuild** group has `rebuild.enabled` (on),
+`rebuild.max_average_level` (8) and `rebuild.cooldown_days` (7). A destroyed ship without an escape pod whose average
+component level (the ten levels hull, engines, power, computer, sensors, beams, torpedo launchers, shields, armour and
+cloak) is at or below the limit is rebuilt at the captain's next sign-in as the same ship: levels kept, repaired, 100
+fighters, 100 armour points and 1,000 energy, no torpedoes, cargo and devices lost, back in sector 1, credits, bank and
+planets kept, no respawn shield. The same ship gets one free rebuild per cooldown; after it, a destroyed ship without a
+pod is gone as before, and the sign-in message says when the next free rebuild would be possible. An escape pod always
+comes first and works as before. There is no free rebuild in Sudden Death / Ironman rounds, and NPCs respawn by their
+own rules. It needs the database update `add_free_rebuild` (see below).
 
 Some settings are only in `config/local.php`:
 - `ship_types.caps`: the [ship class limits](#ship-class-limits);
@@ -267,6 +277,9 @@ hazard summary, exploration skill points and Blind Navigation) and `add_blind_na
 ships). Until the first is applied the hazard summary just stays empty; until the second is applied survey probes are
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
+
+Coming from 3.1.x, 3.2.0 has one update: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
+had a free rebuild). Until it is applied nothing breaks, but there is no free rebuild for small ships.
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed (it gives up
 after 10 seconds; `database.migration_lock_timeout` in `config/local.php` changes that), and a migration that runs longer than 120 seconds is stopped too (`database.migration_statement_timeout`). The **Open transactions** section on

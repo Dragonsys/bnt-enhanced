@@ -351,6 +351,15 @@ $config = [
         'active_player_days' => 7,       // "active player" for the median: logged in within this many days
     ],
 
+    // Free rebuild (GitHub issue #160): a ship destroyed without an escape pod starts over as the same ship (components
+    // kept, cargo and devices lost, no respawn shield) when its average component level is small enough. Needs the
+    // database update add_free_rebuild; never in Sudden Death / Ironman rounds.
+    'rebuild' => [
+        'enabled' => true,
+        'max_average_level' => 8,        // average of the ten component levels (hull ... cloak) at or below this
+        'cooldown_days' => 7,            // at most one free rebuild per ship in this many days
+    ],
+
     // NPC journalist (Galactic News stories written by an LLM around facts the game supplies)
     'news' => [
         'journalist_enabled' => filter_var($env('NEWS_JOURNALIST_ENABLED', 'news.journalist_enabled') ?: 'false', FILTER_VALIDATE_BOOLEAN),

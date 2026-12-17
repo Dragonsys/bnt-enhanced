@@ -75,8 +75,17 @@ Login and receive an API token.
 
 **Error Responses:**
 - `401` `INVALID_CREDENTIALS` - Wrong email or password
-- `403` `SHIP_DESTROYED` - Ship destroyed (no escape pod), or `BANNED`
+- `403` `SHIP_DESTROYED` - Ship destroyed (no escape pod, and no free rebuild: see below), or `BANNED`
 - `422` - Validation error
+
+**Destroyed ships:** signing in with a destroyed ship starts it over. With an escape pod the ship restarts in sector 1
+with every component at 0 and a respawn shield. Without one, a small ship (average component level at or below
+`rebuild.max_average_level`, 8 by default) is rebuilt for free as the same ship, components kept, cargo and devices
+lost, no respawn shield, at most once per `rebuild.cooldown_days` (7) and never in a Sudden Death / Ironman round. When
+a ship restarts, the response has an extra `restart` object next to `token` and `ship`:
+`{"type": "pod" | "rebuild", "message": "..."}` (it is absent otherwise). A ship that is too big, or was rebuilt too
+recently, answers `403` `SHIP_DESTROYED`; in the second case the message ends with when the next free rebuild is
+possible.
 
 ---
 

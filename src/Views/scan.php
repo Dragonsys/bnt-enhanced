@@ -119,7 +119,7 @@ ob_start();
                     <?= htmlspecialchars($planet['owner_name']) ?>
                 <?php endif; ?>
             </td>
-            <td><?= number_format($planet['colonists']) ?></td>
+            <td><?= htmlspecialchars((string)($planet['colonists_display'] ?? number_format($planet['colonists']))) ?></td>
             <td>
                 <?php
                 $defense = $planet['fighters'] + ($planet['base'] ? 500 : 0);

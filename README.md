@@ -33,7 +33,7 @@ and keeps the original's gameplay while adding a great deal of its own.
 - **A galaxy map**, with sectors at real positions in space, and a navigation computer with autopilot.
 - **A REST API** (`/api/v1`) for every game action, with token login and rate limits, built for a mobile app.
   [API documentation](docs/API_DOCUMENTATION.md).
-- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, 85
+- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, 87
   game settings (the page style among them), bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin
   panel. [Admin Guide](docs/ADMIN_GUIDE.md).
 - **Modern and secure.** PHP 8.4 with strict types, PostgreSQL with foreign keys and transactions, bcrypt passwords,

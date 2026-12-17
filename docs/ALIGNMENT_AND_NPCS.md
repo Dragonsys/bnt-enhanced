@@ -150,7 +150,7 @@ environment variable (`OPENROUTER_API_KEY`, `NPC_TOKENS_FILE`, `NPC_API_BASE_URL
 * Per-wake limits: `npc.max_steps` (8), `npc.wake_budget_usd` ($0.25), plus per-NPC and global daily USD caps (the daily caps are on
   the admin page; `max_steps` and `wake_budget_usd` go in `config/local.php`).
   OpenRouter's reported `usage.cost` is used; if absent, a conservative `npc.price_per_million` estimate applies.
-* Tools (14, schema-validated before any call): `go_to`, `scan`, `find_trade`, `trade`, `buy_rumour`, `attack_ship`,
+* Tools (15, schema-validated before any call): `go_to`, `scan`, `scan_planet`, `find_trade`, `trade`, `buy_rumour`, `attack_ship`,
   `deploy_defences`, `land`, `leave`, `planet_transfer`, `buy_upgrade`, `send_message`, `update_notebook`,
   `end_turn`. There is no tool that moves credits to another player, touches the IGB, or manages teams.
 * Prompts live in `config/npc_prompts/` (rules digest, persona, untrusted-data rule, output contract, and the

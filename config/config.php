@@ -360,6 +360,13 @@ $config = [
         'cooldown_days' => 7,            // at most one free rebuild per ship in this many days
     ],
 
+    // Planet scans (GitHub issue #159): another player's planet shows only its name, owner and base until its sensors
+    // are scanned; each value is a roll (10 + your sensors - the owner's cloak / 2, times 5, kept between 5 and 95 percent)
+    // and the result is saved with its time. Needs the database update add_planet_scans.
+    'planet_scan' => [
+        'turns' => 1,                    // turns one scan costs (0-10)
+    ],
+
     // NPC journalist (Galactic News stories written by an LLM around facts the game supplies)
     'news' => [
         'journalist_enabled' => filter_var($env('NEWS_JOURNALIST_ENABLED', 'news.journalist_enabled') ?: 'false', FILTER_VALIDATE_BOOLEAN),

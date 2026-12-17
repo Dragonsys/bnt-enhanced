@@ -403,7 +403,11 @@ your own planets fail each check; `filter`, `sort` and `dir` echo what was used.
 
 #### GET `/api/v1/game/planet/:id`
 
-Get planet information.
+Get planet information. Another player's planet shows only its name, owner and base until you scan it (issue #159): its
+`colonists`, `credits`, `fighters`, `torps`, `ore`, `organics`, `goods`, `energy` and the six `prod_*` percentages are `null`, or
+whatever your last scan found (a value that scan missed stays `null`). `scan` is `{scanned_at, chance}` of your last scan of it, or
+null. Your own, your team's and unowned planets show every value and `scan` is null. The planets listed by `GET /api/v1/game/main` and
+`GET /api/v1/game/scan` follow the same rule, and another player's planet in them carries the same `scan` key. Scan with `POST /api/v1/game/planet/:id/scan`.
 
 **Headers:**
 - `Authorization: Bearer <token>`
@@ -425,7 +429,8 @@ Get planet information.
     },
     "owner_name": "Player Name",
     "is_owner": true,
-    "is_on_planet": false
+    "is_on_planet": false,
+    "scan": null
   }
 }
 ```
@@ -707,6 +712,17 @@ Deploy sector defences. Body: `{"fighters": 20, "mines": 5}` (either or both), o
 Mines use your torpedo stock. Errors also include `INVALID_DEFENCE_TYPE`, `INVALID_QUANTITY`, `INSUFFICIENT_STOCK` and
 `PROTECTION_CONFIRM` (409).
 403 `FEDSPACE_NO_DEFENCES` for Outlaws/Pirates in FedSpace, 403 `STARBASE_NO_DEFENCES` in starbase sectors.
+
+### POST `/api/v1/game/planet/:id/scan`
+Scan another player's planet in your sector (issue #159). Costs `planet_scan.turns` turns (default 1; 0 makes it free). Every
+value (`colonists`, `credits`, `fighters`, `torps`, `ore`, `organics`, `goods`, `energy` and `production`, the six production
+percentages together) is rolled on its own at (10 + your sensors - the owner's cloak / 2) x 5 percent, never below 5 or above 95;
+ship-type bonuses count. The result is saved with its time, replaces your last scan of that planet and is what
+`GET /api/v1/game/planet/:id` returns from then on (it can be out of date). Returns `{scan: {scanned_at, chance}, found, values_found,
+values_total, turns_used, planet, ship}`: `found` has each value, or null when it was missed, and `planet` is the planet as `GET
+/api/v1/game/planet/:id` now shows it. Errors: 404 `NOT_FOUND`, 400 `WRONG_SECTOR` (the planet is in another sector), 400
+`SCAN_NOT_NEEDED` (your own planet, a teammate's or an unowned one: they are shown in full, so nothing is charged),
+400 `INSUFFICIENT_TURNS`, and 503 `UNAVAILABLE` until the database update `add_planet_scans` is applied (Admin -> Database).
 
 ### POST `/api/v1/game/planet/:id/transfer`
 Move cargo between your ship and a planet you own and are landed on. Body:

@@ -344,6 +344,15 @@ not apply, because the credits stay with you.
 **Claiming one.** Carry at least 100 colonists (loaded at any port) to an unowned planet and **Colonize** it, or create
 your own with a genesis torpedo. **Planets** in the menu lists yours.
 
+**Scanning another player's planet.** A planet that belongs to someone else shows only its name, its owner and whether it
+has a base. Its colonists, credits, fighters, torpedoes, ore, organics, goods, energy and production split show as ???
+until you scan it. Be in its sector, open the planet's page and press **Scan planet (1 turn)** (a server can change
+the cost). Every value is a separate roll: the chance is (10 + your sensors - the owner's cloak / 2) x 5 percent, never
+below 5 or above 95, so good sensors help and a cloaked owner hides more (a Seeker's sensors and a Phantom's cloak count 5
+levels higher). A value that is missed stays ???; scan again, for another turn, to try for the rest. The result is saved with
+its age ("Last scan: 12m ago") and is not updated until you scan again, so it can be out of date. Your own planets, your
+team's planets and unowned planets show everything with no scan. The **Combat** page lists a planet's fighters from your
+last scan (??? if no scan found them) and links to the planet's page to scan it first.
 **Production.** On the planet's management page, split its colonists between ore, organics, goods, energy, fighters
 and torpedoes (percentages). Planets also collect tax and interest credits, eat organics, and grow, or starve without
 food. Move ore, organics, goods, energy, colonists, fighters and credits between your ship and the planet from the same page (cargo

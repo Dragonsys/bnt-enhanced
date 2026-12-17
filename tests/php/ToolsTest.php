@@ -22,7 +22,7 @@ class ToolsTest extends TestCase
     public function testToolSurfaceMatchesTheSpecAndHasNoMoneyMovers(): void
     {
         $names = array_map(fn($d) => $d['function']['name'], $this->tools()->definitions());
-        $expected = ['go_to', 'scan', 'find_trade', 'trade', 'attack_ship', 'deploy_defences', 'land', 'leave',
+        $expected = ['go_to', 'scan', 'scan_planet', 'find_trade', 'trade', 'attack_ship', 'deploy_defences', 'land', 'leave',
             'planet_transfer', 'buy_upgrade', 'send_message', 'update_notebook', 'buy_rumour', 'end_turn'];
         $this->assertSame($expected, $names);
         foreach ($names as $n) {

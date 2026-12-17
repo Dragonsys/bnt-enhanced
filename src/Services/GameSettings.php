@@ -88,6 +88,7 @@ final class GameSettings
             'planet_economy.interest_rate' => ['pct', 'Interest on planet credits, per tick', 0, 10],
             'planet_economy.food_per_colonist' => ['float', 'Organics eaten per colonist, per tick', 0, 1],
             'planet_economy.tax_per_colonist' => ['float', 'Credits taxed per colonist, per tick', 0, 1000],
+            'planet_scan.turns' => ['int', 'Planet scan: turns per scan', 0, 10],
         ],
         'Law and bounties' => [
             'alignment.wanted_days' => ['int', 'Days a Wanted status lasts', 1, 365],

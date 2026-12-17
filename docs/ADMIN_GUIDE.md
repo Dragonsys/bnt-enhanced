@@ -34,7 +34,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 86 game settings, including the page style and width |
+| **Settings** | 87 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -75,7 +75,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 86 settings in 14 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 87 settings in 14 groups (features, look, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -278,8 +278,15 @@ ships). Until the first is applied the hazard summary just stays empty; until th
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
 
-Coming from 3.1.x, 3.2.0 has one update: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
-had a free rebuild). Until it is applied nothing breaks, but there is no free rebuild for small ships.
+Coming from 3.1.x, 3.2.0 has two updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
+had a free rebuild) and `add_planet_scans` (the table `planet_scans`, the results of players' planet scans). Until the first
+is applied nothing breaks, but there is no free rebuild for small ships. Until the second is applied nothing breaks either:
+another player's planet shows ??? for everything but its name, owner and base, and a scan is refused with a message that names the
+update.
+
+**Planet scans (`planet_scan.turns`).** Admin -> Settings -> Planets sets the turns one planet scan costs (0-10, default 1).
+The odds are fixed: (10 + the scanner's sensors - the owner's cloak / 2) x 5 percent per value, between 5 and 95. Players'
+saved results are in the table `planet_scans`; deleting a ship or a planet deletes its rows.
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed (it gives up
 after 10 seconds; `database.migration_lock_timeout` in `config/local.php` changes that), and a migration that runs longer than 120 seconds is stopped too (`database.migration_statement_timeout`). The **Open transactions** section on

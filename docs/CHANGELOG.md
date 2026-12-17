@@ -82,6 +82,30 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   `src/Services/GameSettings.php`, migration `database/migrations/add_free_rebuild.sql` (also in `database/schema.sql`
   and `src/Services/Migrator.php`); player text in the Devices list (escape pod), `docs/PLAYER_GUIDE.md`; tests in
   `tests/php/FreeRebuildTest.php`.
+- **Planet scans that can fail (#159)**: another player's planet now shows only its name, owner and base until you scan
+  it. Colonists, credits, fighters, torpedoes, ore, organics, goods, energy and the production percentages show as ???.
+  The new **Scan planet (1 turn)** button on the planet's page (`POST /planet/:id/scan`) costs `planet_scan.turns` turns
+  (default 1, 0-10; Admin -> Settings -> Planets) and rolls every value on its own, with the classic odds: (10 + your
+  sensors - the owner's cloak / 2) x 5 percent, never below 5 or above 95, ship-type bonuses counted (a Seeker's sensors,
+  a Phantom's cloak). The production percentages are rolled as one value. What a scan finds is saved with its time, one
+  result per scanner and planet (a rescan replaces it), and the planet page shows it with its age ("Last scan: 12m ago");
+  a missed value stays ???, and a result can be out of date because the planet keeps changing. Your own planets, planets
+  of your team and unowned planets are shown in full and need no scan. The **Combat** page takes a planet's fighters from
+  the saved scan (??? until one found them) and shows a Scan link; the base stays visible. The sector scan page keeps its
+  rough defence band but shows colonists as ??? for another player's planet. API: `GET /api/v1/game/planet/:id` (and the
+  planets in `GET /api/v1/game/main` and `GET /api/v1/game/scan`) return null for unscanned values of another player's
+  planet, plus a `scan` object (`scanned_at`, `chance`) or null; the new `POST /api/v1/game/planet/:id/scan` makes the
+  scan (errors `NOT_FOUND` 404, `WRONG_SECTOR`, `SCAN_NOT_NEEDED` for your own, a teammate's or an unowned planet, and
+  `INSUFFICIENT_TURNS`, all 400, and `UNAVAILABLE` 503). LLM NPCs have a new `scan_planet` tool for it (15 tools now);
+  scripted NPCs and the Xenobe are unchanged. **Needs the database update `add_planet_scans`** (Admin -> Database ->
+  Apply; it adds the table `planet_scans`, safe to run again): until it is applied nothing errors, planets just show ???
+  and a scan is refused with "Planet scans need the database update add_planet_scans". The setting is
+  `planet_scan.turns` (87 settings in 14 groups now). Logic in `src/Services/PlanetScanService.php` (wired in
+  `src/Core/Services.php`), `Database::hasTable()` in `src/Core/Database.php`, pages in `src/Controllers/GameController.php`,
+  `src/Controllers/CombatController.php`, `src/Views/planet.php`, `src/Views/combat.php` and `src/Views/scan.php`, API in
+  `src/Controllers/ApiGameController.php`, the NPC tool in `src/NpcAgent/Tools.php`, migration
+  `database/migrations/add_planet_scans.sql` (also in `database/schema.sql` and `src/Services/Migrator.php`); tests in
+  `tests/php/PlanetScanTest.php`.
 
 ### Fixed
 

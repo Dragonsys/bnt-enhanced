@@ -356,6 +356,11 @@ class GameController
         $sector = $this->universeModel->getSector((int)$ship['sector']);
         $links = $this->universeModel->getLinkedSectors((int)$ship['sector']);
         $planets = $this->planetModel->getPlanetsInSector((int)$ship['sector']);
+        foreach ($planets as &$pl) {   // colonists of another player's planet are unknown until scanned (issue #159); the defence band below stays
+            $known = $this->planetScans ? $this->planetScans->shown($ship, $pl, 'colonists') : (int)$pl['colonists'];
+            $pl['colonists_display'] = $known === null ? '???' : number_format($known);
+        }
+        unset($pl);
         $shipsInSector = $this->shipModel->getShipsInSector((int)$ship['sector'], (int)$ship['ship_id']);
 
         // Get detailed sector defense info
@@ -389,6 +394,34 @@ class GameController
         echo ob_get_clean();
     }
 
+    private ?\BNT\Services\PlanetScanService $planetScans = null;
+
+    public function setPlanetScans(\BNT\Services\PlanetScanService $planetScans): void
+    {
+        $this->planetScans = $planetScans;
+    }
+
+    /** POST /planet/:id/scan: scan another player's planet (issue #159); costs planet_scan.turns and can miss values */
+    public function scanPlanet(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+
+        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->planetScans) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /planet/' . $planetId);
+            exit;
+        }
+
+        $result = $this->planetScans->scan($ship, $planetId);
+        if ($result['success']) {
+            $this->session->set('message', $result['message']);
+        } else {
+            $this->session->set('error', $result['error']);
+        }
+        header('Location: ' . (($result['code'] ?? '') === 'NOT_FOUND' ? '/main' : '/planet/' . $planetId));
+        exit;
+    }
+
     public function planet(int $planetId): void
     {
         $ship = $this->requireAuth();
@@ -418,13 +451,14 @@ class GameController
         $planet['owner_faction'] = $this->planetModel->ownerFaction($planet);   // the banner picture follows the owner: an NPC faction or a player (issue #188)
         $isOwner = $planet['owner'] == $ship['ship_id'];
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
+        $scanView = $this->planetScans?->view($ship, $planet);   // what this ship may see of another player's planet (issue #159)
 
         $session = $this->session;
         $title = 'Planet - BlackNova Traders';
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'planet', 'ownerName', 'isOwner', 'isOnPlanet', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'planet', 'ownerName', 'isOwner', 'isOnPlanet', 'scanView', 'session', 'title', 'showHeader'));
 
         ob_start();
         include __DIR__ . '/../Views/planet.php';

@@ -402,7 +402,7 @@ final class FreeRebuildTest extends DbTestCase
         $this->assertSame('Ship destroyed. Please create a new account.', $r['json']['error']['message']);
 
         $small = $this->destroyed();
-        $this->db()->execute("UPDATE ships SET last_free_rebuild_at = now() - interval '2 days' WHERE ship_id = :id", ['id' => $small]);
+        $this->db()->execute("UPDATE ships SET last_free_rebuild_at = now() - interval '2 days' + interval '30 minutes' WHERE ship_id = :id", ['id' => $small]); // the margin keeps "5 days" when the sign-in is slow
         $r = $this->apiLogin($small);
         $this->assertSame(403, $r['status']);
         $this->assertSame('SHIP_DESTROYED', $r['json']['error']['code']);
@@ -451,7 +451,7 @@ final class FreeRebuildTest extends DbTestCase
         foreach (['rebuild.enabled', 'rebuild.max_average_level', 'rebuild.cooldown_days'] as $key) {
             $this->assertTrue(isset($specs[$key]), "$key is on Admin -> Settings");
         }
-        $this->assertSame(86, count($specs));
+        $this->assertSame(87, count($specs));
         $this->assertSame(8, GameSettings::get(self::$config, 'rebuild.max_average_level'));
         $this->assertSame(7, GameSettings::get(self::$config, 'rebuild.cooldown_days'));
         $this->assertTrue(GameSettings::get(self::$config, 'rebuild.enabled'));

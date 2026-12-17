@@ -370,8 +370,10 @@ class AdminController
             $parts[] = $field === 'email' ? 'email changed' : $field . ': ' . var_export($old, true) . ' -> ' . var_export($new, true);
         }
         $target = $what === 'planet' ? 'planet' : "$what of ship";
-        error_log(sprintf('BNT admin edit: %s %d by admin from %s: %s', $target, $shipId,
-            $_SERVER['REMOTE_ADDR'] ?? 'unknown', implode('; ', $parts)));
+        // Control characters (newlines included) become spaces, so a typed value cannot forge extra log lines.
+        $line = sprintf('BNT admin edit: %s %d by admin from %s: %s', $target, $shipId,
+            $_SERVER['REMOTE_ADDR'] ?? 'unknown', implode('; ', $parts));
+        error_log((string) preg_replace('/[\x00-\x1F\x7F]/', ' ', $line));
     }
 
     /**

@@ -404,7 +404,8 @@ members'.
 
 **Messages**: private messages to any captain, with inbox and sent folders. While you have unread messages, the
 **Messages** link in the menu glows red with the number unread. Opening a message marks it read; "mark all
-read" clears the rest. Deleting removes it from your view only. A message is up to 5,000 characters, passes the
+read" clears the rest. Deleting removes it from your view only. To delete several at once, tick the boxes on the Inbox or Sent
+page (the box in the header ticks them all) and press **Delete selected**; you are asked to confirm the number first. A message is up to 5,000 characters, passes the
 profanity filter, and you can send 30 an hour (the admin can change that).
 
 **News** (`/news`, open to everyone, signed in or not): the Galactic News is a daily newspaper, the *Galactic Courier*, and one page is one day's paper

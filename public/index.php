@@ -381,6 +381,7 @@ $router->get('/messages/compose', fn() => $messageController->compose());
 $router->post('/messages/send', fn() => $messageController->send());
 $router->get('/messages/view/:id', fn($id) => $messageController->view((int)$id));
 $router->post('/messages/:id/delete', fn($id) => $messageController->delete((int)$id));
+$router->post('/messages/delete-selected', fn() => $messageController->deleteSelected());
 $router->post('/messages/mark-all-read', fn() => $messageController->markAllRead());
 
 $router->get('/ranking', fn() => $rankingController->index());
@@ -557,6 +558,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/refit', fn() => $apiActionController->refit());
     $router->get('/api/v1/game/messages', fn() => $apiActionController->messagesIndex());
     $router->post('/api/v1/game/messages', fn() => $apiActionController->messagesSend());
+    $router->post('/api/v1/game/messages/delete', fn() => $apiActionController->messagesDelete());
     $router->get('/api/v1/game/alignment', fn() => $apiActionController->alignment());
     $router->post('/api/v1/game/bounty', fn() => $apiActionController->placeBounty());
     $router->get('/api/v1/game/bounties', fn() => $apiActionController->bounties());

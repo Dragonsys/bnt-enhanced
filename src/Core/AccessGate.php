@@ -84,7 +84,7 @@ class AccessGate
     private static function openAfterRound(string $path): bool
     {
         return in_array($path, self::ROUND_OVER_OPEN, true) || str_starts_with($path, '/api/v1/auth/')
-            || preg_match('#^/messages/\d+/delete$|^/teams/\d+/messages$|^/api/v1/game/messages#', $path) === 1;
+            || preg_match('#^/messages/\d+/delete$|^/messages/delete-selected$|^/teams/\d+/messages$|^/api/v1/game/messages#', $path) === 1;
     }
 
     /** @param array<string, string> $links path => text, shown under the message */

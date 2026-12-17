@@ -526,6 +526,50 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages WHERE from_id = :n', ['n' => $nid])['c'], 'NPC messages are stored like any other');
     }
 
+    public function testMessageDeleteApi(): void
+    {
+        [$a, $ta] = $this->player('Del Alice', ['sector' => 5]);
+        [$b, $tb] = $this->player('Del Bob', ['sector' => 5]);
+        [$c] = $this->player('Del Cara', ['sector' => 5]);
+        $add = function (int $from, int $to, string $subject): int {
+            return (int)$this->db()->fetchOne('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m) RETURNING message_id',
+                ['f' => $from, 't' => $to, 's' => $subject, 'm' => 'x'])['message_id'];
+        };
+        $in1 = $add($b, $a, 'in 1');
+        $in2 = $add($b, $a, 'in 2');
+        $out1 = $add($a, $b, 'out 1');
+        $other = $add($b, $c, 'not Alice');
+
+        $this->assertSame(401, $this->http('POST', '/api/v1/game/messages/delete', null, ['ids' => [$in1]])['status'], 'needs a token');
+        foreach ([[], ['ids' => []], ['ids' => 'x'], ['ids' => $in1], ['ids' => [0]], ['ids' => [-3]], ['ids' => ['abc']], ['ids' => [[1]]], ['ids' => range(1, 501)]] as $bad) {
+            $r = $this->http('POST', '/api/v1/game/messages/delete', $ta, $bad);
+            $this->assertSame(400, $r['status'], json_encode($bad));
+            $this->assertSame('INVALID_REQUEST', $r['json']['error']['code']);
+        }
+        $this->assertSame(4, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages')['c'], 'bad requests delete nothing');
+
+        // One call deletes an inbox message, a sent message and ignores somebody else's, a missing id and a repeat.
+        $r = $this->http('POST', '/api/v1/game/messages/delete', $ta, ['ids' => [$in1, (string)$out1, $other, 999999, $in1]]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(2, $r['json']['data']['deleted']);
+        $row = $this->db()->fetchOne('SELECT deleted_by_sender, deleted_by_recipient FROM messages WHERE message_id = :id', ['id' => $in1]);
+        $this->assertTrue((bool)$row['deleted_by_recipient'] && !$row['deleted_by_sender'], 'Alice deleted her side only');
+        $row = $this->db()->fetchOne('SELECT deleted_by_sender, deleted_by_recipient FROM messages WHERE message_id = :id', ['id' => $out1]);
+        $this->assertTrue((bool)$row['deleted_by_sender'] && !$row['deleted_by_recipient'], 'sent message: sender side only');
+        $row = $this->db()->fetchOne('SELECT deleted_by_sender, deleted_by_recipient FROM messages WHERE message_id = :id', ['id' => $other]);
+        $this->assertTrue(!$row['deleted_by_sender'] && !$row['deleted_by_recipient'], 'a message between others is untouched');
+        $ids = array_column($this->http('GET', '/api/v1/game/messages', $ta)['json']['data']['messages'], 'message_id');
+        $this->assertSame([$in2], array_map('intval', $ids), 'the inbox keeps the other message');
+
+        // Deleting again counts nothing; the other side keeps its copy until it deletes too.
+        $this->assertSame(0, $this->http('POST', '/api/v1/game/messages/delete', $ta, ['ids' => [$in1]])['json']['data']['deleted']);
+        $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages WHERE message_id = :id', ['id' => $in1])['c']);
+        $r = $this->http('POST', '/api/v1/game/messages/delete', $tb, ['ids' => [$in1, $out1]]);
+        $this->assertSame(2, $r['json']['data']['deleted']);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages WHERE message_id IN (:a, :b)', ['a' => $in1, 'b' => $out1])['c'], 'gone once both sides deleted');
+        $this->assertSame(2, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages')['c']);
+    }
+
     public function testNotebookLimitAndPersistence(): void
     {
         [$nid, $npc] = $this->npcToken('xenobe', ['sector' => 5]);

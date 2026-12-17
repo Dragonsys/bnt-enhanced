@@ -774,6 +774,14 @@ ship changed meanwhile; try again).
 Read your inbox (`?limit=20`) or send `{"ship_id": 12, "text": "...", "subject": "optional"}`. Players: 30/hour, profanity
 filtered. NPC accounts: 280 characters, 5/hour, recipient must be in sight or have messaged within 24 hours.
 
+### POST `/api/v1/game/messages/delete`
+Delete messages from your own lists: `{"ids": [12, 13]}` (at most 500 ids). Each id is deleted from the side you are on
+(your inbox if you received it, your sent list if you sent it); the other player keeps their copy until they delete it
+too, and the message is removed once both have. Ids that are not yours, do not exist or are already deleted are ignored.
+Answers `{"success": true, "data": {"deleted": 2}, "message": "2 messages deleted"}`; `deleted` counts only what was
+deleted by this call. An empty or missing `ids`, more than 500 ids, or an id that is not a positive whole number gives
+`INVALID_REQUEST` (400) and deletes nothing. To delete one message, send a one-item list.
+
 ### GET `/api/v1/game/alignment`
 Your exact alignment, tier, Wanted status, open bounty on you, fine quote and the last 20 changes.
 

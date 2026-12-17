@@ -7,6 +7,7 @@ namespace BNT\Controllers;
 use BNT\Core\ApiMiddleware;
 use BNT\Core\ApiResponse;
 use BNT\Core\Database;
+use BNT\Models\Message;
 use BNT\Models\Ship;
 use BNT\Services\AlignmentService;
 use BNT\Services\BountyService;
@@ -263,6 +264,30 @@ class ApiActionController extends ApiBaseController
         $b = $this->body();
         $result = $this->messages->send($ship, $this->intParam($b, 'ship_id'), (string)($b['text'] ?? $b['message'] ?? ''), $b['subject'] ?? null);
         $this->respond($result, 'Message sent', ['message_id' => $result['message_id'] ?? null]);
+    }
+
+    /**
+     * POST /game/messages/delete  {ids: [12, 13]}: delete messages from your own lists, whichever side you are on
+     * (inbox as recipient, sent as sender). The other side keeps its copy. Ids that are not yours are ignored;
+     * `deleted` says how many were.
+     */
+    public function messagesDelete(): void
+    {
+        $ship = $this->requireAuth();
+        $raw = $this->body()['ids'] ?? null;
+        if (!is_array($raw) || $raw === []) {
+            ApiResponse::error('Send "ids": a list of message ids to delete', 'INVALID_REQUEST', 400);
+        }
+        if (count($raw) > Message::MAX_BULK_IDS) {
+            ApiResponse::error('At most ' . Message::MAX_BULK_IDS . ' message ids per request', 'INVALID_REQUEST', 400);
+        }
+        foreach ($raw as $value) {
+            if (Message::cleanIds([$value]) === []) {
+                ApiResponse::error('"ids" must be positive whole numbers', 'INVALID_REQUEST', 400);
+            }
+        }
+        $deleted = (new Message($this->db))->deleteMany($raw, (int)$ship['ship_id'], 'any');
+        ApiResponse::success(['deleted' => $deleted], $deleted === 1 ? '1 message deleted' : "$deleted messages deleted");
     }
 
     /** GET /game/alignment */

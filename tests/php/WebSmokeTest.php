@@ -1568,6 +1568,78 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame('/', $this->web('GET', '/messages')['location']);
     }
 
+    /** Issue #249: tick messages on Inbox or Sent and delete them in one go. */
+    public function testPlayerMailBulkDelete(): void
+    {
+        $alice = $this->makePlayer('Bulk Alice');
+        $bob = $this->makePlayer('Bulk Bob');
+        $cara = $this->makePlayer('Bulk Cara');
+        $add = function (int $from, int $to, string $subject): int {
+            return (int)$this->db()->fetchOne('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m) RETURNING message_id',
+                ['f' => $from, 't' => $to, 's' => $subject, 'm' => 'x'])['message_id'];
+        };
+        $in = [$add($bob, $alice, 'Inbox one'), $add($bob, $alice, 'Inbox two'), $add($cara, $alice, 'Inbox three')];
+        $out = [$add($alice, $bob, 'Sent one'), $add($alice, $cara, 'Sent two')];
+        $others = $add($bob, $cara, 'Not for Alice');
+        $deleted = fn(int $id): array => $this->db()->fetchOne('SELECT deleted_by_sender AS s, deleted_by_recipient AS r FROM messages WHERE message_id = :id', ['id' => $id]) ?? ['s' => null, 'r' => null];
+
+        $this->login($alice);
+        $inbox = $this->web('GET', '/messages');
+        $this->assertPage($inbox, 'inbox with checkboxes', ['id="select-all"', 'Delete selected', '/messages/delete-selected', 'name="return_to" value="inbox"',
+            '/assets/js/messages.js', 'name="ids[]" value="' . $in[0] . '"', 'form="bulk-delete"']);
+        $this->assertPage($this->web('GET', '/messages/sent'), 'sent with checkboxes', ['id="select-all"', 'Delete selected', 'name="return_to" value="sent"', 'name="ids[]" value="' . $out[0] . '"']);
+        $this->assertSame(200, $this->web('GET', '/assets/js/messages.js')['status'], 'the script is served');
+        $csrf = $this->csrf('/messages');
+
+        // Bad CSRF changes nothing.
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => 'nope', 'return_to' => 'inbox', 'ids' => [$in[0]]]);
+        $this->assertSame('/messages', $r['location']);
+        $this->assertPage($this->web('GET', '/messages'), 'bad csrf', ['Invalid request']);
+        $this->assertFalse((bool)$deleted($in[0])['r'], 'bad CSRF deletes nothing');
+
+        // Nothing selected, or only junk ids.
+        foreach ([[], ['ids' => []], ['ids' => ['abc', '0', '-4']], ['ids' => 'x']] as $form) {
+            $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $csrf, 'return_to' => 'inbox'] + $form);
+            $this->assertSame('/messages', $r['location']);
+            $this->assertPage($this->web('GET', '/messages'), 'nothing selected', ['No messages selected']);
+        }
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $csrf, 'return_to' => 'inbox', 'ids' => range(1, 501)]);
+        $this->assertPage($this->web('GET', $r['location']), 'too many', ['Too many messages selected']);
+
+        // Inbox: two of hers, one that is in her Sent folder (ignored here), someone else's, and one that does not exist.
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $csrf, 'return_to' => 'inbox', 'ids' => [$in[0], $in[2], $out[0], $others, 999999]]);
+        $this->assertSame('/messages', $r['location']);
+        $page = $this->web('GET', '/messages');
+        $this->assertPage($page, 'inbox after bulk delete', ['2 messages deleted', 'Inbox two']);
+        $this->assertNotContains('Inbox one', $page['body']);
+        $this->assertNotContains('Inbox three', $page['body']);
+        $this->assertTrue((bool)$deleted($in[0])['r'] && !$deleted($in[0])['s'], 'recipient side only');
+        $this->assertFalse((bool)$deleted($in[1])['r'], 'not ticked: kept');
+        $this->assertFalse((bool)$deleted($out[0])['s'], 'a sent message is not deleted from the Inbox page');
+        $this->assertTrue(!$deleted($others)['s'] && !$deleted($others)['r'], 'a message between other players is untouched');
+
+        // Only ids that are not hers: nothing is deleted.
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $csrf, 'return_to' => 'inbox', 'ids' => [$others, $out[1]]]);
+        $this->assertPage($this->web('GET', $r['location']), 'only foreign ids', ['No messages deleted']);
+
+        // Sent: one message, by the singular wording; the recipient still has it.
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $csrf, 'return_to' => 'sent', 'ids' => [$out[0], $in[1]]]);
+        $this->assertSame('/messages/sent', $r['location']);
+        $page = $this->web('GET', '/messages/sent');
+        $this->assertPage($page, 'sent after bulk delete', ['1 message deleted', 'Sent two']);
+        $this->assertNotContains('Sent one', $page['body']);
+        $this->assertTrue((bool)$deleted($out[0])['s'] && !$deleted($out[0])['r'], 'sender side only');
+        $this->assertFalse((bool)$deleted($in[1])['r'], 'an inbox message is not deleted from the Sent page');
+
+        // A message deleted on both sides is removed for good.
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->login($bob);
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $this->csrf('/messages'), 'return_to' => 'sent', 'ids' => [$in[0], $in[1], $in[2]]]);
+        $this->assertPage($this->web('GET', $r['location']), 'bob sent', ['2 messages deleted']);
+        $this->assertNull($this->db()->fetchOne('SELECT 1 AS x FROM messages WHERE message_id = :id', ['id' => $in[0]]), 'deleted on both sides: gone');
+        $this->assertTrue((bool)$deleted($in[1])['s'] && !$deleted($in[1])['r'], 'the recipient still has the other one');
+    }
+
     public function testTeamPagesAndTreasury(): void
     {
         $founder = $this->makePlayer('Guild Boss', ['credits' => 200000]);

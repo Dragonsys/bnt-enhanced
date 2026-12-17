@@ -34,7 +34,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 85 game settings, including the page style and width |
+| **Settings** | 86 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -75,7 +75,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 85 settings in 14 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 86 settings in 14 groups (features, look, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -189,7 +189,7 @@ decisions; **NPC Controls** holds the global switches, budgets and alerts, and t
 and token status (with **Issue tokens now**); **NPCs** also has a **Spawn NPCs** form; **News** and **Rumours** are where the
 Courier's articles and rumour lines wait for review when review mode is on (rumour lines can be ticked and approved or
 retired together, or approved all at once with **Approve all pending**); **Protection** overrides newbie
-protection for a player; **Events** controls galactic events (config `events.*`).
+protection for a player; **Events** controls galactic events (config `events.*`; the pirate raid threshold `events.pirate_min_credits` is also on Admin -> Settings -> Events and combat).
 
 ## Server performance
 

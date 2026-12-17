@@ -127,6 +127,7 @@ final class GameSettings
         'Events and combat' => [
             'events.random_chance_pct' => ['int', 'Chance of a local event each hour, %', 0, 100],
             'events.global_chance_pct' => ['int', 'Chance a server-wide event starts each hour, %', 0, 100],
+            'events.pirate_min_credits' => ['int', 'Pirate raids: minimum planet credits to be a target', 1, 1000000000000000],
             'combat.sofa_turn_cost' => ['int', 'Turns per SOFA bombing run', 0, 100],
         ],
         'Communication' => [

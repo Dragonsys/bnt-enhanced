@@ -435,8 +435,15 @@ may ask to interview you; you can opt out on the Status page. It asks the NPCs i
 **Universe Time** (Galactic Standard Date, GSD): the game keeps its own made-up calendar. A date reads `GSD D.FF`: `D` is the number of days since the universe began, counting from 1 (the first 24 hours are day 1), and `FF` is the hundredths of the current day, each hundredth being 14.4 minutes (17:33 into a day is `.73`). So `GSD 37.73` is day 37, .73 into the day. The count starts at the beginning of the current round, so a universe reset starts again at day 1. The current date sits next to the game's name at the top of every page, and the news shows each story's GSD instead of a clock date; hover either one for the real server date and time. News from before the universe began shows as `1.00`. The newspaper's masthead shows only how many happenings the day had, not a calendar date.
 
 **Events** (`/events`): each hour may bring a local event (a space plague, a plasma storm, a meteor swarm, a colonist
-boom or a port windfall); now and then a galaxy-wide event runs for 12-48 hours (a trade boom, a turn surge, a harvest
+boom, a port windfall or a pirate raid); now and then a galaxy-wide event runs for 12-48 hours (a trade boom, a turn surge, a harvest
 season or a Federation amnesty). Active events show as a banner on every page.
+
+**Pirate raids.** A pirate raid hits a planet holding a fortune (1,000,000,000 credits or more by default), whoever owns it:
+newbie protection does not help, and NPC planets are targets too. The pirates take 1-20% of the planet's credits (half
+as much if the planet has a base). Fighters and torpedoes protect the planet: each 10,000 fighters, with every torpedo
+counting as two fighters, gives a 1% chance to drive the pirates off, up to 75%. A repelled raid takes no credits but
+costs the planet 1-10% of its fighters. The owner gets a Courier message either way, and the raid is reported in the
+news. Moving credits off a rich planet (through the bank, or by spending them) is the surest defence.
 
 **NPCs.** The galaxy is shared with NPC factions (Merchant Guild traders, Federation Police, Xenobe Raiders and Free
 Captains) who follow mostly the same rules as players (they repair at their home base, and very rich ones are taxed).

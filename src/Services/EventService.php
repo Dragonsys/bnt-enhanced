@@ -31,6 +31,12 @@ class EventService
             'about' => 'Settlers flock to a planet and its population grows.'],
         'port_windfall' => ['label' => 'Port windfall', 'weight' => 2,
             'about' => 'A port is restocked to the brim, so its product sells at the lowest price.'],
+        // Issue #156. Unlike the other harmful kinds this one ignores newbie protection and NPC ownership: rich planets
+        // are the target whoever owns them. Defences: repel chance in percent = (fighters + 2 * torpedoes) / repel_scale,
+        // at most repel_max. The threshold min_credits is also the admin setting events.pirate_min_credits.
+        'pirate_raid' => ['label' => 'Pirate raid', 'weight' => 2, 'min_credits' => 1000000000, 'pct' => [1, 20],
+            'repel_scale' => 10000, 'repel_max' => 75, 'fighter_loss_pct' => [1, 10],
+            'about' => 'Pirates raid a very rich planet and take part of its credits (half as much if it has a base), unless its fighters and torpedoes drive them off.'],
     ];
 
     /** Kinds of server-wide events and their effect, overridable under events.global.<kind>. */
@@ -73,7 +79,12 @@ class EventService
         if (!isset(self::RANDOM[$kind])) {
             return null;
         }
-        return array_replace(self::RANDOM[$kind], $this->config['events']['random'][$kind] ?? []);
+        $def = array_replace(self::RANDOM[$kind], $this->config['events']['random'][$kind] ?? []);
+        if ($kind === 'pirate_raid' && isset($this->config['events']['pirate_min_credits'])) {
+            // The admin setting (Admin -> Settings -> Events and combat) is a flat key: GameSettings keys are section.name.
+            $def['min_credits'] = (int)$this->config['events']['pirate_min_credits'];
+        }
+        return $def;
     }
 
     /** Definition of a server-wide kind with config overrides applied. */
@@ -344,6 +355,11 @@ class EventService
                 "SELECT p.planet_id FROM planets p JOIN ships o ON o.ship_id = p.owner
                  WHERE o.ship_destroyed = FALSE AND p.energy >= :m AND ($safe OR o.is_npc) ORDER BY random() LIMIT 1",
                 ['m' => (int)$def['min_energy']]),
+            // Issue #156: pirates go for the money, so neither newbie protection nor NPC ownership spares a planet.
+            'pirate_raid' => $this->db->fetchOne(
+                'SELECT p.planet_id FROM planets p JOIN ships o ON o.ship_id = p.owner
+                 WHERE o.ship_destroyed = FALSE AND p.credits >= :m ORDER BY random() LIMIT 1',
+                ['m' => max(1, (int)$def['min_credits'])]),
             'meteor_swarm' => $this->db->fetchOne(
                 'SELECT sector_id FROM sector_defence WHERE quantity > 0 GROUP BY sector_id ORDER BY random() LIMIT 1'),
             'colonist_boom' => $this->db->fetchOne(
@@ -360,6 +376,17 @@ class EventService
     {
         [$lo, $hi] = array_map('intval', $def['pct'] ?? [10, 10]);
         return random_int(max(0, min($lo, $hi)), max(0, $lo, $hi));
+    }
+
+    /**
+     * Chance in percent (0 to repel_max, default 75) that a planet's defences repel pirates:
+     * (fighters + 2 * torpedoes) / repel_scale, so by default every 10,000 points of strength is worth 1%.
+     */
+    public function repelChance(array $def, int $fighters, int $torps): int
+    {
+        $scale = max(1, (int)($def['repel_scale'] ?? 10000));
+        $max = max(0, min(100, (int)($def['repel_max'] ?? 75)));
+        return min($max, intdiv(max(0, $fighters) + 2 * max(0, $torps), $scale));
     }
 
     private function apply(string $kind, array $def, string $by): ?array
@@ -403,6 +430,49 @@ class EventService
                 $event = $this->record($kind, $headline, $text, $sector, (int)$p['planet_id'], (int)$p['owner'],
                     ['pct' => $pct, 'before' => $before, 'change' => $kind === 'colonist_boom' ? $change : -$change], $by);
                 $this->press?->notify((int)$p['owner'], $notice, $text);
+                return $event;
+
+            case 'pirate_raid':
+                $p = $this->db->fetchOne(
+                    'SELECT p.planet_id, p.planet_name, p.sector_id, p.owner, p.credits, p.fighters, p.torps, p.base
+                     FROM planets p WHERE p.planet_id = :id FOR UPDATE OF p',
+                    ['id' => (int)$t['planet_id']]
+                );
+                if (!$p) {
+                    return null;
+                }
+                $planetId = (int)$p['planet_id'];
+                $name = (string)$p['planet_name'];
+                $sector = (int)$p['sector_id'];
+                $credits = (int)$p['credits'];
+                $fighters = (int)$p['fighters'];
+                $torps = (int)$p['torps'];
+                $chance = $this->repelChance($def, $fighters, $torps);
+                if ($chance > 0 && random_int(1, 100) <= $chance) {
+                    // Repelled: nothing is stolen, the defenders lose a small share of the fighters.
+                    $share = $this->percent(['pct' => $def['fighter_loss_pct'] ?? [1, 10]]);
+                    $lost = $fighters > 0 ? min($fighters, max(1, (int)ceil($fighters * $share / 100))) : 0;
+                    if ($lost > 0) {
+                        $this->db->execute('UPDATE planets SET fighters = GREATEST(fighters - :l, 0) WHERE planet_id = :id', ['l' => $lost, 'id' => $planetId]);
+                    }
+                    $text = "Pirates raided $name in sector $sector but its defences drove them off. The planet lost "
+                        . number_format($lost) . ' fighters and no credits.';
+                    $event = $this->record($kind, "Pirates repelled at $name", $text, $sector, $planetId, (int)$p['owner'],
+                        ['repelled' => true, 'chance' => $chance, 'before' => $credits, 'change' => 0, 'fighters_lost' => $lost], $by);
+                    $this->press?->notify((int)$p['owner'], 'Pirates repelled at ' . $name, $text);
+                    return $event;
+                }
+                // Credits * pct / 100 without overflowing an integer, halved when the planet has a base.
+                $stolen = intdiv($credits, 100) * $pct + intdiv(($credits % 100) * $pct, 100);
+                if (!empty($p['base'])) {
+                    $stolen = intdiv($stolen, 2);
+                }
+                $this->db->execute('UPDATE planets SET credits = GREATEST(credits - :c, 0) WHERE planet_id = :id', ['c' => $stolen, 'id' => $planetId]);
+                $text = "Pirates raided $name in sector $sector and made off with " . number_format($stolen) . ' credits ('
+                    . $pct . '%' . (!empty($p['base']) ? ', halved by the planet\'s base' : '') . ').';
+                $event = $this->record($kind, "Pirates raid $name", $text, $sector, $planetId, (int)$p['owner'],
+                    ['repelled' => false, 'chance' => $chance, 'pct' => $pct, 'before' => $credits, 'change' => -$stolen], $by);
+                $this->press?->notify((int)$p['owner'], 'Pirate raid on ' . $name, $text);
                 return $event;
 
             case 'meteor_swarm':

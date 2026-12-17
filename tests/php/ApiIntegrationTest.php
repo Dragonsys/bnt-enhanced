@@ -757,7 +757,7 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertTrue($d['enabled']);
         $this->assertNull($d['active']);
         $this->assertSame([], $d['recent']);
-        $this->assertCount(5, $d['kinds']['random']);
+        $this->assertCount(6, $d['kinds']['random']);
         $this->svc('eventService')->startGlobal('federation_amnesty', 3);
         $d = $this->http('GET', '/api/v1/game/events', $t)['json']['data'];
         $this->assertSame('federation_amnesty', $d['active']['kind']);

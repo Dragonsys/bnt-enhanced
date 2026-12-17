@@ -11,6 +11,18 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Pirate raids on very rich planets (#156)**: a new random local event, `pirate_raid` ("Pirate raid"), fired by the hourly
+  `random_events` task (weight 2) or from Admin -> Events. It picks a random planet holding at least
+  `events.pirate_min_credits` credits (default 1,000,000,000) and takes 1-20% of them, half as much when the planet has a
+  base. Unlike the other harmful events it does not spare players under newbie protection and does not skip NPC-owned
+  planets. The planet's defences can repel the raid: the chance in percent is (fighters + 2 x torpedoes) / `repel_scale`
+  (default 10,000), never more than `repel_max` (default 75). A repelled raid steals nothing and costs the planet
+  1-10% of its fighters (`fighter_loss_pct`). The owner gets a Courier message (the amount taken, or "repelled") and the
+  news reports it. The threshold is on Admin -> Settings -> Events and combat (86 settings in 14 groups now); `repel_scale`,
+  `repel_max`, `pct`, `fighter_loss_pct` and `weight` can be changed under `events.random.pirate_raid` in
+  `config/local.php`. No database update is needed (`game_events.kind` is plain text). Logic in
+  `src/Services/EventService.php`, setting in `src/Services/GameSettings.php` and `config/config.php`, texts in
+  `src/Views/events.php`, `src/Views/admin_events.php`, `docs/PLAYER_GUIDE.md`; tests in `tests/php/GameEventsTest.php`.
 - **Move credits between your planets through the bank (#157)**: the IGB page has a new **Planet credits** section, and the
   API has `GET /api/v1/game/planets/credits`, `POST /api/v1/game/planets/credits/move` and
   `POST /api/v1/game/planets/credits/sweep`. **Move** takes credits from one of your planets to another; **Sweep** takes

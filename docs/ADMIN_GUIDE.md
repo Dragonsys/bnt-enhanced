@@ -27,6 +27,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Dashboard** (`/admin`) | Game statistics and reminders (no universe yet, migrations pending, a newer release on GitHub) |
 | **Players**, **Teams** | Browse, edit and delete accounts and teams |
 | **Universe** | Create or reset the universe, the round, end the round, edit sectors |
+| **Planets** | List and search every planet; edit a planet's owner, sector, colonists, defences, stores and production ([Planets](#planets)) |
 | **NPCs**, **NPC Controls** | The NPC list, with a form to spawn NPCs; the global switches, budgets, alerts and the LLM worker's settings (OpenRouter key, API address, tokens) |
 | **News**, **Rumours**, **Protection** | Review the Courier's news and rumour lines; newbie-protection overrides |
 | **Events** | Galactic events: on/off, start or end one |
@@ -164,6 +165,37 @@ Warship's cloak at 35, a Balanced ship at 45 on everything; the Upgrades page sh
 back at the usual half refund within about 6 minutes, removes the energy, fighters, torpedoes and armour points the
 lower levels cannot hold, and sends the captain an inbox message. NPC ships are left alone. Between rounds the
 scheduler is held, so this waits for the next round.
+
+## Planets
+
+**Planets** (`/admin/planets`, in the Universe group of the menu) lists every planet, 50 to a page: its name, sector, owner
+("nobody" when it has none, "NPC" marked), colonists and whether it has a base. The search box matches the planet's name,
+its owner's name or a sector number. **Edit** (also beside each planet on a sector's page under **Universe**) opens the
+planet editor. Planets are still created and deleted on the sector's page.
+
+The editor changes:
+
+- the **name** (1-100 characters);
+- the **owner**: any player or NPC that is not destroyed, or Nobody. A new owner takes the planet the way a capture does: the
+  planet stops being shared with the old owner's team, is no longer derelict and is no longer defeated. If you also change
+  the Defeated box in the same save, your choice for that box stands;
+- the **sector**: it must exist, and it cannot be sector 1 (no planet may be there);
+- **colonists**, **fighters** and **torpedoes**, and the **Has a base** and **Defeated** boxes;
+- the stores: **ore**, **organics**, **goods**, **energy** and **credits**;
+- the six **production** shares (ore, organics, goods, energy, fighters, torpedoes): numbers from 0 to 100 with up to two
+  decimals that must add up to exactly 100. The page shows the running total. The database keeps the shares as
+  single-precision numbers, so a few decimal splits that add up to 100 on paper (for example 6.30, 0.01, 0.01, 0.01, 0.01
+  and 93.66) do not add up there; the editor checks this with the database's own arithmetic and says so instead of failing.
+  Whole numbers always work.
+
+The planet's team share, derelict flag, Xenobe hive flag, wonder tier, faction side and role and creation date are shown under
+**Not editable here**; the ones that come from a later database update appear once it is applied.
+
+It checks like the player editor does: counts are whole numbers from 0 up to what their database column holds (fighters and
+torpedoes 2,147,483,647), nothing is saved unless every value is valid, a refused save says what was not saved and why at the
+top of the page and keeps what you typed, a save that would change nothing says "Planet unchanged", a planet deleted while
+the form was open says so, and an ended admin session is reported on the sign-in page. **Every saved change is written to
+the PHP error log** (`BNT admin edit: planet ...`, with the old and new values and the admin's IP address).
 
 ## Bans, announcements and maintenance mode
 

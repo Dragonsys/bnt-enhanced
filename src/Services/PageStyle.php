@@ -46,7 +46,7 @@ final class PageStyle
         'Overview' => ['/admin' => 'Dashboard', '/admin/statistics' => 'Statistics', '/admin/logs' => 'Logs'],
         'Players' => ['/admin/players' => 'Players', '/admin/teams' => 'Teams', '/admin/bans' => 'Bans',
             '/admin/protection' => 'Protection'],
-        'Universe' => ['/admin/universe' => 'Universe', '/admin/events' => 'Events', '/admin/news' => 'News',
+        'Universe' => ['/admin/universe' => 'Universe', '/admin/planets' => 'Planets', '/admin/events' => 'Events', '/admin/news' => 'News',
             '/admin/rumours' => 'Rumours', '/admin/announcements' => 'Announcements'],
         'NPCs' => ['/admin/npcs' => 'NPCs', '/admin/npcs/global' => 'NPC Controls'],
         'Server' => ['/admin/maintenance' => 'Maintenance', '/admin/database' => 'Database',

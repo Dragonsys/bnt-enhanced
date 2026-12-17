@@ -277,9 +277,11 @@ class WebSmokeTest extends DbTestCase
     public function testEveryAdminPageHasTheSameMenuWithItsOwnPageMarked(): void
     {
         $player = $this->makePlayer('Menu Check', ['sector' => 5]);
+        $planet = $this->webPlanet('Menu Planet', 6);
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $pages = ['/admin' => '/admin', '/admin/players' => '/admin/players', "/admin/players/$player/edit" => '/admin/players',
-            '/admin/teams' => '/admin/teams', '/admin/universe' => '/admin/universe', '/admin/universe/sector/9' => '/admin/universe',
+            '/admin/teams' => '/admin/teams', '/admin/planets' => '/admin/planets', "/admin/planets/$planet/edit" => '/admin/planets',
+            '/admin/universe' => '/admin/universe', '/admin/universe/sector/9' => '/admin/universe',
             '/admin/logs' => '/admin/logs', '/admin/statistics' => '/admin/statistics', '/admin/npcs' => '/admin/npcs',
             '/admin/npcs/global' => '/admin/npcs/global', '/admin/news' => '/admin/news', '/admin/settings' => '/admin/settings',
             '/admin/database' => '/admin/database', '/admin/images' => '/admin/images'];
@@ -294,7 +296,7 @@ class WebSmokeTest extends DbTestCase
             $this->assertSame([$marked], $here[1], "only $marked is marked on $path");
         }
         $first = reset($menus);
-        $this->assertCount(21, $first, 'every admin page and the way back to the game');
+        $this->assertCount(22, $first, 'every admin page and the way back to the game');
         $this->assertContains('/admin/npcs/global', implode(' ', $first));
         foreach ($menus as $path => $links) {
             $this->assertSame($first, $links, "the menu on $path matches the dashboard's");
@@ -581,6 +583,201 @@ class WebSmokeTest extends DbTestCase
         // After signing in again, the typed values are in the form.
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $this->assertContains('name="hull"', $this->web('GET', "/admin/players/$id2/edit")['body']);
+    }
+
+    /** A planet for the planet editor tests; returns its id. */
+    private function webPlanet(string $name, int $sector = 5, ?int $owner = null, array $over = []): int
+    {
+        $over += ['planet_name' => $name, 'sector_id' => $sector, 'owner' => $owner];
+        $cols = array_keys($over);
+        $this->db()->execute('INSERT INTO planets (' . implode(', ', $cols) . ') VALUES (' . implode(', ', array_map(static fn($c) => ":$c", $cols)) . ')', $over);
+        return (int)$this->db()->fetchOne('SELECT MAX(planet_id) AS id FROM planets')['id'];
+    }
+
+    /** The planet form as the edit page posts it, with some values replaced. */
+    private function planetForm(int $id, array $over = []): array
+    {
+        $p = $this->db()->fetchOne('SELECT * FROM planets WHERE planet_id = :i', ['i' => $id]);
+        $form = ['planet_name' => $p['planet_name'], 'owner' => $p['owner'] === null ? '' : (string)$p['owner'], 'sector' => (string)$p['sector_id'],
+            'colonists' => (string)$p['colonists'], 'fighters' => (string)$p['fighters'], 'torps' => (string)$p['torps'],
+            'base_present' => '1', 'defeated_present' => '1'];
+        foreach (['ore', 'organics', 'goods', 'energy', 'credits'] as $c) {
+            $form[$c] = (string)$p[$c];
+        }
+        foreach (['prod_ore', 'prod_organics', 'prod_goods', 'prod_energy', 'prod_fighters', 'prod_torp'] as $c) {
+            $form[$c] = rtrim(rtrim(number_format((float)$p[$c], 2, '.', ''), '0'), '.');
+        }
+        foreach (['base', 'defeated'] as $flag) {
+            if (!empty($p[$flag])) {
+                $form[$flag] = '1';   // a checkbox sends nothing when unticked
+            }
+        }
+        return $over + $form;
+    }
+
+    /** Post the planet form with a fresh token; returns the redirect and the page it leads to. */
+    private function planetPost(int $id, array $fields, bool $withToken = true): array
+    {
+        $csrf = $this->csrf("/admin/planets/$id/edit");
+        $r = $this->web('POST', "/admin/planets/$id/update", ($withToken ? ['csrf_token' => $csrf] : []) + $fields);
+        $page = $r['location'] !== null && str_starts_with($r['location'], '/admin/planets') ? $this->web('GET', $r['location']) : ['status' => 0, 'body' => ''];
+        return [$r, $page];
+    }
+
+    /** Issue #216: the Planets list pages through every planet and finds them by name, owner or sector number. */
+    public function testAdminPlanetsListSearchesAndPages(): void
+    {
+        $owner = $this->makePlayer('Landed Gentry', ['sector' => 3]);
+        $npc = $this->makePlayer('Corsair Npc', ['sector' => 3, 'is_npc' => true]);
+        $a = $this->webPlanet('Alpha Prime', 4, $owner, ['colonists' => 1234567]);
+        $b = $this->webPlanet('Beta Rock', 7, null);
+        $this->webPlanet('Gamma NPC World', 7, $npc, ['base' => true]);
+        $this->web('GET', '/admin/planets');
+        $this->assertSame('/admin/login', $this->web('GET', '/admin/planets')['location'], 'sign-in is needed');
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+
+        $page = $this->web('GET', '/admin/planets');
+        $this->assertPage($page, 'planets list', ['Planet Management', '3 planet(s)', 'Alpha Prime', 'Beta Rock', 'Gamma NPC World', 'Landed Gentry', 'Corsair Npc', '(NPC)',
+            'nobody', '1,234,567', "/admin/planets/$a/edit", "/admin/planets/$b/edit", 'name="search"']);
+        $this->assertPage($this->web('GET', '/admin/planets?search=alpha'), 'by name', ['1 planet(s) matching "alpha"', 'Alpha Prime']);
+        $this->assertNotContains('Beta Rock', $this->web('GET', '/admin/planets?search=alpha')['body']);
+        $this->assertPage($this->web('GET', '/admin/planets?search=corsair'), 'by owner', ['Gamma NPC World']);
+        $this->assertNotContains('Alpha Prime', $this->web('GET', '/admin/planets?search=corsair')['body']);
+        $by = $this->web('GET', '/admin/planets?search=7');
+        $this->assertPage($by, 'by sector', ['Beta Rock', 'Gamma NPC World']);
+        $this->assertNotContains('Alpha Prime', $by['body'], 'sector 7 only');
+        $this->assertPage($this->web('GET', '/admin/planets?search=%25'), 'a percent sign is text', ['0 planet(s)', 'No planets found.']);
+
+        for ($i = 1; $i <= 52; $i++) {
+            $this->webPlanet("Filler $i", 9);
+        }
+        $first = $this->web('GET', '/admin/planets');
+        $this->assertPage($first, 'first page', ['55 planet(s)', 'page 1 of 2', 'Next']);
+        $this->assertNotContains('Filler 52', $first['body']);
+        $this->assertPage($this->web('GET', '/admin/planets?page=2'), 'second page', ['page 2 of 2', 'Filler 52', 'Previous']);
+        $this->assertPage($this->web('GET', '/admin/planets?page=99'), 'a page past the end shows the last', ['page 2 of 2']);
+        $this->assertPage($this->web('GET', '/admin/planets?search=filler&page=2'), 'search and page', ['52 planet(s) matching "filler"', 'search=filler']);
+    }
+
+    /** Issue #216: the sector editor links to the planet editor, which shows the planet and saves a change to it. */
+    public function testAdminCanEditAPlanet(): void
+    {
+        $owner = $this->makePlayer('Planet Holder', ['sector' => 3]);
+        $new = $this->makePlayer('Next Holder', ['sector' => 3]);
+        $id = $this->webPlanet('Old Name', 6, $owner, ['colonists' => 100, 'corp' => 2]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+
+        $this->assertPage($this->web('GET', '/admin/universe/sector/6'), 'sector editor', ["/admin/planets/$id/edit", 'Old Name']);
+        $form = $this->web('GET', "/admin/planets/$id/edit");
+        $this->assertPage($form, 'planet editor', ['Edit Planet: Old Name', 'Save Planet', 'name="planet_name" value="Old Name"', 'name="owner"', 'Planet Holder',
+            'Next Holder', 'Nobody', 'name="sector" value="6"', 'name="colonists" value="100"', 'name="prod_ore" value="20"', 'name="prod_torp" value="10"',
+            'name="base_present"', 'name="defeated_present"', 'Not editable here', 'Team sharing it', 'Derelict', 'novalidate']);
+        $this->assertNotContains(' style="', explode('</form>', explode('id="planet"', $form['body'], 2)[1], 2)[0], 'no inline styles in the planet form');
+        $this->assertTrue((bool)preg_match('#<option value="' . $owner . '"\s+selected#', $form['body']), 'the current owner is selected');
+
+        [$r, $page] = $this->planetPost($id, $this->planetForm($id, ['planet_name' => 'Renamed', 'owner' => (string)$new, 'colonists' => '5000', 'base' => '1',
+            'prod_ore' => '30', 'prod_goods' => '10']));
+        $this->assertSame("/admin/planets/$id/edit", $r['location']);
+        $this->assertPage($page, 'after saving', ['Planet saved (7 fields changed)', 'Renamed', 'value="5000"']);
+        $p = $this->db()->fetchOne('SELECT * FROM planets WHERE planet_id = :i', ['i' => $id]);
+        $this->assertSame(['Renamed', $new, 5000, true, 0, 30.0, 10.0], [$p['planet_name'], (int)$p['owner'], (int)$p['colonists'], (bool)$p['base'], (int)$p['corp'],
+            (float)$p['prod_ore'], (float)$p['prod_goods']]);
+        $this->assertContains('Planet saved (9 fields changed)', $this->planetPost($id, $this->planetForm($id, ['planet_name' => 'Again', 'owner' => '', 'ore' => '5', 'goods' => '6', 'energy' => '7', 'credits' => '8', 'fighters' => '9', 'torps' => '10', 'sector' => '8']))[1]['body']);
+    }
+
+    /** Issue #216: every way the planet form can fail names what was not saved and why, saves nothing, and keeps what was typed. */
+    public function testPlanetFormRefusalsShowAMessageAndKeepTheInput(): void
+    {
+        $owner = $this->makePlayer('Steady Owner', ['sector' => 3]);
+        $id = $this->webPlanet('Steady', 6, $owner, ['colonists' => 100]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $cases = [
+            'blank name' => [['planet_name' => '  '], 'Name: must be 1 to 100 characters'],
+            'text colonists' => [['colonists' => 'lots'], 'Colonists: enter a whole number'],
+            'negative ore' => [['ore' => '-3'], 'Ore: must be between 0 and'],
+            'huge fighters' => [['fighters' => '2147483648'], 'Fighters: must be between 0 and'],
+            'sector 1' => [['sector' => '1'], 'Sector: planets cannot be placed in sector 1'],
+            'no such sector' => [['sector' => '9999'], 'Sector: there is no sector 9999'],
+            'no such owner' => [['owner' => '424242'], 'Owner: there is no ship 424242'],
+            'production total' => [['prod_ore' => '50'], 'Production: the six shares add up to 130%'],
+            'production decimals' => [['prod_ore' => '1.234'], 'Ore production: enter a number from 0 to 100 with at most two decimals'],
+            'unknown field' => [['corp' => '3'], 'is not one the planet editor saves'],
+        ];
+        foreach ($cases as $label => [$over, $expect]) {
+            $typed = $over + ['planet_name' => 'Typed Name'];
+            [$r, $page] = $this->planetPost($id, $this->planetForm($id, $typed));
+            $this->assertSame("/admin/planets/$id/edit", $r['location'], $label);
+            $this->assertPage($page, $label, ['alert alert-error', 'Planet not saved. ', $expect, 'Nothing was changed, and what you typed is still in the form']);
+            $this->assertContains('value="' . htmlspecialchars($typed['planet_name']) . '"', $page['body'], "$label keeps the typed name");
+            foreach (['colonists', 'ore', 'fighters', 'sector', 'prod_ore'] as $f) {
+                if (isset($over[$f])) {
+                    $this->assertContains('name="' . $f . '" value="' . htmlspecialchars($over[$f]) . '"', $page['body'], "$label keeps what was typed in $f");
+                }
+            }
+            $row = $this->db()->fetchOne('SELECT planet_name, colonists, ore, sector_id, owner FROM planets WHERE planet_id = :i', ['i' => $id]);
+            $this->assertSame(['Steady', 100, 0, 6, $owner], [$row['planet_name'], (int)$row['colonists'], (int)$row['ore'], (int)$row['sector_id'], (int)$row['owner']], "$label saves nothing");
+            $this->assertNotContains('Typed Name', $this->web('GET', "/admin/planets/$id/edit")['body'], "$label: the typed values are shown once");
+        }
+        // Several problems are all listed; a bad token is refused on the edit page with what was typed.
+        [, $page] = $this->planetPost($id, $this->planetForm($id, ['colonists' => 'x', 'sector' => '9999']));
+        $this->assertPage($page, 'several', ['Colonists: enter a whole number', 'Sector: there is no sector 9999']);
+        $r = $this->web('POST', "/admin/planets/$id/update", $this->planetForm($id, ['planet_name' => 'Kept Name', 'csrf_token' => 'expired']));
+        $this->assertSame("/admin/planets/$id/edit", $r['location']);
+        $this->assertPage($this->web('GET', $r['location']), 'expired form', ['Planet not saved. The form could not be verified', 'value="Kept Name"']);
+        $r = $this->web('POST', "/admin/planets/$id/update", $this->planetForm($id));
+        $this->assertSame("/admin/planets/$id/edit", $r['location'], 'no token at all');
+        $this->assertSame('Steady', $this->db()->fetchOne('SELECT planet_name FROM planets WHERE planet_id = :i', ['i' => $id])['planet_name']);
+    }
+
+    /** Issue #216: a save with nothing different says so, and a database error is shown on the edit page. */
+    public function testPlanetSavesThatChangeNothingSayUnchangedAndDatabaseErrorsAreShown(): void
+    {
+        $id = $this->webPlanet('Same Planet', 6, null, ['colonists' => 10]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        [$r, $page] = $this->planetPost($id, $this->planetForm($id));
+        $this->assertSame("/admin/planets/$id/edit", $r['location']);
+        $this->assertPage($page, 'unchanged', ['alert alert-success', 'Planet unchanged']);
+        $this->assertNotContains('Planet saved', $page['body']);
+
+        $this->db()->query('CREATE OR REPLACE FUNCTION bnt_test_refuse_planet() RETURNS trigger AS $f$ BEGIN
+            IF NEW.planet_name = \'Refused Planet\' THEN RAISE EXCEPTION \'refused by the test trigger\'; END IF; RETURN NEW; END $f$ LANGUAGE plpgsql');
+        $this->db()->query('CREATE TRIGGER bnt_test_refuse_planet BEFORE UPDATE ON planets FOR EACH ROW EXECUTE FUNCTION bnt_test_refuse_planet()');
+        try {
+            [$r, $page] = $this->planetPost($id, $this->planetForm($id, ['planet_name' => 'Refused Planet', 'colonists' => '55']));
+            $this->assertSame("/admin/planets/$id/edit", $r['location']);
+            $this->assertPage($page, 'db error', ['Planet not saved. The database refused the change', 'value="Refused Planet"', 'value="55"']);
+        } finally {
+            $this->db()->query('DROP TRIGGER IF EXISTS bnt_test_refuse_planet ON planets');
+            $this->db()->query('DROP FUNCTION IF EXISTS bnt_test_refuse_planet()');
+        }
+        $this->assertSame('Same Planet', $this->db()->fetchOne('SELECT planet_name FROM planets WHERE planet_id = :i', ['i' => $id])['planet_name']);
+    }
+
+    /** Issue #216: a planet deleted while the form was open, and an admin session that ended, each say so. */
+    public function testEditOfAMissingPlanetOrAnEndedSessionShowsAMessage(): void
+    {
+        $id = $this->webPlanet('Soon Gone', 6);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $csrf = $this->csrf("/admin/planets/$id/edit");
+        $form = $this->planetForm($id, ['planet_name' => 'Late Edit']);
+        $this->db()->execute('DELETE FROM planets WHERE planet_id = :i', ['i' => $id]);
+        $r = $this->web('POST', "/admin/planets/$id/update", ['csrf_token' => $csrf] + $form);
+        $this->assertSame('/admin/planets', $r['location']);
+        $this->assertPage($this->web('GET', '/admin/planets'), 'missing planet on save', ["Planet not saved. Planet $id no longer exists"]);
+        $r = $this->web('GET', "/admin/planets/$id/edit");
+        $this->assertSame('/admin/planets', $r['location']);
+        $this->assertPage($this->web('GET', '/admin/planets'), 'missing planet on open', ['Planet not found']);
+
+        // Without a signed-in admin: the sign-in page says the edit was not saved, and the typed values are kept.
+        $id2 = $this->webPlanet('Open Form', 6, null, ['colonists' => 10]);
+        $this->web('GET', '/admin/logout');
+        $r = $this->web('POST', "/admin/planets/$id2/update", $this->planetForm($id2, ['colonists' => '99', 'csrf_token' => $csrf]));
+        $this->assertSame('/admin/login', $r['location']);
+        $this->assertContains('Planet not saved. Your admin session has ended', $this->web('GET', '/admin/login')['body']);
+        $this->assertSame(10, (int)$this->db()->fetchOne('SELECT colonists FROM planets WHERE planet_id = :i', ['i' => $id2])['colonists']);
+        $this->assertSame('/admin/login', $this->web('GET', "/admin/planets/$id2/edit")['location']);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertContains('name="colonists" value="99"', $this->web('GET', "/admin/planets/$id2/edit")['body']);
     }
 
     /** Issue #215: every way the ship form can fail names what was not saved and why, saves nothing, and keeps what was typed. */

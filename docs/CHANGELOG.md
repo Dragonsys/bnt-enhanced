@@ -106,6 +106,23 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   `src/Controllers/ApiGameController.php`, the NPC tool in `src/NpcAgent/Tools.php`, migration
   `database/migrations/add_planet_scans.sql` (also in `database/schema.sql` and `src/Services/Migrator.php`); tests in
   `tests/php/PlanetScanTest.php`.
+- **Admin: a planet editor (#216)**: a new page **Admin -> Planets** (`/admin/planets`, in the Universe group of the admin
+  menu) lists every planet 50 to a page, with a search box that matches the planet's name, its owner's name or a sector
+  number, and an **Edit** link per planet (the sector editor has the same link). The editor (`/admin/planets/:id/edit`)
+  changes the name (1-100 characters), the owner (a player, an NPC or nobody; destroyed ships are not offered), the sector
+  (it must exist and cannot be sector 1), colonists, fighters, torpedoes, the base and defeated boxes, the five stores (ore,
+  organics, goods, energy, credits) and the six production shares. The shares are numbers from 0 to 100 with up to two
+  decimals and must add up to exactly 100, also as the database stores them (it keeps them as single-precision numbers, and
+  some decimals that add up on paper do not add up there: those are refused with a reason, never a database error). Giving
+  a planet to a different owner works like a capture: the team share ends and the planet is no longer derelict or defeated
+  (unless the same save also changes the Defeated box). The team share, derelict, Xenobe hive, wonder tier, faction and
+  creation date are shown but not editable. Like the player editor, nothing is saved unless every value is valid, a
+  refused save says why at the top of the page and keeps what was typed, a save that changes nothing says "Planet
+  unchanged", and every saved change is written to the PHP error log (`BNT admin edit: planet ...`) with the old and new
+  values. No setting and no database update. Logic in `src/Services/PlanetEditor.php`, pages in
+  `src/Controllers/AdminController.php`, `src/Views/admin_planets.php`, `src/Views/admin_planet_edit.php` and
+  `src/Views/admin_sector_edit.php`, menu in `src/Services/PageStyle.php`, routes in `public/index.php`, styles in
+  `public/assets/css/space.css`; tests in `tests/php/PlanetEditorTest.php` and `tests/php/WebSmokeTest.php`.
 
 ### Fixed
 

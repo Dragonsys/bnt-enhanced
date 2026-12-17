@@ -203,8 +203,13 @@ body {
 .ship-field label { display: block; margin-bottom: 4px; }
 .ship-field input[type=number], .ship-field input[type=text], .ship-field select { width: 100%; max-width: 20rem; box-sizing: border-box; }
 .ship-field small { display: block; color: #7f8c8d; margin-top: 3px; }
-#ship fieldset { border: 1px solid rgba(52, 152, 219, 0.25); border-radius: 6px; padding: 12px 15px; margin: 0 0 15px; }
-#ship legend { padding: 0 6px; font-weight: bold; }
+#ship fieldset, #planet fieldset { border: 1px solid rgba(52, 152, 219, 0.25); border-radius: 6px; padding: 12px 15px; margin: 0 0 15px; }
+#ship legend, #planet legend { padding: 0 6px; font-weight: bold; }
+/* Admin -> Planets (issue #216): the search row, the page links and the empty list. */
+.pl-search { display: flex; gap: 10px; margin-bottom: 20px; }
+.pl-search input { flex: 1; }
+.pl-pages { display: flex; gap: 10px; margin-top: 20px; }
+.pl-empty { text-align: center; padding: 40px; color: #7f8c8d; font-size: 18px; }
 @media(max-width: 480px) {
     .pe-section { padding: 18px; }
     .pe-actions .btn, .pe-section > form > .pe-save { max-width: none; }

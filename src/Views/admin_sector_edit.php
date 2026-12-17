@@ -165,6 +165,7 @@ ob_start();
                             </td>
                             <td><?= number_format($planet['colonists'] ?? 0) ?></td>
                             <td>
+                                <a href="/admin/planets/<?= (int)$planet['planet_id'] ?>/edit" class="btn btn-compact">Edit</a>
                                 <?php if (!$planet['owner'] || $planet['owner'] == 0): ?>
                                 <form action="/admin/universe/sector/<?= (int)$sector['sector_id'] ?>/planet/<?= (int)$planet['planet_id'] ?>/delete" method="post" style="display: inline;">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">

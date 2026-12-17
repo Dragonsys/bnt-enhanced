@@ -21,6 +21,22 @@ class PlayerEditorLayoutTest extends TestCase
         $this->assertFalse(str_contains($view, '<style'), 'the stylesheet is space.css, not the view');
     }
 
+    /** Issue #216: the planet list and editor follow the same rules, with their styles in space.css. */
+    public function testPlanetViewsHaveNoInlineStylesAndTheirClassesExist(): void
+    {
+        $css = $this->read('public/assets/css/space.css');
+        foreach (['src/Views/admin_planets.php', 'src/Views/admin_planet_edit.php'] as $path) {
+            $view = $this->read($path);
+            $this->assertFalse(str_contains($view, ' style="'), "$path: inline styles live in space.css");
+            $this->assertFalse(str_contains($view, '<style'), "$path: the stylesheet is space.css");
+            $this->assertFalse(str_contains($view, 'max-width'), "$path: no width cap in the view");
+        }
+        foreach (['.pl-search', '.pl-pages', '.pl-empty', '#planet fieldset', '.btn-compact', '.ship-grid'] as $selector) {
+            $this->assertTrue(str_contains($css, $selector), "space.css has $selector");
+        }
+        $this->assertTrue((bool)preg_match('/\.pe-section\s*\{/', $css), 'the planet editor section uses .pe-section');
+    }
+
     public function testSectionRulesDoNotCapWidth(): void
     {
         $css = $this->read('public/assets/css/space.css');

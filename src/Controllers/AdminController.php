@@ -10,6 +10,7 @@ use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Planet;
 use BNT\Models\Team;
+use BNT\Services\PlanetEditor;
 use BNT\Services\ShipEditor;
 
 class AdminController
@@ -354,7 +355,10 @@ class AdminController
         exit;
     }
 
-    /** Write an admin's change to a player or ship to the PHP error log, old and new values, so it can be traced later. */
+    /**
+     * Write an admin's change to a player, ship or planet to the PHP error log, old and new values, so it can be traced
+     * later. For $what 'planet' the id is a planet id.
+     */
     private static function auditLog(int $shipId, string $what, array $changed): void
     {
         if (!$changed) {
@@ -365,8 +369,11 @@ class AdminController
             // The email address itself stays out of the log.
             $parts[] = $field === 'email' ? 'email changed' : $field . ': ' . var_export($old, true) . ' -> ' . var_export($new, true);
         }
-        error_log(sprintf('BNT admin edit: %s of ship %d by admin from %s: %s', $what, $shipId,
-            $_SERVER['REMOTE_ADDR'] ?? 'unknown', implode('; ', $parts)));
+        $target = $what === 'planet' ? 'planet' : "$what of ship";
+        // Control characters (newlines included) become spaces, so a typed value cannot forge extra log lines.
+        $line = sprintf('BNT admin edit: %s %d by admin from %s: %s', $target, $shipId,
+            $_SERVER['REMOTE_ADDR'] ?? 'unknown', implode('; ', $parts));
+        error_log((string) preg_replace('/[\x00-\x1F\x7F]/', ' ', $line));
     }
 
     /**
@@ -434,6 +441,142 @@ class AdminController
 
         $this->session->set('message', "Player '{$player['character_name']}' deleted");
         header('Location: /admin/players');
+        exit;
+    }
+
+    /** Planets shown per page on Admin -> Planets. */
+    private const PLANETS_PER_PAGE = 50;
+
+    /**
+     * Admin -> Planets (issue #216): every planet, searchable by name, owner or sector number, a page at a time.
+     */
+    public function planets(): void
+    {
+        $this->adminAuth->requireAuth();
+
+        $search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : '';
+        $where = '';
+        $params = [];
+        if ($search !== '') {
+            $where = ' WHERE (p.planet_name ILIKE :q OR s.character_name ILIKE :q';
+            $params['q'] = '%' . addcslashes($search, '%_\\') . '%';
+            if (preg_match('/^\d{1,9}$/', $search)) {
+                $where .= ' OR p.sector_id = :sec';
+                $params['sec'] = (int)$search;
+            }
+            $where .= ')';
+        }
+        $db = $this->planetModel->getDb();
+        $from = ' FROM planets p LEFT JOIN ships s ON s.ship_id = p.owner' . $where;
+        $total = (int)($db->fetchOne('SELECT COUNT(*) AS c' . $from, $params)['c'] ?? 0);
+        $pages = max(1, (int)ceil($total / self::PLANETS_PER_PAGE));
+        $page = min($pages, max(1, (int)($_GET['page'] ?? 1)));
+        $planets = $db->fetchAll(
+            'SELECT p.planet_id, p.planet_name, p.sector_id, p.owner, p.colonists, p.base, s.character_name AS owner_name, s.is_npc AS owner_is_npc'
+            . $from . ' ORDER BY p.planet_id LIMIT ' . self::PLANETS_PER_PAGE . ' OFFSET ' . (($page - 1) * self::PLANETS_PER_PAGE),
+            $params
+        );
+
+        $session = $this->session;
+        $config = $this->config;
+        $title = 'Manage Planets - Admin - BlackNova Traders';
+        $showHeader = false;
+
+        ob_start();
+        include __DIR__ . '/../Views/admin_planets.php';
+        echo ob_get_clean();
+    }
+
+    /** Edit planet: the form, filled with what was typed if the last save was refused. */
+    public function editPlanet(int $planetId): void
+    {
+        $this->adminAuth->requireAuth();
+
+        $editor = new PlanetEditor($this->planetModel->getDb());
+        $planet = $editor->find($planetId);
+        if (!$planet) {
+            $this->session->set('error', 'Planet not found');
+            header('Location: /admin/planets');
+            exit;
+        }
+
+        $old = [];
+        $kept = $this->session->get('admin_planet_input');
+        $this->session->remove('admin_planet_input');
+        if (is_array($kept) && (int)($kept['planet_id'] ?? 0) === $planetId) {
+            $old = (array)$kept['values'];
+        }
+        $owners = $editor->owners(isset($planet['owner']) ? (int)$planet['owner'] : null);
+        $readOnly = $editor->readOnly($planet);
+
+        $session = $this->session;
+        $config = $this->config;
+        $title = 'Edit Planet - Admin - BlackNova Traders';
+        $showHeader = false;
+
+        ob_start();
+        include __DIR__ . '/../Views/admin_planet_edit.php';
+        echo ob_get_clean();
+    }
+
+    /** Keep the posted text fields in the session so the edit page can fill the form with them again. */
+    private function keepPlanetInput(int $planetId): void
+    {
+        $values = [];
+        foreach ($_POST as $key => $value) {
+            if ($key !== 'csrf_token' && is_string($value)) {
+                $values[(string)$key] = mb_substr($value, 0, 200);
+            }
+        }
+        $this->session->set('admin_planet_input', ['planet_id' => $planetId, 'values' => $values]);
+    }
+
+    /** Refuse a planet save: say what was not saved and why, keep what was typed, and go back to the edit page. */
+    private function refusePlanet(int $planetId, array $reasons): never
+    {
+        $this->keepPlanetInput($planetId);
+        $this->session->set('error', 'Planet not saved. ' . implode('. ', $reasons) . '. Nothing was changed, and what you typed is still in the form.');
+        header("Location: /admin/planets/$planetId/edit");
+        exit;
+    }
+
+    /** Save the planet form (issue #216); every refusal says why and keeps what was typed. */
+    public function updatePlanet(int $planetId): void
+    {
+        if (!$this->adminAuth->isAuthenticated()) {
+            $this->keepPlanetInput($planetId);
+            $this->session->set('error', 'Planet not saved. Your admin session has ended. Sign in again and open the planet; what you typed will still be in the form.');
+        }
+        $this->adminAuth->requireAuth();
+
+        $token = $_POST['csrf_token'] ?? '';
+        if (!is_string($token) || !$this->session->validateCsrfToken($token)) {
+            $this->refusePlanet($planetId, ['The form could not be verified: it had expired, was opened in another tab after a sign-in, or was too large. Reload the page and save again']);
+        }
+
+        try {
+            $result = (new PlanetEditor($this->planetModel->getDb()))->apply($planetId, $_POST);
+        } catch (\PDOException $e) {
+            error_log('BNT admin edit: planet ' . $planetId . ' not saved: ' . $e->getMessage());
+            $result = ['success' => false, 'changed' => [], 'errors' => ['The database refused the change (error ' . $e->getCode() . '; see the PHP error log)']];
+        }
+        if (!$result['success']) {
+            if ($result['errors'] === ['Planet not found']) {
+                $this->session->set('error', "Planet not saved. Planet $planetId no longer exists (it may have been deleted).");
+                header('Location: /admin/planets');
+                exit;
+            }
+            $this->refusePlanet($planetId, $result['errors']);
+        }
+        $this->session->remove('admin_planet_input');
+        $count = count($result['changed']);
+        if ($count === 0) {
+            $this->session->set('message', 'Planet unchanged: the values are the same as the ones already saved.');
+        } else {
+            self::auditLog($planetId, 'planet', $result['changed']);
+            $this->session->set('message', sprintf('Planet saved (%d field%s changed)', $count, $count === 1 ? '' : 's'));
+        }
+        header("Location: /admin/planets/$planetId/edit");
         exit;
     }
 

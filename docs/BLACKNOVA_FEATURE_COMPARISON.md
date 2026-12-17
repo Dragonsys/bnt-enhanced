@@ -446,6 +446,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Admin login | ✅ | Password authentication |
 | Player management | ✅ | View, edit, delete; alignment log/adjust, clear Wanted |
 | Ship editor | ✅ 🆕 | Admin -> Players -> Edit -> Ship: name, type, sector, component levels (0 up to the class's limit), cargo, fighters, torpedoes, armour and devices, all checked against what the ship holds at its new levels before saving (PR #67); every saved edit is written to the PHP error log (PR #131). The player and ship forms leave the checking to the server, which says at the top of the page what was not saved and why, or "Player unchanged" / "Ship unchanged", and keeps what you typed (PR #239, issue #215); the sections fill the page width in both page styles (issue #185) |
+| Planet editor | ✅ 🆕 | Admin -> Planets (issue #216): every planet listed 50 to a page, searchable by name, owner or sector number; the editor changes the name, owner (player, NPC or nobody), sector (not sector 1), colonists, fighters, torpedoes, base and defeated flags, the five stores and the six production shares, which must add up to exactly 100 as the database stores them. Nothing is saved unless every value is valid; a new owner takes the planet like a capture (team share, derelict and defeated reset); every saved edit is written to the PHP error log, and the sector editor links to it |
 | Team management | ✅ | View, delete |
 | View game statistics | ✅ | Dashboard |
 | System logs | ✅ | Event tracking |

@@ -144,6 +144,69 @@ class Message
         return $result;
     }
 
+    /** The most message ids one bulk delete takes. */
+    public const MAX_BULK_IDS = 500;
+
+    /**
+     * Turns a submitted list of message ids into distinct positive integers, dropping anything else (text, zero,
+     * negative numbers, nested values). Anything that is not a list gives an empty result.
+     *
+     * @return int[]
+     */
+    public static function cleanIds(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $ids = [];
+        foreach ($raw as $value) {
+            if (is_int($value) ? $value > 0 : (is_string($value) && preg_match('/^[1-9][0-9]{0,17}$/', $value) === 1)) {
+                $ids[(int)$value] = true;
+            }
+        }
+        return array_keys($ids);
+    }
+
+    /**
+     * Deletes several messages from the player's own lists in one go, like delete() does for one: each side only hides
+     * the message for itself, and a row goes once both sides have deleted it. `$folder` says which side counts:
+     * 'inbox' (the player is the recipient), 'sent' (the player is the sender) or 'any' (whichever side the player is
+     * on). Ids that are not the player's, or are already deleted on their side, are ignored.
+     *
+     * @param int[] $ids
+     * @return int how many messages were deleted
+     */
+    public function deleteMany(array $ids, int $playerId, string $folder = 'any'): int
+    {
+        $ids = array_slice(self::cleanIds($ids), 0, self::MAX_BULK_IDS);
+        if ($ids === []) {
+            return 0;
+        }
+        $list = '{' . implode(',', $ids) . '}';
+
+        $sql = match ($folder) {
+            'inbox' => 'UPDATE messages SET deleted_by_recipient = TRUE
+                        WHERE message_id = ANY(:ids::bigint[]) AND to_id = :player AND deleted_by_recipient = FALSE',
+            'sent' => 'UPDATE messages SET deleted_by_sender = TRUE
+                       WHERE message_id = ANY(:ids::bigint[]) AND from_id = :player AND deleted_by_sender = FALSE',
+            default => 'UPDATE messages
+                        SET deleted_by_recipient = deleted_by_recipient OR to_id = :player,
+                            deleted_by_sender = deleted_by_sender OR from_id = :player
+                        WHERE message_id = ANY(:ids::bigint[])
+                          AND ((to_id = :player AND deleted_by_recipient = FALSE) OR (from_id = :player AND deleted_by_sender = FALSE))',
+        };
+        $deleted = $this->db->query($sql, ['ids' => $list, 'player' => $playerId])->rowCount();
+
+        if ($deleted > 0) {
+            $this->db->execute(
+                'DELETE FROM messages WHERE message_id = ANY(:ids::bigint[]) AND deleted_by_sender = TRUE AND deleted_by_recipient = TRUE',
+                ['ids' => $list]
+            );
+        }
+
+        return $deleted;
+    }
+
     /**
      * Delete all messages for a player (inbox or sent)
      */

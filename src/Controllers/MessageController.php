@@ -235,6 +235,48 @@ class MessageController
     }
 
     /**
+     * Delete the messages ticked on the Inbox or Sent page. Each side hides them for itself, like the single delete;
+     * ids that are not in the signed-in player's list are ignored.
+     */
+    public function deleteSelected(): void
+    {
+        $ship = $this->requireAuth();
+
+        $folder = ($_POST['return_to'] ?? '') === 'sent' ? 'sent' : 'inbox';
+        $back = $folder === 'sent' ? '/messages/sent' : '/messages';
+
+        // Verify CSRF
+        $token = $_POST['csrf_token'] ?? '';
+        if (!$this->session->validateCsrfToken($token)) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: ' . $back);
+            exit;
+        }
+
+        $ids = Message::cleanIds($_POST['ids'] ?? null);
+        if ($ids === []) {
+            $this->session->set('error', 'No messages selected');
+            header('Location: ' . $back);
+            exit;
+        }
+        if (count($ids) > Message::MAX_BULK_IDS) {
+            $this->session->set('error', 'Too many messages selected (at most ' . Message::MAX_BULK_IDS . ' at a time)');
+            header('Location: ' . $back);
+            exit;
+        }
+
+        $deleted = $this->messageModel->deleteMany($ids, (int)$ship['ship_id'], $folder);
+        if ($deleted === 0) {
+            $this->session->set('error', 'No messages deleted');
+        } else {
+            $this->session->set('message', $deleted === 1 ? '1 message deleted' : "$deleted messages deleted");
+        }
+
+        header('Location: ' . $back);
+        exit;
+    }
+
+    /**
      * Mark all as read
      */
     public function markAllRead(): void

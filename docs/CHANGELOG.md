@@ -31,6 +31,22 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   `src/Controllers/IBankController.php`, `src/Controllers/ApiActionController.php`, `src/Views/ibank.php`; tests in
   `tests/php/PlanetCreditTransferTest.php`, `WebSmokeTest` and `ApiIntegrationTest`.
 
+- **Delete many messages at once (#249)**: the Inbox and Sent pages have a checkbox on every message, a "select all"
+  checkbox in the table header and a **Delete selected** button. With JavaScript, the button asks "Delete 12 messages?"
+  first (and does nothing when nothing is ticked); without it, the form still works, minus the prompt, and "select all"
+  is not available. It deletes exactly like the single **Delete** button: each side hides the message from its own list
+  only (`messages.deleted_by_sender` / `deleted_by_recipient`), and the row goes once both sides have. Only messages in
+  the page's own folder count (the Inbox deletes messages sent to you, Sent those you sent); ids that are not yours, or
+  already deleted, are ignored, and the notice says how many were deleted ("3 messages deleted"; "No messages
+  selected" when nothing was ticked). At most 500 ids per request. There is no database update to apply. The API has
+  `POST /api/v1/game/messages/delete` with `{"ids": [12, 13]}`: it deletes each message from the side you are on, answers
+  `{"deleted": 2}`, and refuses an empty, over-long (more than 500) or non-integer list with `INVALID_REQUEST` (400).
+  New route `POST /messages/delete-selected` in `public/index.php`. Bulk logic in `src/Models/Message.php`
+  (`cleanIds()`, `deleteMany()`: one `UPDATE` per request with the ownership check in its `WHERE`),
+  `src/Controllers/MessageController.php` (`deleteSelected()`), `src/Controllers/ApiActionController.php`
+  (`messagesDelete()`), `src/Views/messages_inbox.php`, `src/Views/messages_sent.php`, `public/assets/js/messages.js`;
+  tests in `tests/php/MessageDeleteTest.php`, `WebSmokeTest` and `ApiIntegrationTest`.
+
 ### Fixed
 
 - **Dead-End Tycoon clusters are joined only one way (#252)**: two one-way exits between the same two sectors

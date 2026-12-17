@@ -315,7 +315,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Inbox/sent folders | ✅ | Message organization; the menu's Messages link glows red with the unread count (PR #69) |
 | Read/unread tracking | ✅ | Status tracking |
 | Reply to messages | ✅ | Full functionality |
-| Delete messages | ✅ | Each side deletes from its own list; the message is removed once both have (PR #117) |
+| Delete messages | ✅ | Each side deletes from its own list; the message is removed once both have (PR #117). Tick several messages (or all) on the Inbox or Sent page and delete them together, with a count prompt, or through `POST /api/v1/game/messages/delete` (issue #249) |
 | Message length limits | ✅ | 5000 chars max |
 | Pagination | ✅ | 25 per page |
 

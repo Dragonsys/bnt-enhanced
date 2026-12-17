@@ -47,9 +47,17 @@ ob_start();
     <p style="color: #7f8c8d;">No messages yet!</p>
 </div>
 <?php else: ?>
+<form id="bulk-delete" action="/messages/delete-selected" method="post" style="margin: 0 0 10px;">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+    <input type="hidden" name="return_to" value="inbox">
+    <button type="submit" class="btn" style="background: rgba(231, 76, 60, 0.3); border-color: #e74c3c;">
+        Delete selected
+    </button>
+</form>
 <table>
     <thead>
         <tr>
+            <th style="width: 30px;"><input type="checkbox" id="select-all" aria-label="Select all messages"></th>
             <th style="width: 50px;">Status</th>
             <th style="width: 150px;">From</th>
             <th>Subject</th>
@@ -60,6 +68,10 @@ ob_start();
     <tbody>
         <?php foreach ($messages as $msg): ?>
         <tr style="<?= !$msg['is_read'] ? 'font-weight: bold; background: rgba(52, 152, 219, 0.1);' : '' ?>">
+            <td style="text-align: center;">
+                <input type="checkbox" class="msg-select" name="ids[]" value="<?= (int)$msg['message_id'] ?>" form="bulk-delete"
+                       aria-label="Select message: <?= htmlspecialchars($msg['subject']) ?>">
+            </td>
             <td style="text-align: center;">
                 <?php if (!$msg['is_read']): ?>
                     <span style="color: #f39c12; font-size: 18px;" title="Unread">●</span>
@@ -108,6 +120,8 @@ ob_start();
 </div>
 <?php endif; ?>
 <?php endif; ?>
+
+<script src="/assets/js/messages.js" defer></script>
 
 <div style="margin-top: 30px;">
     <a href="/main" class="btn">Back to Main</a>

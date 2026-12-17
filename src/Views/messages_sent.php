@@ -23,9 +23,17 @@ ob_start();
     <p style="color: #7f8c8d; font-size: 18px;">You haven't sent any messages yet.</p>
 </div>
 <?php else: ?>
+<form id="bulk-delete" action="/messages/delete-selected" method="post" style="margin: 0 0 10px;">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+    <input type="hidden" name="return_to" value="sent">
+    <button type="submit" class="btn" style="background: rgba(231, 76, 60, 0.3); border-color: #e74c3c;">
+        Delete selected
+    </button>
+</form>
 <table>
     <thead>
         <tr>
+            <th style="width: 30px;"><input type="checkbox" id="select-all" aria-label="Select all messages"></th>
             <th style="width: 150px;">To</th>
             <th>Subject</th>
             <th style="width: 180px;">Date Sent</th>
@@ -35,6 +43,10 @@ ob_start();
     <tbody>
         <?php foreach ($messages as $msg): ?>
         <tr>
+            <td style="text-align: center;">
+                <input type="checkbox" class="msg-select" name="ids[]" value="<?= (int)$msg['message_id'] ?>" form="bulk-delete"
+                       aria-label="Select message: <?= htmlspecialchars($msg['subject']) ?>">
+            </td>
             <td>
                 <a href="/messages/compose?to=<?= urlencode($msg['recipient_name']) ?>" style="color: #3498db;">
                     <?= htmlspecialchars($msg['recipient_name']) ?>
@@ -76,6 +88,8 @@ ob_start();
 </div>
 <?php endif; ?>
 <?php endif; ?>
+
+<script src="/assets/js/messages.js" defer></script>
 
 <div style="margin-top: 30px;">
     <a href="/main" class="btn">Back to Main</a>

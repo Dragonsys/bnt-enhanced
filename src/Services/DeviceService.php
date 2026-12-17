@@ -27,7 +27,7 @@ class DeviceService
             'description' => 'Activates when you hit mines and prevents the damage. Single use. Only works for ships with hull size 8+.'],
         'escape_pod' => ['column' => 'dev_escapepod', 'kind' => 'flag',
             'price' => 'escape_pod_price', 'default_price' => 100000, 'name' => 'Escape Pod',
-            'description' => 'If your ship is destroyed you escape and get a basic ship in sector 1 at your next login, keeping your account. Used up when it saves you.'],
+            'description' => 'If your ship is destroyed you escape and get a basic ship in sector 1 at your next login, keeping your account. Used up when it saves you. Without one, a small ship still gets an occasional free rebuild (see the rules).'],
         'fuel_scoop' => ['column' => 'dev_fuelscoop', 'kind' => 'flag',
             'price' => 'fuel_scoop_price', 'default_price' => 100000, 'name' => 'Fuel Scoop',
             'description' => 'Gathers energy into your free holds on every warp jump. Permanent.'],

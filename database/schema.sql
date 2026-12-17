@@ -1151,3 +1151,8 @@ ALTER TABLE ships ADD COLUMN IF NOT EXISTS hide_hazard_summary BOOLEAN NOT NULL 
 
 -- Blind Navigation and survey probes (identical to database/migrations/add_blind_navigation.sql, issue #79).
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS dev_surveyprobe INTEGER NOT NULL DEFAULT 0;
+
+-- Free rebuild for small ships (identical to database/migrations/add_free_rebuild.sql, issue #160).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS last_free_rebuild_at TIMESTAMPTZ NULL;
+
+COMMENT ON COLUMN ships.last_free_rebuild_at IS 'When the ship was last rebuilt for free after being destroyed (the cooldown for the next one)';

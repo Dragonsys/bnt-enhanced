@@ -106,6 +106,11 @@ final class GameSettings
             'protection.respawn_shield_hours' => ['int', 'Shield after being destroyed, hours', 0, 720],
             'protection.transfer_cap' => ['int', 'Credits a day between protected and other accounts', 0, 1000000000000],
         ],
+        'Free rebuild' => [
+            'rebuild.enabled' => ['bool', 'Free rebuild for small ships (no escape pod needed)'],
+            'rebuild.max_average_level' => ['float', 'A destroyed ship qualifies when its average component level is at or below this', 0, 100],
+            'rebuild.cooldown_days' => ['int', 'Cooldown: days before the same ship can have another free rebuild', 0, 365],
+        ],
         'Travel' => [
             'navigation.lrscan_turns' => ['int', 'Turns a long-range scan costs', 0, 100],
             'realspace.base_speed' => ['float', 'Realspace light-years per turn at engines 0', 0.1, 100000],

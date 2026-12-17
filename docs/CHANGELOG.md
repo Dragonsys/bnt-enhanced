@@ -47,6 +47,30 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   (`messagesDelete()`), `src/Views/messages_inbox.php`, `src/Views/messages_sent.php`, `public/assets/js/messages.js`;
   tests in `tests/php/MessageDeleteTest.php`, `WebSmokeTest` and `ApiIntegrationTest`.
 
+- **Free rebuild for small ships (#160)**: a ship destroyed **without** an escape pod is no longer always gone. If the
+  average of its ten component levels (hull, engines, power, computer, sensors, beams, torpedo launchers, shields, armour,
+  cloak) is at or below `rebuild.max_average_level` (default 8), the captain's next sign-in, on the web or over the API,
+  rebuilds **the same ship**: every component keeps its level, the hull damage is repaired, and armour points (100),
+  fighters (100), energy (1,000) and torpedoes (0) are reset to the same basic load an escape pod gives. Cargo and all
+  devices are lost, and the ship starts again in sector 1; credits, bank account and planets are kept. There is no
+  respawn shield. The same ship gets one free rebuild per `rebuild.cooldown_days` (default 7): destroyed again sooner,
+  without a pod, it is gone as before, and the sign-in message ("It was small enough for a free rebuild, but you had one
+  lately: the next is in 6 days 3 hours.") says when the next one is possible. An escape pod always comes first and works
+  exactly as before (every level back to 0, respawn shield). Sudden Death / Ironman rounds keep their own rules (no free
+  rebuild), and NPCs respawn through their own cooldown, unchanged. The message on a rebuild is "Your ship was small
+  enough for a free rebuild. Starting over in sector 1 (the next free rebuild is 7 days away)."; over the API the login
+  answer then has `restart` (`{"type": "pod" | "rebuild", "message": ...}`, also for an escape pod) beside `token` and
+  `ship`. **Needs the database update `add_free_rebuild`** (Admin -> Database -> Apply; it adds the ships column
+  `last_free_rebuild_at`, safe to run again): until it is applied nothing errors and there is simply no free rebuild.
+  The three settings are in their own **Free rebuild** group on Admin -> Settings: `rebuild.enabled` (on),
+  `rebuild.max_average_level` and `rebuild.cooldown_days` (85 settings in 14 groups now). The rules for what a restart resets
+  now live in one place, `Ship::restartFields()` and `Ship::restartAfterDestruction()` in `src/Models/Ship.php`, used by
+  `src/Controllers/AuthController.php` and `src/Controllers/ApiAuthController.php` (the pod path behaves as before);
+  `Ship::COMPONENTS` is the shared list of the ten components. Settings in `config/config.php` and
+  `src/Services/GameSettings.php`, migration `database/migrations/add_free_rebuild.sql` (also in `database/schema.sql`
+  and `src/Services/Migrator.php`); player text in the Devices list (escape pod), `docs/PLAYER_GUIDE.md`; tests in
+  `tests/php/FreeRebuildTest.php`.
+
 ### Fixed
 
 - **Dead-End Tycoon clusters are joined only one way (#252)**: two one-way exits between the same two sectors

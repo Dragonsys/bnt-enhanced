@@ -35,7 +35,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 87 game settings, including the page style and width |
+| **Settings** | 88 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -49,7 +49,8 @@ and the current round.
   time, how long wrecks last) and Blind Navigation (a tick box only: unexplored sectors are hidden on the galaxy map,
   the long-range scan reaches one jump less and shows no ports in sectors the player has not charted, and the course
   plotter uses only links the player knows; NPCs are not affected); each one's numbers are set per round on this form
-  ([ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md)).
+  ([ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md)). Creating or resetting also gives a share of the planets to the NPC
+  factions (below, "NPC starting planets"); the result message says how many each faction got.
 - **End the round now** (admin password): the team with the highest score wins, the Hall of Fame entry is written
   and the game is locked until the next round.
 - **Reset the universe** (admin password and `RESET` typed to confirm) builds a new universe and starts a new round:
@@ -76,7 +77,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 87 settings in 14 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 88 settings in 14 groups (features, look, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -176,7 +177,10 @@ planet editor. Planets are still created and deleted on the sector's page.
 The editor changes:
 
 - the **name** (1-100 characters);
-- the **owner**: any player or NPC that is not destroyed, or Nobody. A new owner takes the planet the way a capture does: the
+- the **owner**: any player or NPC that is not destroyed, or Nobody. To give a planet to a faction, pick its holder, listed
+  first under "Faction holders" ("Guild Holdings (Merchant Guild)", "Federation Holdings", "Xenobe Brood", "Free Captains'
+  Holdings"; they exist once a universe has given planets to the factions, see NPC starting planets below); other NPCs are
+  shown with their faction, for example "Name (NPC, Xenobe Raiders)". A new owner takes the planet the way a capture does: the
   planet stops being shared with the old owner's team, is no longer derelict and is no longer defeated. If you also change
   the Defeated box in the same save, your choice for that box stands;
 - the **sector**: it must exist, and it cannot be sector 1 (no planet may be there);
@@ -315,6 +319,24 @@ had a free rebuild) and `add_planet_scans` (the table `planet_scans`, the result
 is applied nothing breaks, but there is no free rebuild for small ships. Until the second is applied nothing breaks either:
 another player's planet shows ??? for everything but its name, owner and base, and a scan is refused with a message that names the
 update.
+
+**NPC starting planets (`universe.npc_planet_pct`).** Admin -> Settings -> Planets sets the share of a new universe's
+planets that go to the NPC factions when it is created or reset (0-50 percent, default 10; 0 turns it off). The planets
+are taken from the ones just made, so the planet count is what you asked for, and planets a game mode placed itself
+(Xenobe hives, Capitals, relays) are left alone. They are split by each faction's `npc.factions` `count_per_1000`
+(Federation Police 4, Merchant Guild 10, Xenobe Raiders 3, Free Captains 4; the Galactic Courier gets none), so 200 planets
+at 10% give about Federation 4, Guild 9, Xenobe 3 and Free Captains 4, and every faction gets at least one once there are
+enough planets. Each goes to a sector that suits its owner, never sector 1: Federation planets in FedSpace first and then
+the sectors nearest sector 1; Xenobe planets in the War Zone first and then the sectors farthest away (in a Xenobe Swarm round, in the hive sectors instead, one planet per hive in turn; the hives
+themselves are not touched and the Hive Mind stays a separate NPC; Capitals and relays get no such treatment); Guild planets at
+ports that have a warp link to another port; Free Captain planets in the Free Trade Zone first and then at ports. The
+starting values (colonists, fighters, torpedoes, a base, credits) are fixed per faction in
+`NpcStartingPlanets::PLANETS` (`src/Services/NpcStartingPlanets.php`); ore, organics, goods and energy stay as generated.
+One holder NPC per faction owns its planets: "Federation Holdings", "Guild Holdings", "Xenobe Brood" and "Free Captains'
+Holdings". A holder is kept out of play (it never moves, respawns or counts towards the faction's population, so
+Admin -> NPC Controls and Living Galaxy do not touch it) and waits docked on its first planet. Players attack and capture
+these planets like any other. The setting is read when a universe is built; changing it does not touch an existing
+universe.
 
 **Planet scans (`planet_scan.turns`).** Admin -> Settings -> Planets sets the turns one planet scan costs (0-10, default 1).
 The odds are fixed: (10 + the scanner's sensors - the owner's cloak / 2) x 5 percent per value, between 5 and 95. Players'

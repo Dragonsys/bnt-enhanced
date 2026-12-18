@@ -271,7 +271,8 @@ universe yet it shows **Create the universe**, where you choose:
 - **game mode** and its settings (round length, starting turns and credits, production, the mode's target);
 - **map layout**;
 - **modifiers** (Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity, Fuel-Starved, Wreck Fields, Blind Navigation);
-- number of **sectors** and **planets** (default 1,000 and 200; up to 5,000 sectors, config `game.sector_max`).
+- number of **sectors** and **planets** (default 1,000 and 200; up to 5,000 sectors, config `game.sector_max`). 10% of the planets go to the NPC factions (config
+  `universe.npc_planet_pct`, also on Admin -> Settings -> Planets; 0 turns it off).
 
 Creating it takes a few seconds and starts round 1. The admin dashboard reminds you while there is no universe.
 [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md) explains every mode, layout and modifier.
@@ -492,7 +493,7 @@ They delete nothing and can be run again safely. Until `add_free_rebuild` is app
 does not happen: a destroyed ship without an escape pod is gone, as before. The three settings are in the **Free rebuild** group on
 **Admin -> Settings** (`rebuild.enabled`, `rebuild.max_average_level`, `rebuild.cooldown_days`). Until `add_planet_scans` is applied nothing breaks
 either, but another player's planet shows ??? for everything except its name, owner and base, and planet scans are refused. The setting is
-`planet_scan.turns` in the **Planets** group; Admin -> Settings lists 87 settings.
+`planet_scan.turns` in the **Planets** group; Admin -> Settings lists 88 settings.
 
 **If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
 2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.

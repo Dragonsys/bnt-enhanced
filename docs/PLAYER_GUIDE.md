@@ -344,6 +344,14 @@ not apply, because the credits stay with you.
 **Claiming one.** Carry at least 100 colonists (loaded at any port) to an unowned planet and **Colonize** it, or create
 your own with a genesis torpedo. **Planets** in the menu lists yours.
 
+**NPC-held planets.** A new game starts with some planets already owned by the NPC factions (by default about one planet in
+ten, a server can change it). Federation planets lie in and near Federation space, Xenobe planets in the War Zone and out
+at the far edge of the map (in a Xenobe Swarm round, beside the hives), Merchant Guild planets at ports linked to other ports, and Free Captain planets in the Free
+Trade Zone and at ports. They start well defended (Xenobe planets the most fighters and torpedoes, Guild and Free Captain
+planets the most credits) and appear on the planet pictures of their faction. Nobody sits on them to defend them: you
+attack them like another player's planet (scan first to see their defences) and can capture one. The usual law applies:
+fighting in Federation space can make you Wanted.
+
 **Scanning another player's planet.** A planet that belongs to someone else shows only its name, its owner and whether it
 has a base. Its colonists, credits, fighters, torpedoes, ore, organics, goods, energy and production split show as ???
 until you scan it. Be in its sector, open the planet's page and press **Scan planet (1 turn)** (a server can change

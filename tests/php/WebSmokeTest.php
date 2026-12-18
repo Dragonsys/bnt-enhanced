@@ -664,6 +664,10 @@ class WebSmokeTest extends DbTestCase
     {
         $owner = $this->makePlayer('Planet Holder', ['sector' => 3]);
         $new = $this->makePlayer('Next Holder', ['sector' => 3]);
+        $hold = $this->makePlayer('Guild Holdings', ['sector' => 3, 'is_npc' => true]);
+        $raid = $this->makePlayer('Smoke Raider', ['sector' => 3, 'is_npc' => true]);
+        $this->db()->execute("INSERT INTO npc_profiles (ship_id, faction, archetype, state) VALUES (:id, 'guild', 'trader', '{\"planet_holder\": true}'::jsonb)", ['id' => $hold]);
+        $this->db()->execute("INSERT INTO npc_profiles (ship_id, faction, archetype) VALUES (:id, 'xenobe', 'raider')", ['id' => $raid]);
         $id = $this->webPlanet('Old Name', 6, $owner, ['colonists' => 100, 'corp' => 2]);
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
 
@@ -672,6 +676,8 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($form, 'planet editor', ['Edit Planet: Old Name', 'Save Planet', 'name="planet_name" value="Old Name"', 'name="owner"', 'Planet Holder',
             'Next Holder', 'Nobody', 'name="sector" value="6"', 'name="colonists" value="100"', 'name="prod_ore" value="20"', 'name="prod_torp" value="10"',
             'name="base_present"', 'name="defeated_present"', 'Not editable here', 'Team sharing it', 'Derelict', 'novalidate']);
+        $this->assertPage($form, 'owner groups', ['<optgroup label="Faction holders">', 'Guild Holdings (Merchant Guild)', '<optgroup label="Players and NPCs">', 'Smoke Raider (NPC, Xenobe Raiders)']);
+        $this->assertTrue(strpos($form['body'], 'Faction holders') < strpos($form['body'], 'Players and NPCs') && strpos($form['body'], 'Nobody') < strpos($form['body'], 'Faction holders'), 'Nobody, then the holders, then the rest');
         $this->assertNotContains(' style="', explode('</form>', explode('id="planet"', $form['body'], 2)[1], 2)[0], 'no inline styles in the planet form');
         $this->assertTrue((bool)preg_match('#<option value="' . $owner . '"\s+selected#', $form['body']), 'the current owner is selected');
 

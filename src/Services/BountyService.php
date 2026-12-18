@@ -40,6 +40,18 @@ class BountyService
         return (int)ceil($amount * $this->anonymousFeePct() / 100);
     }
 
+    /** SQL test for a ship held out of play (a retired NPC: planet holder, hive mind, faction command): never Wanted, never reachable. */
+    public const RETIRED_NPC_SQL = "EXISTS (SELECT 1 FROM npc_profiles r WHERE r.ship_id = %s AND (r.state ->> 'retired') IS NOT NULL)";
+
+    /** True for a retired NPC: docked and out of play, so it can carry no Federation bounty and take no new player bounty. */
+    public function isRetiredNpc(int $shipId): bool
+    {
+        return (bool)$this->db->fetchOne(
+            'SELECT 1 AS x WHERE ' . sprintf(self::RETIRED_NPC_SQL, ':id'),
+            ['id' => $shipId]
+        );
+    }
+
     /** Create or refresh the single open Federation bounty on a Wanted ship. */
     public function setFederationBounty(int $targetId, int $alignment): int
     {
@@ -90,6 +102,9 @@ class BountyService
             );
             if (!$target) {
                 throw new \DomainException('Target not found');
+            }
+            if ($this->isRetiredNpc($targetId)) {
+                throw new \DomainException("That captain can't be reached");
             }
             $account = $this->db->fetchOne(
                 'SELECT balance FROM ibank_accounts WHERE ship_id = :id FOR UPDATE',

@@ -29,7 +29,11 @@ class UniverseGeneratorTest extends DbTestCase
         $this->assertTrue($r['success'], $r['error'] ?? '');
         $this->assertSame(120, $this->count('SELECT COUNT(*) AS c FROM universe'));
         $this->assertSame(120, $this->count('SELECT MAX(sector_id) AS c FROM universe'));
-        $this->assertSame(30, $this->count('SELECT COUNT(*) AS c FROM planets WHERE owner IS NULL'));
+        // 10% of the 30 planets (issue #217) go to the NPC factions; the planet count stays what was asked for.
+        $this->assertSame(30, $this->count('SELECT COUNT(*) AS c FROM planets'));
+        $this->assertSame(27, $this->count('SELECT COUNT(*) AS c FROM planets WHERE owner IS NULL'));
+        $this->assertSame(3, $this->count('SELECT COUNT(*) AS c FROM planets p JOIN npc_profiles n ON n.ship_id = p.owner'));
+        $this->assertSame(3, array_sum($r['npc_planets']));
         $this->assertSame($r['links'], $this->count('SELECT COUNT(*) AS c FROM links'));
         $this->assertSame(0, $this->count('SELECT COUNT(*) AS c FROM links l WHERE NOT EXISTS
             (SELECT 1 FROM links b WHERE b.link_start = l.link_dest AND b.link_dest = l.link_start)'), 'every link goes both ways');

@@ -492,7 +492,7 @@ class AdminController
     {
         $this->adminAuth->requireAuth();
 
-        $editor = new PlanetEditor($this->planetModel->getDb());
+        $editor = new PlanetEditor($this->planetModel->getDb(), $this->config);
         $planet = $editor->find($planetId);
         if (!$planet) {
             $this->session->set('error', 'Planet not found');

@@ -18,7 +18,7 @@ class PlanetEditorTest extends DbTestCase
 
     private function editor(): PlanetEditor
     {
-        return new PlanetEditor($this->db());
+        return new PlanetEditor($this->db(), self::$config);
     }
 
     private function makePlanet(string $name = 'Test World', int $sector = 5, ?int $owner = null, array $over = []): int
@@ -229,6 +229,37 @@ class PlanetEditorTest extends DbTestCase
         $owners = $this->editor()->owners($npc);
         $this->assertSame(['Landlord', 'Pirate Baron'], array_column($owners, 'character_name'));
         $this->assertSame([false, true], array_column($owners, 'is_npc'));
+    }
+
+    /** Issue #217: the faction planet holders head the owner list, labelled with their faction; other NPCs show theirs. */
+    public function testFactionHoldersComeFirstAndNpcsShowTheirFaction(): void
+    {
+        $player = $this->makePlayer('Aardvark', ['sector' => 3]);
+        $raider = $this->makePlayer('Zed Raider', ['sector' => 3, 'is_npc' => true]);
+        $loose = $this->makePlayer('Bare NPC', ['sector' => 3, 'is_npc' => true]);
+        $holder = $this->makePlayer('Guild Holdings', ['sector' => 3, 'is_npc' => true]);
+        $fed = $this->makePlayer("Federation Holdings", ['sector' => 3, 'is_npc' => true]);
+        $this->db()->execute("INSERT INTO npc_profiles (ship_id, faction, archetype) VALUES (:id, 'xenobe', 'raider')", ['id' => $raider]);
+        $this->db()->execute("INSERT INTO npc_profiles (ship_id, faction, archetype, state) VALUES (:id, 'guild', 'trader', '{\"retired\": true, \"planet_holder\": true}'::jsonb)", ['id' => $holder]);
+        $this->db()->execute("INSERT INTO npc_profiles (ship_id, faction, archetype, state) VALUES (:id, 'police', 'patrol', '{\"retired\": true, \"planet_holder\": true}'::jsonb)", ['id' => $fed]);
+
+        $owners = $this->editor()->owners(null);
+        $this->assertSame(['Federation Holdings', 'Guild Holdings', 'Aardvark', 'Bare NPC', 'Zed Raider'], array_column($owners, 'character_name'), 'holders first, then the rest by name');
+        $this->assertSame([true, true, false, false, false], array_column($owners, 'holder'));
+        $labels = array_map([PlanetEditor::class, 'ownerLabel'], $owners);
+        $this->assertSame(['Federation Holdings (Federation Police)', 'Guild Holdings (Merchant Guild)', 'Aardvark', 'Bare NPC (NPC)', 'Zed Raider (NPC, Xenobe Raiders)'], $labels);
+
+        // Without the config the faction code stands in for its label; a destroyed owner is still marked.
+        $plain = (new PlanetEditor($this->db()))->owners(null);
+        $this->assertSame('Guild Holdings (guild)', PlanetEditor::ownerLabel($plain[1]));
+        $this->db()->execute('UPDATE ships SET ship_destroyed = TRUE WHERE ship_id = :i', ['i' => $raider]);
+        $gone = array_values(array_filter($this->editor()->owners($raider), static fn(array $o): bool => $o['ship_id'] === $raider));
+        $this->assertSame('Zed Raider (NPC, Xenobe Raiders) (destroyed)', PlanetEditor::ownerLabel($gone[0]));
+
+        // Giving a planet to a holder works like any other owner.
+        $id = $this->makePlanet('Rock', 5, $player);
+        $this->assertTrue($this->editor()->apply($id, ['owner' => (string)$holder])['success']);
+        $this->assertSame($holder, (int)$this->planet($id)['owner']);
     }
 
     public function testADestroyedShipCannotBecomeTheOwnerButAnExistingDestroyedOwnerStays(): void

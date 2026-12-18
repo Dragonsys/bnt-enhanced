@@ -119,6 +119,9 @@ class AlignmentService
         if (!$this->enabled()) {
             return;
         }
+        if ($this->bounties->isRetiredNpc($shipId)) {
+            return;   // a retired NPC (planet holder, hive mind) is docked and out of reach: never Wanted, no unclaimable bounty
+        }
         $days = (int)$this->rules->config('wanted_days', 7);
         $row = $this->db->fetchOne(
             "WITH old AS (SELECT wanted_until, character_name FROM ships WHERE ship_id = :id FOR UPDATE)
@@ -416,9 +419,20 @@ class AlignmentService
             $this->db->execute('UPDATE ships SET wanted_until = NULL WHERE ship_id = :id', ['id' => (int)$id]);
             $this->bounties->clearFederationBounty((int)$id);
         }
+        // Retired NPCs are never Wanted: clear any Wanted or Federation bounty an older game left on one.
+        $retiredSql = sprintf(BountyService::RETIRED_NPC_SQL, 's.ship_id');
+        $cleared = 0;
+        foreach ($this->db->fetchAll(
+            'SELECT s.ship_id FROM ships s WHERE ' . $retiredSql . '
+               AND (s.wanted_until IS NOT NULL OR EXISTS (SELECT 1 FROM bounties b WHERE b.target_id = s.ship_id AND b.placed_by IS NULL AND b.claimed_by IS NULL AND NOT b.infamy))'
+        ) as $row) {
+            $this->db->execute('UPDATE ships SET wanted_until = NULL WHERE ship_id = :id', ['id' => (int)$row['ship_id']]);
+            $this->bounties->clearFederationBounty((int)$row['ship_id']);
+            $cleared++;
+        }
         // Pirates stay Wanted: renew and resize the bounty.
         $renewed = 0;
-        foreach ($this->db->fetchAll('SELECT ship_id, alignment FROM ships WHERE alignment <= :p AND ship_destroyed = FALSE', ['p' => $pirateMax]) as $row) {
+        foreach ($this->db->fetchAll('SELECT s.ship_id, s.alignment FROM ships s WHERE s.alignment <= :p AND s.ship_destroyed = FALSE AND NOT ' . $retiredSql, ['p' => $pirateMax]) as $row) {
             $this->db->execute(
                 'UPDATE ships SET wanted_until = now() + make_interval(days => :d) WHERE ship_id = :id',
                 ['d' => (int)$this->rules->config('wanted_days', 7), 'id' => (int)$row['ship_id']]
@@ -426,6 +440,6 @@ class AlignmentService
             $this->bounties->setFederationBounty((int)$row['ship_id'], (int)$row['alignment']);
             $renewed++;
         }
-        return ['drifted' => $drifted, 'expired' => count($expiredIds), 'renewed' => $renewed];
+        return ['drifted' => $drifted, 'expired' => count($expiredIds), 'renewed' => $renewed, 'cleared' => $cleared];
     }
 }

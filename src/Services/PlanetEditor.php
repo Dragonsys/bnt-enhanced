@@ -28,7 +28,8 @@ final class PlanetEditor
     /** Checkboxes: each sends nothing when unticked, so the form also sends "<name>_present". */
     public const FLAGS = ['base' => 'Has a base', 'defeated' => 'Defeated'];
 
-    public function __construct(private Database $db) {}
+    /** @param array $config the game config; its npc.factions labels name the factions in the owner list */
+    public function __construct(private Database $db, private array $config = []) {}
 
     /** The planet with its owner's name and kind and its team's name, or null. */
     public function find(int $planetId): ?array
@@ -43,18 +44,41 @@ final class PlanetEditor
 
     /**
      * Who can own the planet: every ship that is not destroyed, NPCs included, by name; the planet's current owner is
-     * always listed so the form can show it, even if that ship has since been destroyed.
-     * @return list<array{ship_id: int, character_name: string, is_npc: bool, ship_destroyed: bool}>
+     * always listed so the form can show it, even if that ship has since been destroyed. The faction planet holders
+     * (issue #217: the NPCs that own the planets a new universe gives to the factions) come first, so giving a planet
+     * to a faction is one pick; each NPC carries its faction's label.
+     * @return list<array{ship_id: int, character_name: string, is_npc: bool, ship_destroyed: bool, holder: bool, faction: ?string, faction_label: ?string}>
      */
     public function owners(?int $current): array
     {
         $rows = $this->db->fetchAll(
-            'SELECT ship_id, character_name, is_npc, ship_destroyed FROM ships
-             WHERE ship_destroyed = FALSE OR ship_id = :cur ORDER BY LOWER(character_name), ship_id',
+            "SELECT s.ship_id, s.character_name, s.is_npc, s.ship_destroyed, n.faction,
+                    COALESCE((n.state ->> 'planet_holder') = 'true', FALSE) AS holder
+             FROM ships s LEFT JOIN npc_profiles n ON n.ship_id = s.ship_id
+             WHERE s.ship_destroyed = FALSE OR s.ship_id = :cur
+             ORDER BY COALESCE((n.state ->> 'planet_holder') = 'true', FALSE) DESC, LOWER(s.character_name), s.ship_id",
             ['cur' => $current ?? 0]
         );
-        return array_map(static fn(array $r) => ['ship_id' => (int)$r['ship_id'], 'character_name' => (string)$r['character_name'],
-            'is_npc' => !empty($r['is_npc']) && $r['is_npc'] !== 'f', 'ship_destroyed' => !empty($r['ship_destroyed']) && $r['ship_destroyed'] !== 'f'], $rows);
+        $isTrue = static fn($v): bool => !empty($v) && $v !== 'f';
+        return array_map(function (array $r) use ($isTrue): array {
+            $faction = ($r['faction'] ?? '') !== '' ? (string)$r['faction'] : null;
+            return ['ship_id' => (int)$r['ship_id'], 'character_name' => (string)$r['character_name'],
+                'is_npc' => $isTrue($r['is_npc']), 'ship_destroyed' => $isTrue($r['ship_destroyed']), 'holder' => $isTrue($r['holder']),
+                'faction' => $faction, 'faction_label' => $faction === null ? null : (string)($this->config['npc']['factions'][$faction]['label'] ?? $faction)];
+        }, $rows);
+    }
+
+    /**
+     * The text of one owner option: "Name" for a player, "Name (NPC, Faction)" for an NPC ("Name (NPC)" without a
+     * faction), "Name (Faction)" for a faction planet holder, then "(destroyed)" when that is so.
+     * @param array{character_name: string, is_npc: bool, ship_destroyed: bool, holder?: bool, faction_label?: ?string} $owner
+     */
+    public static function ownerLabel(array $owner): string
+    {
+        $faction = (string)($owner['faction_label'] ?? '');
+        $kind = !empty($owner['holder']) ? ($faction !== '' ? " ($faction)" : '')
+            : (!empty($owner['is_npc']) ? ' (NPC' . ($faction !== '' ? ", $faction" : '') . ')' : '');
+        return $owner['character_name'] . $kind . (!empty($owner['ship_destroyed']) ? ' (destroyed)' : '');
     }
 
     /**

@@ -40,11 +40,18 @@ $isTrue = static fn($v): bool => !empty($v) && $v !== 'f';
                     <label for="pl-owner">Owner</label>
                     <select id="pl-owner" name="owner">
                         <option value="" <?= $chosenOwner === '' ? 'selected' : '' ?>>Nobody</option>
-                        <?php foreach ($owners as $o): ?>
-                            <option value="<?= (int)$o['ship_id'] ?>" <?= $chosenOwner === (string)$o['ship_id'] ? 'selected' : '' ?>><?= htmlspecialchars($o['character_name']) ?><?= $o['is_npc'] ? ' (NPC)' : '' ?><?= $o['ship_destroyed'] ? ' (destroyed)' : '' ?></option>
+                        <?php foreach (['Faction holders' => true, 'Players and NPCs' => false] as $groupLabel => $holders): ?>
+                            <?php $group = array_filter($owners, static fn(array $o): bool => !empty($o['holder']) === $holders); ?>
+                            <?php if ($group): ?>
+                            <optgroup label="<?= htmlspecialchars($groupLabel) ?>">
+                                <?php foreach ($group as $o): ?>
+                                    <option value="<?= (int)$o['ship_id'] ?>" <?= $chosenOwner === (string)$o['ship_id'] ? 'selected' : '' ?>><?= htmlspecialchars(\BNT\Services\PlanetEditor::ownerLabel($o)) ?></option>
+                                <?php endforeach; ?>
+                            </optgroup>
+                            <?php endif; ?>
                         <?php endforeach; ?>
                     </select>
-                    <small>Players and NPCs that are not destroyed</small>
+                    <small>Pick a faction holder to give the planet to that faction. Players and NPCs that are not destroyed are listed too, NPCs with their faction.</small>
                 </div>
                 <?= $numberField('sector', 'Sector', (string)(int)$planet['sector_id'], 'Not sector 1') ?>
             </div>

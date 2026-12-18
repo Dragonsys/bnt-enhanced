@@ -190,7 +190,11 @@ $sizeFields = function () use ($defaults, $minSectors, $maxSectors, $maxPlanets,
         . '<label>Sectors<br><input type="number" name="sectors" min="' . $minSectors . '" max="' . $maxSectors . '" value="' . (int)($defaults['default_sectors'] ?? 1000) . '" required style="width: 140px;"></label>'
         . '<label>Planets<br><input type="number" name="planets" min="0" max="' . $maxPlanets . '" value="' . (int)($defaults['default_planets'] ?? 200) . '" required style="width: 140px;"></label>'
         . '</div><p style="color:#95a5a6; font-size: 13px;">' . $minSectors . ' to ' . number_format($maxSectors) . ' sectors (config <code>game.sector_max</code>), up to '
-        . number_format($maxPlanets) . ' unowned planets. Sector 1 is always a starbase in Federation space.</p>';
+        . number_format($maxPlanets) . ' planets. '
+        . ((int)($defaults['npc_planet_pct'] ?? 10) > 0
+            ? (int)($defaults['npc_planet_pct'] ?? 10) . '% of them go to the NPC factions (Admin -> Settings -> Planets); the rest start unowned. '
+            : 'They start unowned. ')
+        . 'Sector 1 is always a starbase in Federation space.</p>';
 };
 ?>
 <?php if ($st['sectors'] === 0): ?>

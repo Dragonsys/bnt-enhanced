@@ -11,6 +11,35 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **NPC factions start with planets (#217)**: when a universe is created or reset, a share of its planets goes to the NPC
+  factions, so a new game has NPC-held planets to find, raid or capture. The share is the new setting
+  `universe.npc_planet_pct` (Admin -> Settings -> Planets, "Share of planets given to NPCs at universe creation, %",
+  0-50, default 10, 0 = off; 88 settings in 14 groups now). It is taken from the planets just made (the planet count
+  stays what you asked for; planets a game mode already gave out, such as hives, Capitals and relays, are left alone) and
+  split by each faction's `npc.factions` `count_per_1000` with largest-remainder rounding, at least one each once there
+  are enough planets (200 planets at 10% give about Federation 4, Guild 9, Xenobe 3, Free Captains 4). The Galactic
+  Courier and any faction with a count of 0 get none. Each planet moves to a sector that fits its owner and never to
+  sector 1: Federation planets in FedSpace first, then the sectors nearest sector 1; Xenobe planets in the War Zone first,
+  then the sectors farthest away (in a Xenobe Swarm round they go to the hive sectors instead, one planet per hive in turn,
+  more than one a sector only when there are more planets than hives; the hives and the Hive Mind are untouched, and Last
+  Stand and Asymmetric Factions placement stays as described); Guild planets at port sectors warp-linked to another port ("trade lanes"); Free Captain
+  planets in the Free Trade Zone first, then at ports. Starting values per faction (colonists, fighters, torpedoes, base,
+  credits) are the constants in `NpcStartingPlanets::PLANETS`: Federation 500,000 / 5,000 / 2,000 / base / 0; Guild
+  800,000 / 2,000 / 500 / base / 5,000,000; Xenobe 200,000 / 8,000 / 4,000 / base / 0; Free Captains 300,000 / 1,500 / 500 /
+  no base / 1,000,000. Each faction that gets planets has one holder NPC ("Federation Holdings", "Guild Holdings",
+  "Xenobe Brood", "Free Captains' Holdings"), kept out of play like the Xenobe Hive Mind: retired and flagged
+  `planet_holder`, 0 turns, docked on its first planet, never moving, respawning or counting towards the faction's
+  population, and reused when a later reset keeps the accounts. Players attack and capture the planets by the normal rules;
+  the planet pictures follow the owner's faction (#188). The universe-created message and the result list how many planets
+  each faction got. Two small guards go with it: the Federation police no longer hunt a retired pirate (the Xenobe holder),
+  and Ironman does not strip a holder's planets. No retired NPC (a holder, the Hive Mind, an Asymmetric Factions command NPC) is ever
+  marked Wanted or carries a Federation bounty, since it is docked and cannot be attacked: the daily alignment sweep skips them and
+  clears any left by an older game, players cannot place a bounty on one ("That captain can't be reached"), and rumours do not
+  name one as a Wanted sighting; ordinary Xenobe raiders stay Wanted with claimable bounties. The admin planet editor lists the four holders first in its Owner box
+  ("Guild Holdings (Merchant Guild)"), so giving a planet to a faction is one pick, and shows every other NPC with its faction
+  ("Name (NPC, Xenobe Raiders)"). Logic in `src/Services/NpcStartingPlanets.php` (called from
+  `UniverseGenerator::build`, wired in `src/Core/Services.php`), setting in `src/Services/GameSettings.php` and
+  `config/config.php`; tests in `tests/php/NpcStartingPlanetsTest.php`. No database update is needed.
 - **Pirate raids on very rich planets (#156)**: a new random local event, `pirate_raid` ("Pirate raid"), fired by the hourly
   `random_events` task (weight 2) or from Admin -> Events. It picks a random planet holding at least
   `events.pirate_min_credits` credits (default 1,000,000,000) and takes 1-20% of them, half as much when the planet has a

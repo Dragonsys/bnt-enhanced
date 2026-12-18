@@ -26,7 +26,7 @@ and keeps the original's gameplay while adding a great deal of its own.
   [Alignment and NPCs](docs/ALIGNMENT_AND_NPCS.md).
 - **A living galaxy.** NPC factions (Merchant Guild traders, Federation Police, Xenobe Raiders and Free Captains) play by
   the same rules as players; any of them can optionally be driven by an LLM, with prompt-injection defences and spend
-  budgets. An NPC journalist, the Galactic Courier, writes the news, and ports sell rumours that may be true, stale or
+  budgets. A new universe starts with a share of its planets (10% by default) held by the factions. An NPC journalist, the Galactic Courier, writes the news, and ports sell rumours that may be true, stale or
   false.
 - **Galactic events and milestone news.** Plagues, storms, meteor swarms, pirate raids on very rich planets and booms, galaxy-wide trade booms and turn
   surges, and news of every big trade, kill and team achievement, with filters.

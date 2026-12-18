@@ -36,7 +36,8 @@ class PoliceService
         $wanted = $this->db->fetchAll(
             'SELECT s.ship_id, s.alignment, s.is_npc, s.sector, s.last_known_sector, s.last_known_at, s.wanted_until
              FROM ships s
-             WHERE s.ship_destroyed = FALSE AND (s.wanted_until > now() OR s.alignment <= :p)',
+             WHERE s.ship_destroyed = FALSE AND (s.wanted_until > now() OR s.alignment <= :p)
+               AND NOT EXISTS (SELECT 1 FROM npc_profiles r WHERE r.ship_id = s.ship_id AND (r.state ->> \'retired\') IS NOT NULL)',   // a retired NPC (a planet holder, a hive mind) is out of play and out of reach
             ['p' => $pirateMax]
         );
         $wantedIds = array_map(static fn($r) => (int)$r['ship_id'], $wanted);

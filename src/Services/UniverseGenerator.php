@@ -184,7 +184,8 @@ class UniverseGenerator
             $result['message'] = ($mode === 'wipe_all' ? 'Everything was wiped and a new universe' : 'A new universe')
                 . " of {$result['sectors']} sectors and {$result['planets']} planets ({$result['game_mode_label']}, " . self::LAYOUTS[$layout]
                 . ($result['modifiers'] ? '; modifiers: ' . UniverseModifiers::describe($result['modifiers']) : '') . ') was created'
-                . ($mode === 'wipe_all' ? '' : '; all ships are in sector 1');
+                . ($mode === 'wipe_all' ? '' : '; all ships are in sector 1')
+                . ($result['npc_planets_text'] ? '; ' . $result['npc_planets_text'] : '');
             return $result;
         });
     }
@@ -257,6 +258,14 @@ class UniverseGenerator
     public function setSwarm(XenobeSwarm $swarm): void
     {
         $this->swarm = $swarm;
+    }
+
+    private ?NpcStartingPlanets $npcPlanets = null;
+
+    /** Gives a share of the new planets to the NPC factions (issue #217). */
+    public function setNpcPlanets(NpcStartingPlanets $npcPlanets): void
+    {
+        $this->npcPlanets = $npcPlanets;
     }
 
     private function build(int $numSectors, int $numPlanets, string $layout = 'random_web', array $modifiers = [], array $round = []): array
@@ -486,13 +495,24 @@ class UniverseGenerator
             $this->say('Placing the Empire and the Rebellion...');
             $this->factions->seed($roundId, $game['settings']);
         }
+        // A share of the planets goes to the NPC factions (every mode; planets a mode already gave out stay as they are).
+        $npcPlanets = ['pct' => 0, 'total' => 0, 'factions' => []];
+        $npcLine = '';
+        if ($this->npcPlanets) {
+            $npcPlanets = $this->npcPlanets->seed();
+            if ($npcPlanets['total'] > 0) {
+                $this->say('Gave ' . $npcPlanets['total'] . ' planets to the NPC factions...');
+                $npcLine = $this->npcPlanets->describe($npcPlanets);
+            }
+        }
         $modeLabel = GameRules::title($game['mode']);
 
         return ['success' => true, 'sectors' => $numSectors, 'links' => count($linkRows), 'planets' => $numPlanets,
             'starbases' => $starbases + 1, 'black_markets' => $markets, 'layout' => $layout, 'modifiers' => $modifiers,
+            'npc_planets' => $npcPlanets['factions'], 'npc_planets_text' => $npcLine,
             'round_id' => $roundId, 'game_mode' => $game['mode'], 'game_mode_label' => $modeLabel, 'round_settings' => $game['settings'],
             'message' => "Universe created: $numSectors sectors, $numPlanets planets ($modeLabel, " . self::LAYOUTS[$layout]
-                . ($modifiers ? '; modifiers: ' . UniverseModifiers::describe($modifiers) : '') . ')'];
+                . ($modifiers ? '; modifiers: ' . UniverseModifiers::describe($modifiers) : '') . ')' . ($npcLine ? '; ' . $npcLine : '')];
     }
 
     /** Sectors that can hold a mode's special planets or targets (not sector 1, a starbase or FedSpace), nearest sector 1 first (by warps). @return int[] */

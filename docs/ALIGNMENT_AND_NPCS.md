@@ -99,6 +99,20 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
   never sell it. An NPC docking at a port saves its prices like a player, and `find_trade` ranks only those saved
   prices (empty, with a note, when `trade_routes.ranking` is off or in Sudden Death / Ironman). Blind Navigation does
   not apply to NPCs: they see the whole map and keep no explored-sector record.
+* **Planet holders (issue #217).** When a universe is created or reset, `universe.npc_planet_pct` (default 10%) of its
+  planets go to the factions, split by `count_per_1000` (Courier and zero-count factions excluded; see
+  [ADMIN_GUIDE.md](ADMIN_GUIDE.md) for the placement and values). Each faction that gets planets has one holder NPC
+  ("Federation Holdings", "Guild Holdings", "Xenobe Brood", "Free Captains' Holdings"), spawned like the Xenobe Hive Mind
+  and the Asymmetric Factions command NPCs: `npc_profiles.state` has `retired` and `planet_holder`, it has 0 turns and
+  waits docked on its first planet. Retired means the population task does not count or respawn it, the scripted tick,
+  the LLM worker and the faction rankings skip it, the Federation police do not hunt it (it is a pirate in the
+  Xenobe case), it is never marked Wanted and carries no Federation bounty (the daily alignment sweep clears one an
+  older game left on it, and players cannot place a bounty on it: "That captain can't be reached"), and Living Galaxy being off does not remove its planets. A later reset that keeps the accounts reuses the
+  same four holders; Ironman does not strip a holder's planets. Players attack and capture these planets with the normal
+  rules. In a Xenobe Swarm round the Xenobe holder's planets are placed in the hive sectors, one per hive in turn (the
+  Hive Mind and the hives are untouched; Capitals and relays get no such treatment). The planet pictures follow the
+  holder's faction (issue #188). The future "special planets" work (issue #149)
+  needs to skip NPC planets only if it has a natural spot to place them.
 * Fallback: an LLM NPC runs scripted when `npc.llm_enabled` is off, its daily or the global budget is spent, three
   OpenRouter calls in a row failed, or the worker's heartbeat is older than 15 minutes. The worker retries a
   failing NPC after a 30-minute cool-down.

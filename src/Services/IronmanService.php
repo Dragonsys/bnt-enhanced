@@ -55,8 +55,9 @@ class IronmanService
             ['h' => $hours, 'h2' => $hours, 'id' => $shipId]
         );
         $this->db->execute(
-            'UPDATE planets SET owner = NULL, corp = 0, derelict = TRUE WHERE owner = :id',
-            ['id' => $shipId]
+            "UPDATE planets SET owner = NULL, corp = 0, derelict = TRUE WHERE owner = :id
+               AND NOT EXISTS (SELECT 1 FROM npc_profiles h WHERE h.ship_id = :id2 AND (h.state ->> 'planet_holder') = 'true')",   // an NPC planet holder (issue #217) never loses its planets this way
+            ['id' => $shipId, 'id2' => $shipId]
         );
         $this->db->execute(
             'UPDATE sector_defence SET rogue_since = now()

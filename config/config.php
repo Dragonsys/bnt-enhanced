@@ -595,6 +595,9 @@ $config = [
         'default_planets' => 200,
         'min_sectors' => 10,
         'max_planets' => 10000,
+        // Share of the new planets given to the NPC factions when a universe is created or reset, % (0 = none, 50 at most),
+        // split by each faction's npc.factions count_per_1000 (NpcStartingPlanets). Admin -> Settings -> Planets.
+        'npc_planet_pct' => 10,
     ],
 
     // Admin tools: bans, announcements and maintenance mode (AdminToolsController, AccessGate).

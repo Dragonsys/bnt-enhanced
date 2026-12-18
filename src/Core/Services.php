@@ -128,6 +128,8 @@ class Services
         $s['universeGenerator']->setSwarm(new \BNT\Services\XenobeSwarm($db, $serverConfig, $npcs));
         $s['asymmetricFactions'] = $factions = new \BNT\Services\AsymmetricFactions($db, $npcs);
         $s['universeGenerator']->setFactions($factions);
+        $s['npcStartingPlanets'] = new \BNT\Services\NpcStartingPlanets($db, $serverConfig, $npcs);
+        $s['universeGenerator']->setNpcPlanets($s['npcStartingPlanets']);
         $s['winConditions']->setFactions($factions);
         $trade->setEvents($gameEvents);
         $s['knownPorts'] = $knownPorts = new \BNT\Services\KnownPorts($db, $config);

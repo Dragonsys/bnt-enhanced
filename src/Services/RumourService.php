@@ -339,6 +339,7 @@ class RumourService
         $rows = $this->db->fetchAll(
             "SELECT ship_id, character_name AS name, last_known_sector, protection_state, respawn_shield_until, is_npc FROM ships
              WHERE ship_destroyed = FALSE AND last_known_sector IS NOT NULL AND (wanted_until > now() OR alignment <= :p)
+               AND NOT EXISTS (SELECT 1 FROM npc_profiles r WHERE r.ship_id = ships.ship_id AND (r.state ->> 'retired') IS NOT NULL)
                AND last_known_at > now() - interval '6 hours'",
             ['p' => (int)$this->config['alignment']['tiers']['outlaw'] - 1]
         );

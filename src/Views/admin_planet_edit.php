@@ -73,6 +73,32 @@ $isTrue = static fn($v): bool => !empty($v) && $v !== 'f';
             </div>
         </fieldset>
 
+        <?php $restless = $restless ?? ['shown' => false]; ?>
+        <?php if (array_key_exists('unrest_enabled', $planet) || !empty($restless['shown'])): ?>
+        <fieldset id="pl-unrest">
+            <legend>Unrest</legend>
+            <?php if (array_key_exists('unrest_enabled', $planet)): ?>
+            <div class="ship-field">
+                <input type="hidden" name="unrest_enabled_present" value="1">
+                <label><input type="checkbox" name="unrest_enabled" value="1" <?= (isset($old['unrest_enabled_present']) ? !empty($old['unrest_enabled']) : $isTrue($planet['unrest_enabled'])) ? 'checked' : '' ?>> Unrest: can declare independence when neglected</label>
+                <small>Untick it and this planet never grows restless: no warnings and no break-away, however long its owner stays away. The game-wide switch and the number of days are in Admin &rarr; Settings &rarr; Planets.</small>
+            </div>
+            <?php endif; ?>
+            <?php if (!empty($restless['shown'])): ?>
+            <div class="ship-field">
+                <?php if ($restless['blocker'] === null): ?>
+                <input type="hidden" name="restless_now_present" value="1">
+                <label><input type="checkbox" name="restless_now" value="1" <?= (isset($old['restless_now_present']) ? !empty($old['restless_now']) : $restless['checked']) ? 'checked' : '' ?>> Restless now: skip to the <?= (int)$restless['days'] ?>-day mark</label>
+                <small>Tick it and save: the planet jumps to <?= (int)$restless['days'] ?> days untended, its owner gets the "restless" warning at once, and from the next hourly run the planet rolls its daily chance of breaking away. Untick it and save to calm the planet (a fresh clock, as if its owner had just tended it). It shows ticked while the planet is at or past that mark.</small>
+                <?php else: ?>
+                <label><input type="checkbox" name="restless_now" value="1" disabled> Restless now: skip to the <?= (int)$restless['days'] ?>-day mark</label>
+                <small>Not available for this planet: <?= htmlspecialchars((string)$restless['blocker']) ?>.</small>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
+        </fieldset>
+        <?php endif; ?>
+
         <fieldset>
             <legend>Stores</legend>
             <div class="ship-grid">

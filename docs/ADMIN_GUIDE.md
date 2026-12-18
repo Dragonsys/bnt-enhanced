@@ -77,7 +77,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 88 settings in 14 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 93 settings in 14 groups (features, look, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -185,6 +185,19 @@ The editor changes:
   the Defeated box in the same save, your choice for that box stands;
 - the **sector**: it must exist, and it cannot be sector 1 (no planet may be there);
 - **colonists**, **fighters** and **torpedoes**, and the **Has a base** and **Defeated** boxes;
+- the **Unrest** box, "can declare independence when neglected" (ticked by default; shown once the database update
+  `add_planet_independence` is applied): untick it and that planet never gets unrest warnings or break-away rolls, however long
+  its owner stays away (see Neglected planets below). Unticking it also clears the planet's warnings and roll, and ticking it
+  again counts as tending the planet: its clock starts over, so it gets no warning or roll until it has been neglected for the full time again;
+- the **Restless now: skip to the 14-day mark** box (30 days for a planet with a base; the days come from the settings), beside
+  the Unrest box: tick it and save to make the planet restless at once. Its clock jumps back to exactly that mark, the owner gets
+  the "restless" Courier warning immediately (the earlier warnings are not sent late) and the planet rolls its daily chance from
+  the next hourly run of the `planet_independence` task, so it may break away then. The box shows ticked while the planet is at or
+  past the mark; unticking it and saving calms the planet (a fresh clock, as if the owner had just tended it). It only works for
+  a planet a player owns that can have unrest: it is refused, with the reason and nothing saved, for an NPC's planet, an unowned or
+  independent one, a faction capital or relay, a planet whose Unrest box is unticked (also in the same save) and when the game-wide
+  setting is off, and for those the box is shown disabled with the reason. A ship of the owner landed on the planet tends it again
+  at the next run, which undoes the jump. It counts as a changed field (and goes in the audit log) only when its state changes;
 - the stores: **ore**, **organics**, **goods**, **energy** and **credits**;
 - the six **production** shares (ore, organics, goods, energy, fighters, torpedoes): numbers from 0 to 100 with up to two
   decimals that must add up to exactly 100. The page shows the running total. The database keeps the shares as
@@ -314,11 +327,13 @@ ships). Until the first is applied the hazard summary just stays empty; until th
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
 
-Coming from 3.1.x, 3.2.0 has two updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
-had a free rebuild) and `add_planet_scans` (the table `planet_scans`, the results of players' planet scans). Until the first
-is applied nothing breaks, but there is no free rebuild for small ships. Until the second is applied nothing breaks either:
-another player's planet shows ??? for everything but its name, owner and base, and a scan is refused with a message that names the
-update.
+Coming from 3.1.x, 3.2.0 has three updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
+had a free rebuild), `add_planet_scans` (the table `planet_scans`, the results of players' planet scans) and
+`add_planet_independence` (the planet columns `last_tended_at`, `neglect_warned`, `neglect_rolled_at`, `independent_since` and `unrest_enabled`, and the scheduler task
+`planet_independence`). Until the first is applied nothing breaks, but there is no free rebuild for small ships. Until the second is
+applied nothing breaks either: another player's planet shows ??? for everything but its name, owner and base, and a scan is
+refused with a message that names the update. Until the third is applied nothing breaks: no planet is tracked, nothing breaks
+away, and the task reports that the update is not applied.
 
 **NPC starting planets (`universe.npc_planet_pct`).** Admin -> Settings -> Planets sets the share of a new universe's
 planets that go to the NPC factions when it is created or reset (0-50 percent, default 10; 0 turns it off). The planets
@@ -342,6 +357,24 @@ universe.
 The odds are fixed: (10 + the scanner's sensors - the owner's cloak / 2) x 5 percent per value, between 5 and 95. Players'
 saved results are in the table `planet_scans`; deleting a ship or a planet deletes its rows.
 
+**Neglected planets (`planet_independence.*`).** Admin -> Settings -> Planets has five settings: `planet_independence.enabled`
+("Neglected planets declare independence", on), `days_without_base` (14) and `days_with_base` (30), the days a planet must go
+untended before it MAY break away (1-365 each; the earliest it can happen), `warning_days` (5, 1-30), how many days before that its
+owner gets the first Courier warning about unrest (the last warning always comes 1 day before), and `daily_chance_pct` (20, 1-100),
+the chance per day, once past those days, that the planet breaks away. The hourly scheduler task `planet_independence` sends the
+warnings and rolls the dice, and is held once a round is over; each planet rolls once per 24 hours however often the task runs
+(`planets.neglect_rolled_at`). A planet counts as tended when its owner lands on it, opens its Manage page, moves cargo, colonists or
+credits, changes its production, builds, shares it or claims it, or while one of the owner's ships is landed on it
+(`planets.last_tended_at`; `planets.neglect_warned` remembers the warning sent, 0 none, 1 first, 2 last); tending resets the warnings and
+the roll state. Planets of NPCs and the capitals and relays of Asymmetric Factions never break away. A planet that breaks away has no
+owner, is derelict (`planets.independent_since` says when it broke away; the planet editor shows it), keeps 75-100% of its fighters and
+torpedoes and its base, and stays until a player claims it. Changing a planet's owner in the planet editor claims it and restarts its
+clock. The **Unrest** box in the planet editor (`planets.unrest_enabled`, on by default) switches this off for one planet: it never
+gets warnings or rolls and never breaks away, whatever the settings say (a database without that column treats every planet as
+enabled). Ticking the box again tends the planet, so it does not break away straight after being switched back on. The **Restless now**
+box in the same editor does the opposite on purpose: it moves a planet to its earliest day so the daily rolls start at the next
+run (and unticking it calms the planet). The database update `add_planet_independence` starts every existing planet's clock at the time it is applied. Turn the first
+setting off to stop planets breaking away (no warnings are sent either).
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed (it gives up
 after 10 seconds; `database.migration_lock_timeout` in `config/local.php` changes that), and a migration that runs longer than 120 seconds is stopped too (`database.migration_statement_timeout`). The **Open transactions** section on
 the same page then lists the connections that have held a transaction open for more than a few seconds; **End connection**

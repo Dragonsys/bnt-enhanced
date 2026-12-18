@@ -495,6 +495,9 @@ class GameController
             ['planet_id' => $planetId, 'id' => (int)$ship['ship_id']]
         );
         $this->session->remove(PortController::DOCKED_KEY);   // landing undocks: leaving the planet goes to the sector
+        if ((int)$planet['owner'] === (int)$ship['ship_id']) {
+            $this->planetModel->tend($planetId);   // landing on your own planet tends it (issue #149)
+        }
 
         header('Location: /planet/' . $planetId);
         exit;

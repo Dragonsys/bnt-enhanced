@@ -101,6 +101,7 @@ class StellarGate
                     credits = credits - :credits, wonder_ready_at = now() + make_interval(hours => :h) WHERE planet_id = :p',
             $cost + ['h' => $this->tierHours(), 'p' => $planetId]
         );
+        PlanetIndependenceService::tend($this->db, $planetId);   // tending (issue #149)
         $this->news("Stellar Gate tier $tier under way in sector {$planet['sector_id']}",
             "{$ship['character_name']} began tier $tier of " . self::TIERS . " of a Stellar Gate on {$planet['planet_name']} in sector {$planet['sector_id']}.");
         if ($this->tierHours() === 0) {

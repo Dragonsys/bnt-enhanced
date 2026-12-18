@@ -11,6 +11,39 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Neglected planets declare independence (#149)**: a planet its owner does not tend may break away. Without a base it
+  can do so from 14 days untended on, with a base from 30 days on: those days are the earliest it can happen. From then
+  on the planet rolls once a day (never more, however often the task runs), at 20% by default, and breaks away when the
+  roll succeeds; the size of the owner's empire does not matter. Tending is anything the owner does with it: landing on
+  it (web and API), opening its **Manage** page, moving cargo, colonists, fighters or credits (ship to planet, planet to
+  planet through the bank, trade-route loading and unloading by the owner), changing its production, building a base or
+  Stellar Gate on it, sharing it with the team, claiming or capturing it, or an admin changing its owner; a ship of the
+  owner parked on the planet (landed) keeps it tended for as long as it stays. Tending starts the clock and the daily
+  rolls over. The owner gets a Galactic Courier message about unrest 5 days before the earliest day (setting: "Unrest is
+  growing on NAME": if it stays untended past that date it may declare independence), another 1 day before it ("NAME is
+  restless": from that date it may break away on any day), and one when it breaks away; each is sent once per neglect,
+  nothing is sent every day after the earliest day, and each names the planet, its sector and the date. A planet that
+  breaks away has no owner and no team, is derelict (landing and colonising are refused until its fighters are beaten, as
+  for an Ironman derelict; attacking it does not end newbie protection), keeps 75-100% of its fighters and torpedoes (a
+  random share for each planet, the same for both) and its base, produces nothing, and is never removed; anyone can
+  claim it by defeating its fighters and colonising or capturing it. The planet page says "Independent: it broke away from
+  its owner; defeat its fighters to claim it", the sector and Combat pages list its owner as "Independent", and the planet
+  editor shows "Independent since". The news carries "Colony of NAME breaks away" (type `planet_independence`, in the
+  Events filter and the Front Page). NPC-owned planets (including the starting planets of #217) and the capitals and
+  relays of Asymmetric Factions never break away; newbie protection does not spare a planet; an admin can untick **Unrest** in
+  the planet editor to exempt one planet (no warnings, no rolls, no break-away), or tick **Restless now** to move a planet to its
+  earliest day at once (the owner gets the "restless" warning, and the daily rolls start at the next run). Five new settings in
+  Admin -> Settings -> Planets (93 settings in 14 groups now): `planet_independence.enabled` (on), `days_without_base`
+  (14, 1-365), `days_with_base` (30, 1-365), `warning_days` (5, 1-30; the last warning is always 1 day before) and
+  `daily_chance_pct` (20, 1-100). A new hourly scheduler task, `planet_independence`, does the work (held when a round is
+  over). **Needs the database update `add_planet_independence`** (Admin -> Database -> Apply; it adds
+  `planets.last_tended_at`, `planets.neglect_warned`, `planets.neglect_rolled_at`, `planets.independent_since` and
+  `planets.unrest_enabled` and the task row, safe to run again; existing planets start their clock when it is applied, so none can break away at once):
+  until it is applied nothing errors, nothing is tracked and the task idles. Logic in
+  `src/Services/PlanetIndependenceService.php` (`tend()` is called from the places above; `setRoller()` lets tests force
+  the dice; wired in `src/Core/Services.php` and `src/Core/GameSchedule.php`); settings in `config/config.php` and
+  `src/Services/GameSettings.php`; migration `database/migrations/add_planet_independence.sql` (also in
+  `database/schema.sql` and `src/Services/Migrator.php`); tests in `tests/php/PlanetIndependenceTest.php`.
 - **NPC factions start with planets (#217)**: when a universe is created or reset, a share of its planets goes to the NPC
   factions, so a new game has NPC-held planets to find, raid or capture. The share is the new setting
   `universe.npc_planet_pct` (Admin -> Settings -> Planets, "Share of planets given to NPCs at universe creation, %",

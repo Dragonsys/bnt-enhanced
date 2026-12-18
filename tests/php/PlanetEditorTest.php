@@ -6,6 +6,7 @@ namespace BNT\Tests;
 
 use BNT\Core\Database;
 use BNT\Services\PlanetEditor;
+use BNT\Services\PlanetIndependenceService;
 
 /** Admin -> Planets -> Edit (issue #216). */
 class PlanetEditorTest extends DbTestCase
@@ -314,6 +315,199 @@ class PlanetEditorTest extends DbTestCase
             $this->assertTrue(isset($rows[$label]), $label);
         }
         $this->assertSame('None', $rows['Team sharing it']);
+    }
+
+    /** The unrest checkbox (issue #149): saves on and off, is a change only when it changes, and clears the warnings when unticked. */
+    public function testTheUnrestCheckboxSavesAndCountsAsAChangeOnlyWhenItChanges(): void
+    {
+        $owner = $this->makePlayer('Baron', ['sector' => 3]);
+        $id = $this->makePlanet('Restless', 5, $owner);
+        $this->assertTrue((bool)$this->planet($id)['unrest_enabled'], 'on by default');
+        $this->assertTrue(isset($this->editor()->find($id)['unrest_enabled']), 'the editor sees the column');
+
+        // Same state: no change.
+        $r = $this->editor()->apply($id, $this->form($id, ['unrest_enabled_present' => '1', 'unrest_enabled' => '1']));
+        $this->assertTrue($r['success'], json_encode($r));
+        $this->assertSame([], $r['changed']);
+
+        // The form without the unrest fields leaves it alone.
+        $this->assertSame([], $this->editor()->apply($id, $this->form($id))['changed']);
+        $this->assertTrue((bool)$this->planet($id)['unrest_enabled']);
+
+        // Unticked: off, and the warnings and the roll are forgotten.
+        $this->db()->execute("UPDATE planets SET neglect_warned = 2, neglect_rolled_at = now() WHERE planet_id = :i", ['i' => $id]);
+        $r = $this->editor()->apply($id, $this->form($id, ['unrest_enabled_present' => '1']));
+        $this->assertTrue($r['success'], json_encode($r));
+        $this->assertSame(['unrest_enabled'], array_keys($r['changed']));
+        $p = $this->planet($id);
+        $this->assertFalse((bool)$p['unrest_enabled']);
+        $this->assertSame([0, null], [(int)$p['neglect_warned'], $p['neglect_rolled_at']]);
+
+        // Unticked again: still no change.
+        $this->assertSame([], $this->editor()->apply($id, $this->form($id, ['unrest_enabled_present' => '1']))['changed']);
+
+        // Ticked: on again, and the planet counts as tended: the clock and the warnings start fresh.
+        $this->db()->execute("UPDATE planets SET neglect_warned = 1, neglect_rolled_at = now(), last_tended_at = now() - interval '400 days' WHERE planet_id = :i", ['i' => $id]);
+        $r = $this->editor()->apply($id, $this->form($id, ['unrest_enabled_present' => '1', 'unrest_enabled' => '1']));
+        $this->assertSame(['unrest_enabled'], array_keys($r['changed']));
+        $p = $this->db()->fetchOne('SELECT unrest_enabled, neglect_warned, neglect_rolled_at, EXTRACT(EPOCH FROM now() - last_tended_at) AS age FROM planets WHERE planet_id = :i', ['i' => $id]);
+        $this->assertTrue((bool)$p['unrest_enabled']);
+        $this->assertSame([0, null], [(int)$p['neglect_warned'], $p['neglect_rolled_at']]);
+        $this->assertTrue((float)$p['age'] < 120, 'last_tended_at was reset');
+
+        // Saving it still ticked, or changing something else, does not tend the planet.
+        $this->db()->execute("UPDATE planets SET last_tended_at = now() - interval '400 days' WHERE planet_id = :i", ['i' => $id]);
+        $this->assertSame([], $this->editor()->apply($id, $this->form($id, ['unrest_enabled_present' => '1', 'unrest_enabled' => '1']))['changed']);
+        $age = (float)$this->db()->fetchOne('SELECT EXTRACT(EPOCH FROM now() - last_tended_at) AS a FROM planets WHERE planet_id = :i', ['i' => $id])['a'];
+        $this->assertTrue($age > 86400 * 300, 'an unchanged box does not tend');
+
+        // Changing something else with the box ticked changes only that.
+        $r = $this->editor()->apply($id, $this->form($id, ['unrest_enabled_present' => '1', 'unrest_enabled' => '1', 'colonists' => '77']));
+        $this->assertSame(['colonists'], array_keys($r['changed']));
+    }
+
+    private function ageDays(int $id): float
+    {
+        return (float)$this->db()->fetchOne('SELECT EXTRACT(EPOCH FROM now() - last_tended_at) / 86400 AS d FROM planets WHERE planet_id = :i', ['i' => $id])['d'];
+    }
+
+    /** The "Restless now" box (issue #149): ticking moves the planet to its earliest day and warns the owner, unticking calms it. */
+    public function testRestlessNowSetsThePlanetAtItsEarliestDayAndUntickingCalmsIt(): void
+    {
+        $owner = $this->makePlayer('Baron', ['sector' => 3]);
+        $plain = $this->makePlanet('Plain', 5, $owner);
+        $based = $this->makePlanet('Based', 6, $owner, ['base' => true]);
+        $svc = new PlanetIndependenceService($this->db(), self::$config, $this->svc('pressService'));
+        $editor = new PlanetEditor($this->db(), self::$config, $svc);
+        $mail = fn(): array => array_column($this->db()->fetchAll('SELECT subject FROM messages WHERE to_id = :i ORDER BY message_id', ['i' => $owner]), 'subject');
+
+        $info = $editor->restless($editor->find($plain));
+        $this->assertSame([true, null, false, 14], [$info['shown'], $info['blocker'], $info['checked'], $info['days']]);
+        $this->assertSame([30, false], [$editor->restless($editor->find($based))['days'], $editor->restless($editor->find($based))['checked']]);
+
+        // Unticked and not at the mark: no change.
+        $this->assertSame([], $editor->apply($plain, $this->form($plain, ['restless_now_present' => '1']))['changed']);
+        $this->assertSame([], $mail());
+
+        // Ticked: the clock jumps to the earliest day, the first warning is not sent late, the last one goes at once.
+        $r = $editor->apply($plain, $this->form($plain, ['restless_now_present' => '1', 'restless_now' => '1']));
+        $this->assertTrue($r['success'], json_encode($r));
+        $this->assertSame(['restless_now'], array_keys($r['changed']));
+        $p = $this->planet($plain);
+        $this->assertTrue(abs($this->ageDays($plain) - 14) < 0.01, 'at the 14-day mark');
+        $this->assertSame([2, null], [(int)$p['neglect_warned'], $p['neglect_rolled_at']]);
+        $this->assertSame(['Plain is restless'], $mail());
+        $this->assertTrue($editor->restless($editor->find($plain))['checked'], 'shows ticked once at the mark');
+        $r = $editor->apply($based, $this->form($based, ['restless_now_present' => '1', 'restless_now' => '1']));
+        $this->assertSame(['restless_now'], array_keys($r['changed']));
+        $this->assertTrue(abs($this->ageDays($based) - 30) < 0.01, 'a planet with a base goes to 30 days');
+        $this->assertSame(['Plain is restless', 'Based is restless'], $mail());
+
+        // Saved again as it is: no change, no second message.
+        $this->assertSame([], $editor->apply($plain, $this->form($plain, ['restless_now_present' => '1', 'restless_now' => '1']))['changed']);
+        $this->assertCount(2, $mail());
+
+        // The next task run rolls both: at 0% they stay, and they roll once a day.
+        $svc->setRoller(static fn(): bool => false);
+        $r = $svc->process();
+        $this->assertSame([2, 0], [$r['rolled'], $r['independent']]);
+        $this->assertSame([$owner, $owner], [(int)$this->planet($plain)['owner'], (int)$this->planet($based)['owner']]);
+        $this->assertCount(2, $mail(), 'no daily message');
+        // A third planet made restless rolls at 100% and breaks away at the next run; the first two have rolled today.
+        $third = $this->makePlanet('Third', 7, $owner);
+        $editor->apply($third, $this->form($third, ['restless_now_present' => '1', 'restless_now' => '1']));
+        $svc->setRoller(static fn(): bool => true);
+        $r = $svc->process();
+        $this->assertSame([1, 1], [$r['rolled'], $r['independent']]);
+        $this->assertNull($this->planet($third)['owner']);
+        $this->assertSame($owner, (int)$this->planet($plain)['owner']);
+
+        // Unticked: calmed, as if the owner had just tended it.
+        $r = $editor->apply($plain, $this->form($plain, ['restless_now_present' => '1']));
+        $this->assertSame(['restless_now'], array_keys($r['changed']));
+        $p = $this->planet($plain);
+        $this->assertTrue($this->ageDays($plain) < 0.01);
+        $this->assertSame([0, null], [(int)$p['neglect_warned'], $p['neglect_rolled_at']]);
+        $this->assertFalse($editor->restless($editor->find($plain))['checked']);
+        $this->assertSame([], $editor->apply($plain, $this->form($plain, ['restless_now_present' => '1']))['changed'], 'unticked again: no change');
+
+        // Without the box in the form, nothing happens.
+        $before = $this->ageDays($based);
+        $this->assertSame(['colonists'], array_keys($editor->apply($based, $this->form($based, ['colonists' => '3']))['changed']));
+        $this->assertTrue(abs($this->ageDays($based) - $before) < 0.01);
+    }
+
+    public function testRestlessNowIsRefusedWhereUnrestCannotApplyAndNothingIsSaved(): void
+    {
+        $player = $this->makePlayer('Baron', ['sector' => 3]);
+        $npc = $this->makePlayer('Pirate', ['sector' => 4, 'is_npc' => true]);
+        $cases = [
+            'an NPC planet' => [$this->makePlanet('Den', 5, $npc), 'an NPC owns it'],
+            'a faction capital' => [$this->makePlanet('Capital', 5, $player, ['faction_side' => 'rebels', 'faction_role' => 'capital']), 'faction capital or relay'],
+            'a planet with unrest off' => [$this->makePlanet('Calm', 5, $player, ['unrest_enabled' => false]), 'unrest is switched off for this planet'],
+            'an unowned planet' => [$this->makePlanet('Empty', 5, null), 'nobody owns it'],
+        ];
+        $editor = new PlanetEditor($this->db(), self::$config);
+        foreach ($cases as $label => [$id, $reason]) {
+            $info = $editor->restless($editor->find($id));
+            $this->assertTrue($info['shown'] && !$info['checked'], "$label: the box is shown, unticked");
+            $this->assertContains($reason, (string)$info['blocker'], "$label: the box says why");
+            $before = $this->ageDays($id);
+            $r = $editor->apply($id, $this->form($id, ['restless_now_present' => '1', 'restless_now' => '1', 'colonists' => '999']));
+            $this->assertFalse($r['success'], $label);
+            $this->assertContains('Restless now', implode(' ', $r['errors']), $label);
+            $this->assertContains($reason, implode(' ', $r['errors']), $label);
+            $this->assertSame([], $r['changed'], $label);
+            $this->assertSame(0, (int)$this->planet($id)['colonists'], "$label: nothing else was saved");
+            $this->assertTrue(abs($this->ageDays($id) - $before) < 0.01, "$label: the clock did not move");
+            // Not ticked: nothing to do, nothing refused.
+            $this->assertTrue($editor->apply($id, $this->form($id, ['restless_now_present' => '1']))['success'], "$label unticked");
+        }
+
+        // Unticking Unrest and ticking Restless now in the same save is refused; ticking both on is fine.
+        $id = $this->makePlanet('Both', 6, $player);
+        $r = $editor->apply($id, $this->form($id, ['unrest_enabled_present' => '1', 'restless_now_present' => '1', 'restless_now' => '1']));
+        $this->assertFalse($r['success']);
+        $this->assertContains('while Unrest is unticked', implode(' ', $r['errors']));
+        $this->assertTrue((bool)$this->planet($id)['unrest_enabled']);
+        $this->assertTrue($this->ageDays($id) < 0.01);
+        $this->db()->execute('UPDATE planets SET unrest_enabled = FALSE WHERE planet_id = :i', ['i' => $id]);
+        $r = $editor->apply($id, $this->form($id, ['unrest_enabled_present' => '1', 'unrest_enabled' => '1', 'restless_now_present' => '1', 'restless_now' => '1']));
+        $this->assertTrue($r['success'], json_encode($r));
+        $this->assertSame(['restless_now', 'unrest_enabled'], array_values(array_intersect(['restless_now', 'unrest_enabled'], array_keys($r['changed']))));
+        $this->assertTrue((bool)$this->planet($id)['unrest_enabled']);
+        $this->assertTrue(abs($this->ageDays($id) - 14) < 0.01, 'switched on and made restless in one save');
+
+        // A planet at the mark, Unrest unticked and the restless box left as shown: the box is not a change.
+        $r = $editor->apply($id, $this->form($id, ['unrest_enabled_present' => '1', 'restless_now_present' => '1', 'restless_now' => '1']));
+        $this->assertTrue($r['success'], json_encode($r));
+        $this->assertSame(['unrest_enabled'], array_keys($r['changed']));
+
+        // The game-wide switch off: refused too.
+        $other = $this->makePlanet('Other', 6, $player);
+        $off = self::$config;
+        $off['planet_independence']['enabled'] = false;
+        $r = (new PlanetEditor($this->db(), $off))->apply($other, $this->form($other, ['restless_now_present' => '1', 'restless_now' => '1']));
+        $this->assertFalse($r['success']);
+        $this->assertContains('whole game', implode(' ', $r['errors']));
+    }
+
+    /** Without the column (the update add_planet_independence not applied, or only partly) the box is not shown and the field is refused as unknown. */
+    public function testWithoutTheUnrestColumnTheEditorWorksAndTheFieldIsUnknown(): void
+    {
+        $id = $this->makePlanet('Plain', 5);
+        $this->db()->execute('ALTER TABLE planets DROP COLUMN unrest_enabled');
+        Database::forgetColumns();
+        try {
+            $this->assertFalse(array_key_exists('unrest_enabled', $this->editor()->find($id)), 'nothing for the view to show');
+            $this->assertTrue($this->editor()->apply($id, $this->form($id, ['colonists' => '5']))['success']);
+            $r = $this->editor()->apply($id, $this->form($id, ['unrest_enabled_present' => '1']));
+            $this->assertFalse($r['success']);
+            $this->assertContains('unrest_enabled_present', implode(' ', $r['errors']));
+        } finally {
+            $this->db()->execute('ALTER TABLE planets ADD COLUMN IF NOT EXISTS unrest_enabled BOOLEAN NOT NULL DEFAULT TRUE');
+            Database::forgetColumns();
+        }
     }
 
     /** A database that has not had the update that adds derelict yet: the editor works, leaving that column alone. */

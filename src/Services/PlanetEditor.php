@@ -28,8 +28,35 @@ final class PlanetEditor
     /** Checkboxes: each sends nothing when unticked, so the form also sends "<name>_present". */
     public const FLAGS = ['base' => 'Has a base', 'defeated' => 'Defeated'];
 
+    /** The unrest checkbox (issue #149), a flag like the others but only when the database has the column. */
+    public const UNREST = 'unrest_enabled';
+
     /** @param array $config the game config; its npc.factions labels name the factions in the owner list */
-    public function __construct(private Database $db, private array $config = []) {}
+    public function __construct(private Database $db, private array $config = [], private ?PlanetIndependenceService $independence = null) {}
+
+    /** The service that knows the unrest rules; the one the game runs when given (it can send the owner's warning), else one without press. */
+    private function independence(): PlanetIndependenceService
+    {
+        return $this->independence ??= new PlanetIndependenceService($this->db, $this->config);
+    }
+
+    /**
+     * The "Restless now" box (issue #149) as the edit page shows it: whether it is available at all (the database update
+     * is applied), why it cannot be used on this planet (null when it can), whether it is ticked (the planet is at or
+     * past its earliest day) and that day count (14 without a base, 30 with one, from the settings).
+     * @return array{shown: bool, blocker: ?string, checked: bool, days: int}
+     */
+    public function restless(array $planet): array
+    {
+        $svc = $this->independence();
+        $id = (int)$planet['planet_id'];
+        $isBase = !empty($planet['base']) && $planet['base'] !== 'f';
+        if (!$svc->available()) {
+            return ['shown' => false, 'blocker' => null, 'checked' => false, 'days' => $svc->markDays($isBase)];
+        }
+        $blocker = $svc->unrestBlocker($id);
+        return ['shown' => true, 'blocker' => $blocker, 'checked' => $blocker === null && $svc->isPastMark($id), 'days' => $svc->markDays($isBase)];
+    }
 
     /** The planet with its owner's name and kind and its team's name, or null. */
     public function find(int $planetId): ?array
@@ -93,6 +120,9 @@ final class PlanetEditor
         $rows['Team sharing it'] = $corp > 0 ? 'Team ' . $corp . (($planet['team_name'] ?? '') !== '' ? ' (' . $planet['team_name'] . ')' : '') : 'None';
         if ($this->db->hasColumn('planets', 'derelict')) {
             $rows['Derelict'] = self::yes($planet['derelict'] ?? false);
+        }
+        if ($this->db->hasColumn('planets', 'independent_since') && !empty($planet['independent_since'])) {
+            $rows['Independent since'] = date('Y-m-d H:i', (int)strtotime((string)$planet['independent_since']));
         }
         if ($this->db->hasColumn('planets', 'is_hive')) {
             $rows['Xenobe hive'] = self::yes($planet['is_hive'] ?? false);
@@ -177,6 +207,30 @@ final class PlanetEditor
                 $new[$col] = !empty($input[$col]);
             }
         }
+        if ($this->hasUnrest() && array_key_exists(self::UNREST . '_present', $input)) {
+            $new[self::UNREST] = !empty($input[self::UNREST]);
+        }
+
+        // Restless now: ticking it moves the planet to its earliest day, unticking it calms the planet. Only a change counts.
+        $restless = null;
+        if ($this->independence()->available() && array_key_exists('restless_now_present', $input)) {
+            $svc = $this->independence();
+            $want = !empty($input['restless_now']);
+            $current = $svc->unrestBlocker($planetId) === null && $svc->isPastMark($planetId);
+            if ($want !== $current) {
+                if ($want) {
+                    $blocker = $svc->unrestBlocker($planetId, $new[self::UNREST] ?? null);
+                    if (($new[self::UNREST] ?? null) === false) {
+                        $errors[] = 'Restless now: it cannot be ticked while Unrest is unticked in the same save';
+                    } elseif ($blocker !== null) {
+                        $errors[] = 'Restless now: this planet cannot be made restless, ' . $blocker;
+                    } elseif (array_key_exists('owner', $new) && $new['owner'] !== (isset($planet['owner']) ? (int)$planet['owner'] : null)) {
+                        $errors[] = 'Restless now: save the new owner first, then make the planet restless';
+                    }
+                }
+                $restless = [$current, $want];
+            }
+        }
 
         // Production: hundredths of a percent, so the sum is exact whatever the decimals.
         $prod = [];
@@ -222,6 +276,9 @@ final class PlanetEditor
                 $prodMoved = true;
             }
         }
+        if ($restless !== null) {
+            $changed['restless_now'] = $restless;
+        }
         if (array_key_exists('owner', $changed)) {
             $reset = ['corp' => 0, 'defeated' => false];
             if ($this->db->hasColumn('planets', 'derelict')) {
@@ -242,13 +299,35 @@ final class PlanetEditor
         }
         if ($changed) {
             $write = $changed;
+            unset($write['restless_now']);   // not a column: it moves last_tended_at below
             if ($prodMoved) {
                 // All six shares are written together, as the stored values the check above was made on.
                 foreach ($prod as $col => $hundredths) {
                     $write[$col] = [$planet[$col], $hundredths / 100];
                 }
             }
-            $this->save($planetId, $write);
+            if ($write) {
+                $this->save($planetId, $write);
+            }
+            if (isset($changed[self::UNREST]) && $changed[self::UNREST][1] === false
+                && $this->db->hasColumn('planets', 'neglect_warned') && $this->db->hasColumn('planets', 'neglect_rolled_at')) {
+                // Unrest switched off: forget the warnings and the rolls, so switching it on again starts clean (issue #149).
+                $this->db->execute('UPDATE planets SET neglect_warned = 0, neglect_rolled_at = NULL WHERE planet_id = :id', ['id' => $planetId]);
+            }
+            if (isset($changed[self::UNREST]) && $changed[self::UNREST][1] === true) {
+                PlanetIndependenceService::tend($this->db, $planetId);   // unrest switched on again: the clock and the warnings start fresh
+            }
+            if (array_key_exists('owner', $changed) && $this->db->hasColumn('planets', 'independent_since')) {
+                $this->db->execute('UPDATE planets SET independent_since = NULL WHERE planet_id = :id', ['id' => $planetId]);   // a new owner (or none) ends independence (issue #149)
+                PlanetIndependenceService::tend($this->db, $planetId);   // and starts the neglect clock
+            }
+            if (isset($changed['restless_now'])) {
+                if ($changed['restless_now'][1]) {
+                    $this->independence()->makeRestless($planetId);   // to its earliest day, the owner told at once
+                } else {
+                    PlanetIndependenceService::tend($this->db, $planetId);   // calmed: fresh clock, warnings and roll
+                }
+            }
         }
         return ['success' => true, 'errors' => [], 'changed' => $changed];
     }
@@ -337,7 +416,19 @@ final class PlanetEditor
         foreach (array_keys(self::FLAGS) as $flag) {
             array_push($fields, $flag, $flag . '_present');
         }
+        if ($this->hasUnrest()) {
+            array_push($fields, self::UNREST, self::UNREST . '_present');
+        }
+        if ($this->independence()->available()) {
+            array_push($fields, 'restless_now', 'restless_now_present');
+        }
         return $fields;
+    }
+
+    /** Whether the database has the per-planet unrest switch (it comes with the database update add_planet_independence). */
+    private function hasUnrest(): bool
+    {
+        return $this->db->hasColumn('planets', self::UNREST);
     }
 
     private static function yes(mixed $value): string

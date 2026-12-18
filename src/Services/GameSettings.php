@@ -89,6 +89,11 @@ final class GameSettings
             'planet_economy.food_per_colonist' => ['float', 'Organics eaten per colonist, per tick', 0, 1],
             'planet_economy.tax_per_colonist' => ['float', 'Credits taxed per colonist, per tick', 0, 1000],
             'planet_scan.turns' => ['int', 'Planet scan: turns per scan', 0, 10],
+            'planet_independence.enabled' => ['bool', 'Neglected planets declare independence'],
+            'planet_independence.days_without_base' => ['int', 'Days untended before a planet without a base may break away', 1, 365],
+            'planet_independence.days_with_base' => ['int', 'Days untended before a planet with a base may break away', 1, 365],
+            'planet_independence.warning_days' => ['int', 'Days of warning before that (the last warning is always 1 day before)', 1, 30],
+            'planet_independence.daily_chance_pct' => ['int', 'Daily chance a neglected planet breaks away, %', 1, 100],
             'universe.npc_planet_pct' => ['int', 'Share of planets given to NPCs at universe creation, %', 0, 50],
         ],
         'Law and bounties' => [

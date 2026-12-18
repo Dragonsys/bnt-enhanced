@@ -474,6 +474,10 @@ class ApiGameController
             ['planet_id' => $planetId, 'id' => (int)$ship['ship_id']]
         );
         
+        if ((int)$planet['owner'] === (int)$ship['ship_id']) {
+            $this->planetModel->tend($planetId);   // landing on your own planet tends it (issue #149)
+        }
+        
         $ship = $this->shipModel->find((int)$ship['ship_id']);
         
         ApiResponse::success([

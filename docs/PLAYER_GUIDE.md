@@ -373,6 +373,16 @@ much heavier return fire), and an attacker must knock it out before the planet c
 **Sharing.** "Share with your team" lets teammates use the planet as a trade-route end, and lists it under Team
 Planets on your teammates' Planets page.
 
+**Keeping your planets.** A planet nobody tends may break away. Once it has gone 14 days untended (30 days if it has a base; a
+server can change both) it can declare independence on any day: it rolls the dice once a day, 20% by default, until you tend it
+again. You tend a planet by landing on it, opening its **Manage** page, moving cargo, colonists, fighters or credits to or from it,
+changing its production, building on it, sharing it, or colonising or capturing it; a ship of yours that stays landed on it keeps
+it tended too, and tending starts the clock over. The Galactic Courier warns you by message when unrest is growing, 5 days before
+the earliest day (a server can change that), and again, "restless", 1 day before, naming the planet, its sector and the date from
+which it may break away; no more messages follow each day after that, so look at your planets. NPC planets never break away, and
+newbie protection does not stop it. A planet that breaks away belongs to nobody (the sector list calls it **Independent**), makes
+nothing, and keeps 75-100% of its fighters and torpedoes and its base; it is reported in the news ("Colony of ... breaks away"). Defeat
+its fighters and anyone, you included, can colonise or capture it again.
 **Getting there.** In the **Planets** table each planet's sector has a **Plot course** button next to it that opens the
 course plotter for that sector, with the route and its turn cost. A planet in your current sector shows "(here)"
 instead.

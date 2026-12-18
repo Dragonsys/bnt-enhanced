@@ -306,7 +306,9 @@ see [Smuggling](ROUNDS_AND_MODES.md#smuggling).
 docked there or traded, and shows how old they are ("14m ago"): other captains trade too, so old prices may have
 changed. Ports you have only seen from a distance (a scan, or passing through) show "never docked" until you dock.
 Prices older than a day (the admin may change this) are greyed out. The long-range scan, the galaxy map and the trade
-routes page show the same ages; the port in your own sector is always live.
+routes page show the same ages; the port in your own sector is always live. Each commodity says what the port does,
+in the same words as the port page: **Selling** (you can buy it; "costs N cr each") or **Buying** (you can sell it;
+"pays N cr each"), with the port's stock under a Selling price.
 
 **Trade routes** (Routes in the menu). Save up to 10 routes between two ports that sell different products, and run one
 up to 10 times per click. Each run buys this port's product, flies to the other port and sells it; the next run

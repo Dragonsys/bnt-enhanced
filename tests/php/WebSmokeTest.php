@@ -1181,6 +1181,33 @@ class WebSmokeTest extends DbTestCase
         $this->assertContains('Black Market:', $body);
     }
 
+    /** Issue #282: Known Ports uses the port page's wording (Selling / Buying, "costs" / "pays"). */
+    public function testKnownPortsUsesSellingAndBuyingWording(): void
+    {
+        $this->db()->execute("UPDATE universe SET port_type = 'energy' WHERE sector_id = 1");
+        $this->db()->execute("UPDATE universe SET port_type = 'ore' WHERE sector_id = 2");
+        $me = $this->makePlayer('Known Reader', ['sector' => 1, 'credits' => 500000, 'hull' => 5]);
+        $this->login($me);
+        $this->web('GET', '/port');                                                   // docking saves the prices seen
+        $this->svc('tradeService')->snapshotPort($this->ship($me), 2);               // and a port elsewhere, seen earlier
+        $this->db()->execute("UPDATE ship_known_ports SET priced_at = now() - interval '14 minutes' WHERE ship_id = :id AND sector_id = 2", ['id' => $me]);
+        $body = $this->web('GET', '/known-ports')['body'];
+        $flat = trim((string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body))));
+
+        $this->assertContains('Selling', $body);
+        $this->assertContains('Buying', $body);
+        $this->assertSame(1, preg_match('/Selling costs [\d,]+ cr each stock [\d,]+/', $flat), 'a selling cell: ' . $flat);
+        $this->assertSame(1, preg_match('/Buying pays [\d,]+ cr each/', $flat), 'a buying cell');
+        $this->assertContains('title="The port is selling: you can buy it here"', $body);
+        $this->assertContains('title="The port is buying: you can sell it here"', $body);
+        foreach (['The port sells: you pay', 'The port buys: you receive'] as $old) {
+            $this->assertNotContains($old, $body, "old tooltip $old is gone");
+        }
+        $this->assertSame(0, preg_match('/\b(sells|buys) [\d,]+/', $flat), 'no "sells N" / "buys N" in the port\'s own words');
+        $this->assertContains('14m ago', $flat, 'the price age is kept');
+        $this->assertContains('You are here', $flat, 'the live row is kept');
+    }
+
     public function testUpgradesAreBoughtAndSoldOnlyAtAStarbase(): void
     {
         // Like the API: the Upgrades page used to sell levels anywhere.

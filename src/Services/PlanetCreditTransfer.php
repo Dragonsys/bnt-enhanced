@@ -164,6 +164,7 @@ class PlanetCreditTransfer
             }
             $this->db->execute('UPDATE planets SET credits = credits - :a WHERE planet_id = :id', ['a' => $amount, 'id' => $fromId]);
             $this->db->execute('UPDATE planets SET credits = credits + :a WHERE planet_id = :id', ['a' => $net, 'id' => $toId]);
+            \BNT\Services\PlanetIndependenceService::tend($this->db, $fromId, $toId);   // tending (issue #149)
             $this->charge($shipId, $s['move_turns']);
             $this->record($shipId, $amount, [
                 'action' => 'planet_credit_move', 'from_planet' => $fromId, 'to_planet' => $toId,
@@ -263,6 +264,7 @@ class PlanetCreditTransfer
             }
             $net = $gross - $fees;
             $this->db->execute('UPDATE planets SET credits = credits + :a WHERE planet_id = :id', ['a' => $net, 'id' => $targetId]);
+            \BNT\Services\PlanetIndependenceService::tend($this->db, $targetId, ...array_map(static fn(array $t): int => (int)$t['planet']['planet_id'], $takes));   // tending (issue #149)
             $this->charge($shipId, $turns);
             $this->record($shipId, $gross, [
                 'action' => 'planet_credit_sweep', 'to_planet' => $targetId, 'from_planets' => array_map(static fn(array $t): int => (int)$t['planet']['planet_id'], $takes),

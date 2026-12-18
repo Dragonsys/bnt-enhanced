@@ -19,7 +19,7 @@ $fmtPct = fn($v) => $v === null ? '???' : number_format((float)$v, 1) . '%';
 
 <div class="alert alert-info">
     Sector <?= (int)$planet['sector_id'] ?> |
-    Owner: <?= $planet['owner'] == 0 ? (!empty($planet['derelict']) ? 'Derelict: its owner was knocked out of the game; defeat its fighters to claim it' : 'Unclaimed') : ($planet['owner'] == $ship['ship_id'] ? 'You' : htmlspecialchars((string)($ownerName ?? 'Other Player'))) ?>
+    Owner: <?= $planet['owner'] == 0 ? (!empty($planet['independent_since']) ? 'Independent: it broke away from its owner; defeat its fighters to claim it' : (!empty($planet['derelict']) ? 'Derelict: its owner was knocked out of the game; defeat its fighters to claim it' : 'Unclaimed')) : ($planet['owner'] == $ship['ship_id'] ? 'You' : htmlspecialchars((string)($ownerName ?? 'Other Player'))) ?>
 </div>
 
 <?php if (!$scanOpen): ?>

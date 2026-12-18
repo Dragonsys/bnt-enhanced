@@ -76,6 +76,9 @@ final class GameSchedule
         $scheduler->registerTask('news_candidates', [$content, 'newsCandidates'], 30);
         $scheduler->registerTask('rumour_seeds', [$content, 'rumourSeeds'], 60);
         $scheduler->registerTask('random_events', [$services['eventService'], 'tick'], 60);
+        if (isset($services['planetIndependence'])) {
+            $scheduler->registerTask('planet_independence', [$services['planetIndependence'], 'tick'], 60);   // held when the round is over (not in the list below)
+        }
         $scheduler->registerTask('milestone_news', function () use ($milestones) {
             $r = $milestones->scan();
             return $milestones->enabled() ? "Milestones reached {$r['reached']}, announced {$r['announced']}" . ($r['baseline'] ? ' (baseline)' : '') : 'milestones disabled';

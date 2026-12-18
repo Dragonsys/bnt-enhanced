@@ -107,6 +107,7 @@ Page loads never call an LLM; see `docs/ALIGNMENT_AND_NPCS.md`.
 | `tow_large_ships` | 2 min | Tows ships with a hull above `starbase.max_hull_level` (5) out of sector 1 (not in Citadel Control rounds), and tells each towed captain where it went by inbox message |
 | `random_events` | 60 min | Random events (see [PLAYER_GUIDE.md](PLAYER_GUIDE.md)) |
 | `milestone_news` | 30 min | News for lifetime trade milestones |
+| `planet_independence` | 60 min | Warns the owners of neglected planets about unrest (5 days and 1 day before the earliest day, by Courier message) and, once a planet has gone 14 days untended (30 with a base), rolls its daily chance (20%) to break away, once per planet per 24 hours: ownerless, derelict, 75-100% of its defences kept, a news item. Never for NPC planets or faction capitals and relays; `planet_independence.*` settings; skipped until the database update `add_planet_independence` is applied |
 | `round_check` | 1 min | Checks the round's win condition ([ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md)) |
 
 Once a round is over, every task except `round_check`, `cleanup`, `metrics_prune`, `backup` and `update_check` is held until the next round starts.

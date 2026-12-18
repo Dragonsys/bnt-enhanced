@@ -107,6 +107,7 @@ class Services
         $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
         $s['turnCap'] = new \BNT\Services\TurnCap($db, $config, $gameEvents, $press);
         $s['milestoneService'] = new MilestoneService($db, $config);
+        $s['planetIndependence'] = new \BNT\Services\PlanetIndependenceService($db, $config, $press);
         $s['teamTreasuryService'] = new TeamTreasuryService($db, $config);
         $s['banService'] = new \BNT\Services\BanService($db);
         $s['announcementService'] = new \BNT\Services\AnnouncementService($db, $config);

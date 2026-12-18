@@ -22,7 +22,8 @@ class AdminController
         private Team $teamModel,
         private Session $session,
         private AdminAuth $adminAuth,
-        private array $config
+        private array $config,
+        private ?\BNT\Services\PlanetIndependenceService $independence = null
     ) {}
 
     /**
@@ -492,7 +493,7 @@ class AdminController
     {
         $this->adminAuth->requireAuth();
 
-        $editor = new PlanetEditor($this->planetModel->getDb(), $this->config);
+        $editor = new PlanetEditor($this->planetModel->getDb(), $this->config, $this->independence);
         $planet = $editor->find($planetId);
         if (!$planet) {
             $this->session->set('error', 'Planet not found');
@@ -508,6 +509,7 @@ class AdminController
         }
         $owners = $editor->owners(isset($planet['owner']) ? (int)$planet['owner'] : null);
         $readOnly = $editor->readOnly($planet);
+        $restless = $editor->restless($planet);
 
         $session = $this->session;
         $config = $this->config;
@@ -555,7 +557,7 @@ class AdminController
         }
 
         try {
-            $result = (new PlanetEditor($this->planetModel->getDb()))->apply($planetId, $_POST);
+            $result = (new PlanetEditor($this->planetModel->getDb(), $this->config, $this->independence))->apply($planetId, $_POST);
         } catch (\PDOException $e) {
             error_log('BNT admin edit: planet ' . $planetId . ' not saved: ' . $e->getMessage());
             $result = ['success' => false, 'changed' => [], 'errors' => ['The database refused the change (error ' . $e->getCode() . '; see the PHP error log)']];

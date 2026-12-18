@@ -360,6 +360,19 @@ $config = [
         'cooldown_days' => 7,            // at most one free rebuild per ship in this many days
     ],
 
+    // Neglected planets declare independence (GitHub issue #149): a planet its owner has not tended (landed on, opened,
+    // moved cargo or credits, changed production, built on, shared, claimed) for this many days MAY break away; from then
+    // on it rolls once a day (daily_chance_pct). A planet that breaks away has no owner, is derelict and keeps 75-100 percent
+    // of its fighters and torpedoes. NPC planets and faction capitals never do. Needs the database update
+    // add_planet_independence.
+    'planet_independence' => [
+        'enabled' => true,
+        'days_without_base' => 14,       // days untended before a planet without a base may break away (1-365)
+        'days_with_base' => 30,          // days untended before a planet with a base may break away (1-365)
+        'warning_days' => 5,             // days of warning before that (1-30); the last warning is always 1 day before
+        'daily_chance_pct' => 20,        // chance per day, once past the days above, that it breaks away (1-100)
+    ],
+
     // Planet scans (GitHub issue #159): another player's planet shows only its name, owner and base until its sensors
     // are scanned; each value is a roll (10 + your sensors - the owner's cloak / 2, times 5, kept between 5 and 95 percent)
     // and the result is saved with its time. Needs the database update add_planet_scans.

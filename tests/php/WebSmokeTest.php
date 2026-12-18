@@ -675,7 +675,7 @@ class WebSmokeTest extends DbTestCase
         $form = $this->web('GET', "/admin/planets/$id/edit");
         $this->assertPage($form, 'planet editor', ['Edit Planet: Old Name', 'Save Planet', 'name="planet_name" value="Old Name"', 'name="owner"', 'Planet Holder',
             'Next Holder', 'Nobody', 'name="sector" value="6"', 'name="colonists" value="100"', 'name="prod_ore" value="20"', 'name="prod_torp" value="10"',
-            'name="base_present"', 'name="defeated_present"', 'Not editable here', 'Team sharing it', 'Derelict', 'novalidate']);
+            'name="base_present"', 'name="defeated_present"', 'name="restless_now_present"', 'Restless now: skip to the 14-day mark', 'Not editable here', 'Team sharing it', 'Derelict', 'novalidate']);
         $this->assertPage($form, 'owner groups', ['<optgroup label="Faction holders">', 'Guild Holdings (Merchant Guild)', '<optgroup label="Players and NPCs">', 'Smoke Raider (NPC, Xenobe Raiders)']);
         $this->assertTrue(strpos($form['body'], 'Faction holders') < strpos($form['body'], 'Players and NPCs') && strpos($form['body'], 'Nobody') < strpos($form['body'], 'Faction holders'), 'Nobody, then the holders, then the rest');
         $this->assertNotContains(' style="', explode('</form>', explode('id="planet"', $form['body'], 2)[1], 2)[0], 'no inline styles in the planet form');
@@ -689,6 +689,14 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(['Renamed', $new, 5000, true, 0, 30.0, 10.0], [$p['planet_name'], (int)$p['owner'], (int)$p['colonists'], (bool)$p['base'], (int)$p['corp'],
             (float)$p['prod_ore'], (float)$p['prod_goods']]);
         $this->assertContains('Planet saved (9 fields changed)', $this->planetPost($id, $this->planetForm($id, ['planet_name' => 'Again', 'owner' => '', 'ore' => '5', 'goods' => '6', 'energy' => '7', 'credits' => '8', 'fighters' => '9', 'torps' => '10', 'sector' => '8']))[1]['body']);
+
+        // Issue #149: the unrest checkbox is on the form (ticked by default) and unticking it saves.
+        $form = $this->web('GET', "/admin/planets/$id/edit");
+        $this->assertPage($form, 'unrest checkbox', ['name="unrest_enabled_present"', 'Unrest: can declare independence when neglected', 'Restless now: skip to the ', 'Not available for this planet: nobody owns it']);
+        $this->assertTrue((bool)preg_match('#name="unrest_enabled" value="1"\s+checked#', $form['body']), 'ticked by default');
+        $this->assertContains('Planet saved (1 field changed)', $this->planetPost($id, $this->planetForm($id, ['unrest_enabled_present' => '1']))[1]['body']);
+        $this->assertFalse((bool)$this->db()->fetchOne('SELECT unrest_enabled FROM planets WHERE planet_id = :i', ['i' => $id])['unrest_enabled']);
+        $this->assertFalse((bool)preg_match('#name="unrest_enabled" value="1"\s+checked#', $this->web('GET', "/admin/planets/$id/edit")['body']), 'unticked after saving');
     }
 
     /** Issue #216: every way the planet form can fail names what was not saved and why, saves nothing, and keeps what was typed. */

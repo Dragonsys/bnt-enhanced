@@ -227,7 +227,7 @@ $newsController = new NewsController(new News($db), $shipModel, $session);
 $newsController->setGameRules($gameRules);
 $authController->setNews(new News($db));
 $skillController = new SkillController($shipModel, $skillModel, $session, $config);
-$adminController = new AdminController($shipModel, $universeModel, $planetModel, $teamModel, $session, $adminAuth, $config);
+$adminController = new AdminController($shipModel, $universeModel, $planetModel, $teamModel, $session, $adminAuth, $config, $planetIndependence);
 $adminController->setUniverseGenerator($universeGenerator);
 $artAdminController = new ArtAdminController($session, $adminAuth, $config);
 

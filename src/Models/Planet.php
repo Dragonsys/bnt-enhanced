@@ -66,12 +66,20 @@ class Planet extends Model
 
     public function capture(int $planetId, int $newOwner): bool
     {
-        return $this->update($planetId, [
+        $ok = $this->update($planetId, [
             'owner' => $newOwner,
             'corp' => 0,          // a captured planet is no longer shared with the old owner's team
             'defeated' => false,
             'derelict' => false,
         ]);
+        $this->tend($planetId);   // a claimed planet starts its clock again and is no longer independent (issue #149)
+        return $ok;
+    }
+
+    /** The owner tended the planet: its neglect clock starts again (issue #149, PlanetIndependenceService::tend). */
+    public function tend(int ...$planetIds): void
+    {
+        \BNT\Services\PlanetIndependenceService::tend($this->db, ...$planetIds);
     }
 
     /**
@@ -97,6 +105,7 @@ class Planet extends Model
             return ['success' => false, 'error' => 'Join a team before sharing a planet with it', 'code' => 'NOT_IN_TEAM'];
         }
         $this->db->execute('UPDATE planets SET corp = :c WHERE planet_id = :p', ['c' => $shared ? $team : 0, 'p' => $planetId]);
+        $this->tend($planetId);   // tending (issue #149)
         return ['success' => true, 'data' => ['shared' => $shared, 'team_id' => $shared ? $team : null],
             'message' => $shared
                 ? "{$row['planet_name']} is now shared with {$row['team_name']}: teammates can use it in their trade routes"

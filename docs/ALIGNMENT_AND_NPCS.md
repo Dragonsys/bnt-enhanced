@@ -111,8 +111,8 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
   same four holders; Ironman does not strip a holder's planets. Players attack and capture these planets with the normal
   rules. In a Xenobe Swarm round the Xenobe holder's planets are placed in the hive sectors, one per hive in turn (the
   Hive Mind and the hives are untouched; Capitals and relays get no such treatment). The planet pictures follow the
-  holder's faction (issue #188). The future "special planets" work (issue #149)
-  needs to skip NPC planets only if it has a natural spot to place them.
+  holder's faction (issue #188). NPC-owned planets, these included, never break away when neglected (issue #149: the
+  `planet_independence` task only looks at planets owned by players).
 * Fallback: an LLM NPC runs scripted when `npc.llm_enabled` is off, its daily or the global budget is spent, three
   OpenRouter calls in a row failed, or the worker's heartbeat is older than 15 minutes. The worker retries a
   failing NPC after a 30-minute cool-down.

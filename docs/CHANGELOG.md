@@ -198,6 +198,20 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   Black Market line ("you buy at", "you sell at") use the same wording. Prices, trade rules, form fields and the API are
   unchanged. Pages in `src/Views/port.php`; tests in `tests/php/WebSmokeTest.php`.
 
+- **The port page names the port type once (#281)**: the older "Port Type: Energy" notice above the page said the same thing
+  as the new line above the trade table. It is gone; the line above the table is the only place, on ordinary ports,
+  Super-Ports, special ports, black-market sectors and starbases. A starbase with no trade port now reads "No trade port:
+  nothing is bought or sold here." instead of "None port". The starbase safe-zone words stay in the Starbase Services
+  notice. Page in `src/Views/port.php`; test in `tests/php/WebSmokeTest.php`.
+
+- **Known Ports uses the Selling and Buying wording (#282)**: the Known Ports page described each commodity in the port's
+  own words ("sells 15", "buys 12", with tooltips "The port sells: you pay"), which did not match the port page. Each
+  commodity now says **Selling** ("costs N cr each", with the port's stock under it) or **Buying** ("pays N cr each"), with
+  tooltips "The port is selling: you can buy it here" and "The port is buying: you can sell it here", and a line under the
+  introduction explains both words. Price ages ("14m ago", "never docked"), the live row, the greyed-out old prices and
+  the route ranking are unchanged, and so are the API and the NPC observation text. Page in `src/Views/known_ports.php`;
+  test in `tests/php/WebSmokeTest.php`; Player Guide updated.
+
 - **Dead-End Tycoon clusters### Fixed
 
 - **Dead-End Tycoon clusters are joined only one way (#252)**: two one-way exits between the same two sectors

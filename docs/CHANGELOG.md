@@ -198,6 +198,12 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   Black Market line ("you buy at", "you sell at") use the same wording. Prices, trade rules, form fields and the API are
   unchanged. Pages in `src/Views/port.php`; tests in `tests/php/WebSmokeTest.php`.
 
+- **The port page names the port type once (#281)**: the older "Port Type: Energy" notice above the page said the same thing
+  as the new line above the trade table. It is gone; the line above the table is the only place, on ordinary ports,
+  Super-Ports, special ports, black-market sectors and starbases. A starbase with no trade port now reads "No trade port:
+  nothing is bought or sold here." instead of "None port". The starbase safe-zone words stay in the Starbase Services
+  notice. Page in `src/Views/port.php`; test in `tests/php/WebSmokeTest.php`.
+
 - **Dead-End Tycoon clusters### Fixed
 
 - **Dead-End Tycoon clusters are joined only one way (#252)**: two one-way exits between the same two sectors

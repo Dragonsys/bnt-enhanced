@@ -1092,6 +1092,8 @@ class WebSmokeTest extends DbTestCase
         }
         $this->assertContains('Energy port:', $flat, 'the port-type line');
         $this->assertContains('selling energy; buying ore, organics and goods.', $flat, 'what the port sells and buys');
+        $this->assertNotContains('Port Type:', $body, 'the old notice is gone');
+        $this->assertSame(1, substr_count($flat, 'Energy port'), 'the port type is shown once');
 
         $row = static function (string $html, string $commodity): string {
             preg_match('#<tr>\s*<th scope="row"[^>]*>' . $commodity . '</th>(.*?)</tr>#s', $html, $m);
@@ -1133,6 +1135,50 @@ class WebSmokeTest extends DbTestCase
         $flat = (string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body)));
         $this->assertContains('Special port: nothing is bought or sold here.', $flat);
         $this->assertContains('Not traded here', $body);
+    }
+
+    /** Issue #281: the port type is said once, on every kind of port page. */
+    public function testPortTypeIsShownOnceOnEveryKindOfPortPage(): void
+    {
+        $me = $this->makePlayer('Once Reader', ['sector' => 1, 'credits' => 500000, 'hull' => 5]);
+        $this->login($me);
+        $flatOf = static fn (string $body): string => trim((string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body))));
+
+        // Ordinary, Super and special ports.
+        foreach (['ore' => 'Ore port:', 'super' => 'Super port:', 'special' => 'Special port:'] as $type => $line) {
+            $this->db()->execute("UPDATE universe SET port_type = '$type' WHERE sector_id = 1");
+            $body = $this->web('GET', '/port')['body'];
+            $this->assertNotContains('Port Type:', $body, "$type port: no old notice");
+            $this->assertSame(1, substr_count($flatOf($body), $line), "$type port: the type line appears once");
+            $this->assertSame(1, preg_match_all('/\b(ore|super|special) port\b/i', $flatOf($body)), "$type port: no other mention of the type");
+        }
+
+        // Starbase with a trade port: the type once, and the safe-zone words still there.
+        $this->db()->execute("UPDATE universe SET port_type = 'goods', is_starbase = TRUE WHERE sector_id = 1");
+        $body = $this->web('GET', '/port')['body'];
+        $flat = $flatOf($body);
+        $this->assertNotContains('Port Type:', $body);
+        $this->assertSame(1, substr_count($flat, 'Goods port:'), 'starbase with a port: the type once');
+        $this->assertContains('ORBITAL STARBASE', $body);
+        $this->assertContains('Starbase Services', $flat);
+        $this->assertContains('Combat is prohibited', $flat, 'the safe-zone information is kept');
+
+        // Starbase without a trade port.
+        $this->db()->execute("UPDATE universe SET port_type = 'none', is_starbase = TRUE WHERE sector_id = 1");
+        $body = $this->web('GET', '/port')['body'];
+        $flat = $flatOf($body);
+        $this->assertNotContains('Port Type:', $body);
+        $this->assertNotContains('None port', $flat, 'no "None port" wording');
+        $this->assertSame(1, substr_count($flat, 'No trade port: nothing is bought or sold here.'), 'starbase without a port: one line');
+        $this->assertContains('Combat is prohibited', $flat);
+
+        // Black-market sector (a special port).
+        $this->db()->execute("UPDATE universe SET is_starbase = FALSE, is_blackmarket = TRUE, port_type = 'special', port_contraband = 100 WHERE sector_id = 1");
+        $body = $this->web('GET', '/port')['body'];
+        $flat = $flatOf($body);
+        $this->assertNotContains('Port Type:', $body);
+        $this->assertSame(1, substr_count($flat, 'Special port:'), 'black market: the type once');
+        $this->assertContains('Black Market:', $body);
     }
 
     public function testUpgradesAreBoughtAndSoldOnlyAtAStarbase(): void

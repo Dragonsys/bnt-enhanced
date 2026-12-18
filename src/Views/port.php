@@ -14,13 +14,6 @@ ob_start();
     <?php endif; ?>
 </section>
 
-<div class="alert alert-info">
-    Port Type: <strong><?= htmlspecialchars(ucfirst($portType)) ?></strong>
-    <?php if ($isStarbase): ?>
-    <span style="color: #2ecc71; margin-left: 15px;">🛡️ <strong>Starbase</strong> - Safe Zone</span>
-    <?php endif; ?>
-</div>
-
 <?php if ($isStarbase): ?>
 <div class="alert alert-success" style="background: rgba(46, 204, 113, 0.2); border-color: #2ecc71; margin-bottom: 20px;">
     <strong>🛡️ Starbase Services</strong><br>
@@ -201,7 +194,9 @@ $commodityList = static function (array $list): string {
 };
 ?>
 <p style="margin: 0 0 12px 0;">
-    <?php if ($portSelling === [] && $portBuying === []): ?>
+    <?php if ($portType === 'none'): ?>
+    <strong>No trade port:</strong> nothing is bought or sold here.
+    <?php elseif ($portSelling === [] && $portBuying === []): ?>
     <strong><?= htmlspecialchars(ucfirst($portType)) ?> port:</strong> nothing is bought or sold here.
     <?php else: ?>
     <strong><?= htmlspecialchars(ucfirst($portType)) ?> port:</strong>

@@ -236,6 +236,13 @@ your ship went. Sector 1 never holds a planet.
 | Goods | goods | ore, organics, energy |
 | Energy | energy | ore, organics, goods |
 
+The port page's trading table is read from your side. A line above it names the port and what it sells and buys (for
+example "Energy port: selling energy; buying ore, organics and goods."). Each commodity's **Port Status** is
+**Selling** (you can buy it here; the price reads "costs N cr each") or **Buying** (you can sell it here; the price
+reads "pays N cr each"). **Port stock** is what the port holds, **In your holds** is what you carry, and the **Trade**
+column has the Buy or Sell form. A Sell form appears only for something you carry; otherwise the row says you have none
+to sell. Buying here costs more when the port's stock is low, and selling here pays less when its stock is high.
+
 Prices follow the port's stock: a well-stocked product is cheap, a product the port is short of pays well. Ports
 restock over time. On the Concentric Rings map, sector 1 is a **Super-Port** that sells all four, always full, and
 buys nothing. Your Trading skill improves every price.

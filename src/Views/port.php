@@ -47,8 +47,8 @@ ob_start();
     Illegal cargo. Every purchase or sale costs <strong><?= abs((int)$blackMarket['delta']) ?></strong> alignment and earns no trading bonus.
     Starbase inspectors, Federation scanners and police ships may find it, and then customs stops you: submit, bribe or flee.
     If you are destroyed, your killer takes it.<br>
-    Dealer stock: <?= number_format($blackMarket['stock']) ?> &middot; buy at <?= number_format($blackMarket['buy']) ?> &middot;
-    sell at <?= number_format($blackMarket['sell']) ?> &middot; you carry <?= number_format($blackMarket['carried']) ?> / <?= (int)$blackMarket['cap'] ?>
+    Dealer stock: <?= number_format($blackMarket['stock']) ?> &middot; you buy at <?= number_format($blackMarket['buy']) ?> &middot;
+    you sell at <?= number_format($blackMarket['sell']) ?> &middot; you carry <?= number_format($blackMarket['carried']) ?> / <?= (int)$blackMarket['cap'] ?>
     <form method="POST" action="/port/trade" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
         <input type="hidden" name="commodity" value="contraband">
@@ -181,39 +181,79 @@ ob_start();
 </p>
 <?php endif; ?>
 
+<?php
+$tradeCommodities = ['ore', 'organics', 'goods', 'energy'];
+$portSelling = [];
+$portBuying = [];
+foreach ($tradeCommodities as $c) {
+    if ($prices[$c]['canSell']) {
+        $portSelling[] = $c;
+    }
+    if ($prices[$c]['canBuy']) {
+        $portBuying[] = $c;
+    }
+}
+$commodityList = static function (array $list): string {
+    if ($list === []) {
+        return 'nothing';
+    }
+    return count($list) === 1 ? $list[0] : implode(', ', array_slice($list, 0, -1)) . ' and ' . end($list);
+};
+?>
+<p style="margin: 0 0 12px 0;">
+    <?php if ($portSelling === [] && $portBuying === []): ?>
+    <strong><?= htmlspecialchars(ucfirst($portType)) ?> port:</strong> nothing is bought or sold here.
+    <?php else: ?>
+    <strong><?= htmlspecialchars(ucfirst($portType)) ?> port:</strong>
+    selling <?= htmlspecialchars($commodityList($portSelling)) ?>; buying <?= htmlspecialchars($commodityList($portBuying)) ?>.
+    <?php endif; ?>
+</p>
+
 <table>
     <thead>
         <tr>
-            <th>Commodity</th>
-            <th>Port Stock</th>
-            <th>Your Stock</th>
-            <th>Buy Price</th>
-            <th>Sell Price</th>
-            <th>Actions</th>
+            <th scope="col">Commodity</th>
+            <th scope="col">Port Status</th>
+            <th scope="col">Price</th>
+            <th scope="col">Port stock</th>
+            <th scope="col">In your holds</th>
+            <th scope="col">Trade</th>
         </tr>
     </thead>
     <tbody>
-        <?php foreach (['ore', 'organics', 'goods', 'energy'] as $commodity): ?>
+        <?php foreach ($tradeCommodities as $commodity): ?>
+        <?php
+        $row = $prices[$commodity];
+        $held = (int)$ship["ship_$commodity"];
+        ?>
         <tr>
-            <td style="text-transform: capitalize;"><?= htmlspecialchars($commodity) ?></td>
-            <td><?= number_format($prices[$commodity]['stock']) ?></td>
-            <td><?= number_format($ship["ship_$commodity"]) ?></td>
+            <th scope="row" style="text-transform: capitalize;"><?= htmlspecialchars($commodity) ?></th>
             <td>
-                <?php if ($prices[$commodity]['canSell']): ?>
-                    <?= number_format($prices[$commodity]['buy']) ?> cr
+                <?php if ($row['canSell'] && $row['canBuy']): ?>
+                    Selling and buying
+                <?php elseif ($row['canSell']): ?>
+                    Selling
+                <?php elseif ($row['canBuy']): ?>
+                    Buying
                 <?php else: ?>
-                    <span style="color: #888;">N/A</span>
+                    <span style="color: #888;">Not traded here</span>
                 <?php endif; ?>
             </td>
             <td>
-                <?php if ($prices[$commodity]['canBuy']): ?>
-                    <?= number_format($prices[$commodity]['sell']) ?> cr
+                <?php if ($row['canSell'] && $row['canBuy']): ?>
+                    costs <?= number_format($row['buy']) ?> cr each; pays <?= number_format($row['sell']) ?> cr each
+                <?php elseif ($row['canSell']): ?>
+                    costs <?= number_format($row['buy']) ?> cr each
+                <?php elseif ($row['canBuy']): ?>
+                    pays <?= number_format($row['sell']) ?> cr each
                 <?php else: ?>
-                    <span style="color: #888;">N/A</span>
+                    <span style="color: #888;">n/a</span>
                 <?php endif; ?>
             </td>
+            <td><?= number_format($row['stock']) ?></td>
+            <td><?= number_format($held) ?></td>
             <td>
-                <?php if ($prices[$commodity]['canSell']): ?>
+                <?php if ($row['canSell']): ?>
                 <form action="/port/trade" method="post" style="display: inline-block; margin-right: 10px;">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="action" value="buy">
@@ -223,17 +263,19 @@ ob_start();
                 </form>
                 <?php endif; ?>
 
-                <?php if ($prices[$commodity]['canBuy']): ?>
+                <?php if ($row['canBuy'] && $held > 0): ?>
                 <form action="/port/trade" method="post" style="display: inline-block;">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
                     <input type="hidden" name="action" value="sell">
                     <input type="hidden" name="commodity" value="<?= htmlspecialchars($commodity) ?>">
-                    <input aria-label="Units of <?= htmlspecialchars($commodity) ?> to sell" type="number" name="amount" min="1" max="<?= (int)$ship["ship_$commodity"] ?>" value="<?= (int)$ship["ship_$commodity"] ?>" style="width: 80px; display: inline-block;">
+                    <input aria-label="Units of <?= htmlspecialchars($commodity) ?> to sell" type="number" name="amount" min="1" max="<?= $held ?>" value="<?= $held ?>" style="width: 80px; display: inline-block;">
                     <button type="submit" class="btn">Sell</button>
                 </form>
+                <?php elseif ($row['canBuy']): ?>
+                <span style="color: #888; font-size: 12px;">You have no <?= htmlspecialchars($commodity) ?> to sell</span>
                 <?php endif; ?>
 
-                <?php if (!$prices[$commodity]['canBuy'] && !$prices[$commodity]['canSell']): ?>
+                <?php if (!$row['canBuy'] && !$row['canSell']): ?>
                     <span style="color: #888; font-size: 12px;">Not available</span>
                 <?php endif; ?>
             </td>
@@ -380,8 +422,8 @@ ob_start();
         <h4>Trade Formula</h4>
         <p>Prices fluctuate based on port inventory. Buy low, sell high!</p>
         <ul class="hint-list">
-            <li>Port sells expensive when stock is low</li>
-            <li>Port buys cheap when stock is high</li>
+            <li>Buying here costs more when the port's stock is low</li>
+            <li>Selling here pays less when the port's stock is high</li>
             <li>Find profitable trade routes between ports</li>
         </ul>
     </div>

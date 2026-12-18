@@ -1074,6 +1074,67 @@ class WebSmokeTest extends DbTestCase
         $this->assertContains('disabled title="Your ship carries all the fighters it can hold"', $this->web('GET', '/port')['body']);
     }
 
+    /** Issue #279: the trade table reads from the player's side (Selling / Buying, "costs" / "pays"), not the port's. */
+    public function testPortTradeTableIsReadFromThePlayersSide(): void
+    {
+        $this->db()->execute("UPDATE universe SET port_type = 'energy' WHERE sector_id = 1");
+        $me = $this->makePlayer('Table Reader', ['sector' => 1, 'credits' => 500000, 'hull' => 5,
+            'ship_ore' => 0, 'ship_organics' => 7, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->login($me);
+        $body = $this->web('GET', '/port')['body'];
+        $flat = trim((string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body))));
+
+        foreach (['Commodity', 'Port Status', 'Price', 'Port stock', 'In your holds', 'Trade'] as $heading) {
+            $this->assertContains('<th scope="col">' . $heading . '</th>', $body, "column header $heading");
+        }
+        foreach (['Buy Price', 'Sell Price', 'Your Stock</th>', 'Port Stock</th>'] as $old) {
+            $this->assertNotContains($old, $body, "old column $old is gone");
+        }
+        $this->assertContains('Energy port:', $flat, 'the port-type line');
+        $this->assertContains('selling energy; buying ore, organics and goods.', $flat, 'what the port sells and buys');
+
+        $row = static function (string $html, string $commodity): string {
+            preg_match('#<tr>\s*<th scope="row"[^>]*>' . $commodity . '</th>(.*?)</tr>#s', $html, $m);
+            return trim((string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $m[1] ?? ''))));
+        };
+        $this->assertSame(1, preg_match('/^Selling costs [\d,]+ cr each /', $row($body, 'energy')), 'energy: ' . $row($body, 'energy'));
+        $this->assertSame(1, preg_match('/^Buying pays [\d,]+ cr each /', $row($body, 'ore')), 'ore: ' . $row($body, 'ore'));
+        $this->assertContains('You have no ore to sell', $row($body, 'ore'), 'nothing aboard: a note, not a form');
+        $this->assertContains('aria-label="Units of energy to buy"', $body, 'the port sells energy: a Buy form');
+        $this->assertNotContains('aria-label="Units of ore to sell"', $body, 'no Sell form for ore with empty holds');
+        $this->assertNotContains('aria-label="Units of energy to sell"', $body, 'the port does not buy energy');
+        $this->assertNotContains('aria-label="Units of ore to buy"', $body, 'the port does not sell ore');
+
+        // With some aboard, the Sell form appears with the same field names as before.
+        $this->assertContains('aria-label="Units of organics to sell"', $body, 'organics are aboard: a Sell form');
+        $this->assertNotContains('You have no organics to sell', $body);
+        $this->assertSame(1, preg_match('#name="action" value="sell">\s*<input type="hidden" name="commodity" value="organics">\s*<input aria-label="Units of organics to sell" type="number" name="amount" min="1" max="7" value="7"#', $body), 'sell form fields unchanged');
+
+        // The hints are worded from the player's side.
+        $this->assertContains("Buying here costs more when the port's stock is low", $flat);
+        $this->assertContains("Selling here pays less when the port's stock is high", $flat);
+        $this->assertNotContains('Port sells expensive', $body);
+    }
+
+    public function testSuperPortAndSpecialPortLinesAndRows(): void
+    {
+        $this->db()->execute("UPDATE universe SET port_type = 'super' WHERE sector_id = 1");
+        $me = $this->makePlayer('Super Reader', ['sector' => 1, 'credits' => 500000, 'hull' => 5,
+            'ship_ore' => 3, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->login($me);
+        $body = $this->web('GET', '/port')['body'];
+        $flat = (string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body)));
+        $this->assertContains('Super port: selling ore, organics, goods and energy; buying nothing.', $flat);
+        $this->assertNotContains('to sell</span>', $body, 'a Super-Port buys nothing, so no sell notes or forms');
+        $this->assertNotContains('value="sell"', $body);
+
+        $this->db()->execute("UPDATE universe SET port_type = 'special' WHERE sector_id = 1");
+        $body = $this->web('GET', '/port')['body'];
+        $flat = (string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body)));
+        $this->assertContains('Special port: nothing is bought or sold here.', $flat);
+        $this->assertContains('Not traded here', $body);
+    }
+
     public function testUpgradesAreBoughtAndSoldOnlyAtAStarbase(): void
     {
         // Like the API: the Upgrades page used to sell levels anywhere.

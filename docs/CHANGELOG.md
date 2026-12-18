@@ -188,6 +188,18 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Fixed
 
+- **The port trade table reads from the player's side (#279)**: on an energy port the Ore row used to show "Buy Price N/A",
+  "Sell Price 15 cr" and a Sell form, which read as "the port sells ore for 15 cr" when it meant the port buys it from
+  you, and with nothing aboard the form could not be sent (amount 0, minimum 1). The table now has the columns
+  Commodity, Port Status, Price, Port stock, In your holds and Trade. Port Status says **Selling** (you can buy; price
+  "costs N cr each") or **Buying** (you can sell; price "pays N cr each"), a line above the table names the port type and
+  what it sells and buys ("Energy port: selling energy; buying ore, organics and goods."), and a Buying row shows the Sell
+  form only when you carry some of it, otherwise a short note ("You have no ore to sell"). The Trade Formula hints and the
+  Black Market line ("you buy at", "you sell at") use the same wording. Prices, trade rules, form fields and the API are
+  unchanged. Pages in `src/Views/port.php`; tests in `tests/php/WebSmokeTest.php`.
+
+- **Dead-End Tycoon clusters### Fixed
+
 - **Dead-End Tycoon clusters are joined only one way (#252)**: two one-way exits between the same two sectors
   could point at each other, which made an extra two-way passage between clusters on a rare new map (only the one or two
   wormholes should be two-way). Each exit now avoids the reverse of one already made. Maps made before keep their links.

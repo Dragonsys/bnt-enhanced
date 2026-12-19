@@ -173,6 +173,12 @@ $config = [
         'loan_fee' => 0.10,        // one-time origination fee, kept back from a new loan
         'loan_limit' => 0.25,      // total outstanding loans may not exceed this share of net worth (the score squared)
         'min_net_worth' => 10000,  // net worth used for the loan limit when a ship's own is lower
+        // Limits against mule accounts feeding a main account (issue #265), 0 = off. They cover bank transfers to a player
+        // and deposits into the team treasury, so a team cannot be used to get around them.
+        'transfer_min_turns' => 100,            // turns an account must have used before it can send credits
+        'transfer_max_pct' => 0.5,              // most one transfer or treasury deposit may be, as a share of the sender's net worth
+        'transfer_wait_minutes' => 5,           // minutes a sender waits between transfers (to anyone)
+        'transfer_receiver_wait_minutes' => 30, // minutes a sender waits between transfers to the same player (or the same team treasury)
         // Moving credits between your own planets through the bank (issue #157); both planets need a base.
         'planet_fee' => 0.05,        // share of the credits moved that the bank keeps (the target planet gets the rest)
         'planet_move_turns' => 1,    // turns one move costs

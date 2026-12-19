@@ -53,6 +53,24 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   other captain's name (messages they deleted and other captains' mail never match). Queries use prepared statements with
   the LIKE wildcards escaped, need at least 2 characters (one digit finds a sector) and return at most 10 of each kind.
   Web only: the API has no player search. No database update is needed.
+- **Bank transfer limits against mule accounts (#265)**: a fresh "mule" account can no longer pour its credits into a
+  main account at will. Four settings in Admin -> Settings -> Bank, each 0 = off: `ibank.transfer_min_turns` (100: turns
+  an account must have used before it can send credits), `ibank.transfer_max_pct` (50%: most one transfer may be, as a
+  share of the sender's net worth, which is the score squared, never less than the credits on the ship, plus the bank
+  balance, less any loan), `ibank.transfer_wait_minutes` (5: wait between transfers from the same sender) and
+  `ibank.transfer_receiver_wait_minutes` (30: wait between transfers from the same sender to the same player). They are on
+  with these mild defaults, in `config/config.php` like the other bank settings; no database update is needed (the wait
+  reads `igb_transfers`, which already holds every transfer's time; planet credit moves, a row with the ship at both ends,
+  do not count). A deposit into the team treasury is a transfer to the team, so it meets the same four limits (the receiver
+  is the team for the same-receiver wait, and bank transfers and deposits count together for the waits): otherwise one
+  member could deposit and another withdraw. Withdrawals are not checked, because every credit in a treasury came in
+  through a checked deposit, and moving credits between your own planets sends nothing to anyone else. A refusal says why on the
+  Intergalactic Bank page and the team page, and over the API as `TRANSFER_MIN_TURNS` (403), `TRANSFER_TOO_LARGE` (422),
+  `TRANSFER_WAIT` and `TRANSFER_WAIT_RECEIVER` (429) on `POST /api/v1/game/team/treasury/deposit` (there is no API for
+  player-to-player transfers yet). The bank page lists the limits in force. Logic in `src/Services/TransferLimits.php`
+  (wired in `public/index.php` for `IBank::transfer` and inside `TeamTreasuryService::deposit`); tests in
+  `tests/php/BankTransferLimitsTest.php`, `IBankTest.php` and `ApiIntegrationTest.php`. Four new settings (101 settings in
+  14 groups now).
 - **Neglected planets declare independence (#149)**: a planet its owner does not tend may break away. Without a base it
   can do so from 14 days untended on, with a base from 30 days on: those days are the earliest it can happen. From then
   on the planet rolls once a day (never more, however often the task runs), at 20% by default, and breaks away when the

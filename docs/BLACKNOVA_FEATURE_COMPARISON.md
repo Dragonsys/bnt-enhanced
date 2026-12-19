@@ -35,7 +35,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Realspace navigation | ❌ | ✅ jump straight to any sector by distance and engine level, galaxy map drawn at real positions, realspace trade routes (PR #35) |
 | Scheduler without visitors | page loads only | ✅ `bin/scheduler.php` runs the timed tasks from cron so a quiet galaxy keeps moving; page loads can step aside and take over if cron stops (PR #36) |
 | Bank settings | missing (blank rates, no loan ceiling) | ✅ `ibank` config block; loans capped at 25% of net worth in total, loan interest charged, the bank page opens again (PR #37) |
-| Game settings editor | read-only page | ✅ `/admin/settings` edits 97 settings in 14 groups, checked against a range, with defaults and reset (PR #38) |
+| Game settings editor | read-only page | ✅ `/admin/settings` edits 101 settings in 14 groups, checked against a range, with defaults and reset (PR #38) |
 | Admin panel | basic | ✅ sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31), universe creation and reset from the browser (PR #32), database install and migrations from the browser (PR #34), a game settings editor (PR #38), server performance metrics and backup/restore (PR #62); the player list and the dashboard's player counts leave NPC ships out, which have their own page (PR #89); the dashboard says when a newer release is published on GitHub (daily check, PR #91); releases come as a downloadable zip of the game with an `INSTALL.txt` (`scripts/build_release.php`, PR #93) |
 
 New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
@@ -153,7 +153,7 @@ Built in `TradeRouteService` on top of `TradeService` and `MovementService`, so 
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Deposit/withdraw credits | ✅ | Full banking system (the page redirected every logged-in player until PR #37) |
-| Player-to-player transfers | ✅ | `ibank.transfer_fee` (5%), paid by the sender (PR #37) |
+| Player-to-player transfers | ✅ | `ibank.transfer_fee` (5%), paid by the sender (PR #37). Issue #265: limits against mule accounts, each 0 = off: the sender must have used `ibank.transfer_min_turns` (100) turns, one transfer is at most `ibank.transfer_max_pct` (50%) of the sender's net worth, and the sender waits `ibank.transfer_wait_minutes` (5) between transfers and `ibank.transfer_receiver_wait_minutes` (30) between transfers to the same player; team treasury deposits meet the same limits (withdrawals are not limited, since every credit got in through a checked deposit); a refusal says why, on the web and over the API (`TRANSFER_MIN_TURNS`, `TRANSFER_TOO_LARGE`, `TRANSFER_WAIT`, `TRANSFER_WAIT_RECEIVER`). No database update |
 | Loan system | ✅ | `ibank.loan_fee` (10%) kept back from a new loan; everything owed is capped at `ibank.loan_limit` (25%) of net worth, the score squared as in BlackNova (at least `min_net_worth`; it used the score itself until PR #113); `ibank.loan_interest` (0.1%) added to the loan each tick (never charged before PR #37) |
 | Move credits between your planets | ✅ 🆕 | Issue #157: **Planet credits** on the IGB page and `GET /api/v1/game/planets/credits`, `POST .../move` and `.../sweep`. Move credits from one planet to another, or sweep all your planets with a base into one (optionally only planets holding a minimum, and at most a maximum from each); both planets of a move need a base, nothing goes to or from the bank account. `ibank.planet_fee` (5%, rounded up so rounding never creates credits) comes out of the credits moved; a move costs `ibank.planet_move_turns` (1), a sweep `ibank.planet_sweep_turns` (1) per ten planets, rounded up; `ibank.planet_daily_cap` (0 = none) limits the credits a ship moves per real day, counted in `igb_transfers` (a move is a row with the ship as sender and recipient), a move over it is refused and a sweep takes only what is left. One transaction locks the planets in `planet_id` order, then the ship |
 | Interest on balances | ✅ | `ibank.interest`, 0.03% per tick, missed ticks compound (PR #37; the task failed on every run until PR #36) |
@@ -307,7 +307,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Team credit storage | ✅ 🆕 | `teams.team_credits`, moved only by `TeamTreasuryService` (PR #28) |
-| Deposit to team bank | ✅ 🆕 | Any member, from the credits on their ship (PR #28) |
+| Deposit to team bank | ✅ 🆕 | Any member, from the credits on their ship (PR #28); meets the bank's transfer limits against mule accounts (issue #265) |
 | Withdraw from team bank | ✅ 🆕 | Founder: any amount. Other members: up to a founder-set daily limit, 0 = founder only (PR #28) |
 | Team financial tracking | ✅ 🆕 | `team_treasury_log`: recent activity and per-member contributions on the team page; treasury in the team statistics (members only). Disbanding pays the balance to the founder (PR #28) |
 | API | ✅ 🆕 | `GET /api/v1/game/team`, `POST /api/v1/game/team/treasury/deposit`, `/withdraw`, `/limit` (PR #28) |
@@ -462,7 +462,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 ### Advanced Admin Panel
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Game settings editor | ✅ 🆕 | `/admin/settings` edits 97 settings in 14 groups (features, look, new players, turns, starbase prices, bank, planets, law and bounties, protection, free rebuild, travel, trade routes, events and combat, communication). Values are range-checked, take effect on the next page load and are stored in the database over `config/config.php`; each shows its default and can be reset. NPC settings stay on NPC Controls, start-up settings (database, mail, universe size) in the config file (PR #38) |
+| Game settings editor | ✅ 🆕 | `/admin/settings` edits 101 settings in 14 groups (features, look, new players, turns, starbase prices, bank, planets, law and bounties, protection, free rebuild, travel, trade routes, events and combat, communication). Values are range-checked, take effect on the next page load and are stored in the database over `config/config.php`; each shows its default and can be reset. NPC settings stay on NPC Controls, start-up settings (database, mail, universe size) in the config file (PR #38) |
 | Ban management | ✅ 🆕 | Account, IP and CIDR-range bans for 1-30 days or permanently, with a reason shown to the player; enforced on every page, at web and API login and on API tokens; lift early, history kept (PR #31). The old unused `ip_bans` table is superseded by `bans` |
 | Announcement system | ✅ 🆕 | Banner on every game page for a set time or until ended, notice or "Important", optionally in the news; show-for choices from 1 hour (2, 6 and 12 hours, 1, 3 and 7 days, or until ended; issue #187); `GET /api/v1/announcements` (PR #31) |
 | Maintenance mode | ✅ 🆕 | Game pages answer 503 with the admin's message and expected return, the API answers `MAINTENANCE`, the scheduler pauses; a signed-in admin can still play (PR #31) |
@@ -604,7 +604,7 @@ Most of them had little we lack. Every idea worth doing now has its own issue, o
 | Starter flight: a first-session checklist with small rewards | xplosivoctopus/BlackNovaTraders | 📋 #262 |
 | One search box for players, planets, sectors and messages | xplosivoctopus/BlackNovaTraders | 📋 #263 |
 | Dump cargo: jettison commodities or colonists | Xenobe Rage | ✅ #264 |
-| Bank transfer limits against mule accounts | Xenobe Rage | 📋 #265 |
+| Bank transfer limits against mule accounts | Xenobe Rage | ✅ #265 |
 | Contact the admin: a player form and an admin inbox | Xenobe Rage | 📋 #266 |
 | Achievement badges on the player profile | xplosivoctopus/BlackNovaTraders | 📋 #267 |
 | Goal missions with claimable rewards | xplosivoctopus/BlackNovaTraders | 📋 #268 |

@@ -840,7 +840,7 @@ class ApiIntegrationTest extends DbTestCase
     }
     public function testTeamTreasuryApi(): void
     {
-        [$boss, $t] = $this->player('Api Boss', ['sector' => 5, 'credits' => 90000]);
+        [$boss, $t] = $this->player('Api Boss', ['sector' => 5, 'credits' => 90000, 'turns_used' => 1000]);   // deposits meet the transfer limits (issue #265)
         [$hand, $t2] = $this->player('Api Hand', ['sector' => 5, 'credits' => 1000]);
         $this->assertNull($this->http('GET', '/api/v1/game/team', $t)['json']['data']['team']);
         $this->assertSame(403, $this->http('POST', '/api/v1/game/team/treasury/deposit', $t, ['amount' => 100])['status']);
@@ -863,6 +863,39 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame('withdraw', $d['treasury']['recent'][0]['action']);
         $this->assertSame(400, $this->http('POST', '/api/v1/game/team/treasury/withdraw', $t, ['amount' => 999999])['status']);
     }
+    /** Issue #265: a treasury deposit meets the transfer limits and the API says why it was refused. */
+    public function testTeamTreasuryDepositRefusalsOverTheApi(): void
+    {
+        [$boss] = $this->player('Pool Boss', ['sector' => 5, 'credits' => 0, 'turns_used' => 1000]);
+        [$mule, $t] = $this->player('Pool Mule', ['sector' => 5, 'credits' => 10000, 'turns_used' => 5]);
+        foreach ([$boss, $mule] as $id) {
+            $this->db()->execute('UPDATE ibank_accounts SET balance = 0, loan = 0 WHERE ship_id = :id', ['id' => $id]);
+        }
+        $teams = new \BNT\Models\Team($this->db());
+        $teamId = (int)$teams->create($boss, 'Pool Guild');
+        $teams->addMember($mule, $teamId);
+        $deposit = fn(int $amount) => $this->http('POST', '/api/v1/game/team/treasury/deposit', $t, ['amount' => $amount]);
+
+        $r = $deposit(100);
+        $this->assertSame(403, $r['status']);
+        $this->assertSame('TRANSFER_MIN_TURNS', $r['json']['error']['code']);
+        $this->assertContains('too new to pay into the team treasury', $r['json']['error']['message']);
+
+        $this->db()->execute('UPDATE ships SET turns_used = 1000 WHERE ship_id = :id', ['id' => $mule]);
+        $r = $deposit(5001);   // net worth 10,000, so 5,000 at most
+        $this->assertSame(422, $r['status']);
+        $this->assertSame('TRANSFER_TOO_LARGE', $r['json']['error']['code']);
+        $this->assertContains('at most 50% of your net worth', $r['json']['error']['message']);
+        $this->assertSame(10000, (int)$this->ship($mule)['credits'], 'nothing moved');
+
+        $this->assertSame(200, $deposit(5000)['status']);
+        $r = $deposit(100);
+        $this->assertSame(429, $r['status']);
+        $this->assertSame('TRANSFER_WAIT', $r['json']['error']['code']);
+        $this->assertContains('Please wait 5 more minutes', $r['json']['error']['message']);
+        $this->assertSame(5000, $this->http('GET', '/api/v1/game/team', $t)['json']['data']['team']['treasury']['balance']);
+    }
+
     /** Issue #92: the course preview carries what the captain already knows about the sectors ahead. */
     public function testHazardSummaryInTheCoursePreview(): void
     {

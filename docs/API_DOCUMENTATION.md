@@ -927,6 +927,13 @@ Your team (`"team": null` if you are not in one), its members and its treasury:
 
 Other errors: 403 `NOT_IN_TEAM`, 403 `TREASURY_DISABLED`, 400 `INSUFFICIENT_CREDITS`, `INSUFFICIENT_FUNDS`, `INVALID_AMOUNT`.
 
+A deposit is a transfer to the team and meets the limits against mule accounts (`ibank.transfer_min_turns`,
+`ibank.transfer_max_pct`, `ibank.transfer_wait_minutes`, `ibank.transfer_receiver_wait_minutes`; each 0 = off; defaults
+100 turns, 50% of net worth, 5 and 30 minutes). A refused deposit moves nothing and the `error.message` says why:
+403 `TRANSFER_MIN_TURNS` (the account has not used enough turns), 422 `TRANSFER_TOO_LARGE` (over the share of your
+net worth), 429 `TRANSFER_WAIT` (a transfer or deposit went out too recently) and 429 `TRANSFER_WAIT_RECEIVER` (a deposit
+to this team went out too recently). Withdrawals are not limited this way.
+
 ### POST `/api/v1/game/bounty`  ·  POST `/api/v1/game/fine`
 `{"target_id": 12, "amount": 20000, "anonymous": false}` funds a bounty from your IGB balance (min 10,000). Returns
 `{amount, fee, anonymous, expires_at}`: an anonymous bounty costs `alignment.anonymous_bounty_fee_pct` (10%) on top and never

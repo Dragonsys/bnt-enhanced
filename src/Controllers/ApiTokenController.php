@@ -15,6 +15,8 @@ use BNT\Models\Ship;
  */
 class ApiTokenController
 {
+    use SignedInShip;
+
     public function __construct(
         private Ship $shipModel,
         private ApiAuth $apiAuth,
@@ -22,24 +24,10 @@ class ApiTokenController
         private array $config
     ) {}
 
-    private function requireShip(): array
-    {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /');
-            exit;
-        }
-        $ship = $this->shipModel->find((int)$this->session->getUserId());
-        if (!$ship) {
-            header('Location: /');
-            exit;
-        }
-        return $ship;
-    }
-
     private function requirePost(): array
     {
         $ship = $this->requireShip();
-        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        if (!$this->csrfValid()) {
             $this->back('error', 'Invalid request');
         }
         return $ship;

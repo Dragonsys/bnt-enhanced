@@ -55,6 +55,7 @@ $min = \BNT\Services\SearchService::MIN_LENGTH;
         <section class="search-group" id="search-<?= $kind ?>" style="margin-bottom: 25px;">
             <h3><?= $heading ?> (<?= count($results[$kind]) ?><?= $results['more'][$kind] ? '+' : '' ?>)</h3>
             <table>
+                <thead><tr><th scope="col">Name</th><th scope="col">Details</th></tr></thead>
                 <tbody>
                     <?php foreach ($results[$kind] as $row): ?>
                     <tr>

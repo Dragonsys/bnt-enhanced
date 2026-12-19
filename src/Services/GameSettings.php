@@ -65,6 +65,7 @@ final class GameSettings
             'starbase.genesis_price' => ['int', 'Genesis torpedo', 0, 1000000000000],
             'starbase.survey_probe_price' => ['int', 'Survey probe', 0, 1000000000000],
             'starbase.max_hull_level' => ['int', 'Ships with hull above this level are towed out of sector 1', 0, 100],
+            'starbase.max_score' => ['int', 'Ships with a score above this are towed out of sector 1 too (0 = off; the score counts planets and credits: compare with Rankings)', 0, 2147483647],
             'starbase.refit_price' => ['int', 'Ship refit (change of ship type): base price', 0, 1000000000000],
             'starbase.refit_price_per_level' => ['int', 'Ship refit: price per total ship level', 0, 1000000000],
             'starbase.refit_cooldown_hours' => ['int', 'Ship refit: hours before the next one (0 = none)', 0, 8760],
@@ -126,6 +127,8 @@ final class GameSettings
             'devices.fuel_scoop_energy' => ['int', 'Fuel scoop energy per warp jump', 0, 1000000],
             'devices.max_survey_probes' => ['int', 'Survey probes a ship can carry', 0, 1000],
             'devices.survey_probe_range' => ['int', 'Jumps a survey probe charts around its sector', 1, 10],
+            'dump_cargo.turns' => ['int', 'Dump cargo: turns one dump costs', 0, 10],
+            'dump_cargo.colonist_penalty' => ['int', 'Dump cargo: alignment points lost for spacing colonists (0 = none)', 0, 1000],
         ],
         'Trade routes' => [
             'trade_routes.max_routes' => ['int', 'Routes a player can keep', 0, 1000],
@@ -139,6 +142,7 @@ final class GameSettings
         ],
         'Communication' => [
             'api.player_message_limit_per_hour' => ['int', 'Messages a player can send per hour', 0, 10000],
+            'api.max_tokens_per_player' => ['int', 'API tokens a player can hold at once (API Tokens page)', 1, 100],
             'admin_tools.banner_limit' => ['int', 'Announcements shown on game pages at once', 0, 20],
         ],
     ];

@@ -102,6 +102,47 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(404, $this->http('POST', "/api/v1/salvage/$id/claim", $tk)['status'], 'scooped clean');
     }
 
+    /** Issue #264: dump cargo over the API; the debris shows in the scan and another ship scoops it. */
+    public function testDumpCargoLeavesDebrisThatAnotherShipScoops(): void
+    {
+        [$a, $ta] = $this->player('Dumper', ['sector' => 5, 'turns' => 10, 'ship_ore' => 100, 'ship_colonists' => 10, 'alignment' => 0]);
+        [$b, $tb] = $this->player('Scav', ['sector' => 5, 'turns' => 10, 'ship_ore' => 0, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->assertSame(401, $this->http('POST', '/api/v1/game/dump', null, ['ore' => 1])['status']);
+
+        $r = $this->http('POST', '/api/v1/game/dump', $ta, ['ore' => 30, 'colonists' => 2]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(['ore' => 30, 'colonists' => 2], $r['json']['data']['dumped']);
+        $this->assertSame(1, $r['json']['data']['turns_spent']);
+        $this->assertSame(-10, $r['json']['data']['alignment_change']);
+        $this->assertSame(70, (int)$r['json']['data']['ship']['ship_ore']);
+
+        foreach ([[['ore' => -5], 400, 'INVALID_AMOUNT'], [['ore' => 'many'], 400, 'INVALID_AMOUNT'], [['ore' => 500], 400, 'INSUFFICIENT_CARGO'],
+            [['credits' => 5], 400, 'INVALID_COMMODITY'], [[], 400, 'NOTHING_TO_DUMP']] as [$body, $status, $code]) {
+            $bad = $this->http('POST', '/api/v1/game/dump', $ta, $body);
+            $this->assertSame($status, $bad['status'], json_encode($body));
+            $this->assertSame($code, $bad['json']['error']['code'], json_encode($body));
+        }
+        $this->assertSame(70, (int)$this->ship($a)['ship_ore'], 'refused dumps change nothing');
+
+        $scan = $this->http('GET', '/api/v1/game/scan', $tb)['json']['data'];
+        $this->assertCount(1, $scan['salvage']);
+        $this->assertTrue($scan['salvage'][0]['can_claim']);
+        $this->assertSame('Jettisoned cargo', $scan['salvage'][0]['from_name']);
+        $id = (int)$scan['salvage'][0]['salvage_id'];
+        $claim = $this->http('POST', "/api/v1/salvage/$id/claim", $tb);
+        $this->assertSame(200, $claim['status'], json_encode($claim['json']));
+        $this->assertSame(30, $claim['json']['data']['scooped']['ore']);
+        $this->assertSame(2, $claim['json']['data']['scooped']['colonists']);
+
+        // Not in Federation space, nor without turns.
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $a]);
+        $fed = $this->http('POST', '/api/v1/game/dump', $ta, ['ore' => 1]);
+        $this->assertSame(403, $fed['status']);
+        $this->assertSame('FEDERATION_SPACE', $fed['json']['error']['code']);
+        $this->db()->execute('UPDATE ships SET sector = 5, turns = 0 WHERE ship_id = :id', ['id' => $a]);
+        $this->assertSame('INSUFFICIENT_TURNS', $this->http('POST', '/api/v1/game/dump', $ta, ['ore' => 1])['json']['error']['code']);
+    }
+
     /** Issue #89: the route ranking through the API. */
     public function testRouteRankingEndpoint(): void
     {

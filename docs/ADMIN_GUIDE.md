@@ -35,7 +35,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 88 game settings, including the page style and width |
+| **Settings** | 108 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -77,7 +77,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 100 settings in 15 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 108 settings in 15 groups (features, look, new players, turns,
    starbase prices, bank, planets, missions, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -115,6 +115,22 @@ planets kept, no respawn shield. The same ship gets one free rebuild per cooldow
 pod is gone as before, and the sign-in message says when the next free rebuild would be possible. An escape pod always
 comes first and works as before. There is no free rebuild in Sudden Death / Ironman rounds, and NPCs respawn by their
 own rules. It needs the database update `add_free_rebuild` (see below).
+
+Also in 3.2.0: the **score limit for towing** (#275): **Starbase prices** -> `starbase.max_score` (0 = off, the default),
+next to the hull-level limit `starbase.max_hull_level` (5). When it is above 0, the `tow_large_ships` task (every 2 minutes) tows a ship out of sector 1 if its hull is above the hull limit **or** its score is above the
+score limit; the captain gets the same Courier message, naming the rule that applied, and the destination is chosen the
+same way (a random sector linked from sector 1). NPC ships are treated like players, and Citadel Control still overrides
+both rules (nobody is towed). The score is the Rankings score, the square root of the ship's net worth, and it counts the
+ship, cargo, credits, planets (their goods, colonists, fighters and credits) and the bank balance, so take care with the
+value: a rich captain with a small hull passes a low limit, and a captain's score also rises when their planets grow. To
+pick a value, open **Rankings**, look at the scores of the players who should still be able to use sector 1 and set the
+limit above them (the tow uses the stored score, the same number Rankings shows; the `ranking_update` task refreshes it
+every 30 minutes, and a captain's own status page refreshes it too). Players see the limit in the Starbase Sector notice on the main page and in the
+Player Guide.
+
+**Communication** -> **API tokens a player can hold at once** (`api.max_tokens_per_player`, 10, from 1 to 100): the most unexpired
+API tokens one player can have. The player's API Tokens page (`/settings/api-tokens`) refuses to make another past it; tokens
+made by signing in through the API count too, and expire after 90 days. Lowering it does not remove tokens already made.
 
 Added in 3.2.0: **goal missions** (#268): the **Missions** group has `missions.enabled` (on) and one reward per mission line:
 `missions.reward_trader` (20,000), `reward_merchant` (50,000), `reward_explorer` (25,000), `reward_builder` (250,000),
@@ -373,6 +389,14 @@ universe.
 **Planet scans (`planet_scan.turns`).** Admin -> Settings -> Planets sets the turns one planet scan costs (0-10, default 1).
 The odds are fixed: (10 + the scanner's sensors - the owner's cloak / 2) x 5 percent per value, between 5 and 95. Players'
 saved results are in the table `planet_scans`; deleting a ship or a planet deletes its rows.
+
+**Dump cargo (`dump_cargo.*`).** Admin -> Settings -> Travel has two settings. `dump_cargo.turns` (0-10, default 1) is what
+one dump costs; a ship with fewer turns is refused. `dump_cargo.colonist_penalty` (0-1000, default 10; 0 = none) is the alignment
+a captain loses for dumping colonists, when Alignment & Bounties is on (log reason `dump_colonists`). Dumping is never allowed in
+Federation space. What is dumped becomes debris: one salvage row per sector (shown under Salvage on Main, with no first claim),
+which later dumps in the same sector add to and which lasts as long as a wreck: the round's wreck lifetime in Ironman and Wreck
+Fields rounds (`salvage_hours` / `wreck_fields.hours`), else 48 hours. The scheduler removes expired debris with the wrecks. No
+database update is needed.
 
 **Neglected planets (`planet_independence.*`).** Admin -> Settings -> Planets has five settings: `planet_independence.enabled`
 ("Neglected planets declare independence", on), `days_without_base` (14) and `days_with_base` (30), the days a planet must go

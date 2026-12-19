@@ -104,6 +104,7 @@ $config = [
         'fighter_price' => 50,      // Price per fighter
         'torpedo_price' => 100,     // Price per torpedo
         'max_hull_level' => 5,      // Ships with hull above this level are towed out of sector 1
+        'max_score' => 0,           // Ships with a score above this are towed out too (0 = off; the Rankings score counts planets and credits)
         'emergency_warp_price' => 50000, // Price for Emergency Warp Drive device
         'mine_deflector_price' => 25000, // Price for Mine Deflector device
         'escape_pod_price' => 100000,       // Escape pod: respawn in sector 1 on the next login after your ship is destroyed
@@ -172,6 +173,12 @@ $config = [
         'loan_fee' => 0.10,        // one-time origination fee, kept back from a new loan
         'loan_limit' => 0.25,      // total outstanding loans may not exceed this share of net worth (the score squared)
         'min_net_worth' => 10000,  // net worth used for the loan limit when a ship's own is lower
+        // Limits against mule accounts feeding a main account (issue #265), 0 = off. They cover bank transfers to a player
+        // and deposits into the team treasury, so a team cannot be used to get around them.
+        'transfer_min_turns' => 100,            // turns an account must have used before it can send credits
+        'transfer_max_pct' => 0.5,              // most one transfer or treasury deposit may be, as a share of the sender's net worth
+        'transfer_wait_minutes' => 5,           // minutes a sender waits between transfers (to anyone)
+        'transfer_receiver_wait_minutes' => 30, // minutes a sender waits between transfers to the same player (or the same team treasury)
         // Moving credits between your own planets through the bank (issue #157); both planets need a base.
         'planet_fee' => 0.05,        // share of the credits moved that the bank keeps (the target planet gets the rest)
         'planet_move_turns' => 1,    // turns one move costs
@@ -331,6 +338,8 @@ $config = [
         // Token bucket per API token: requests per minute.
         'rate_limit_player_per_min' => 60,
         'rate_limit_npc_per_min' => 30,
+        // Unexpired API tokens one player can hold (the API token page makes no more past this; tokens made by signing in count).
+        'max_tokens_per_player' => 10,
         'player_message_limit_per_hour' => 30,
     ],
 
@@ -378,6 +387,13 @@ $config = [
     // and the result is saved with its time. Needs the database update add_planet_scans.
     'planet_scan' => [
         'turns' => 1,                    // turns one scan costs (0-10)
+    ],
+
+    // Dump cargo (GitHub issue #264): throw ore, organics, goods, energy or colonists out of the hold. Not in Federation space.
+    // What is dumped drifts in the sector as debris (a salvage field) that any ship there can scoop up for a turn.
+    'dump_cargo' => [
+        'turns' => 1,                    // turns one dump costs (0-10)
+        'colonist_penalty' => 10,        // alignment points dumping colonists costs (0-1000; 0 = none)
     ],
 
     // Goal missions (GitHub issue #268): long-term goals with a credit reward the player claims on the Missions page.

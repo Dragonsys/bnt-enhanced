@@ -102,6 +102,47 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(404, $this->http('POST', "/api/v1/salvage/$id/claim", $tk)['status'], 'scooped clean');
     }
 
+    /** Issue #264: dump cargo over the API; the debris shows in the scan and another ship scoops it. */
+    public function testDumpCargoLeavesDebrisThatAnotherShipScoops(): void
+    {
+        [$a, $ta] = $this->player('Dumper', ['sector' => 5, 'turns' => 10, 'ship_ore' => 100, 'ship_colonists' => 10, 'alignment' => 0]);
+        [$b, $tb] = $this->player('Scav', ['sector' => 5, 'turns' => 10, 'ship_ore' => 0, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->assertSame(401, $this->http('POST', '/api/v1/game/dump', null, ['ore' => 1])['status']);
+
+        $r = $this->http('POST', '/api/v1/game/dump', $ta, ['ore' => 30, 'colonists' => 2]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(['ore' => 30, 'colonists' => 2], $r['json']['data']['dumped']);
+        $this->assertSame(1, $r['json']['data']['turns_spent']);
+        $this->assertSame(-10, $r['json']['data']['alignment_change']);
+        $this->assertSame(70, (int)$r['json']['data']['ship']['ship_ore']);
+
+        foreach ([[['ore' => -5], 400, 'INVALID_AMOUNT'], [['ore' => 'many'], 400, 'INVALID_AMOUNT'], [['ore' => 500], 400, 'INSUFFICIENT_CARGO'],
+            [['credits' => 5], 400, 'INVALID_COMMODITY'], [[], 400, 'NOTHING_TO_DUMP']] as [$body, $status, $code]) {
+            $bad = $this->http('POST', '/api/v1/game/dump', $ta, $body);
+            $this->assertSame($status, $bad['status'], json_encode($body));
+            $this->assertSame($code, $bad['json']['error']['code'], json_encode($body));
+        }
+        $this->assertSame(70, (int)$this->ship($a)['ship_ore'], 'refused dumps change nothing');
+
+        $scan = $this->http('GET', '/api/v1/game/scan', $tb)['json']['data'];
+        $this->assertCount(1, $scan['salvage']);
+        $this->assertTrue($scan['salvage'][0]['can_claim']);
+        $this->assertSame('Jettisoned cargo', $scan['salvage'][0]['from_name']);
+        $id = (int)$scan['salvage'][0]['salvage_id'];
+        $claim = $this->http('POST', "/api/v1/salvage/$id/claim", $tb);
+        $this->assertSame(200, $claim['status'], json_encode($claim['json']));
+        $this->assertSame(30, $claim['json']['data']['scooped']['ore']);
+        $this->assertSame(2, $claim['json']['data']['scooped']['colonists']);
+
+        // Not in Federation space, nor without turns.
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $a]);
+        $fed = $this->http('POST', '/api/v1/game/dump', $ta, ['ore' => 1]);
+        $this->assertSame(403, $fed['status']);
+        $this->assertSame('FEDERATION_SPACE', $fed['json']['error']['code']);
+        $this->db()->execute('UPDATE ships SET sector = 5, turns = 0 WHERE ship_id = :id', ['id' => $a]);
+        $this->assertSame('INSUFFICIENT_TURNS', $this->http('POST', '/api/v1/game/dump', $ta, ['ore' => 1])['json']['error']['code']);
+    }
+
     /** Issue #89: the route ranking through the API. */
     public function testRouteRankingEndpoint(): void
     {
@@ -799,7 +840,7 @@ class ApiIntegrationTest extends DbTestCase
     }
     public function testTeamTreasuryApi(): void
     {
-        [$boss, $t] = $this->player('Api Boss', ['sector' => 5, 'credits' => 90000]);
+        [$boss, $t] = $this->player('Api Boss', ['sector' => 5, 'credits' => 90000, 'turns_used' => 1000]);   // deposits meet the transfer limits (issue #265)
         [$hand, $t2] = $this->player('Api Hand', ['sector' => 5, 'credits' => 1000]);
         $this->assertNull($this->http('GET', '/api/v1/game/team', $t)['json']['data']['team']);
         $this->assertSame(403, $this->http('POST', '/api/v1/game/team/treasury/deposit', $t, ['amount' => 100])['status']);
@@ -822,6 +863,39 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame('withdraw', $d['treasury']['recent'][0]['action']);
         $this->assertSame(400, $this->http('POST', '/api/v1/game/team/treasury/withdraw', $t, ['amount' => 999999])['status']);
     }
+    /** Issue #265: a treasury deposit meets the transfer limits and the API says why it was refused. */
+    public function testTeamTreasuryDepositRefusalsOverTheApi(): void
+    {
+        [$boss] = $this->player('Pool Boss', ['sector' => 5, 'credits' => 0, 'turns_used' => 1000]);
+        [$mule, $t] = $this->player('Pool Mule', ['sector' => 5, 'credits' => 10000, 'turns_used' => 5]);
+        foreach ([$boss, $mule] as $id) {
+            $this->db()->execute('UPDATE ibank_accounts SET balance = 0, loan = 0 WHERE ship_id = :id', ['id' => $id]);
+        }
+        $teams = new \BNT\Models\Team($this->db());
+        $teamId = (int)$teams->create($boss, 'Pool Guild');
+        $teams->addMember($mule, $teamId);
+        $deposit = fn(int $amount) => $this->http('POST', '/api/v1/game/team/treasury/deposit', $t, ['amount' => $amount]);
+
+        $r = $deposit(100);
+        $this->assertSame(403, $r['status']);
+        $this->assertSame('TRANSFER_MIN_TURNS', $r['json']['error']['code']);
+        $this->assertContains('too new to pay into the team treasury', $r['json']['error']['message']);
+
+        $this->db()->execute('UPDATE ships SET turns_used = 1000 WHERE ship_id = :id', ['id' => $mule]);
+        $r = $deposit(5001);   // net worth 10,000, so 5,000 at most
+        $this->assertSame(422, $r['status']);
+        $this->assertSame('TRANSFER_TOO_LARGE', $r['json']['error']['code']);
+        $this->assertContains('at most 50% of your net worth', $r['json']['error']['message']);
+        $this->assertSame(10000, (int)$this->ship($mule)['credits'], 'nothing moved');
+
+        $this->assertSame(200, $deposit(5000)['status']);
+        $r = $deposit(100);
+        $this->assertSame(429, $r['status']);
+        $this->assertSame('TRANSFER_WAIT', $r['json']['error']['code']);
+        $this->assertContains('Please wait 5 more minutes', $r['json']['error']['message']);
+        $this->assertSame(5000, $this->http('GET', '/api/v1/game/team', $t)['json']['data']['team']['treasury']['balance']);
+    }
+
     /** Issue #92: the course preview carries what the captain already knows about the sectors ahead. */
     public function testHazardSummaryInTheCoursePreview(): void
     {

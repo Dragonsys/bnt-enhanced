@@ -81,6 +81,7 @@ class Services
         $s['ironmanService'] = $ironman = new \BNT\Services\IronmanService($db, $modifiers, $config);
         $s['salvageService'] = $salvage = new \BNT\Services\SalvageService($db, $modifiers, $config);
         $ironman->setSalvage($salvage);
+        $s['dumpCargoService'] = new \BNT\Services\DumpCargoService($db, $salvage, $sectors, $alignment, $config);
         // Ironman handles its own salvage; Wreck Fields (#77) drops salvage in any other round.
         $combat->setOnDestroyed(function (int $shipId, ?int $killerId) use ($ironman, $salvage): void {
             if ($ironman->enabled()) {
@@ -142,6 +143,7 @@ class Services
         $trade->setCounters($counters);
         $s['hazardSummary'] = $hazards = new \BNT\Services\HazardSummary($db, $explored, $sectors);
         $s['blindNavigation'] = $blind = new \BNT\Services\BlindNavigation($db, $modifiers, $explored, $config);
+        $s['searchService'] = new \BNT\Services\SearchService($db, $blind);   // the one search box (issue #263)
         $s['upgradeTarget'] = new \BNT\Services\UpgradeTarget($db, $config, $trade);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);

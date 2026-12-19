@@ -16,6 +16,15 @@ The trading, combat and agent endpoints further down exist while `api.extended_e
 
 ### Getting an API Token
 
+The recommended way is the **API Tokens** page in the game (Status -> **Manage API tokens**, `/settings/api-tokens`). Signed in
+on the web, you name a token (for example the app or script that will use it), copy it from the page (it is shown once and only
+its hash is stored) and put it in your app, so your password never leaves the browser. The page also lists each token's name,
+creation date and last use (accurate to about a minute), and revokes one token or all of them. A player holds at most
+`api.max_tokens_per_player` (10) unexpired tokens, counting those made by the two endpoints below. The API rate limits are the same
+for every token.
+
+An app can also get a token itself:
+
 1. **Login** - POST `/api/v1/auth/login`
 2. **Register** - POST `/api/v1/auth/register`
 
@@ -33,8 +42,8 @@ Alternatively, you can use the `X-API-Token` header:
 X-API-Token: <your_token_here>
 ```
 
-Tokens expire after 90 days (NPC tokens: `npc.token_lifetime_days`, 30). You can generate a new token by logging in
-again.
+Tokens expire after 90 days (NPC tokens: `npc.token_lifetime_days`, 30). You can make a new token on the API Tokens page or by
+logging in again.
 
 ---
 
@@ -491,6 +500,42 @@ for Lawful ships: returns `{units, credits, alignment, ship}`; 403 `NOT_LAWFUL`,
 
 ---
 
+#### POST `/api/v1/game/dump`
+
+Dump cargo into space (issue #264): throw ore, organics, goods, energy or colonists out of the hold. Costs `dump_cargo.turns`
+turns (default 1; 0 makes it free) and is refused in Federation space. What is dumped becomes debris in the sector, listed in
+`GET /api/v1/game/scan` under `salvage` (its `from_name` is `Jettisoned cargo`, with no first claim) and scooped with
+`POST /api/v1/salvage/:id/claim`. Dumped colonists can be scooped up again; dumping them costs `dump_cargo.colonist_penalty`
+alignment (default 10, 0 = none) when Alignment & Bounties is on. Later dumps in a sector add to its debris and renew its
+lifetime.
+
+**Headers:**
+- `Authorization: Bearer <token>`
+
+**Request body (JSON):** any of `ore`, `organics`, `goods`, `energy`, `colonists`, each a whole number of 0 or more and no more
+than the ship holds; at least one must be above 0. Any other key is refused.
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "You dumped 40 ore, 5 colonists into space. It drifts in this sector as debris any ship can scoop up, for about 48 hours. It cost 1 turn. Spacing colonists cost you 10 alignment.",
+  "data": {
+    "dumped": { "ore": 40, "colonists": 5 },
+    "turns_spent": 1,
+    "alignment_change": -10,
+    "debris_id": 12,
+    "ship": { ... }
+  }
+}
+```
+
+**Error Responses:**
+- `400` - Invalid commodity (`INVALID_COMMODITY`) or amount (`INVALID_AMOUNT`), nothing to dump (`NOTHING_TO_DUMP`), more than the ship holds (`INSUFFICIENT_CARGO`), not enough turns (`INSUFFICIENT_TURNS`) or ship destroyed (`SHIP_DESTROYED`)
+- `403` - In Federation space (`FEDERATION_SPACE`)
+
+---
+
 #### POST `/api/v1/salvage/:id/claim`
 
 Sudden Death / Ironman or Wreck Fields rounds: scoop a wreck in your sector (costs 1 turn). `GET /api/v1/game/scan` lists the sector's
@@ -904,6 +949,13 @@ Your team (`"team": null` if you are not in one), its members and its treasury:
 | `POST /api/v1/game/team/treasury/limit` | `{"limit": 2000}` | Founder only (403 `FORBIDDEN`); daily limit per member, `0` = founder only |
 
 Other errors: 403 `NOT_IN_TEAM`, 403 `TREASURY_DISABLED`, 400 `INSUFFICIENT_CREDITS`, `INSUFFICIENT_FUNDS`, `INVALID_AMOUNT`.
+
+A deposit is a transfer to the team and meets the limits against mule accounts (`ibank.transfer_min_turns`,
+`ibank.transfer_max_pct`, `ibank.transfer_wait_minutes`, `ibank.transfer_receiver_wait_minutes`; each 0 = off; defaults
+100 turns, 50% of net worth, 5 and 30 minutes). A refused deposit moves nothing and the `error.message` says why:
+403 `TRANSFER_MIN_TURNS` (the account has not used enough turns), 422 `TRANSFER_TOO_LARGE` (over the share of your
+net worth), 429 `TRANSFER_WAIT` (a transfer or deposit went out too recently) and 429 `TRANSFER_WAIT_RECEIVER` (a deposit
+to this team went out too recently). Withdrawals are not limited this way.
 
 ### POST `/api/v1/game/bounty`  ·  POST `/api/v1/game/fine`
 `{"target_id": 12, "amount": 20000, "anonymous": false}` funds a bounty from your IGB balance (min 10,000). Returns

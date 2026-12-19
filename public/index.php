@@ -36,6 +36,7 @@ use BNT\Services\PoliceService;
 use BNT\Services\SectorGraph;
 use BNT\Services\SectorRules;
 use BNT\Services\TextFilter;
+use BNT\Services\TransferLimits;
 use BNT\Services\TradeService;
 use BNT\Models\Ship;
 use BNT\Models\Universe;
@@ -82,6 +83,7 @@ use BNT\Controllers\ApiTradeRouteController;
 use BNT\Controllers\MissionController;
 use BNT\Controllers\ApiMissionController;
 use BNT\Controllers\DeviceController;
+use BNT\Controllers\ApiTokenController;
 use BNT\Controllers\ApiDeviceController;
 use BNT\Controllers\EventController;
 use BNT\Controllers\ApiEventController;
@@ -145,6 +147,7 @@ $upgradeModel = new Upgrade($db);
 $playerInfoModel = new PlayerInfo($db);
 $ibankModel = new IBank($db);
 $ibankModel->setProtection($protectionService);
+$ibankModel->setTransferLimits(new TransferLimits($db, $config));
 $teamModel->setProtection($protectionService);
 $teamModel->setTreasury($teamTreasuryService);
 $teamModel->setFactions($asymmetricFactions);
@@ -199,6 +202,7 @@ $adminToolsController = new \BNT\Controllers\AdminToolsController($db, $session,
 $gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService, $deviceService);
 $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
+$gameController->setDumpCargo($dumpCargoService);
 $gameController->setTurnCap($turnCap);
 $gameController->setHazards($hazardSummary, $exploredSectors);
 $gameController->setBlind($blindNavigation);
@@ -213,6 +217,7 @@ $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService,
 $tradeRouteController->setRanking($routeRanking);
 $missionController = new MissionController($shipModel, $missionService, $session, $config);
 $deviceController = new DeviceController($shipModel, $universeModel, $deviceService, $session, $config);
+$apiTokenController = new ApiTokenController($shipModel, $apiAuth, $session, $config);
 $combatController = new CombatController($shipModel, $universeModel, $planetModel, $combatModel, $attackLogModel, $skillModel, $session, $config, $combatService, $alignmentService);
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
 $planetController->setPlanetTransfers($planetTransferService);
@@ -222,7 +227,7 @@ $rankingController = new RankingController($rankingModel, $shipModel, $session, 
 $helpController = new \BNT\Controllers\HelpController($session, $shipModel, $config);
 $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillModel, $session, $config, $tradeService);
 $upgradeController->setUpgradeTarget($upgradeTarget);
-$playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService);
+$playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService, $searchService);
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
 $ibankController->setPlanetCredits($planetCreditTransfer);
 $attackLogController = new AttackLogController($shipModel, $attackLogModel, $session, $config);
@@ -246,6 +251,7 @@ $apiAuthController->setFactions($asymmetricFactions);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
     $movementService, $alignmentService, $tradeService, $deviceService);
 $apiGameController->setSalvage($salvageService);
+$apiGameController->setDumpCargo($dumpCargoService);
 $apiGameController->setTurnCap($turnCap);
 $apiGameController->setHazards($hazardSummary, $exploredSectors);
 $apiGameController->setUpgradeTarget($upgradeTarget);
@@ -312,6 +318,7 @@ $router->get('/planet/:id', fn($id) => $gameController->planet((int)$id));
 $router->post('/planet/:id/scan', fn($id) => $gameController->scanPlanet((int)$id));
 $router->post('/land/:id', fn($id) => $gameController->landOnPlanet((int)$id));
 $router->post('/salvage/:id/claim', fn($id) => $gameController->claimSalvage((int)$id));
+$router->post('/dump', fn() => $gameController->dumpCargo());
 $router->post('/customs/:choice', fn($choice) => $gameController->customs((string)$choice));
 $router->post('/leave', fn() => $gameController->leavePlanet());
 
@@ -343,6 +350,10 @@ $router->post('/protection/opt-out', fn() => $contentWebController->optOut());
 $router->post('/settings/interviews', fn() => $contentWebController->interviews());
 $router->post('/settings/turn-reminder', fn() => $contentWebController->turnReminder($turnCap));
 $router->post('/settings/hazard-summary', fn() => $contentWebController->hazardSummary($hazardSummary));
+$router->get('/settings/api-tokens', fn() => $apiTokenController->index());
+$router->post('/settings/api-tokens', fn() => $apiTokenController->create());
+$router->post('/settings/api-tokens/revoke-all', fn() => $apiTokenController->revokeAll());
+$router->post('/settings/api-tokens/:id/revoke', fn($id) => $apiTokenController->revoke((int)$id));
 $router->post('/rumours/buy', fn() => $contentWebController->rumourBuy());
 
 $router->get('/alignment', fn() => $alignmentController->show());
@@ -529,6 +540,7 @@ $router->post('/api/v1/game/land/:id', fn($id) => $apiGameController->landOnPlan
 $router->post('/api/v1/game/planet/:id/scan', fn($id) => $apiGameController->scanPlanet((int)$id));
 $router->post('/api/v1/game/leave', fn() => $apiGameController->leavePlanet());
 $router->post('/api/v1/salvage/:id/claim', fn($id) => $apiGameController->claimSalvage((int)$id));
+$router->post('/api/v1/game/dump', fn() => $apiGameController->dumpCargo());
 $router->post('/api/v1/customs/:choice', fn($choice) => $apiGameController->customs((string)$choice));
 if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/port/trade', fn() => $apiActionController->trade());

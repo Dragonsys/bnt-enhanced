@@ -138,6 +138,33 @@ class GameController
         exit;
     }
 
+    private ?\BNT\Services\DumpCargoService $dumpCargo = null;
+
+    public function setDumpCargo(\BNT\Services\DumpCargoService $dumpCargo): void
+    {
+        $this->dumpCargo = $dumpCargo;
+    }
+
+    /** POST /dump: dump cargo into space (issue #264); costs dump_cargo.turns, not in Federation space, becomes debris */
+    public function dumpCargo(): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->dumpCargo) {
+            $this->session->set('error', 'Invalid request');
+        } else {
+            $amounts = [];
+            foreach (array_keys(\BNT\Services\DumpCargoService::COMMODITIES) as $key) {
+                if (isset($_POST[$key]) && is_scalar($_POST[$key])) {
+                    $amounts[$key] = $_POST[$key];
+                }
+            }
+            $r = $this->dumpCargo->dump($ship, $amounts);
+            $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
+        }
+        header('Location: /status');
+        exit;
+    }
+
     /** GET /fallen: Ironman, the page an eliminated player sees instead of the game. */
     public function fallen(): void
     {
@@ -237,7 +264,7 @@ class GameController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'hazardBanner', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship), 'upgradeTarget' => $this->upgradeTarget?->forShip($ship)]);
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'hazardBanner', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship), 'towNote' => (int)$ship['sector'] === 1 ? \BNT\Core\SchedulerTasks::towRuleText($this->config) : '', 'upgradeTarget' => $this->upgradeTarget?->forShip($ship)]);
         
         ob_start();
         include __DIR__ . '/../Views/main.php';
@@ -556,7 +583,8 @@ class GameController
         $rumourLog = $this->rumours && $this->rumours->enabled() ? $this->rumours->log((int)$ship['ship_id'], 20) : [];
         $session = $this->session;
         $turnCap = $this->turnCap?->status($ship);
-        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session', 'turnCap');
+        $dump = $this->dumpCargo?->view($ship);   // the Dump cargo form (issue #264)
+        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session', 'turnCap', 'dump');
 
         ob_start();
         include __DIR__ . '/../Views/status.php';

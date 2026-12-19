@@ -170,6 +170,69 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($main, "main, few turns", ["of " . number_format($max) . ", full in"]);
         $this->assertNotContains("id=\"turn-cap-notice\"", $main["body"], "no notice below the warning share");
     }
+    /** The status code of GET /api/v1/auth/me with a bearer token, on the smoke-test server. */
+    private function apiMe(string $token): int
+    {
+        $ch = curl_init('http://127.0.0.1:' . self::$port . '/api/v1/auth/me');
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token], CURLOPT_TIMEOUT => 30]);
+        curl_exec($ch);
+        return (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    }
+
+    /** Issue #270: the API token page makes, lists and revokes tokens, behind CSRF and a per-player cap. */
+    public function testApiTokenPage(): void
+    {
+        $me = $this->makePlayer('Tokenist', ['sector' => 5]);
+        $other = $this->makePlayer('Neighbour', ['sector' => 6]);
+        $theirs = $this->svc('apiAuth')->createNamedToken($other, 'Not yours', 10);
+        $theirId = (int)$this->db()->fetchOne('SELECT token_id FROM api_tokens WHERE ship_id = :i', ['i' => $other])['token_id'];
+        $this->assertSame('/', $this->web('GET', '/settings/api-tokens')['location'], 'signed-out visitors are sent away');
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/status'), 'status', ['href="/settings/api-tokens"']);
+        $this->assertPage($this->web('GET', '/settings/api-tokens'), 'token page, empty', ['You have no API tokens', 'Make token']);
+
+        $csrf = $this->csrf('/settings/api-tokens');
+        $r = $this->web('POST', '/settings/api-tokens', ['name' => 'No csrf']);
+        $this->assertSame('/settings/api-tokens', $r['location'], 'a post without the CSRF token is bounced');
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM api_tokens WHERE ship_id = :i', ['i' => $me])['n']);
+
+        $made = $this->web('POST', '/settings/api-tokens', ['csrf_token' => $csrf, 'name' => 'My script']);
+        $this->assertPage($made, 'token made', ['id="new-token"', 'My script']);
+        $this->assertTrue(preg_match('#id="new-token-value"[^>]*>([0-9a-f]{128})<#', $made['body'], $m) === 1, 'the token is shown');
+        $token = $m[1];
+        $this->assertSame(200, $this->apiMe($token), 'the new token works against the API');
+        $row = $this->db()->fetchOne('SELECT * FROM api_tokens WHERE ship_id = :i', ['i' => $me]);
+        $this->assertSame(hash('sha256', $token), $row['token_hash'], 'only the hash is stored');
+
+        $list = $this->web('GET', '/settings/api-tokens');
+        $this->assertPage($list, 'token page, one token', ['My script', 'Last used']);
+        $this->assertNotContains($token, $list['body'], 'the token is never shown again');
+        $this->assertNotContains('id="new-token"', $list['body']);
+
+        $gone = $this->web('POST', '/settings/api-tokens/' . $theirId . '/revoke', ['csrf_token' => $csrf]);
+        $this->assertSame('/settings/api-tokens', $gone['location']);
+        $this->assertSame(200, $this->apiMe($theirs['token']), 'another player\'s token cannot be revoked');
+
+        $this->web('POST', '/settings/api-tokens/' . (int)$row['token_id'] . '/revoke', ['csrf_token' => $csrf]);
+        $this->assertSame(401, $this->apiMe($token), 'a revoked token fails against the API');
+
+        $cap = (int)self::$config['api']['max_tokens_per_player'];
+        $tokens = [];
+        for ($i = 0; $i < $cap; $i++) {
+            $tokens[] = $this->svc('apiAuth')->createNamedToken($me, 'T' . $i, $cap)['token'];
+        }
+        $full = $this->web('GET', '/settings/api-tokens');
+        $this->assertPage($full, 'token page at the cap', ['the most tokens allowed']);
+        $this->web('POST', '/settings/api-tokens', ['csrf_token' => $csrf, 'name' => 'One too many']);
+        $this->assertSame($cap, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM api_tokens WHERE ship_id = :i', ['i' => $me])['n'], 'the cap holds');
+
+        $this->web('POST', '/settings/api-tokens/revoke-all', ['csrf_token' => $csrf]);
+        foreach ($tokens as $t) {
+            $this->assertSame(401, $this->apiMe($t), 'revoke all signs every token out');
+        }
+        $this->assertSame(200, $this->apiMe($theirs['token']), 'and leaves other players alone');
+    }
+
     public function testPlayerPagesRenderWithAlignmentInformation(): void
     {
         $me = $this->makePlayer('Skipper', ['sector' => 5]);
@@ -946,6 +1009,40 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($mine, 'player rankings', ['Your Rank', '/player/search', 'rgba(52, 152, 219, 0.2)']);
         $this->assertNotContains('Sign in or sign up', $mine['body']);
         $this->assertPage($this->web('GET', '/help'), 'player help', ['Back to Main', 'href="/help"']);
+    }
+
+    /** Issue #263: one search box in the menu finds players, planets, sectors and the captain's own messages. */
+    public function testTheMenuSearchBoxFindsPlayersPlanetsSectorsAndMessages(): void
+    {
+        $this->assertSame('/', $this->web('GET', '/player/search?q=nova')['location'], 'guests are sent to the front page');
+
+        $me = $this->makePlayer('Nova Searcher', ['sector' => 5]);
+        $friend = $this->makePlayer('Nova Friend', ['sector' => 6]);
+        $other = $this->makePlayer('Quiet Stranger', ['sector' => 7]);
+        $this->webPlanet('Nova Colony', 4, $me);
+        $this->webPlanet('Nova Secret', 9, $other);
+        $this->db()->execute("UPDATE universe SET sector_name = 'Nova Reach' WHERE sector_id = 8");
+        $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m)', ['f' => $friend, 't' => $me, 's' => 'Nova convoy', 'm' => 'Hello']);
+        $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m)', ['f' => $other, 't' => $friend, 's' => 'Nova plans', 'm' => 'Private']);
+        $this->login($me);
+
+        $main = $this->web('GET', '/main');
+        $this->assertPage($main, 'main page', ['action="/player/search"', 'name="q"', 'role="search"', 'aria-label="Search players, planets, sectors and messages"']);
+
+        $found = $this->web('GET', '/player/search?q=nova');
+        $this->assertPage($found, 'search results', ['id="search-players"', 'id="search-planets"', 'id="search-sectors"', 'id="search-messages"',
+            'Nova Friend', 'Nova Colony', 'Nova Reach', 'Nova convoy', '/messages/view/', '/planet/manage/', '/galaxy?sector=8', 'value="nova"']);
+        $this->assertNotContains('Nova Secret', $found['body'], 'another player\'s planet never appears');
+        $this->assertNotContains('Nova plans', $found['body'], 'another pair\'s message never appears');
+
+        $this->assertPage($this->web('GET', '/player/search?q=7'), 'sector by number', ['id="search-sectors"', '/galaxy?sector=7']);
+        $this->assertPage($this->web('GET', '/player/search?q=x'), 'too short', ['at least 2 characters']);
+        $this->assertPage($this->web('GET', '/player/search'), 'empty search', ['Enter a player, planet, sector or message']);
+        $this->assertPage($this->web('GET', '/player/search?q=zzzz'), 'nothing found', ['Nothing found matching']);
+        $this->assertPage($this->web('GET', '/player/search?q[]=nova'), 'an array as the query is no query', ['Enter a player, planet, sector or message']);
+        $xss = $this->web('GET', '/player/search?q=' . urlencode('<script>alert(1)</script>'));
+        $this->assertPage($xss, 'markup in the query', ['&lt;script&gt;']);
+        $this->assertNotContains('<script>alert(1)</script>', $xss['body'], 'the query is escaped');
     }
 
     public function testTheMessagesLinkStandsOutWhileMessagesAreUnread(): void
@@ -1987,7 +2084,7 @@ class WebSmokeTest extends DbTestCase
 
     public function testTeamPagesAndTreasury(): void
     {
-        $founder = $this->makePlayer('Guild Boss', ['credits' => 200000]);
+        $founder = $this->makePlayer('Guild Boss', ['credits' => 200000, 'turns_used' => 1000]);   // deposits meet the transfer limits (issue #265)
         $member = $this->makePlayer('Guild Hand', ['credits' => 50000]);
         $this->login($founder);
         $this->assertPage($this->web('GET', '/teams'), 'teams', ['Teams', 'shared treasury']);
@@ -2778,6 +2875,37 @@ class WebSmokeTest extends DbTestCase
         } finally {
             \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
         }
+    }
+
+    /** Issue #264: the Dump cargo form on the Ship Status page leaves debris on the main page; Federation space refuses it. */
+    public function testDumpCargoFormOnTheShipPage(): void
+    {
+        $id = $this->makePlayer('Dumper', ['sector' => 5, 'turns' => 10, 'ship_ore' => 100, 'ship_colonists' => 20]);
+        $this->login($id);
+        $status = $this->web('GET', '/status');
+        $this->assertPage($status, 'status', ['Dump cargo', 'action="/dump"', 'name="ore"', 'name="colonists"', 'costs 1 turn', 'Spacing colonists costs 10 alignment']);
+
+        $post = $this->web('POST', '/dump', ['csrf_token' => $this->csrf('/status'), 'ore' => '25', 'colonists' => '4', 'goods' => '']);
+        $this->assertSame('/status', $post['location']);
+        $this->assertPage($this->web('GET', '/status'), 'status after the dump', ['You dumped 25 ore, 4 colonists']);
+        $ship = $this->ship($id);
+        $this->assertSame(75, (int)$ship['ship_ore']);
+        $this->assertSame(16, (int)$ship['ship_colonists']);
+        $this->assertSame(9, (int)$ship['turns']);
+        $this->assertPage($this->web('GET', '/main'), 'main', ['Salvage', 'Jettisoned cargo', '25 ore, 4 colonists', 'Scoop (1 turn)']);
+
+        // Bad amounts are refused with a message and change nothing.
+        $this->web('POST', '/dump', ['csrf_token' => $this->csrf('/status'), 'ore' => '9999']);
+        $this->assertContains('You only have 75 ore', $this->web('GET', '/status')['body']);
+        $this->web('POST', '/dump', ['csrf_token' => 'wrong', 'ore' => '1']);
+        $this->assertSame(75, (int)$this->ship($id)['ship_ore']);
+
+        // In Federation space the form is replaced by the reason, and a posted dump is refused.
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $id]);
+        $this->assertPage($this->web('GET', '/status'), 'status in Federation space', ['You cannot dump cargo in Federation space']);
+        $this->assertNotContains('action="/dump"', $this->web('GET', '/status')['body']);
+        $this->web('POST', '/dump', ['csrf_token' => $this->csrf('/status'), 'ore' => '1']);
+        $this->assertSame(75, (int)$this->ship($id)['ship_ore']);
     }
 
     public function testWebInstallerSetsUpANewServerAndDeletesItself(): void

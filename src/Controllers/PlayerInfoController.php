@@ -16,7 +16,8 @@ class PlayerInfoController
         private array $config,
         private ?\BNT\Services\AlignmentService $alignment = null,
         private ?\BNT\Services\BountyService $bounties = null,
-        private ?\BNT\Services\MilestoneService $milestones = null
+        private ?\BNT\Services\MilestoneService $milestones = null,
+        private ?\BNT\Services\SearchService $search = null
     ) {}
 
     /**
@@ -98,7 +99,7 @@ class PlayerInfoController
     }
 
     /**
-     * Search for players
+     * The one search box (issue #263): players, planets, sectors and the captain's own messages, grouped by kind
      */
     public function search(): void
     {
@@ -117,13 +118,11 @@ class PlayerInfoController
             exit;
         }
 
-        // Get search query
-        $searchQuery = $_GET['q'] ?? '';
-        $results = [];
-
-        if (strlen($searchQuery) >= 2) {
-            $results = $this->playerInfoModel->searchPlayers($searchQuery, 20);
-        }
+        // Get search query (an array or other junk in q counts as no query)
+        $raw = $_GET['q'] ?? '';
+        $search = $this->search ?? new \BNT\Services\SearchService($this->shipModel->getDb());
+        $results = $search->search($ship, is_string($raw) ? $raw : '');
+        $searchQuery = $results['query'];
 
         // Render view
         $this->render('player_search', [
@@ -131,7 +130,7 @@ class PlayerInfoController
             'searchQuery' => $searchQuery,
             'results' => $results,
             'session' => $this->session,
-            'title' => 'Search Players',
+            'title' => 'Search',
             'showHeader' => true
         ]);
     }

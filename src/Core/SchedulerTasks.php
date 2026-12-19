@@ -374,24 +374,50 @@ class SchedulerTasks
     }
 
     /**
+     * What players are told about the towing rules of sector 1: the hull rule, plus the score rule when it is on.
+     * Empty in Citadel Control, which tows nobody.
+     */
+    public static function towRuleText(array $config): string
+    {
+        if (isset($config['citadel']['sector'])) {
+            return '';
+        }
+        $hull = (int)($config['starbase']['max_hull_level'] ?? 5);
+        $score = max(0, (int)($config['starbase']['max_score'] ?? 0));
+        $text = "Sector 1's starbase only berths ships with a hull of level $hull or less";
+        if ($score > 0) {
+            $text .= ' and a score of ' . number_format($score) . ' or less (the score on the Rankings page, which counts planets and credits)';
+        }
+        return $text . '; the Federation tows bigger ships out every few minutes.';
+    }
+
+    /**
      * Tow large ships out of sector 1 (starbase)
-     * Ships above the configured hull level are automatically towed to a random connected sector
+     * Ships above the configured hull level are automatically towed to a random connected sector. A second, optional
+     * rule (starbase.max_score, 0 = off) tows ships whose score (the Rankings score) is above that limit as well.
      */
     public function towLargeShips(): string
     {
         if (isset($this->config['citadel']['sector'])) {
             return 'Citadel Control: large ships may stay in sector 1';
         }
-        $maxHullLevel = $this->config['starbase']['max_hull_level'] ?? 5;
-        
-        // Find ships in sector 1 with hull above threshold
+        $maxHullLevel = (int)($this->config['starbase']['max_hull_level'] ?? 5);
+        $maxScore = max(0, (int)($this->config['starbase']['max_score'] ?? 0));
+
+        // Find ships in sector 1 with hull above threshold, or (when the score rule is on) a score above its limit
+        $params = ['max_hull' => $maxHullLevel];
+        $tooBig = 'hull > :max_hull';
+        if ($maxScore > 0) {
+            $tooBig .= ' OR score > :max_score';
+            $params['max_score'] = $maxScore;
+        }
         $ships = $this->db->fetchAll(
-            "SELECT ship_id, character_name, hull, sector 
-             FROM ships 
-             WHERE sector = 1 
-             AND hull > :max_hull 
+            "SELECT ship_id, character_name, hull, score, sector
+             FROM ships
+             WHERE sector = 1
+             AND ($tooBig)
              AND ship_destroyed = FALSE",
-            ['max_hull' => $maxHullLevel]
+            $params
         );
 
         if (empty($ships)) {
@@ -427,14 +453,25 @@ class SchedulerTasks
                 ['sector' => $targetSector, 'ship_id' => $ship['ship_id']]
             );
 
+            $overHull = (int)$ship['hull'] > $maxHullLevel;
+            $overScore = $maxScore > 0 && (int)$ship['score'] > $maxScore;
+            $reasons = [];
+            if ($overHull) {
+                $reasons[] = "Hull level {$ship['hull']} exceeds maximum allowed level {$maxHullLevel}";
+            }
+            if ($overScore) {
+                $reasons[] = "Score {$ship['score']} exceeds maximum allowed score {$maxScore}";
+            }
+
             // Create log entry
             // Log type 99 = tow event (using a high number to avoid conflicts)
             $logData = json_encode([
                 'action' => 'towed_from_starbase',
                 'from_sector' => 1,
                 'to_sector' => $targetSector,
-                'reason' => "Hull level {$ship['hull']} exceeds maximum allowed level {$maxHullLevel}",
-                'hull_level' => $ship['hull']
+                'reason' => implode('; ', $reasons),
+                'hull_level' => $ship['hull'],
+                'score' => (int)$ship['score']
             ]);
 
             $this->db->execute(
@@ -444,17 +481,30 @@ class SchedulerTasks
             );
 
             // Tell the player, or the jump looks random.
-            $this->press?->notify(
-                (int)$ship['ship_id'],
-                "Your ship was towed to sector $targetSector",
-                sprintf(
+            if ($overHull) {
+                $body = sprintf(
                     "Federation tugs towed your ship out of Sector 1 to sector %d. Sector 1's starbase only berths ships "
                     . "with a hull of level %d or less, and yours is level %d. Ships with a bigger hull are towed out "
                     . "every few minutes. You can still buy upgrades and devices at Sector 1 between tows; to stay "
                     . "there, sell hull levels on the Upgrades page.",
                     $targetSector, $maxHullLevel, (int)$ship['hull']
-                )
-            );
+                );
+                if ($overScore) {
+                    $body .= sprintf(
+                        " Ships with a score above %s are towed out too, and yours is %s.",
+                        number_format($maxScore), number_format((int)$ship['score'])
+                    );
+                }
+            } else {
+                $body = sprintf(
+                    "Federation tugs towed your ship out of Sector 1 to sector %d. Sector 1's starbase only berths ships "
+                    . "with a score of %s or less (the score on the Rankings page, which counts your planets and credits), "
+                    . "and yours is %s. Ships with a higher score are towed out every few minutes. You can still buy "
+                    . "upgrades and devices at Sector 1 between tows.",
+                    $targetSector, number_format($maxScore), number_format((int)$ship['score'])
+                );
+            }
+            $this->press?->notify((int)$ship['ship_id'], "Your ship was towed to sector $targetSector", $body);
 
             $towedCount++;
         }

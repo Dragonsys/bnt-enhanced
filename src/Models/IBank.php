@@ -8,6 +8,7 @@ use BNT\Core\Database;
 class IBank
 {
     private ?\BNT\Services\ProtectionService $protection = null;
+    private ?\BNT\Services\TransferLimits $limits = null;
 
     /** Used for any key missing from config `ibank` (see config/config.php for what each one means). */
     public const DEFAULTS = [
@@ -17,6 +18,10 @@ class IBank
         'loan_fee' => 0.10,
         'loan_limit' => 0.25,
         'min_net_worth' => 10000,
+        'transfer_min_turns' => 100,
+        'transfer_max_pct' => 0.5,
+        'transfer_wait_minutes' => 5,
+        'transfer_receiver_wait_minutes' => 30,
     ];
 
     public function __construct(private Database $db) {}
@@ -24,15 +29,18 @@ class IBank
     /**
      * The bank settings from config `ibank`, with defaults filled in.
      *
-     * @return array{interest: float, loan_interest: float, transfer_fee: float, loan_fee: float, loan_limit: float, min_net_worth: int}
+     * @return array{interest: float, loan_interest: float, transfer_fee: float, loan_fee: float, loan_limit: float, min_net_worth: int,
+     *               transfer_min_turns: int, transfer_max_pct: float, transfer_wait_minutes: int, transfer_receiver_wait_minutes: int}
      */
     public static function settings(array $config): array
     {
         $s = array_merge(self::DEFAULTS, is_array($config['ibank'] ?? null) ? $config['ibank'] : []);
-        foreach (['interest', 'loan_interest', 'transfer_fee', 'loan_fee', 'loan_limit'] as $key) {
+        foreach (['interest', 'loan_interest', 'transfer_fee', 'loan_fee', 'loan_limit', 'transfer_max_pct'] as $key) {
             $s[$key] = max(0.0, (float)$s[$key]);
         }
-        $s['min_net_worth'] = max(0, (int)$s['min_net_worth']);
+        foreach (['min_net_worth', 'transfer_min_turns', 'transfer_wait_minutes', 'transfer_receiver_wait_minutes'] as $key) {
+            $s[$key] = max(0, (int)$s[$key]);
+        }
         return $s;
     }
 
@@ -49,6 +57,12 @@ class IBank
     public function setProtection(\BNT\Services\ProtectionService $protection): void
     {
         $this->protection = $protection;
+    }
+
+    /** Limits against mule accounts (issue #265); a bank without them sends transfers unchecked. */
+    public function setTransferLimits(\BNT\Services\TransferLimits $limits): void
+    {
+        $this->limits = $limits;
     }
 
     /**
@@ -225,6 +239,16 @@ class IBank
         $this->db->beginTransaction();
 
         try {
+            // Lock the sender's account, then check the mule limits, so two requests at once cannot both pass the wait.
+            $this->db->fetchOne('SELECT ship_id FROM ibank_accounts WHERE ship_id = :ship_id FOR UPDATE', ['ship_id' => $fromShipId]);
+            if ($this->limits) {
+                $limit = $this->limits->check($fromShipId, $amount, $toShipId, 0, (string)($recipient['character_name'] ?? ''));
+                if (!$limit['allowed']) {
+                    $this->db->rollback();
+                    return ['success' => false, 'error' => $limit['error'], 'code' => $limit['code']];
+                }
+            }
+
             // Deduct from sender (amount + fee)
             $this->db->execute(
                 'UPDATE ibank_accounts SET balance = balance - :total WHERE ship_id = :ship_id',

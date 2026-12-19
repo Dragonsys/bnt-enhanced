@@ -13,6 +13,8 @@ use BNT\Services\TradeService;
 /** Web pages for saved trade routes: list, create, delete and run. */
 class TradeRouteController
 {
+    use SignedInShip;
+
     public function __construct(
         private Ship $shipModel,
         private TradeRouteService $routes,
@@ -20,25 +22,11 @@ class TradeRouteController
         private array $config
     ) {}
 
-    private function requireShip(): array
-    {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /');
-            exit;
-        }
-        $ship = $this->shipModel->find((int)$this->session->getUserId());
-        if (!$ship) {
-            header('Location: /');
-            exit;
-        }
-        return $ship;
-    }
-
     /** POST handlers: logged in, valid CSRF token; otherwise back to the list with an error. */
     private function requirePost(): array
     {
         $ship = $this->requireShip();
-        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        if (!$this->csrfValid()) {
             $this->back('error', 'Invalid request');
         }
         return $ship;

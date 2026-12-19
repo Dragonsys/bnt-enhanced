@@ -363,6 +363,17 @@ $pct = static fn(float $rate): string => rtrim(rtrim(number_format($rate * 100, 
     <ul style="margin: 0; padding-left: 20px; color: #e0e0e0; font-size: 13px;">
         <li style="margin-bottom: 5px;">Interest on deposits and loans is calculated every game tick (scheduler update)</li>
         <li style="margin-bottom: 5px;">Transfers include a <?= $pct($bank['transfer_fee']) ?>% fee paid by the sender</li>
+        <?php if ($bank['transfer_min_turns'] > 0): ?>
+        <li style="margin-bottom: 5px;">Your account must have used at least <?= number_format($bank['transfer_min_turns']) ?> turns before it can send transfers</li>
+        <?php endif; ?>
+        <?php if ($bank['transfer_max_pct'] > 0): ?>
+        <li style="margin-bottom: 5px;">One transfer may be at most <?= $pct($bank['transfer_max_pct']) ?>% of your net worth</li>
+        <?php endif; ?>
+        <?php if ($bank['transfer_wait_minutes'] > 0): ?>
+        <li style="margin-bottom: 5px;">Wait <?= number_format($bank['transfer_wait_minutes']) ?> min between transfers<?php if ($bank['transfer_receiver_wait_minutes'] > 0): ?>, and <?= number_format($bank['transfer_receiver_wait_minutes']) ?> min between transfers to the same player<?php endif; ?></li>
+        <?php elseif ($bank['transfer_receiver_wait_minutes'] > 0): ?>
+        <li style="margin-bottom: 5px;">Wait <?= number_format($bank['transfer_receiver_wait_minutes']) ?> min between transfers to the same player</li>
+        <?php endif; ?>
         <?php if (!empty($planetCredits)): ?>
         <li style="margin-bottom: 5px;">Moving credits between your planets costs a <?= $pct($planetCredits['fee_pct'] / 100) ?>% fee and turns, and both planets need a base</li>
         <?php endif; ?>

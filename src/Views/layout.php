@@ -86,6 +86,10 @@
             box-shadow: 0 0 15px rgba(52, 152, 219, 0.5);
         }
 
+        /* The search box in the menu (issue #263) */
+        .nav-search { margin: 0; display: inline-flex; }
+        .nav-search input { width: 150px; padding: 9px 10px; font-size: 14px; }
+
         /* Messages link while there are unread messages */
         .nav a.nav-unread {
             background: rgba(231, 76, 60, 0.35);
@@ -576,6 +580,11 @@ $sideHere = $sideMenu !== null ? \BNT\Services\PageStyle::current($sideMenu, $me
             <input type="checkbox" id="ds-menu-toggle" class="ds-menu-toggle" aria-label="Show the <?= $sideName ?>">
             <nav class="ds-side" aria-label="<?= ucfirst($sideName) ?>">
                 <?php $navUnread = empty($adminMenu) ? \BNT\Models\Message::navUnread() : 0; ?>
+                <?php if (empty($adminMenu)): ?>
+                <form class="ds-search" action="/player/search" method="get" role="search">
+                    <input type="text" name="q" aria-label="Search players, planets, sectors and messages" placeholder="Search..." maxlength="50">
+                </form>
+                <?php endif; ?>
                 <?php foreach ($sideMenu as $group => $links): ?>
                 <details class="ds-group" open>
                     <summary><?= htmlspecialchars($group) ?></summary>
@@ -642,6 +651,9 @@ $sideHere = $sideMenu !== null ? \BNT\Services\PageStyle::current($sideMenu, $me
                 <a href="/ranking">Rankings</a>
                 <a href="/help">Help</a>
                 <a href="/logout">Logout</a>
+                <form class="nav-search" action="/player/search" method="get" role="search">
+                    <input type="text" name="q" aria-label="Search players, planets, sectors and messages" placeholder="Search..." maxlength="50">
+                </form>
             </div>
             <?php endif; ?>
         </header>

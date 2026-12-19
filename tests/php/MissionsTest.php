@@ -171,7 +171,7 @@ class MissionsTest extends DbTestCase
             $this->assertSame('Missions', $specs[$key]['group']);
             $this->assertTrue(GameSettings::get(self::$config, $key) !== null, "$key has a default in config.php");
         }
-        $this->assertSame(100, count($specs));
+        $this->assertSame(108, count($specs));
         $this->assertTrue(GameSettings::get(self::$config, 'missions.enabled'));
         $this->assertContains('/missions', json_encode(\BNT\Services\PageStyle::MENU));
         // The defaults the docs state.

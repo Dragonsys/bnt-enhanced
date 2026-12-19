@@ -11,6 +11,66 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Tow by score from Federation space (#275)**: a second, optional towing rule. The new setting `starbase.max_score` on
+  Admin -> Settings -> Starbase prices, next to the hull-level tow setting (0-2,147,483,647, default 0 = off; 94 settings
+  in 14 groups now), tows ships whose score is above it out of sector 1 as well as ships whose hull is above
+  `starbase.max_hull_level`, so a rich captain with a small hull cannot sit there safely. The `tow_large_ships` task
+  tows to the same kind of destination (a random sector linked from sector 1), NPC ships are treated like players, and
+  Citadel Control still overrides both rules. The Courier message names the rule that applied (hull, score or both),
+  and the tow log entry records the score. The score is the Rankings score (it counts planets, the bank balance and
+  credits), so the Admin Guide says to compare candidate limits with Rankings; the Player Guide explains the rule, and
+  the Starbase Sector notice on the main page (sector 1) states the hull level and, when the score rule is on, the
+  score limit. No database change.
+- **API token page (#270)**: a signed-in player can make named API tokens on the web instead of passing their password to the
+  login API. **Status -> Manage API tokens** (`/settings/api-tokens`) makes a token with a name, shows it once (only its
+  SHA-256 hash is stored), lists each token's name, creation date, last use and expiry, and revokes one token or all of them
+  (a revoked token fails against the API at once; a player cannot revoke another player's token). Forms use the usual CSRF
+  token. A player holds at most `api.max_tokens_per_player` unexpired tokens (10; Admin -> Settings -> Communication, 1 to 100,
+  95 settings in 14 groups now); tokens made by the login API count. The `last_used_at` column that already existed is now written at most
+  once a minute per token instead of on every call. API rate limits are unchanged. No database update is needed. The API
+  documentation points to the page as the recommended way to get a token.
+- **Dump cargo (#264)**: the Ship Status page has a **Dump cargo** form (and the API `POST /api/v1/game/dump`) that throws
+  ore, organics, goods, energy or colonists out of the hold. Amounts must be whole numbers, 0 or more and no more than the
+  ship holds, with at least one above 0, and nothing changes unless the whole request is valid. It costs
+  `dump_cargo.turns` turns (default 1; a ship without them is refused) and is refused in Federation space. What is dumped
+  becomes debris: it is added to the salvage of the sector (one debris field per sector, named "Jettisoned cargo", no first
+  claim), so any ship there scoops it from the Salvage list or `POST /api/v1/salvage/:id/claim` for a turn, cargo as far as
+  free holds allow. Debris lasts as long as a wreck (the round's wreck lifetime in Ironman and Wreck Fields rounds, else 48
+  hours), a later dump in the same sector joins the field and renews its lifetime, and the scheduler clears it with the
+  wrecks. Colonists are salvageable, so dumped colonists can be scooped up again; dumping them costs
+  `dump_cargo.colonist_penalty` alignment (default 10, 0 = none; reason `dump_colonists`). Two new settings in Admin ->
+  Settings -> Travel (97 settings in 14 groups now). No database update is needed. Logic in
+  `src/Services/DumpCargoService.php` (wired in `src/Core/Services.php`); the shared debris field is
+  `SalvageService::addDebris()`, which the random space debris of #151 can reuse; routes in `public/index.php`; tests in
+  `tests/php/DumpCargoTest.php`.
+- **One search box for players, planets, sectors and messages (#263)**: the menu has a search box (Deep Space sidebar and
+  classic menu), and the search page behind it (`/player/search`, used to find player names only) now finds, grouped by
+  kind and each result linking to its page: captains by name; planets by name, limited to the captain's own, the ones
+  teammates share with the team, the ones in the captain's sector and the ones the captain has scanned (the scan record
+  of #159; until the admin applies that database update only the first three are searched); sectors by number
+  ("12" or "sector 12") or by name, showing only what the galaxy map shows (under Blind Navigation an uncharted sector
+  has no searchable name and is found by number only, as "not charted"); and the captain's own messages by subject or the
+  other captain's name (messages they deleted and other captains' mail never match). Queries use prepared statements with
+  the LIKE wildcards escaped, need at least 2 characters (one digit finds a sector) and return at most 10 of each kind.
+  Web only: the API has no player search. No database update is needed.
+- **Bank transfer limits against mule accounts (#265)**: a fresh "mule" account can no longer pour its credits into a
+  main account at will. Four settings in Admin -> Settings -> Bank, each 0 = off: `ibank.transfer_min_turns` (100: turns
+  an account must have used before it can send credits), `ibank.transfer_max_pct` (50%: most one transfer may be, as a
+  share of the sender's net worth, which is the score squared, never less than the credits on the ship, plus the bank
+  balance, less any loan), `ibank.transfer_wait_minutes` (5: wait between transfers from the same sender) and
+  `ibank.transfer_receiver_wait_minutes` (30: wait between transfers from the same sender to the same player). They are on
+  with these mild defaults, in `config/config.php` like the other bank settings; no database update is needed (the wait
+  reads `igb_transfers`, which already holds every transfer's time; planet credit moves, a row with the ship at both ends,
+  do not count). A deposit into the team treasury is a transfer to the team, so it meets the same four limits (the receiver
+  is the team for the same-receiver wait, and bank transfers and deposits count together for the waits): otherwise one
+  member could deposit and another withdraw. Withdrawals are not checked, because every credit in a treasury came in
+  through a checked deposit, and moving credits between your own planets sends nothing to anyone else. A refusal says why on the
+  Intergalactic Bank page and the team page, and over the API as `TRANSFER_MIN_TURNS` (403), `TRANSFER_TOO_LARGE` (422),
+  `TRANSFER_WAIT` and `TRANSFER_WAIT_RECEIVER` (429) on `POST /api/v1/game/team/treasury/deposit` (there is no API for
+  player-to-player transfers yet). The bank page lists the limits in force. Logic in `src/Services/TransferLimits.php`
+  (wired in `public/index.php` for `IBank::transfer` and inside `TeamTreasuryService::deposit`); tests in
+  `tests/php/BankTransferLimitsTest.php`, `IBankTest.php` and `ApiIntegrationTest.php`. Four new settings (101 settings in
+  14 groups now).
 - **Goal missions with claimable rewards (#268)**: a new **Missions** page (in the menu, Ship group in Deep Space) lists six
   long-term goals, each with three tiers, a progress bar and a **Claim** button that pays credits once. Only the first
   unclaimed tier of a line is open; the next opens when it is claimed, and progress is a running total, so a player already
@@ -19,7 +79,7 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   50 / 200 / 500), **Builder** (bases built: 1 / 3 / 10), **Bounty Hunter** (bounties collected: 1 / 5 / 20) and **Warrior**
   (ships destroyed: 1 / 10 / 50). A line's reward setting is what its first tier pays (defaults 20,000, 50,000, 25,000,
   250,000, 100,000 and 50,000); the second tier pays 3 times it and the third 10 times it. Seven new settings in Admin ->
-  Settings -> Missions (a new group; 100 settings in 15 groups now): `missions.enabled` (on) and `missions.reward_trader`,
+  Settings -> Missions (a new group; 108 settings in 15 groups now): `missions.enabled` (on) and `missions.reward_trader`,
   `reward_merchant`, `reward_explorer`, `reward_builder`, `reward_bounty_hunter` and `reward_warrior` (0 to 1,000,000,000).
   Off, the page says so and nothing can be claimed; progress is counted either way. Missions belong to the round: every
   universe reset clears the counters and the claims (credits paid stay). NPC ships are never counted and cannot claim. A

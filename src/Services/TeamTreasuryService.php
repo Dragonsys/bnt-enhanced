@@ -11,6 +11,10 @@ use BNT\Core\Database;
  * The founder can withdraw any amount and sets how much each other member may withdraw per day
  * (teams.member_withdraw_limit, 0 = founder only). Every movement is written to team_treasury_log.
  * When a team is disbanded the balance goes to the founder.
+ *
+ * A deposit is a transfer to the team, so it meets the limits against mule accounts (TransferLimits, issue #265):
+ * minimum turns played, a share of net worth per deposit, and the waits. Withdrawals are not checked, because every
+ * credit in the treasury came in through a checked deposit.
  */
 class TeamTreasuryService
 {
@@ -68,6 +72,12 @@ class TeamTreasuryService
             if ($action === 'deposit') {
                 if ((int)$ship['credits'] < $amount) {
                     throw new \DomainException('You do not have that many credits on your ship|INSUFFICIENT_CREDITS');
+                }
+                // The treasury is the one way credits reach another member without the bank, so a deposit meets the same
+                // limits as a bank transfer (issue #265). The ship row is already locked above.
+                $limit = (new TransferLimits($this->db, $this->config))->check($shipId, $amount, 0, $teamId);
+                if (!$limit['allowed']) {
+                    throw new \DomainException($limit['error'] . '|' . $limit['code']);
                 }
                 $this->db->execute('UPDATE ships SET credits = credits - :a WHERE ship_id = :id', ['a' => $amount, 'id' => $shipId]);
                 $this->db->execute('UPDATE teams SET team_credits = team_credits + :a WHERE id = :id', ['a' => $amount, 'id' => $teamId]);

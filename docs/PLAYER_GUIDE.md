@@ -33,6 +33,11 @@ links, the round and anything happening near you. While you are docked at a port
 you back there instead: press **Exit Port** or **Leave Planet** to return to the sector (moving away also undocks you).
 **Status** shows your ship, cargo, devices and settings.
 
+**API tokens.** If you use an app or script that plays through the game's API, make it a token instead of giving it your
+password: **Manage API tokens** on the Status page (`/settings/api-tokens`). Name the token, copy it from the page (it is shown
+only once), and put it in the app. The page lists each token's name, when it was made and when it was last used, and revokes one
+token or all of them at once, which signs that app out straight away. You can hold a limited number of tokens at a time (10 by default).
+
 Turns are the game's clock: moving, long-range scans and fighting cost them (trading at a port and the ordinary scan
 do not), and new ones arrive every two minutes up to a maximum you can bank, as long as you have signed in within the
 last 30 days. Turns that arrive while the bank is full are lost, so the Main and Status pages warn you when it is
@@ -222,8 +227,13 @@ within 2 jumps (one more per 10 sensor levels, up to 4) with its port, planets, 
 deployed. Ships whose cloak beats your sensors do not show up.
 
 **Sector 1 towing.** Large ships (hull over 5, or the level your server sets) are towed out of sector 1 by the
-Federation every few minutes, to a neighbouring sector. A message from the Galactic Courier in your inbox says where
-your ship went. Sector 1 never holds a planet.
+Federation every few minutes, to a neighbouring sector. Some servers add a second rule: a ship whose **score** is above
+a limit the admin sets is towed too, even with a small hull. The score is the one on the Rankings page, and it counts
+your planets, your bank balance and your credits as well as the ship, so a rich captain can pass the limit without
+building a big hull. The Starbase Sector notice on the main page states the hull level and, when the score rule is on,
+the score limit; compare your own score on **Rankings** with it to see how close you are. A message from the Galactic
+Courier in your inbox says where your ship went and which rule it broke. Sector 1 never holds a
+planet. In Citadel Control rounds nobody is towed.
 
 ## Trading
 

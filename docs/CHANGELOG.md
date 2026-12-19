@@ -11,6 +11,24 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Tow by score from Federation space (#275)**: a second, optional towing rule. The new setting `starbase.max_score` on
+  Admin -> Settings -> Starbase prices, next to the hull-level tow setting (0-2,147,483,647, default 0 = off; 94 settings
+  in 14 groups now), tows ships whose score is above it out of sector 1 as well as ships whose hull is above
+  `starbase.max_hull_level`, so a rich captain with a small hull cannot sit there safely. The `tow_large_ships` task
+  tows to the same kind of destination (a random sector linked from sector 1), NPC ships are treated like players, and
+  Citadel Control still overrides both rules. The Courier message names the rule that applied (hull, score or both),
+  and the tow log entry records the score. The score is the Rankings score (it counts planets, the bank balance and
+  credits), so the Admin Guide says to compare candidate limits with Rankings; the Player Guide explains the rule, and
+  the Starbase Sector notice on the main page (sector 1) states the hull level and, when the score rule is on, the
+  score limit. No database change.
+- **API token page (#270)**: a signed-in player can make named API tokens on the web instead of passing their password to the
+  login API. **Status -> Manage API tokens** (`/settings/api-tokens`) makes a token with a name, shows it once (only its
+  SHA-256 hash is stored), lists each token's name, creation date, last use and expiry, and revokes one token or all of them
+  (a revoked token fails against the API at once; a player cannot revoke another player's token). Forms use the usual CSRF
+  token. A player holds at most `api.max_tokens_per_player` unexpired tokens (10; Admin -> Settings -> Communication, 1 to 100,
+  95 settings in 14 groups now); tokens made by the login API count. The `last_used_at` column that already existed is now written at most
+  once a minute per token instead of on every call. API rate limits are unchanged. No database update is needed. The API
+  documentation points to the page as the recommended way to get a token.
 - **Dump cargo (#264)**: the Ship Status page has a **Dump cargo** form (and the API `POST /api/v1/game/dump`) that throws
   ore, organics, goods, energy or colonists out of the hold. Amounts must be whole numbers, 0 or more and no more than the
   ship holds, with at least one above 0, and nothing changes unless the whole request is valid. It costs
@@ -21,7 +39,7 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   hours), a later dump in the same sector joins the field and renews its lifetime, and the scheduler clears it with the
   wrecks. Colonists are salvageable, so dumped colonists can be scooped up again; dumping them costs
   `dump_cargo.colonist_penalty` alignment (default 10, 0 = none; reason `dump_colonists`). Two new settings in Admin ->
-  Settings -> Travel (95 settings in 14 groups now). No database update is needed. Logic in
+  Settings -> Travel (97 settings in 14 groups now). No database update is needed. Logic in
   `src/Services/DumpCargoService.php` (wired in `src/Core/Services.php`); the shared debris field is
   `SalvageService::addDebris()`, which the random space debris of #151 can reuse; routes in `public/index.php`; tests in
   `tests/php/DumpCargoTest.php`.

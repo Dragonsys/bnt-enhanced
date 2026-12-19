@@ -104,6 +104,7 @@ $config = [
         'fighter_price' => 50,      // Price per fighter
         'torpedo_price' => 100,     // Price per torpedo
         'max_hull_level' => 5,      // Ships with hull above this level are towed out of sector 1
+        'max_score' => 0,           // Ships with a score above this are towed out too (0 = off; the Rankings score counts planets and credits)
         'emergency_warp_price' => 50000, // Price for Emergency Warp Drive device
         'mine_deflector_price' => 25000, // Price for Mine Deflector device
         'escape_pod_price' => 100000,       // Escape pod: respawn in sector 1 on the next login after your ship is destroyed
@@ -331,6 +332,8 @@ $config = [
         // Token bucket per API token: requests per minute.
         'rate_limit_player_per_min' => 60,
         'rate_limit_npc_per_min' => 30,
+        // Unexpired API tokens one player can hold (the API token page makes no more past this; tokens made by signing in count).
+        'max_tokens_per_player' => 10,
         'player_message_limit_per_hour' => 30,
     ],
 

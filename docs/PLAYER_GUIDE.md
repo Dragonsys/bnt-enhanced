@@ -227,8 +227,13 @@ within 2 jumps (one more per 10 sensor levels, up to 4) with its port, planets, 
 deployed. Ships whose cloak beats your sensors do not show up.
 
 **Sector 1 towing.** Large ships (hull over 5, or the level your server sets) are towed out of sector 1 by the
-Federation every few minutes, to a neighbouring sector. A message from the Galactic Courier in your inbox says where
-your ship went. Sector 1 never holds a planet.
+Federation every few minutes, to a neighbouring sector. Some servers add a second rule: a ship whose **score** is above
+a limit the admin sets is towed too, even with a small hull. The score is the one on the Rankings page, and it counts
+your planets, your bank balance and your credits as well as the ship, so a rich captain can pass the limit without
+building a big hull. The Starbase Sector notice on the main page states the hull level and, when the score rule is on,
+the score limit; compare your own score on **Rankings** with it to see how close you are. A message from the Galactic
+Courier in your inbox says where your ship went and which rule it broke. Sector 1 never holds a
+planet. In Citadel Control rounds nobody is towed.
 
 ## Trading
 

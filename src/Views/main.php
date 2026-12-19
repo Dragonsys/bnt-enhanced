@@ -136,6 +136,7 @@ ob_start();
     <strong>🛡️ Starbase Sector</strong><br>
     You are in a protected starbase sector. No combat, attacks, or defense deployment is allowed here.
     You are completely safe from enemy attacks while in this sector. Ship upgrades and equipment purchases are available.
+    <?php if (!empty($towNote)): ?><br><?= htmlspecialchars($towNote) ?><?php endif; ?>
 </div>
 <?php endif; ?>
 

@@ -11,6 +11,17 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Tow by score from Federation space (#275)**: a second, optional towing rule. The new setting `starbase.max_score` on
+  Admin -> Settings -> Starbase prices, next to the hull-level tow setting (0-2,147,483,647, default 0 = off; 94 settings
+  in 14 groups now), tows ships whose score is above it out of sector 1 as well as ships whose hull is above
+  `starbase.max_hull_level`, so a rich captain with a small hull cannot sit there safely. The `tow_large_ships` task
+  tows to the same kind of destination (a random sector linked from sector 1), NPC ships are treated like players, and
+  Citadel Control still overrides both rules. The Courier message names the rule that applied (hull, score or both),
+  and the tow log entry records the score. The score is the Rankings score (it counts planets, the bank balance and
+  credits), so the Admin Guide says to compare candidate limits with Rankings; the Player Guide explains the rule, and
+  the Starbase Sector notice on the main page (sector 1) states the hull level and, when the score rule is on, the
+  score limit. No database change.
+
 - **Neglected planets declare independence (#149)**: a planet its owner does not tend may break away. Without a base it
   can do so from 14 days untended on, with a base from 30 days on: those days are the earliest it can happen. From then
   on the planet rolls once a day (never more, however often the task runs), at 20% by default, and breaks away when the

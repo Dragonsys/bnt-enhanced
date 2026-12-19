@@ -109,6 +109,44 @@ class ApiGameController
         $this->salvage = $salvage;
     }
 
+    private ?\BNT\Services\DumpCargoService $dumpCargo = null;
+
+    public function setDumpCargo(\BNT\Services\DumpCargoService $dumpCargo): void
+    {
+        $this->dumpCargo = $dumpCargo;
+    }
+
+    /**
+     * POST /api/v1/game/dump  {ore?, organics?, goods?, energy?, colonists?}
+     * Dump cargo into space (issue #264). Costs dump_cargo.turns (1 by default); not allowed in Federation space. What is
+     * dumped becomes debris in the sector that any ship there can scoop up (POST /api/v1/salvage/:id/claim).
+     */
+    public function dumpCargo(): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->dumpCargo) {
+            ApiResponse::error('Dumping cargo is not available', 'UNAVAILABLE', 503);
+        }
+        $raw = file_get_contents('php://input');
+        $b = $raw ? (json_decode($raw, true) ?: []) : $_POST;
+        $b = is_array($b) ? $b : [];
+        $unknown = array_diff_key($b, \BNT\Services\DumpCargoService::COMMODITIES);
+        if ($unknown) {
+            ApiResponse::error('You cannot dump ' . array_key_first($unknown) . '. Choose from: ' . implode(', ', array_keys(\BNT\Services\DumpCargoService::COMMODITIES)), 'INVALID_COMMODITY', 400);
+        }
+        $r = $this->dumpCargo->dump($ship, $b);
+        if (!$r['success']) {
+            ApiResponse::error($r['error'], $r['code'], $r['code'] === 'FEDERATION_SPACE' ? 403 : 400);
+        }
+        ApiResponse::success([
+            'dumped' => $r['dumped'],
+            'turns_spent' => $r['turns_spent'],
+            'alignment_change' => $r['alignment_change'],
+            'debris_id' => $r['debris_id'],
+            'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id'])),
+        ], $r['message']);
+    }
+
     private ?\BNT\Services\ContrabandService $contraband = null;
 
     public function setContraband(\BNT\Services\ContrabandService $contraband): void

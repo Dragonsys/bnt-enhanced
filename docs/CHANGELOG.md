@@ -11,6 +11,20 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Dump cargo (#264)**: the Ship Status page has a **Dump cargo** form (and the API `POST /api/v1/game/dump`) that throws
+  ore, organics, goods, energy or colonists out of the hold. Amounts must be whole numbers, 0 or more and no more than the
+  ship holds, with at least one above 0, and nothing changes unless the whole request is valid. It costs
+  `dump_cargo.turns` turns (default 1; a ship without them is refused) and is refused in Federation space. What is dumped
+  becomes debris: it is added to the salvage of the sector (one debris field per sector, named "Jettisoned cargo", no first
+  claim), so any ship there scoops it from the Salvage list or `POST /api/v1/salvage/:id/claim` for a turn, cargo as far as
+  free holds allow. Debris lasts as long as a wreck (the round's wreck lifetime in Ironman and Wreck Fields rounds, else 48
+  hours), a later dump in the same sector joins the field and renews its lifetime, and the scheduler clears it with the
+  wrecks. Colonists are salvageable, so dumped colonists can be scooped up again; dumping them costs
+  `dump_cargo.colonist_penalty` alignment (default 10, 0 = none; reason `dump_colonists`). Two new settings in Admin ->
+  Settings -> Travel (95 settings in 14 groups now). No database update is needed. Logic in
+  `src/Services/DumpCargoService.php` (wired in `src/Core/Services.php`); the shared debris field is
+  `SalvageService::addDebris()`, which the random space debris of #151 can reuse; routes in `public/index.php`; tests in
+  `tests/php/DumpCargoTest.php`.
 - **Neglected planets declare independence (#149)**: a planet its owner does not tend may break away. Without a base it
   can do so from 14 days untended on, with a base from 30 days on: those days are the earliest it can happen. From then
   on the planet rolls once a day (never more, however often the task runs), at 20% by default, and breaks away when the

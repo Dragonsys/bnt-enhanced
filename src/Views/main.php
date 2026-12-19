@@ -216,7 +216,7 @@ ob_start();
 <table>
     <thead>
         <tr>
-            <th>Wreck of</th>
+            <th>Wreck of / debris</th>
             <th>Contents</th>
             <th>Claim</th>
         </tr>

@@ -491,6 +491,42 @@ for Lawful ships: returns `{units, credits, alignment, ship}`; 403 `NOT_LAWFUL`,
 
 ---
 
+#### POST `/api/v1/game/dump`
+
+Dump cargo into space (issue #264): throw ore, organics, goods, energy or colonists out of the hold. Costs `dump_cargo.turns`
+turns (default 1; 0 makes it free) and is refused in Federation space. What is dumped becomes debris in the sector, listed in
+`GET /api/v1/game/scan` under `salvage` (its `from_name` is `Jettisoned cargo`, with no first claim) and scooped with
+`POST /api/v1/salvage/:id/claim`. Dumped colonists can be scooped up again; dumping them costs `dump_cargo.colonist_penalty`
+alignment (default 10, 0 = none) when Alignment & Bounties is on. Later dumps in a sector add to its debris and renew its
+lifetime.
+
+**Headers:**
+- `Authorization: Bearer <token>`
+
+**Request body (JSON):** any of `ore`, `organics`, `goods`, `energy`, `colonists`, each a whole number of 0 or more and no more
+than the ship holds; at least one must be above 0. Any other key is refused.
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "message": "You dumped 40 ore, 5 colonists into space. It drifts in this sector as debris any ship can scoop up, for about 48 hours. It cost 1 turn. Spacing colonists cost you 10 alignment.",
+  "data": {
+    "dumped": { "ore": 40, "colonists": 5 },
+    "turns_spent": 1,
+    "alignment_change": -10,
+    "debris_id": 12,
+    "ship": { ... }
+  }
+}
+```
+
+**Error Responses:**
+- `400` - Invalid commodity (`INVALID_COMMODITY`) or amount (`INVALID_AMOUNT`), nothing to dump (`NOTHING_TO_DUMP`), more than the ship holds (`INSUFFICIENT_CARGO`), not enough turns (`INSUFFICIENT_TURNS`) or ship destroyed (`SHIP_DESTROYED`)
+- `403` - In Federation space (`FEDERATION_SPACE`)
+
+---
+
 #### POST `/api/v1/salvage/:id/claim`
 
 Sudden Death / Ironman or Wreck Fields rounds: scoop a wreck in your sector (costs 1 turn). `GET /api/v1/game/scan` lists the sector's

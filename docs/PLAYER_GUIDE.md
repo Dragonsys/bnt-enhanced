@@ -265,6 +265,15 @@ claim for a while; after that anyone in the sector can scoop it from the Salvage
 Credits always fit, cargo as far as your free holds allow, and what doesn't fit stays for the next ship. Losing your
 ship doesn't cost you your credits in these rounds, only the cargo you carried.
 
+**Dump cargo.** On the Ship Status page, the Dump cargo form throws ore, organics, goods, energy or colonists out of
+your holds: enter an amount for each (a whole number, no more than you carry) and confirm. It costs 1 turn (the admin can change
+that) and is not allowed in Federation space. What you dump does not vanish: it drifts in the sector as debris, listed under
+Salvage on the main page, and any ship there can scoop it for one turn, as with a wreck (cargo as far as free holds allow; the
+rest stays). Debris lasts as long as a wreck does (48 hours unless the round says otherwise), and later dumps in the same sector
+join the same pile. Dumped colonists can be scooped up again like any cargo, but spacing people costs a little alignment (10
+points by default, only when Alignment & Bounties is on). Use it to make room in the holds, to drop cargo before a customs scan
+or a fight, or to leave supplies for a friend.
+
 **Fuel-Starved rounds.** With the Fuel-Starved modifier, every warp jump burns energy from your hold (10 by default),
 and a realspace jump burns that much for every turn it costs. Buy energy at ports that sell it before a long trip. If
 you run short you are never stuck: your ship drifts, and the jump costs three times the turns. Fuel scoops gather

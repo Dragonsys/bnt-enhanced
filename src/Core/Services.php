@@ -81,6 +81,7 @@ class Services
         $s['ironmanService'] = $ironman = new \BNT\Services\IronmanService($db, $modifiers, $config);
         $s['salvageService'] = $salvage = new \BNT\Services\SalvageService($db, $modifiers, $config);
         $ironman->setSalvage($salvage);
+        $s['dumpCargoService'] = new \BNT\Services\DumpCargoService($db, $salvage, $sectors, $alignment, $config);
         // Ironman handles its own salvage; Wreck Fields (#77) drops salvage in any other round.
         $combat->setOnDestroyed(function (int $shipId, ?int $killerId) use ($ironman, $salvage): void {
             if ($ironman->enabled()) {

@@ -77,7 +77,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 93 settings in 14 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 95 settings in 14 groups (features, look, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -356,6 +356,14 @@ universe.
 **Planet scans (`planet_scan.turns`).** Admin -> Settings -> Planets sets the turns one planet scan costs (0-10, default 1).
 The odds are fixed: (10 + the scanner's sensors - the owner's cloak / 2) x 5 percent per value, between 5 and 95. Players'
 saved results are in the table `planet_scans`; deleting a ship or a planet deletes its rows.
+
+**Dump cargo (`dump_cargo.*`).** Admin -> Settings -> Travel has two settings. `dump_cargo.turns` (0-10, default 1) is what
+one dump costs; a ship with fewer turns is refused. `dump_cargo.colonist_penalty` (0-1000, default 10; 0 = none) is the alignment
+a captain loses for dumping colonists, when Alignment & Bounties is on (log reason `dump_colonists`). Dumping is never allowed in
+Federation space. What is dumped becomes debris: one salvage row per sector (shown under Salvage on Main, with no first claim),
+which later dumps in the same sector add to and which lasts as long as a wreck: the round's wreck lifetime in Ironman and Wreck
+Fields rounds (`salvage_hours` / `wreck_fields.hours`), else 48 hours. The scheduler removes expired debris with the wrecks. No
+database update is needed.
 
 **Neglected planets (`planet_independence.*`).** Admin -> Settings -> Planets has five settings: `planet_independence.enabled`
 ("Neglected planets declare independence", on), `days_without_base` (14) and `days_with_base` (30), the days a planet must go

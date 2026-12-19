@@ -380,6 +380,13 @@ $config = [
         'turns' => 1,                    // turns one scan costs (0-10)
     ],
 
+    // Dump cargo (GitHub issue #264): throw ore, organics, goods, energy or colonists out of the hold. Not in Federation space.
+    // What is dumped drifts in the sector as debris (a salvage field) that any ship there can scoop up for a turn.
+    'dump_cargo' => [
+        'turns' => 1,                    // turns one dump costs (0-10)
+        'colonist_penalty' => 10,        // alignment points dumping colonists costs (0-1000; 0 = none)
+    ],
+
     // NPC journalist (Galactic News stories written by an LLM around facts the game supplies)
     'news' => [
         'journalist_enabled' => filter_var($env('NEWS_JOURNALIST_ENABLED', 'news.journalist_enabled') ?: 'false', FILTER_VALIDATE_BOOLEAN),

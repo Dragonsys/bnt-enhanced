@@ -101,6 +101,15 @@ final class GameSettings
             'planet_independence.daily_chance_pct' => ['int', 'Daily chance a neglected planet breaks away, %', 1, 100],
             'universe.npc_planet_pct' => ['int', 'Share of planets given to NPCs at universe creation, %', 0, 50],
         ],
+        'Missions' => [
+            'missions.enabled' => ['bool', 'Goal missions with claimable rewards'],
+            'missions.reward_trader' => ['int', 'Trader mission: reward for the first tier (50 trades; tiers 2 and 3 pay 3 and 10 times)', 0, 1000000000],
+            'missions.reward_merchant' => ['int', 'Merchant mission: reward for the first tier (1 million credits traded)', 0, 1000000000],
+            'missions.reward_explorer' => ['int', 'Explorer mission: reward for the first tier (50 sectors explored)', 0, 1000000000],
+            'missions.reward_builder' => ['int', 'Builder mission: reward for the first tier (1 base built)', 0, 1000000000],
+            'missions.reward_bounty_hunter' => ['int', 'Bounty Hunter mission: reward for the first tier (1 bounty collected)', 0, 1000000000],
+            'missions.reward_warrior' => ['int', 'Warrior mission: reward for the first tier (1 ship destroyed)', 0, 1000000000],
+        ],
         'Law and bounties' => [
             'alignment.wanted_days' => ['int', 'Days a Wanted status lasts', 1, 365],
             'alignment.fine_credits_per_point' => ['int', 'Fine per alignment point below zero', 0, 1000000000],

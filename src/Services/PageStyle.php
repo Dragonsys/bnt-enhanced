@@ -28,7 +28,7 @@ final class PageStyle
     /** The Deep Space sidebar: group => [path => label]. The classic menu lists the same pages in one row. */
     public const MENU = [
         'Ship' => ['/main' => 'Main', '/status' => 'Status', '/scan' => 'Scan', '/galaxy' => 'Galaxy',
-            '/devices' => 'Devices', '/upgrades' => 'Upgrades', '/skills' => 'Skills'],
+            '/devices' => 'Devices', '/upgrades' => 'Upgrades', '/skills' => 'Skills', '/missions' => 'Missions'],
         'Trade' => ['/traderoutes' => 'Routes', '/known-ports' => 'Ports', '/ibank' => 'IGB'],
         'Fight' => ['/combat' => 'Combat', '/defenses' => 'Defenses', '/bounties' => 'Bounties', '/alignment' => 'Alignment'],
         'Planets' => ['/planets' => 'Planets'],

@@ -137,6 +137,10 @@ class Services
         $s['knownPorts'] = $knownPorts = new \BNT\Services\KnownPorts($db, $config);
         $trade->setKnownPorts($knownPorts);
         $s['exploredSectors'] = $explored = new \BNT\Services\ExploredSectors($db, $skill);
+        $s['playerCounters'] = $counters = new \BNT\Services\PlayerCounters($db);
+        $s['missionService'] = new \BNT\Services\MissionService($db, $config, $counters);
+        $explored->setCounters($counters);
+        $trade->setCounters($counters);
         $s['hazardSummary'] = $hazards = new \BNT\Services\HazardSummary($db, $explored, $sectors);
         $s['blindNavigation'] = $blind = new \BNT\Services\BlindNavigation($db, $modifiers, $explored, $config);
         $s['searchService'] = new \BNT\Services\SearchService($db, $blind);   // the one search box (issue #263)
@@ -147,6 +151,7 @@ class Services
             $skill, $alignment, $sectors, $events, $config, $monitor, $contraband, $protection);
         $s['infamyService'] = new \BNT\Services\InfamyService($db, $config);
         $combatService->setInfamy($s['infamyService']);
+        $combatService->setCounters($counters);
         $combatService->setFactions($factions);
         $s['winConditions']->setInfamy($s['infamyService']);
         $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);

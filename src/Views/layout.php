@@ -635,6 +635,7 @@ $sideHere = $sideMenu !== null ? \BNT\Services\PageStyle::current($sideMenu, $me
                 <?php endif; ?>
                 <a href="/upgrades">Upgrades</a>
                 <a href="/skills">Skills</a>
+                <a href="/missions">Missions</a>
                 <a href="/alignment">Alignment</a>
                 <a href="/bounties">Bounties</a>
                 <a href="/ibank">IGB</a>

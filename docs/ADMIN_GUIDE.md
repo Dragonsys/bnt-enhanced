@@ -77,8 +77,8 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 93 settings in 14 groups (features, look, new players, turns,
-   starbase prices, bank, planets, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
+5. **Admin -> Settings** (`/admin/settings`): 100 settings in 15 groups (features, look, new players, turns,
+   starbase prices, bank, planets, missions, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
    round starts.
@@ -115,6 +115,21 @@ planets kept, no respawn shield. The same ship gets one free rebuild per cooldow
 pod is gone as before, and the sign-in message says when the next free rebuild would be possible. An escape pod always
 comes first and works as before. There is no free rebuild in Sudden Death / Ironman rounds, and NPCs respawn by their
 own rules. It needs the database update `add_free_rebuild` (see below).
+
+Added in 3.2.0: **goal missions** (#268): the **Missions** group has `missions.enabled` (on) and one reward per mission line:
+`missions.reward_trader` (20,000), `reward_merchant` (50,000), `reward_explorer` (25,000), `reward_builder` (250,000),
+`reward_bounty_hunter` (100,000) and `reward_warrior` (50,000), each 0 to 1,000,000,000. A reward setting is what the
+**first tier** of that line pays; the second tier pays 3 times it and the third 10 times it (Trader: 50, 250 and 1,000
+trades of at least 1,000 credits; Merchant: 1 million, 10 million and 100 million credits traded; Explorer: 50, 200 and 500
+sectors visited; Builder: 1, 3 and 10 bases built; Bounty Hunter: 1, 5 and 20 bounties collected; Warrior: 1, 10 and 50
+ships destroyed). The goals are fixed in `MissionService::LINES`. A player claims the open tier of a line on the Missions
+page (or through the API); a tier is paid once, and the next one opens when it is claimed. Progress is counted while
+missions are switched off too, so switching them on finds it; off, the page says so and nothing can be claimed. NPC
+ships are never counted and cannot claim. Missions belong to the round: every universe reset (keeping the players or
+wiping them) clears the counters and the claims, and credits already paid stay. The reward settings change what later
+claims pay, not claims already made. The totals live in the generic table `player_counters` (one row per ship and counter
+key), meant to be shared with later features such as a starter checklist. It needs the database update `add_missions`
+(see below).
 
 Some settings are only in `config/local.php`:
 - `ship_types.caps`: the [ship class limits](#ship-class-limits);
@@ -327,13 +342,15 @@ ships). Until the first is applied the hazard summary just stays empty; until th
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
 
-Coming from 3.1.x, 3.2.0 has three updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
+Coming from 3.1.x, 3.2.0 has four updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
 had a free rebuild), `add_planet_scans` (the table `planet_scans`, the results of players' planet scans) and
 `add_planet_independence` (the planet columns `last_tended_at`, `neglect_warned`, `neglect_rolled_at`, `independent_since` and `unrest_enabled`, and the scheduler task
 `planet_independence`). Until the first is applied nothing breaks, but there is no free rebuild for small ships. Until the second is
 applied nothing breaks either: another player's planet shows ??? for everything but its name, owner and base, and a scan is
 refused with a message that names the update. Until the third is applied nothing breaks: no planet is tracked, nothing breaks
-away, and the task reports that the update is not applied.
+away, and the task reports that the update is not applied. The fourth, `add_missions`, adds the tables `player_counters` (what each
+player has done this round) and `mission_claims` (the mission tiers claimed): until it is applied nothing breaks, nothing is
+counted, and the Missions page says that the update is needed (the API answers `UPDATE_NEEDED`).
 
 **NPC starting planets (`universe.npc_planet_pct`).** Admin -> Settings -> Planets sets the share of a new universe's
 planets that go to the NPC factions when it is created or reset (0-50 percent, default 10; 0 turns it off). The planets

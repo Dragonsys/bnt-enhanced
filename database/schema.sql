@@ -1195,3 +1195,25 @@ COMMENT ON COLUMN planets.unrest_enabled IS 'TRUE: the planet can grow restless 
 INSERT INTO scheduler_tasks (task_name, interval_minutes, description) VALUES
     ('planet_independence', 60, 'Warn owners of neglected planets and let planets nobody tended break away')
 ON CONFLICT (task_name) DO NOTHING;
+
+-- Goal missions with claimable rewards (identical to database/migrations/add_missions.sql, issue #268).
+CREATE TABLE IF NOT EXISTS player_counters (
+  ship_id    INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  counter    TEXT NOT NULL,
+  value      BIGINT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ship_id, counter)
+);
+
+COMMENT ON TABLE player_counters IS 'Running totals of what a player has done this round, one row per player and counter key; NPC ships are never counted';
+
+CREATE TABLE IF NOT EXISTS mission_claims (
+  ship_id    INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  mission    TEXT NOT NULL,
+  tier       SMALLINT NOT NULL CHECK (tier >= 1),
+  reward     BIGINT NOT NULL CHECK (reward >= 0),
+  claimed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ship_id, mission, tier)
+);
+
+COMMENT ON TABLE mission_claims IS 'The mission tiers a player has claimed this round, with the credits paid';

@@ -7,6 +7,7 @@ in. Numbers are the defaults; an admin can change many of them (Admin -> Setting
 - [Getting started](#getting-started)
 - [Your ship](#your-ship)
 - [Skills](#skills)
+- [Missions](#missions)
 - [Getting around](#getting-around)
 - [Trading](#trading)
 - [The Intergalactic Bank](#the-intergalactic-bank)
@@ -191,6 +192,26 @@ team gets nothing from Leadership.
 
 Destroying a ship always earns 3 points, whoever it was.
 
+## Missions
+
+The **Missions** page (in the menu) lists long-term goals that pay credits once. Each mission has three tiers with a
+progress bar; when you reach the goal of the open tier, a **Claim** button appears and pays the reward. The next tier opens
+once you have claimed the one before it. Your progress is a running total, so when you were already past the next goal you
+can claim it straight away, one tier at a time. A reward is paid only once, and missions start over with every new round
+(credits you were paid stay yours).
+
+| Mission | Counts | Tier goals | Reward (first tier; the second pays 3 times it, the third 10 times) |
+|---------|--------|------------|------|
+| **Trader** | port trades worth at least 1,000 credits each | 50 / 250 / 1,000 | 20,000 |
+| **Merchant** | credits moved through ports, buying and selling | 1 million / 10 million / 100 million | 50,000 |
+| **Explorer** | sectors you have been in this round (once each; a sector only scanned or surveyed counts when you go there) | 50 / 200 / 500 | 25,000 |
+| **Builder** | bases finished on your planets | 1 / 3 / 10 | 250,000 |
+| **Bounty Hunter** | destroyed ships that paid you a bounty | 1 / 5 / 20 | 100,000 |
+| **Warrior** | ships you destroyed in combat | 1 / 10 / 50 | 50,000 |
+
+These are the defaults; the admin can change the rewards or switch missions off (the page then says so). Computer players
+(NPCs) take no part. Progress is counted from the moment the server has the database update for missions, and keeps counting
+while missions are switched off. The same list and claiming are in the API (`GET /api/v1/game/missions`).
 ## Getting around
 
 **Warp.** Each sector links to a few others; a jump along a link costs 1 turn, scaled by your ship type (see Ship

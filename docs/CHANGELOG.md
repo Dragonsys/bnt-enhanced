@@ -11,6 +11,30 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Goal missions with claimable rewards (#268)**: a new **Missions** page (in the menu, Ship group in Deep Space) lists six
+  long-term goals, each with three tiers, a progress bar and a **Claim** button that pays credits once. Only the first
+  unclaimed tier of a line is open; the next opens when it is claimed, and progress is a running total, so a player already
+  past the next goal can claim it at once. The lines and goals: **Trader** (port trades worth at least 1,000 credits: 50 /
+  250 / 1,000), **Merchant** (credits traded: 1 million / 10 million / 100 million), **Explorer** (sectors visited, once each:
+  50 / 200 / 500), **Builder** (bases built: 1 / 3 / 10), **Bounty Hunter** (bounties collected: 1 / 5 / 20) and **Warrior**
+  (ships destroyed: 1 / 10 / 50). A line's reward setting is what its first tier pays (defaults 20,000, 50,000, 25,000,
+  250,000, 100,000 and 50,000); the second tier pays 3 times it and the third 10 times it. Seven new settings in Admin ->
+  Settings -> Missions (a new group; 100 settings in 15 groups now): `missions.enabled` (on) and `missions.reward_trader`,
+  `reward_merchant`, `reward_explorer`, `reward_builder`, `reward_bounty_hunter` and `reward_warrior` (0 to 1,000,000,000).
+  Off, the page says so and nothing can be claimed; progress is counted either way. Missions belong to the round: every
+  universe reset clears the counters and the claims (credits paid stay). NPC ships are never counted and cannot claim. A
+  reward is paid once: the claim row's primary key (ship, mission, tier) refuses a second claim and the claim runs in one
+  transaction with the credits and a lock on the ship. The totals are kept in one generic table, `player_counters` (ship,
+  counter key, value), written by `PlayerCounters::increment()` where the action happens (a port trade in `TradeService`, a
+  newly visited sector in `ExploredSectors::recordVisit`, a finished base in `PlanetController::buildBase`, a ship destroyed
+  and a bounty collected in `CombatService`), so the starter checklist (#262) and achievement badges (#267) can read the same
+  counters. Also over the API: `GET /api/v1/game/missions` and `POST /api/v1/game/missions/:key/claim`. **Needs the database
+  update `add_missions`** (Admin -> Database -> Apply; it adds the tables `player_counters` and `mission_claims`, safe to run
+  again): until it is applied nothing errors, nothing is counted, the Missions page says the update is needed and the API
+  answers `UPDATE_NEEDED`. Logic in `src/Services/MissionService.php` and `src/Services/PlayerCounters.php`; page and API in
+  `src/Controllers/MissionController.php`, `src/Controllers/ApiMissionController.php` and `src/Views/missions.php`; settings in
+  `config/config.php` and `src/Services/GameSettings.php`; migration `database/migrations/add_missions.sql` (also in
+  `database/schema.sql` and `src/Services/Migrator.php`); tests in `tests/php/MissionsTest.php` and `tests/php/WebSmokeTest.php`.
 - **Neglected planets declare independence (#149)**: a planet its owner does not tend may break away. Without a base it
   can do so from 14 days untended on, with a base from 30 days on: those days are the earliest it can happen. From then
   on the planet rolls once a day (never more, however often the task runs), at 20% by default, and breaks away when the

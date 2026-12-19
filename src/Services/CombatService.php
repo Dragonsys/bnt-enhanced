@@ -66,6 +66,14 @@ class CombatService
         $this->factions = $factions;
     }
 
+    private ?PlayerCounters $counters = null;
+
+    /** Count ships destroyed and bounties collected for the goal missions (issue #268). */
+    public function setCounters(PlayerCounters $counters): void
+    {
+        $this->counters = $counters;
+    }
+
     public function attackShip(array $ship, int $targetId, bool $confirmEndProtection = false): array
     {
         $sectorId = (int)$ship['sector'];
@@ -208,6 +216,10 @@ class CombatService
             }
             $credits = $this->combat->awardKillCredits((int)$ship['ship_id'], $target);
             $bounty = $this->combat->collectBounty((int)$ship['ship_id'], $targetId);
+            $this->counters?->increment((int)$ship['ship_id'], PlayerCounters::SHIPS_DESTROYED);
+            if ($bounty > 0) {
+                $this->counters?->increment((int)$ship['ship_id'], PlayerCounters::BOUNTIES_COLLECTED);
+            }
             $looted = $this->contraband?->lootOnKill((int)$ship['ship_id'], $targetId) ?? 0;
             $text = "Target destroyed! You earned $credits credits";
             if ($bounty > 0) {

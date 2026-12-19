@@ -380,6 +380,19 @@ $config = [
         'turns' => 1,                    // turns one scan costs (0-10)
     ],
 
+    // Goal missions (GitHub issue #268): long-term goals with a credit reward the player claims on the Missions page.
+    // Each line has three tiers; the first tier pays the reward below, the second 3 times it and the third 10 times it.
+    // Progress is counted whether or not missions are on. Needs the database update add_missions.
+    'missions' => [
+        'enabled' => true,
+        'reward_trader' => 20000,        // 50 / 250 / 1,000 trades of at least 1,000 credits
+        'reward_merchant' => 50000,      // 1 million / 10 million / 100 million credits traded
+        'reward_explorer' => 25000,      // 50 / 200 / 500 sectors visited
+        'reward_builder' => 250000,      // 1 / 3 / 10 bases built
+        'reward_bounty_hunter' => 100000, // 1 / 5 / 20 bounties collected
+        'reward_warrior' => 50000,       // 1 / 10 / 50 ships destroyed
+    ],
+
     // NPC journalist (Galactic News stories written by an LLM around facts the game supplies)
     'news' => [
         'journalist_enabled' => filter_var($env('NEWS_JOURNALIST_ENABLED', 'news.journalist_enabled') ?: 'false', FILTER_VALIDATE_BOOLEAN),

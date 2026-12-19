@@ -852,6 +852,29 @@ Server-wide effects: `sell_bonus_pct` raises every port's `sell` price (what you
 turn generation, `production_multiplier` raises planet production and `fine_discount_pct` lowers `fine` quotes and
 payments. They show up in the normal port, alignment and fine responses while the event runs.
 
+### GET `/api/v1/game/missions`  ·  POST `/api/v1/game/missions/:key/claim`
+Goal missions, the same as the web **Missions** page (the extended API, on by default). `GET` lists the six mission lines
+(`trader`, `merchant`, `explorer`, `builder`, `bounty_hunter`, `warrior`) with this ship's progress; `enabled` is the admin's
+switch (when off, `missions` is empty), `available` is false until the database update `add_missions` is applied, and `npc` is
+true for an NPC ship (which takes no part). `counters` are the running totals this round (`trades`, `credits_traded`,
+`sectors_explored`, `bases_built`, `bounties_collected`, `ships_destroyed`). A tier's `state` is `claimed`, `open` (the one to
+work on) or `locked` (an earlier tier is not claimed yet); `tier` is the open tier, null when every tier is claimed. Tiers
+pay `tier_multipliers` (1, 3 and 10) times the line's first-tier reward.
+
+```json
+{ "success": true, "data": { "enabled": true, "available": true, "npc": false, "tier_multipliers": [1, 3, 10],
+  "counters": { "trades": 55 },
+  "missions": [ { "key": "trader", "name": "Trader", "text": "Make trades at ports. ...", "unit": "trades", "value": 55, "tier": 2, "done": false,
+    "tiers": [ { "tier": 1, "goal": 50, "reward": 20000, "state": "claimed", "progress": 50, "claimable": false },
+               { "tier": 2, "goal": 250, "reward": 60000, "state": "open", "progress": 55, "claimable": false },
+               { "tier": 3, "goal": 1000, "reward": 200000, "state": "locked", "progress": 55, "claimable": false } ] } ] } }
+```
+
+`POST /api/v1/game/missions/trader/claim` (no body) claims the open tier of one line and pays it once. It returns
+`credits_claimed` and the line as it is now (`mission`). Errors: `NOT_FOUND` (404, no such mission), `NOT_READY` (400, the goal is
+not reached; the message gives the progress), `ALREADY_CLAIMED` (400, every tier is claimed), `MISSIONS_OFF` (400), `FORBIDDEN`
+(403, an NPC ship) and `UPDATE_NEEDED` (409, the database update is not applied).
+
 ### Navigation computer and long-range scan
 
 | Endpoint | Purpose |

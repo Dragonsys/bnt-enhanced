@@ -29,6 +29,14 @@ final class ExploredSectors
 
     public function __construct(private Database $db, private ?Skill $skills = null) {}
 
+    private ?PlayerCounters $counters = null;
+
+    /** Count each newly visited sector for the goal missions (issue #268). */
+    public function setCounters(PlayerCounters $counters): void
+    {
+        $this->counters = $counters;
+    }
+
     /**
      * The ship is in the sector: save its defences (with their owners) and the links that leave it, as they are now.
      * Call it after arrival has been resolved, and when the ship scans the sector it is in.
@@ -73,6 +81,7 @@ final class ExploredSectors
             // A sector never seen, or only scanned, is now visited for the first time: count the ship's visited sectors.
             if (($before['how'] ?? null) !== 'visit') {
                 $this->awardExploration($shipId);
+                $this->counters?->increment($shipId, PlayerCounters::SECTORS_EXPLORED);
             }
         } catch (\Throwable) {
             // not migrated yet: the jump goes on without a memory

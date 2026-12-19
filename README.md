@@ -28,12 +28,13 @@ and keeps the original's gameplay while adding a great deal of its own.
   the same rules as players; any of them can optionally be driven by an LLM, with prompt-injection defences and spend
   budgets. A new universe starts with a share of its planets (10% by default) held by the factions. An NPC journalist, the Galactic Courier, writes the news, and ports sell rumours that may be true, stale or
   false.
+- **Goal missions.** Six long-term goals (trades, credits traded, sectors explored, bases built, bounties collected, ships destroyed) in three tiers each, with a credit reward claimed on the Missions page; reward sizes and an on/off switch are admin settings.
 - **Galactic events and milestone news.** Plagues, storms, meteor swarms, pirate raids on very rich planets and booms, galaxy-wide trade booms and turn
   surges, and news of every big trade, kill and team achievement, with filters.
 - **A galaxy map**, with sectors at real positions in space, and a navigation computer with autopilot.
 - **A REST API** (`/api/v1`) for every game action, with token login and rate limits, built for a mobile app.
   [API documentation](docs/API_DOCUMENTATION.md).
-- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, 93
+- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, 100
   game settings (the page style among them), bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin
   panel. [Admin Guide](docs/ADMIN_GUIDE.md).
 - **Modern and secure.** PHP 8.4 with strict types, PostgreSQL with foreign keys and transactions, bcrypt passwords,

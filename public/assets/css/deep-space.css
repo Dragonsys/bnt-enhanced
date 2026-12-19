@@ -57,6 +57,8 @@ body.ds {
     flex: 0 0 236px; padding: 14px 10px 24px;
     background: var(--ds-side); border-right: 1px solid var(--ds-line);
 }
+.ds .ds-search { margin: 0 0 8px; padding: 0 4px; }
+.ds .ds-search input { width: 100%; box-sizing: border-box; }
 .ds .ds-group { margin-bottom: 4px; }
 .ds .ds-group summary {
     list-style: none; cursor: pointer; user-select: none;

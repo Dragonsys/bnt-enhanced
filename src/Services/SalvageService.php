@@ -58,6 +58,59 @@ class SalvageService
         ];
     }
 
+    /**
+     * The name debris is stored under in salvage.from_name. Debris is a field nobody's wreck made: cargo a captain
+     * jettisoned (issue #264), and later random space debris (issue #151). It has no first claim: anyone may scoop it.
+     */
+    public const DEBRIS = 'Jettisoned cargo';
+
+    /** Hours debris lasts: the round's wreck lifetime when it has one (Ironman, Wreck Fields), else the Wreck Fields default. */
+    public function debrisHours(): int
+    {
+        $hours = $this->settings()['hours'] ?? ($this->config['modifiers']['wreck_fields']['hours'] ?? 48);
+        return max(1, (int)$hours);
+    }
+
+    /**
+     * Leave cargo in a sector as debris any ship can scoop. Adds to the debris already drifting there (and renews its
+     * lifetime) or starts a new field. $cargo maps ore, organics, goods, energy and colonists to amounts. Returns the
+     * salvage id, or null when there was nothing to leave. Call inside the caller's transaction when it has one.
+     */
+    public function addDebris(int $sectorId, array $cargo): ?int
+    {
+        $add = [];
+        foreach (self::CARGO as $key) {
+            $add[$key] = max(0, (int)($cargo[$key] ?? 0));
+        }
+        if (array_sum($add) === 0) {
+            return null;
+        }
+        $hours = $this->debrisHours();
+        $field = $this->db->fetchOne(
+            'SELECT salvage_id FROM salvage WHERE sector_id = :s AND from_name = :n AND claim_ship_id IS NULL AND expires_at > now()
+             ORDER BY salvage_id LIMIT 1 FOR UPDATE',
+            ['s' => $sectorId, 'n' => self::DEBRIS]
+        );
+        if ($field) {
+            $this->db->execute(
+                'UPDATE salvage SET ore = ore + :ore, organics = organics + :org, goods = goods + :goods, energy = energy + :en,
+                    colonists = colonists + :col, expires_at = now() + make_interval(hours => CAST(:hours AS INT))
+                 WHERE salvage_id = :id',
+                ['ore' => $add['ore'], 'org' => $add['organics'], 'goods' => $add['goods'], 'en' => $add['energy'],
+                 'col' => $add['colonists'], 'hours' => $hours, 'id' => (int)$field['salvage_id']]
+            );
+            return (int)$field['salvage_id'];
+        }
+        $this->db->execute(
+            'INSERT INTO salvage (sector_id, from_ship_id, from_name, claim_ship_id, claim_until, expires_at,
+                credits, ore, organics, goods, energy, colonists, contraband)
+             VALUES (:s, NULL, :n, NULL, now(), now() + make_interval(hours => CAST(:hours AS INT)), 0, :ore, :org, :goods, :en, :col, 0)',
+            ['s' => $sectorId, 'n' => self::DEBRIS, 'hours' => $hours, 'ore' => $add['ore'], 'org' => $add['organics'],
+             'goods' => $add['goods'], 'en' => $add['energy'], 'col' => $add['colonists']]
+        );
+        return (int)$this->db->lastInsertId();
+    }
+
     /** What a ship's component upgrades and devices cost, at base prices. */
     public function techValue(array $ship): int
     {
@@ -238,7 +291,8 @@ class SalvageService
             throw $e;
         }
         $name = (string)($this->config['contraband']['name'] ?? 'Void Relics');
-        $message = 'You scooped ' . self::describe($take, $name) . ' from the wreck of ' . $sv['from_name'] . '.'
+        $source = $sv['from_name'] === self::DEBRIS ? 'the jettisoned cargo' : 'the wreck of ' . $sv['from_name'];
+        $message = 'You scooped ' . self::describe($take, $name) . ' from ' . $source . '.'
             . ($left ? ' The rest did not fit in your holds and is still here.' : '');
         return ['success' => true, 'message' => $message, 'scooped' => $take, 'left' => $left];
     }

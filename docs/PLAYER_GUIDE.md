@@ -33,6 +33,11 @@ links, the round and anything happening near you. While you are docked at a port
 you back there instead: press **Exit Port** or **Leave Planet** to return to the sector (moving away also undocks you).
 **Status** shows your ship, cargo, devices and settings.
 
+**API tokens.** If you use an app or script that plays through the game's API, make it a token instead of giving it your
+password: **Manage API tokens** on the Status page (`/settings/api-tokens`). Name the token, copy it from the page (it is shown
+only once), and put it in the app. The page lists each token's name, when it was made and when it was last used, and revokes one
+token or all of them at once, which signs that app out straight away. You can hold a limited number of tokens at a time (10 by default).
+
 Turns are the game's clock: moving, long-range scans and fighting cost them (trading at a port and the ordinary scan
 do not), and new ones arrive every two minutes up to a maximum you can bank, as long as you have signed in within the
 last 30 days. Turns that arrive while the bank is full are lost, so the Main and Status pages warn you when it is
@@ -222,8 +227,13 @@ within 2 jumps (one more per 10 sensor levels, up to 4) with its port, planets, 
 deployed. Ships whose cloak beats your sensors do not show up.
 
 **Sector 1 towing.** Large ships (hull over 5, or the level your server sets) are towed out of sector 1 by the
-Federation every few minutes, to a neighbouring sector. A message from the Galactic Courier in your inbox says where
-your ship went. Sector 1 never holds a planet.
+Federation every few minutes, to a neighbouring sector. Some servers add a second rule: a ship whose **score** is above
+a limit the admin sets is towed too, even with a small hull. The score is the one on the Rankings page, and it counts
+your planets, your bank balance and your credits as well as the ship, so a rich captain can pass the limit without
+building a big hull. The Starbase Sector notice on the main page states the hull level and, when the score rule is on,
+the score limit; compare your own score on **Rankings** with it to see how close you are. A message from the Galactic
+Courier in your inbox says where your ship went and which rule it broke. Sector 1 never holds a
+planet. In Citadel Control rounds nobody is towed.
 
 ## Trading
 
@@ -264,6 +274,15 @@ its cargo plus a share of what its upgrades and devices cost, paid as credits. T
 claim for a while; after that anyone in the sector can scoop it from the Salvage list on the main page for one turn.
 Credits always fit, cargo as far as your free holds allow, and what doesn't fit stays for the next ship. Losing your
 ship doesn't cost you your credits in these rounds, only the cargo you carried.
+
+**Dump cargo.** On the Ship Status page, the Dump cargo form throws ore, organics, goods, energy or colonists out of
+your holds: enter an amount for each (a whole number, no more than you carry) and confirm. It costs 1 turn (the admin can change
+that) and is not allowed in Federation space. What you dump does not vanish: it drifts in the sector as debris, listed under
+Salvage on the main page, and any ship there can scoop it for one turn, as with a wreck (cargo as far as free holds allow; the
+rest stays). Debris lasts as long as a wreck does (48 hours unless the round says otherwise), and later dumps in the same sector
+join the same pile. Dumped colonists can be scooped up again like any cargo, but spacing people costs a little alignment (10
+points by default, only when Alignment & Bounties is on). Use it to make room in the holds, to drop cargo before a customs scan
+or a fight, or to leave supplies for a friend.
 
 **Fuel-Starved rounds.** With the Fuel-Starved modifier, every warp jump burns energy from your hold (10 by default),
 and a realspace jump burns that much for every turn it costs. Buy energy at ports that sell it before a long trip. If
@@ -502,7 +521,22 @@ alignment, team or efficiency; the top 20 teams by total score; and the NPC fact
 A captain's score grows with their net worth.
 
 **Profiles**: click a name for a captain's team, alignment, statistics, milestones and whether they are online (active
-in the last 5 minutes). Search for captains by name.
+in the last 5 minutes).
+
+**Search**: the box in the menu (and the page it opens, `/player/search`) is one search for everything you may
+see. Type at least 2 characters (one digit finds the sector with that number); results come grouped by kind, each linking
+to its page, with up to 10 of each kind:
+
+- **Players**: captains by name, as before.
+- **Planets**: by name, only the ones you may see: your own (opens Manage), planets your teammates share with the team,
+  planets in the sector you are in, and planets you have scanned. Another captain's planet you have never seen is never
+  listed, whatever its name. A planet elsewhere opens its sector on the galaxy map.
+- **Sectors**: by number ("12" or "sector 12") or by name, with only what the galaxy map shows you. With Blind Navigation on, a
+  sector you have not charted has no searchable name and is found by its number only, as "not charted".
+- **Messages**: your own, by subject or by the other captain's name. Messages you deleted, and other captains' mail,
+  are never searched. Each opens the message.
+
+The search is on the web only: the API has no player search.
 
 ## Rounds and winning
 

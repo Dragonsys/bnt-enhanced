@@ -35,7 +35,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Realspace navigation | ❌ | ✅ jump straight to any sector by distance and engine level, galaxy map drawn at real positions, realspace trade routes (PR #35) |
 | Scheduler without visitors | page loads only | ✅ `bin/scheduler.php` runs the timed tasks from cron so a quiet galaxy keeps moving; page loads can step aside and take over if cron stops (PR #36) |
 | Bank settings | missing (blank rates, no loan ceiling) | ✅ `ibank` config block; loans capped at 25% of net worth in total, loan interest charged, the bank page opens again (PR #37) |
-| Game settings editor | read-only page | ✅ `/admin/settings` edits 97 settings in 14 groups, checked against a range, with defaults and reset (PR #38) |
+| Game settings editor | read-only page | ✅ `/admin/settings` edits 101 settings in 14 groups, checked against a range, with defaults and reset (PR #38) |
 | Admin panel | basic | ✅ sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31), universe creation and reset from the browser (PR #32), database install and migrations from the browser (PR #34), a game settings editor (PR #38), server performance metrics and backup/restore (PR #62); the player list and the dashboard's player counts leave NPC ships out, which have their own page (PR #89); the dashboard says when a newer release is published on GitHub (daily check, PR #91); releases come as a downloadable zip of the game with an `INSTALL.txt` (`scripts/build_release.php`, PR #93) |
 
 New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
@@ -88,7 +88,7 @@ New systems with no counterpart in the first comparison: alignment and FedSpace 
 | Turn costs based on ship type | ✅ | Warp, autopilot and trade routes: Scout 1 turn per 2 jumps, Merchant 6 per 5, Warship 3 per 2; the unused part of a turn is kept (`ships.turn_credit`, PR #70) |
 | Sector information display | ✅ | Shows ports, planets, ships |
 | Safe zones | ✅ | FedSpace (`zones.is_federation`) protects Neutral-or-better ships; starbases prohibit combat |
-| Large-ship towing from Sector 1 | ✅ 🆕 | Hull > 5 (`starbase.max_hull_level`) is towed out; the player gets an inbox notice saying where and why (PR #69) |
+| Large-ship towing from Sector 1 | ✅ 🆕 | Hull > 5 (`starbase.max_hull_level`) is towed out; the player gets an inbox notice saying where and why (PR #69). Optionally a score above `starbase.max_score` (0 = off) is towed too, with a Rankings-based limit the admin picks (issue #275); the main page's Starbase notice and the Player Guide state both rules |
 | Galaxy map | ✅ 🆕 | `/galaxy`: pan/zoom map of every sector and warp link. In a Blind Navigation round it shows only what you have charted (PR #238, below) |
 | Explored-sector record | ✅ 🆕 | PR #236 (issue #92): each player ship keeps one row per sector it has visited (a jump, or a scan of its own sector) or scanned from afar (long-range scan, survey probe), with when it first and last saw it and a snapshot of the defences (mines, fighters, owners) and exits it saw. The base for the hazard summary, exploration skill points and Blind Navigation; NPCs keep none. Table `ship_explored_sectors`, update `add_explored_sectors`, `ExploredSectors` |
 | Movement logging | ✅ | Track player movements |
@@ -462,7 +462,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 ### Advanced Admin Panel
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Game settings editor | ✅ 🆕 | `/admin/settings` edits 97 settings in 14 groups (features, look, new players, turns, starbase prices, bank, planets, law and bounties, protection, free rebuild, travel, trade routes, events and combat, communication). Values are range-checked, take effect on the next page load and are stored in the database over `config/config.php`; each shows its default and can be reset. NPC settings stay on NPC Controls, start-up settings (database, mail, universe size) in the config file (PR #38) |
+| Game settings editor | ✅ 🆕 | `/admin/settings` edits 101 settings in 14 groups (features, look, new players, turns, starbase prices, bank, planets, law and bounties, protection, free rebuild, travel, trade routes, events and combat, communication). Values are range-checked, take effect on the next page load and are stored in the database over `config/config.php`; each shows its default and can be reset. NPC settings stay on NPC Controls, start-up settings (database, mail, universe size) in the config file (PR #38) |
 | Ban management | ✅ 🆕 | Account, IP and CIDR-range bans for 1-30 days or permanently, with a reason shown to the player; enforced on every page, at web and API login and on API tokens; lift early, history kept (PR #31). The old unused `ip_bans` table is superseded by `bans` |
 | Announcement system | ✅ 🆕 | Banner on every game page for a set time or until ended, notice or "Important", optionally in the news; show-for choices from 1 hour (2, 6 and 12 hours, 1, 3 and 7 days, or until ended; issue #187); `GET /api/v1/announcements` (PR #31) |
 | Maintenance mode | ✅ 🆕 | Game pages answer 503 with the admin's message and expected return, the API answers `MAINTENANCE`, the scheduler pauses; a signed-in admin can still play (PR #31) |
@@ -603,7 +603,7 @@ Most of them had little we lack. Every idea worth doing now has its own issue, o
 |------|---------|--------|
 | Starter flight: a first-session checklist with small rewards | xplosivoctopus/BlackNovaTraders | 📋 #262 |
 | One search box for players, planets, sectors and messages | xplosivoctopus/BlackNovaTraders | 📋 #263 |
-| Dump cargo: jettison commodities or colonists | Xenobe Rage | 📋 #264 |
+| Dump cargo: jettison commodities or colonists | Xenobe Rage | ✅ #264 |
 | Bank transfer limits against mule accounts | Xenobe Rage | ✅ #265 |
 | Contact the admin: a player form and an admin inbox | Xenobe Rage | 📋 #266 |
 | Achievement badges on the player profile | xplosivoctopus/BlackNovaTraders | 📋 #267 |
@@ -614,7 +614,7 @@ Most of them had little we lack. Every idea worth doing now has its own issue, o
 | Sector log device (who arrived or left; names only, never where they went) | upperdarkness/blacknova-gemini | 📋 #272 |
 | Self-destruct to start over, with guards and a cooldown | Xenobe Rage | 📋 #273 |
 | Contacts and a block list for messages | xplosivoctopus/BlackNovaTraders | 📋 #274 |
-| Tow by score from Federation space, as well as by hull level | Xenobe Rage | 📋 #275 |
+| Tow by score from Federation space, as well as by hull level | Xenobe Rage | ✅ #275 (`starbase.max_score`, off by default) |
 | Messages about attacks, bounties and planet scans (instead of a notification page) | upperdarkness/blacknova, xplosivoctopus/BlackNovaTraders | 📋 #276 |
 | Fair-play report for the admin (flags only, no automatic punishment) | Xenobe Rage (data-sanity task), widened | 📋 #277 |
 | Combat hit chance from lasers against engines; replayable fights | upperdarkness/blacknova-gemini, upperdarkness/blacknova | 📋 note on #142 |

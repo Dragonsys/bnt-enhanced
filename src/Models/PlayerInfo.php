@@ -234,7 +234,7 @@ class PlayerInfo
         ";
 
         return $this->db->fetchAll($searchQuery, [
-            'query' => '%' . $query . '%',
+            'query' => \BNT\Services\SearchService::likePattern($query),
             'limit' => $limit
         ]);
     }

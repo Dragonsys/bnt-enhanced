@@ -79,7 +79,7 @@ Every mode also has a hard end time (`round_duration_hours`): if nobody has won 
 | `turn_minutes` (was `sched_turns_minutes`) | `scheduler.ticks`, which also paces production, interest and news |
 | `prod_multiplier` | multiplier on `planet_economy.production_rate` and port production |
 | `sector1_safe` | FedSpace combat protection (zone 2: sector 1 and its neighbours) |
-| `tow_large_ships` | `starbase.max_hull_level` towing out of sector 1 (must be off in Citadel Control) |
+| `tow_large_ships` | `starbase.max_hull_level` and `starbase.max_score` towing out of sector 1 (must be off in Citadel Control) |
 | `port_density_percent` | share of sectors with a port; today 4 of 7 port-type slots, about 57% |
 | `npc_aggression` (was `xenobe_aggression`) | Xenobe Raider faction count and `raider_*` settings |
 

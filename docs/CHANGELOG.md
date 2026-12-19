@@ -11,6 +11,48 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Tow by score from Federation space (#275)**: a second, optional towing rule. The new setting `starbase.max_score` on
+  Admin -> Settings -> Starbase prices, next to the hull-level tow setting (0-2,147,483,647, default 0 = off; 94 settings
+  in 14 groups now), tows ships whose score is above it out of sector 1 as well as ships whose hull is above
+  `starbase.max_hull_level`, so a rich captain with a small hull cannot sit there safely. The `tow_large_ships` task
+  tows to the same kind of destination (a random sector linked from sector 1), NPC ships are treated like players, and
+  Citadel Control still overrides both rules. The Courier message names the rule that applied (hull, score or both),
+  and the tow log entry records the score. The score is the Rankings score (it counts planets, the bank balance and
+  credits), so the Admin Guide says to compare candidate limits with Rankings; the Player Guide explains the rule, and
+  the Starbase Sector notice on the main page (sector 1) states the hull level and, when the score rule is on, the
+  score limit. No database change.
+- **API token page (#270)**: a signed-in player can make named API tokens on the web instead of passing their password to the
+  login API. **Status -> Manage API tokens** (`/settings/api-tokens`) makes a token with a name, shows it once (only its
+  SHA-256 hash is stored), lists each token's name, creation date, last use and expiry, and revokes one token or all of them
+  (a revoked token fails against the API at once; a player cannot revoke another player's token). Forms use the usual CSRF
+  token. A player holds at most `api.max_tokens_per_player` unexpired tokens (10; Admin -> Settings -> Communication, 1 to 100,
+  95 settings in 14 groups now); tokens made by the login API count. The `last_used_at` column that already existed is now written at most
+  once a minute per token instead of on every call. API rate limits are unchanged. No database update is needed. The API
+  documentation points to the page as the recommended way to get a token.
+- **Dump cargo (#264)**: the Ship Status page has a **Dump cargo** form (and the API `POST /api/v1/game/dump`) that throws
+  ore, organics, goods, energy or colonists out of the hold. Amounts must be whole numbers, 0 or more and no more than the
+  ship holds, with at least one above 0, and nothing changes unless the whole request is valid. It costs
+  `dump_cargo.turns` turns (default 1; a ship without them is refused) and is refused in Federation space. What is dumped
+  becomes debris: it is added to the salvage of the sector (one debris field per sector, named "Jettisoned cargo", no first
+  claim), so any ship there scoops it from the Salvage list or `POST /api/v1/salvage/:id/claim` for a turn, cargo as far as
+  free holds allow. Debris lasts as long as a wreck (the round's wreck lifetime in Ironman and Wreck Fields rounds, else 48
+  hours), a later dump in the same sector joins the field and renews its lifetime, and the scheduler clears it with the
+  wrecks. Colonists are salvageable, so dumped colonists can be scooped up again; dumping them costs
+  `dump_cargo.colonist_penalty` alignment (default 10, 0 = none; reason `dump_colonists`). Two new settings in Admin ->
+  Settings -> Travel (97 settings in 14 groups now). No database update is needed. Logic in
+  `src/Services/DumpCargoService.php` (wired in `src/Core/Services.php`); the shared debris field is
+  `SalvageService::addDebris()`, which the random space debris of #151 can reuse; routes in `public/index.php`; tests in
+  `tests/php/DumpCargoTest.php`.
+- **One search box for players, planets, sectors and messages (#263)**: the menu has a search box (Deep Space sidebar and
+  classic menu), and the search page behind it (`/player/search`, used to find player names only) now finds, grouped by
+  kind and each result linking to its page: captains by name; planets by name, limited to the captain's own, the ones
+  teammates share with the team, the ones in the captain's sector and the ones the captain has scanned (the scan record
+  of #159; until the admin applies that database update only the first three are searched); sectors by number
+  ("12" or "sector 12") or by name, showing only what the galaxy map shows (under Blind Navigation an uncharted sector
+  has no searchable name and is found by number only, as "not charted"); and the captain's own messages by subject or the
+  other captain's name (messages they deleted and other captains' mail never match). Queries use prepared statements with
+  the LIKE wildcards escaped, need at least 2 characters (one digit finds a sector) and return at most 10 of each kind.
+  Web only: the API has no player search. No database update is needed.
 - **Bank transfer limits against mule accounts (#265)**: a fresh "mule" account can no longer pour its credits into a
   main account at will. Four settings in Admin -> Settings -> Bank, each 0 = off: `ibank.transfer_min_turns` (100: turns
   an account must have used before it can send credits), `ibank.transfer_max_pct` (50%: most one transfer may be, as a
@@ -27,7 +69,7 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   `TRANSFER_WAIT` and `TRANSFER_WAIT_RECEIVER` (429) on `POST /api/v1/game/team/treasury/deposit` (there is no API for
   player-to-player transfers yet). The bank page lists the limits in force. Logic in `src/Services/TransferLimits.php`
   (wired in `public/index.php` for `IBank::transfer` and inside `TeamTreasuryService::deposit`); tests in
-  `tests/php/BankTransferLimitsTest.php`, `IBankTest.php` and `ApiIntegrationTest.php`. Four new settings (97 settings in
+  `tests/php/BankTransferLimitsTest.php`, `IBankTest.php` and `ApiIntegrationTest.php`. Four new settings (101 settings in
   14 groups now).
 - **Neglected planets declare independence (#149)**: a planet its owner does not tend may break away. Without a base it
   can do so from 14 days untended on, with a base from 30 days on: those days are the earliest it can happen. From then

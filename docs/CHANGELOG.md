@@ -11,6 +11,14 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **API token page (#270)**: a signed-in player can make named API tokens on the web instead of passing their password to the
+  login API. **Status -> Manage API tokens** (`/settings/api-tokens`) makes a token with a name, shows it once (only its
+  SHA-256 hash is stored), lists each token's name, creation date, last use and expiry, and revokes one token or all of them
+  (a revoked token fails against the API at once; a player cannot revoke another player's token). Forms use the usual CSRF
+  token. A player holds at most `api.max_tokens_per_player` unexpired tokens (10; Admin -> Settings -> Communication, 1 to 100,
+  now 94 settings); tokens made by the login API count. The `last_used_at` column that already existed is now written at most
+  once a minute per token instead of on every call. API rate limits are unchanged. No database update is needed. The API
+  documentation points to the page as the recommended way to get a token.
 - **Neglected planets declare independence (#149)**: a planet its owner does not tend may break away. Without a base it
   can do so from 14 days untended on, with a base from 30 days on: those days are the earliest it can happen. From then
   on the planet rolls once a day (never more, however often the task runs), at 20% by default, and breaks away when the

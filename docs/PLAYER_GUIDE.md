@@ -33,6 +33,11 @@ links, the round and anything happening near you. While you are docked at a port
 you back there instead: press **Exit Port** or **Leave Planet** to return to the sector (moving away also undocks you).
 **Status** shows your ship, cargo, devices and settings.
 
+**API tokens.** If you use an app or script that plays through the game's API, make it a token instead of giving it your
+password: **Manage API tokens** on the Status page (`/settings/api-tokens`). Name the token, copy it from the page (it is shown
+only once), and put it in the app. The page lists each token's name, when it was made and when it was last used, and revokes one
+token or all of them at once, which signs that app out straight away. You can hold a limited number of tokens at a time (10 by default).
+
 Turns are the game's clock: moving, long-range scans and fighting cost them (trading at a port and the ordinary scan
 do not), and new ones arrive every two minutes up to a maximum you can bank, as long as you have signed in within the
 last 30 days. Turns that arrive while the bank is full are lost, so the Main and Status pages warn you when it is

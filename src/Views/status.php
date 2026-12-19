@@ -255,6 +255,12 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
     <small style="color:#7f8c8d;">One message each time your stored turns reach the most a ship can bank.</small>
 </div>
 
+<div style="margin-top: 30px;" id="api-tokens">
+    <h3>API tokens</h3>
+    <p>Make a token for an app or script, see when each was last used, and revoke any of them.</p>
+    <a href="/settings/api-tokens" class="btn">Manage API tokens</a>
+</div>
+
 <div class="hazard-setting" id="hazard-setting">
     <h3>Hazard summary</h3>
     <form method="POST" action="/settings/hazard-summary">

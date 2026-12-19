@@ -331,6 +331,8 @@ $config = [
         // Token bucket per API token: requests per minute.
         'rate_limit_player_per_min' => 60,
         'rate_limit_npc_per_min' => 30,
+        // Unexpired API tokens one player can hold (the API token page makes no more past this; tokens made by signing in count).
+        'max_tokens_per_player' => 10,
         'player_message_limit_per_hour' => 30,
     ],
 

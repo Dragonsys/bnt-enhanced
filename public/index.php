@@ -80,6 +80,7 @@ use BNT\Controllers\ApiPasswordController;
 use BNT\Controllers\TradeRouteController;
 use BNT\Controllers\ApiTradeRouteController;
 use BNT\Controllers\DeviceController;
+use BNT\Controllers\ApiTokenController;
 use BNT\Controllers\ApiDeviceController;
 use BNT\Controllers\EventController;
 use BNT\Controllers\ApiEventController;
@@ -210,6 +211,7 @@ $portController = new PortController($shipModel, $universeModel, $skillModel, $s
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);
 $tradeRouteController->setRanking($routeRanking);
 $deviceController = new DeviceController($shipModel, $universeModel, $deviceService, $session, $config);
+$apiTokenController = new ApiTokenController($shipModel, $apiAuth, $session, $config);
 $combatController = new CombatController($shipModel, $universeModel, $planetModel, $combatModel, $attackLogModel, $skillModel, $session, $config, $combatService, $alignmentService);
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
 $planetController->setPlanetTransfers($planetTransferService);
@@ -338,6 +340,10 @@ $router->post('/protection/opt-out', fn() => $contentWebController->optOut());
 $router->post('/settings/interviews', fn() => $contentWebController->interviews());
 $router->post('/settings/turn-reminder', fn() => $contentWebController->turnReminder($turnCap));
 $router->post('/settings/hazard-summary', fn() => $contentWebController->hazardSummary($hazardSummary));
+$router->get('/settings/api-tokens', fn() => $apiTokenController->index());
+$router->post('/settings/api-tokens', fn() => $apiTokenController->create());
+$router->post('/settings/api-tokens/revoke-all', fn() => $apiTokenController->revokeAll());
+$router->post('/settings/api-tokens/:id/revoke', fn($id) => $apiTokenController->revoke((int)$id));
 $router->post('/rumours/buy', fn() => $contentWebController->rumourBuy());
 
 $router->get('/alignment', fn() => $alignmentController->show());

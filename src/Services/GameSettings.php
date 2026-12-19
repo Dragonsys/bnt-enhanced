@@ -140,6 +140,7 @@ final class GameSettings
         ],
         'Communication' => [
             'api.player_message_limit_per_hour' => ['int', 'Messages a player can send per hour', 0, 10000],
+            'api.max_tokens_per_player' => ['int', 'API tokens a player can hold at once (API Tokens page)', 1, 100],
             'admin_tools.banner_limit' => ['int', 'Announcements shown on game pages at once', 0, 20],
         ],
     ];

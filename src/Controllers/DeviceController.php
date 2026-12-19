@@ -12,6 +12,8 @@ use BNT\Services\DeviceService;
 /** Web page for the special devices a ship carries: space beacons and warp editors are used here. */
 class DeviceController
 {
+    use SignedInShip;
+
     public function __construct(
         private Ship $shipModel,
         private Universe $universeModel,
@@ -20,24 +22,10 @@ class DeviceController
         private array $config
     ) {}
 
-    private function requireShip(): array
-    {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /');
-            exit;
-        }
-        $ship = $this->shipModel->find((int)$this->session->getUserId());
-        if (!$ship) {
-            header('Location: /');
-            exit;
-        }
-        return $ship;
-    }
-
     private function requirePost(): array
     {
         $ship = $this->requireShip();
-        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
+        if (!$this->csrfValid()) {
             $this->back(['success' => false, 'error' => 'Invalid request']);
         }
         return $ship;

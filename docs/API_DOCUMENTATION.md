@@ -16,6 +16,15 @@ The trading, combat and agent endpoints further down exist while `api.extended_e
 
 ### Getting an API Token
 
+The recommended way is the **API Tokens** page in the game (Status -> **Manage API tokens**, `/settings/api-tokens`). Signed in
+on the web, you name a token (for example the app or script that will use it), copy it from the page (it is shown once and only
+its hash is stored) and put it in your app, so your password never leaves the browser. The page also lists each token's name,
+creation date and last use (accurate to about a minute), and revokes one token or all of them. A player holds at most
+`api.max_tokens_per_player` (10) unexpired tokens, counting those made by the two endpoints below. The API rate limits are the same
+for every token.
+
+An app can also get a token itself:
+
 1. **Login** - POST `/api/v1/auth/login`
 2. **Register** - POST `/api/v1/auth/register`
 
@@ -33,8 +42,8 @@ Alternatively, you can use the `X-API-Token` header:
 X-API-Token: <your_token_here>
 ```
 
-Tokens expire after 90 days (NPC tokens: `npc.token_lifetime_days`, 30). You can generate a new token by logging in
-again.
+Tokens expire after 90 days (NPC tokens: `npc.token_lifetime_days`, 30). You can make a new token on the API Tokens page or by
+logging in again.
 
 ---
 

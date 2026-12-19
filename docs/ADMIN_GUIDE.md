@@ -35,7 +35,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 88 game settings, including the page style and width |
+| **Settings** | 95 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -77,7 +77,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 94 settings in 14 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 95 settings in 14 groups (features, look, new players, turns,
    starbase prices, bank, planets, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -127,6 +127,10 @@ pick a value, open **Rankings**, look at the scores of the players who should st
 limit above them (the tow uses the stored score, the same number Rankings shows; the `ranking_update` task refreshes it
 every 30 minutes, and a captain's own status page refreshes it too). Players see the limit in the Starbase Sector notice on the main page and in the
 Player Guide.
+
+**Communication** -> **API tokens a player can hold at once** (`api.max_tokens_per_player`, 10, from 1 to 100): the most unexpired
+API tokens one player can have. The player's API Tokens page (`/settings/api-tokens`) refuses to make another past it; tokens
+made by signing in through the API count too, and expire after 90 days. Lowering it does not remove tokens already made.
 
 Some settings are only in `config/local.php`:
 - `ship_types.caps`: the [ship class limits](#ship-class-limits);

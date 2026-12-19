@@ -948,6 +948,40 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/help'), 'player help', ['Back to Main', 'href="/help"']);
     }
 
+    /** Issue #263: one search box in the menu finds players, planets, sectors and the captain's own messages. */
+    public function testTheMenuSearchBoxFindsPlayersPlanetsSectorsAndMessages(): void
+    {
+        $this->assertSame('/', $this->web('GET', '/player/search?q=nova')['location'], 'guests are sent to the front page');
+
+        $me = $this->makePlayer('Nova Searcher', ['sector' => 5]);
+        $friend = $this->makePlayer('Nova Friend', ['sector' => 6]);
+        $other = $this->makePlayer('Quiet Stranger', ['sector' => 7]);
+        $this->webPlanet('Nova Colony', 4, $me);
+        $this->webPlanet('Nova Secret', 9, $other);
+        $this->db()->execute("UPDATE universe SET sector_name = 'Nova Reach' WHERE sector_id = 8");
+        $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m)', ['f' => $friend, 't' => $me, 's' => 'Nova convoy', 'm' => 'Hello']);
+        $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m)', ['f' => $other, 't' => $friend, 's' => 'Nova plans', 'm' => 'Private']);
+        $this->login($me);
+
+        $main = $this->web('GET', '/main');
+        $this->assertPage($main, 'main page', ['action="/player/search"', 'name="q"', 'role="search"', 'aria-label="Search players, planets, sectors and messages"']);
+
+        $found = $this->web('GET', '/player/search?q=nova');
+        $this->assertPage($found, 'search results', ['id="search-players"', 'id="search-planets"', 'id="search-sectors"', 'id="search-messages"',
+            'Nova Friend', 'Nova Colony', 'Nova Reach', 'Nova convoy', '/messages/view/', '/planet/manage/', '/galaxy?sector=8', 'value="nova"']);
+        $this->assertNotContains('Nova Secret', $found['body'], 'another player\'s planet never appears');
+        $this->assertNotContains('Nova plans', $found['body'], 'another pair\'s message never appears');
+
+        $this->assertPage($this->web('GET', '/player/search?q=7'), 'sector by number', ['id="search-sectors"', '/galaxy?sector=7']);
+        $this->assertPage($this->web('GET', '/player/search?q=x'), 'too short', ['at least 2 characters']);
+        $this->assertPage($this->web('GET', '/player/search'), 'empty search', ['Enter a player, planet, sector or message']);
+        $this->assertPage($this->web('GET', '/player/search?q=zzzz'), 'nothing found', ['Nothing found matching']);
+        $this->assertPage($this->web('GET', '/player/search?q[]=nova'), 'an array as the query is no query', ['Enter a player, planet, sector or message']);
+        $xss = $this->web('GET', '/player/search?q=' . urlencode('<script>alert(1)</script>'));
+        $this->assertPage($xss, 'markup in the query', ['&lt;script&gt;']);
+        $this->assertNotContains('<script>alert(1)</script>', $xss['body'], 'the query is escaped');
+    }
+
     public function testTheMessagesLinkStandsOutWhileMessagesAreUnread(): void
     {
         $me = $this->makePlayer('Reader', ['sector' => 5]);

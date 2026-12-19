@@ -491,7 +491,22 @@ alignment, team or efficiency; the top 20 teams by total score; and the NPC fact
 A captain's score grows with their net worth.
 
 **Profiles**: click a name for a captain's team, alignment, statistics, milestones and whether they are online (active
-in the last 5 minutes). Search for captains by name.
+in the last 5 minutes).
+
+**Search**: the box in the menu (and the page it opens, `/player/search`) is one search for everything you may
+see. Type at least 2 characters (one digit finds the sector with that number); results come grouped by kind, each linking
+to its page, with up to 10 of each kind:
+
+- **Players**: captains by name, as before.
+- **Planets**: by name, only the ones you may see: your own (opens Manage), planets your teammates share with the team,
+  planets in the sector you are in, and planets you have scanned. Another captain's planet you have never seen is never
+  listed, whatever its name. A planet elsewhere opens its sector on the galaxy map.
+- **Sectors**: by number ("12" or "sector 12") or by name, with only what the galaxy map shows you. With Blind Navigation on, a
+  sector you have not charted has no searchable name and is found by its number only, as "not charted".
+- **Messages**: your own, by subject or by the other captain's name. Messages you deleted, and other captains' mail,
+  are never searched. Each opens the message.
+
+The search is on the web only: the API has no player search.
 
 ## Rounds and winning
 

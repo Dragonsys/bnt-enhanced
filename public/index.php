@@ -219,7 +219,7 @@ $rankingController = new RankingController($rankingModel, $shipModel, $session, 
 $helpController = new \BNT\Controllers\HelpController($session, $shipModel, $config);
 $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillModel, $session, $config, $tradeService);
 $upgradeController->setUpgradeTarget($upgradeTarget);
-$playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService);
+$playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService, $searchService);
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
 $ibankController->setPlanetCredits($planetCreditTransfer);
 $attackLogController = new AttackLogController($shipModel, $attackLogModel, $session, $config);

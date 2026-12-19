@@ -20,6 +20,8 @@ class TeamTreasuryTest extends DbTestCase
         parent::setUp();
         $this->makeUniverse(8);
         self::$config['teams'] = ['treasury_enabled' => true, 'treasury_minimum' => 1];
+        // These tests are about the treasury itself; the limits on deposits (issue #265) are in BankTransferLimitsTest.
+        self::$config['ibank'] = ['transfer_min_turns' => 0, 'transfer_max_pct' => 0.0, 'transfer_wait_minutes' => 0, 'transfer_receiver_wait_minutes' => 0] + (self::$config['ibank'] ?? []);
         self::$svc = \BNT\Core\Services::create(self::$config, self::$db);
         $this->teams = new Team($this->db());
         $this->teams->setTreasury($this->tr());

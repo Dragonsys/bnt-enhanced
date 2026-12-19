@@ -1987,7 +1987,7 @@ class WebSmokeTest extends DbTestCase
 
     public function testTeamPagesAndTreasury(): void
     {
-        $founder = $this->makePlayer('Guild Boss', ['credits' => 200000]);
+        $founder = $this->makePlayer('Guild Boss', ['credits' => 200000, 'turns_used' => 1000]);   // deposits meet the transfer limits (issue #265)
         $member = $this->makePlayer('Guild Hand', ['credits' => 50000]);
         $this->login($founder);
         $this->assertPage($this->web('GET', '/teams'), 'teams', ['Teams', 'shared treasury']);

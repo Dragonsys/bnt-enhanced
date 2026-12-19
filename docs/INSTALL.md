@@ -496,7 +496,7 @@ does not happen: a destroyed ship without an escape pod is gone, as before. The 
 either, but another player's planet shows ??? for everything except its name, owner and base, and planet scans are refused. The setting is
 `planet_scan.turns` in the **Planets** group. Until `add_planet_independence` is applied nothing breaks either, but no planet breaks away; its four settings
 (`planet_independence.enabled`, `days_without_base`, `days_with_base`, `warning_days`, `daily_chance_pct`) are in the **Planets** group too. Existing planets start their
-"untended" clock when it is applied. Admin -> Settings lists 93 settings.
+"untended" clock when it is applied. Admin -> Settings lists 97 settings.
 
 **If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
 2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.

@@ -201,7 +201,7 @@ class IBankTest extends DbTestCase
         $r = $this->web('POST', '/login', ['csrf_token' => $this->csrf('/'), 'email' => $email, 'password' => 'password123']);
         $this->assertSame('/main', $r['location'], 'login');
         // The page refreshes nothing itself, so fix the score it reads.
-        $this->db()->execute('UPDATE ships SET score = 1000 WHERE ship_id = :id', ['id' => $me]);   // net worth 1,000,000
+        $this->db()->execute('UPDATE ships SET score = 1000, turns_used = 1000 WHERE ship_id = :id', ['id' => $me]);   // net worth 1,000,000; transfers need turns played (issue #265)
         $this->setAccount($me, 0, 0);
 
         $s = IBank::settings(self::$config);
@@ -232,5 +232,40 @@ class IBankTest extends DbTestCase
         $this->web('POST', '/ibank/transfer', ['csrf_token' => $this->csrf('/ibank'), 'recipient' => 'Friend', 'amount' => '10000']);
         $this->assertSame(10000, (int)$this->account($friend)['balance']);
         $this->assertSame(100000 - 10000 - (int)round(10000 * $s['transfer_fee']), (int)$this->account($me)['balance']);
+    }
+
+    /** Issue #265: a refused transfer says why on the bank page, each limit in turn. */
+    public function testWebTransferRefusalsSayWhy(): void
+    {
+        $mule = $this->makePlayer('Mule Account', ['sector' => 1, 'turns_used' => 5, 'score' => 100]);
+        $main = $this->makePlayer('Main Account');
+        $r = $this->web('POST', '/login', ['csrf_token' => $this->csrf('/'), 'email' => $this->ship($mule)['email'], 'password' => 'password123']);
+        $this->assertSame('/main', $r['location'], 'login');
+        $this->setAccount($mule, 50000, 0);
+        $this->setAccount($main, 0, 0);
+        $send = fn(int $amount) => $this->web('POST', '/ibank/transfer', ['csrf_token' => $this->csrf('/ibank'), 'recipient' => 'Main Account', 'amount' => (string)$amount]);
+
+        $send(1000);
+        $this->assertBankPage($this->web('GET', '/ibank'), ['too new to send transfers', 'at least 100 turns first (you have used 5)']);
+        $this->assertSame(50000, (int)$this->account($mule)['balance'], 'nothing moved');
+
+        $this->db()->execute('UPDATE ships SET turns_used = 500, credits = 0 WHERE ship_id = :id', ['id' => $mule]);   // net worth 10,000 + 50,000: 30,000 at most
+        $send(40000);
+        $this->assertBankPage($this->web('GET', '/ibank'), ['at most 50% of your net worth', '30,000 credits']);
+        $this->assertSame(0, (int)$this->account($main)['balance']);
+
+        $send(1000);
+        $this->assertSame(1000, (int)$this->account($main)['balance']);
+        $this->web('GET', '/ibank');   // shows the success message
+        $send(1000);
+        $this->assertBankPage($this->web('GET', '/ibank'), ['Please wait 5 more minutes before sending another transfer']);
+        $this->assertSame(1000, (int)$this->account($main)['balance']);
+
+        $this->db()->execute('UPDATE igb_transfers SET transfer_time = transfer_time - interval \'10 minutes\'');
+        $send(1000);
+        $this->assertBankPage($this->web('GET', '/ibank'), ['Please wait 20 more minutes before sending to Main Account again']);
+        $this->db()->execute('UPDATE igb_transfers SET transfer_time = transfer_time - interval \'25 minutes\'');
+        $send(1000);
+        $this->assertSame(2000, (int)$this->account($main)['balance'], 'allowed again after the waits');
     }
 }

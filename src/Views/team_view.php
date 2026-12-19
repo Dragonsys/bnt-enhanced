@@ -116,7 +116,7 @@ ob_start();
         You have <?= number_format((int)$ship['credits']) ?> credits on your ship.
     </p>
     <p style="color: #95a5a6; margin: 0 0 15px 0; font-size: 14px;">
-        Any member can pay in from the credits on their ship.
+        Any member can pay in from the credits on their ship. A deposit counts as a transfer: it meets the same limits as a bank transfer (turns played, a share of your net worth, waits between transfers).
         <?php if ($isFounder): ?>
             As founder you can withdraw any amount.
         <?php elseif ((int)$team['member_withdraw_limit'] > 0): ?>

@@ -334,9 +334,20 @@ rounds.
 
 **IGB** in the menu. Deposit credits for safe keeping (they earn interest and cannot be lost with your ship, though a Sudden Death
 restart empties the account), withdraw
-them, transfer them to another player (5% fee, paid by the sender) and take loans (a 10% fee kept back, interest
+them, transfer them to another player (5% fee, paid by the sender, within the limits below) and take loans (a 10% fee kept back, interest
 added every two minutes). Your total debt may not exceed 25% of your net worth (counted as at least 10,000 credits, so anyone can borrow
 2,500).
+
+**Transfer limits.** To stop a new account from feeding credits to a main account, the bank limits transfers to other players.
+A server can change or switch off each of these (the IGB page lists the ones in force):
+- your account must have used at least 100 turns before it can send credits (the receiver needs none);
+- one transfer may be at most 50% of your net worth (your score squared, plus your bank balance, less any loan; it counts
+  at least the credits on your ship);
+- wait 5 minutes between transfers, and 30 minutes between transfers to the same player.
+
+The same limits apply to **paying into your team's treasury** (the team is the receiver for the 30-minute wait), and bank
+transfers and treasury deposits count together for the waits. Taking credits out of the treasury is not limited this way. A
+refused transfer or deposit tells you which limit stopped it and how long to wait.
 
 **Planet credits.** The bottom of the IGB page moves credits between your own planets, which is the only way to shift them
 without flying there (nothing goes to or from your bank account). Both planets need a base.

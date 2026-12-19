@@ -43,6 +43,16 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   `src/Services/DumpCargoService.php` (wired in `src/Core/Services.php`); the shared debris field is
   `SalvageService::addDebris()`, which the random space debris of #151 can reuse; routes in `public/index.php`; tests in
   `tests/php/DumpCargoTest.php`.
+- **One search box for players, planets, sectors and messages (#263)**: the menu has a search box (Deep Space sidebar and
+  classic menu), and the search page behind it (`/player/search`, used to find player names only) now finds, grouped by
+  kind and each result linking to its page: captains by name; planets by name, limited to the captain's own, the ones
+  teammates share with the team, the ones in the captain's sector and the ones the captain has scanned (the scan record
+  of #159; until the admin applies that database update only the first three are searched); sectors by number
+  ("12" or "sector 12") or by name, showing only what the galaxy map shows (under Blind Navigation an uncharted sector
+  has no searchable name and is found by number only, as "not charted"); and the captain's own messages by subject or the
+  other captain's name (messages they deleted and other captains' mail never match). Queries use prepared statements with
+  the LIKE wildcards escaped, need at least 2 characters (one digit finds a sector) and return at most 10 of each kind.
+  Web only: the API has no player search. No database update is needed.
 - **Neglected planets declare independence (#149)**: a planet its owner does not tend may break away. Without a base it
   can do so from 14 days untended on, with a base from 30 days on: those days are the earliest it can happen. From then
   on the planet rolls once a day (never more, however often the task runs), at 20% by default, and breaks away when the

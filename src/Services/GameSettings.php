@@ -127,6 +127,8 @@ final class GameSettings
             'devices.fuel_scoop_energy' => ['int', 'Fuel scoop energy per warp jump', 0, 1000000],
             'devices.max_survey_probes' => ['int', 'Survey probes a ship can carry', 0, 1000],
             'devices.survey_probe_range' => ['int', 'Jumps a survey probe charts around its sector', 1, 10],
+            'dump_cargo.turns' => ['int', 'Dump cargo: turns one dump costs', 0, 10],
+            'dump_cargo.colonist_penalty' => ['int', 'Dump cargo: alignment points lost for spacing colonists (0 = none)', 0, 1000],
         ],
         'Trade routes' => [
             'trade_routes.max_routes' => ['int', 'Routes a player can keep', 0, 1000],

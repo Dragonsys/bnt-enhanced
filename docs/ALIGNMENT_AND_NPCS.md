@@ -43,6 +43,8 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
 * **NPC kill rows replace, not add to, the generic "destroy" row.** Destroying a Xenobe NPC gives +100 (not
   +150 +100); destroying a Guild/Police/Free NPC that is Neutral or better costs -300 (not -250 -300).
   The attack row (+50 / -100) still applies. All values are in `alignment.deltas`.
+* Dumping colonists into space (Dump cargo, issue #264) costs `dump_cargo.colonist_penalty` points (10 by default, Admin ->
+  Settings -> Travel; 0 = none), logged as `dump_colonists`. It is a setting, not an `alignment.deltas` row, and dumping other cargo costs none.
 * Defences that destroy a ship penalise the defence owner (-100 and -250) only if the victim was Neutral or
   better at the moment of the kill, and never for team-mates.
 * "Same message as today's safe-zone block": blocked FedSpace attacks return the existing text

@@ -198,6 +198,7 @@ $adminToolsController = new \BNT\Controllers\AdminToolsController($db, $session,
 $gameController = new GameController($shipModel, $universeModel, $planetModel, $combatModel, $session, $config, $movementService, $alignmentService, $tradeService, $protectionService, $rumourService, $deviceService);
 $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
+$gameController->setDumpCargo($dumpCargoService);
 $gameController->setTurnCap($turnCap);
 $gameController->setHazards($hazardSummary, $exploredSectors);
 $gameController->setBlind($blindNavigation);
@@ -245,6 +246,7 @@ $apiAuthController->setFactions($asymmetricFactions);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
     $movementService, $alignmentService, $tradeService, $deviceService);
 $apiGameController->setSalvage($salvageService);
+$apiGameController->setDumpCargo($dumpCargoService);
 $apiGameController->setTurnCap($turnCap);
 $apiGameController->setHazards($hazardSummary, $exploredSectors);
 $apiGameController->setUpgradeTarget($upgradeTarget);
@@ -309,6 +311,7 @@ $router->get('/planet/:id', fn($id) => $gameController->planet((int)$id));
 $router->post('/planet/:id/scan', fn($id) => $gameController->scanPlanet((int)$id));
 $router->post('/land/:id', fn($id) => $gameController->landOnPlanet((int)$id));
 $router->post('/salvage/:id/claim', fn($id) => $gameController->claimSalvage((int)$id));
+$router->post('/dump', fn() => $gameController->dumpCargo());
 $router->post('/customs/:choice', fn($choice) => $gameController->customs((string)$choice));
 $router->post('/leave', fn() => $gameController->leavePlanet());
 
@@ -528,6 +531,7 @@ $router->post('/api/v1/game/land/:id', fn($id) => $apiGameController->landOnPlan
 $router->post('/api/v1/game/planet/:id/scan', fn($id) => $apiGameController->scanPlanet((int)$id));
 $router->post('/api/v1/game/leave', fn() => $apiGameController->leavePlanet());
 $router->post('/api/v1/salvage/:id/claim', fn($id) => $apiGameController->claimSalvage((int)$id));
+$router->post('/api/v1/game/dump', fn() => $apiGameController->dumpCargo());
 $router->post('/api/v1/customs/:choice', fn($choice) => $apiGameController->customs((string)$choice));
 if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/port/trade', fn() => $apiActionController->trade());

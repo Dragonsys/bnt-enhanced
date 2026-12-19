@@ -170,6 +170,35 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
     </tr>
 </table>
 
+<?php if (!empty($dump)): ?>
+<h3>Dump cargo</h3>
+<?php if ($dump['refusal'] !== null): ?>
+<p style="color: #95a5a6;"><?= htmlspecialchars($dump['refusal']) ?>. Move to another sector to throw cargo out.</p>
+<?php else: ?>
+<form method="POST" action="/dump" id="dump-cargo-form" onsubmit="return confirm('Throw this cargo out into space?');">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+    <p style="color: #95a5a6; font-size: 13px;">
+        Throw cargo out of your holds. It costs <?= (int)$dump['turns'] ?> turn<?= (int)$dump['turns'] === 1 ? '' : 's' ?>,
+        and it drifts in this sector as debris that any ship there can scoop up for about <?= (int)$dump['hours'] ?> hours.
+        <?php if ($dump['colonist_penalty'] > 0): ?>Spacing colonists costs <?= (int)$dump['colonist_penalty'] ?> alignment.<?php endif; ?>
+        Not allowed in Federation space.
+    </p>
+    <table>
+        <tr><th>Item</th><th>You have</th><th>Dump</th></tr>
+        <?php foreach (['ore' => ['Ore', 'ship_ore'], 'organics' => ['Organics', 'ship_organics'], 'goods' => ['Goods', 'ship_goods'],
+            'energy' => ['Energy', 'ship_energy'], 'colonists' => ['Colonists', 'ship_colonists']] as $key => [$label, $col]): ?>
+        <tr>
+            <td><label for="dump-<?= $key ?>"><?= $label ?></label></td>
+            <td><?= number_format((int)$ship[$col]) ?></td>
+            <td><input type="number" name="<?= $key ?>" id="dump-<?= $key ?>" min="0" max="<?= (int)$ship[$col] ?>" step="1" placeholder="0" style="width: 120px;"></td>
+        </tr>
+        <?php endforeach; ?>
+    </table>
+    <button type="submit" class="btn" style="margin-top: 8px;">Dump cargo (<?= (int)$dump['turns'] ?> turn<?= (int)$dump['turns'] === 1 ? '' : 's' ?>)</button>
+</form>
+<?php endif; ?>
+<?php endif; ?>
+
 <h3>Special Devices</h3>
 <table>
     <tr>

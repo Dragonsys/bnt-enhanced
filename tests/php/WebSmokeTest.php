@@ -2823,6 +2823,37 @@ class WebSmokeTest extends DbTestCase
         }
     }
 
+    /** Issue #264: the Dump cargo form on the Ship Status page leaves debris on the main page; Federation space refuses it. */
+    public function testDumpCargoFormOnTheShipPage(): void
+    {
+        $id = $this->makePlayer('Dumper', ['sector' => 5, 'turns' => 10, 'ship_ore' => 100, 'ship_colonists' => 20]);
+        $this->login($id);
+        $status = $this->web('GET', '/status');
+        $this->assertPage($status, 'status', ['Dump cargo', 'action="/dump"', 'name="ore"', 'name="colonists"', 'costs 1 turn', 'Spacing colonists costs 10 alignment']);
+
+        $post = $this->web('POST', '/dump', ['csrf_token' => $this->csrf('/status'), 'ore' => '25', 'colonists' => '4', 'goods' => '']);
+        $this->assertSame('/status', $post['location']);
+        $this->assertPage($this->web('GET', '/status'), 'status after the dump', ['You dumped 25 ore, 4 colonists']);
+        $ship = $this->ship($id);
+        $this->assertSame(75, (int)$ship['ship_ore']);
+        $this->assertSame(16, (int)$ship['ship_colonists']);
+        $this->assertSame(9, (int)$ship['turns']);
+        $this->assertPage($this->web('GET', '/main'), 'main', ['Salvage', 'Jettisoned cargo', '25 ore, 4 colonists', 'Scoop (1 turn)']);
+
+        // Bad amounts are refused with a message and change nothing.
+        $this->web('POST', '/dump', ['csrf_token' => $this->csrf('/status'), 'ore' => '9999']);
+        $this->assertContains('You only have 75 ore', $this->web('GET', '/status')['body']);
+        $this->web('POST', '/dump', ['csrf_token' => 'wrong', 'ore' => '1']);
+        $this->assertSame(75, (int)$this->ship($id)['ship_ore']);
+
+        // In Federation space the form is replaced by the reason, and a posted dump is refused.
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $id]);
+        $this->assertPage($this->web('GET', '/status'), 'status in Federation space', ['You cannot dump cargo in Federation space']);
+        $this->assertNotContains('action="/dump"', $this->web('GET', '/status')['body']);
+        $this->web('POST', '/dump', ['csrf_token' => $this->csrf('/status'), 'ore' => '1']);
+        $this->assertSame(75, (int)$this->ship($id)['ship_ore']);
+    }
+
     public function testWebInstallerSetsUpANewServerAndDeletesItself(): void
     {
         $root = dirname(__DIR__, 2);

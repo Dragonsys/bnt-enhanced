@@ -237,7 +237,7 @@ class GameController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'hazardBanner', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship), 'upgradeTarget' => $this->upgradeTarget?->forShip($ship)]);
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'hazardBanner', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship), 'towNote' => (int)$ship['sector'] === 1 ? \BNT\Core\SchedulerTasks::towRuleText($this->config) : '', 'upgradeTarget' => $this->upgradeTarget?->forShip($ship)]);
         
         ob_start();
         include __DIR__ . '/../Views/main.php';

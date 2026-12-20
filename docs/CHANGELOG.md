@@ -11,6 +11,17 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Admin-forced password reset (#269)**: the player editor (Admin -> Players -> Edit) has a **Must change password at next
+  login** switch. Saving it on revokes all of the player's API tokens at once (the API answers 401 for the old tokens, and
+  `auth/login` refuses a new one with `403 PASSWORD_CHANGE_REQUIRED` until the password is changed) and, from the player's next
+  page on, the web game opens only the new change-password page and sign out; every other page or action goes to it. The
+  player gives the current password and chooses a new one (the usual length limits); that clears the switch and revokes API
+  tokens again. Finishing a password reset from an email link or the admin's reset link clears it too. The change and the
+  number of tokens revoked are written to the admin log (`must_change_password: false -> true; api_tokens: 3 -> 0`), and the
+  message after saving says how many were revoked. The change-password page (`/settings/password`) is open to every player
+  from a **Change password** button on the Status page, allows six tries a minute, and works after a round is won. New database
+  update `add_forced_password_reset` (the column `ships.must_change_password`); until it is applied nothing breaks, the
+  switch is not offered and no one is asked to change a password. No new setting (108 settings in 15 groups).
 - **Contacts and a block list for messages (#274)**: a player saves captains as contacts and blocks others. The new
   **Contacts** page (`/contacts`, linked from the Inbox, Sent and Compose pages) lists contacts, each with a **Message**
   link, and the blocked captains with **Unblock**; a captain's profile has **Add contact** / **Remove contact** and **Block**

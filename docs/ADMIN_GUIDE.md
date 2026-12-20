@@ -181,6 +181,23 @@ used by another player, and keeps credits, turns and score within what the datab
 a player or a ship is written to the PHP error log** (`BNT admin edit: ...`, with the old and new values and the
 admin's IP address; email addresses are not written), so an edit can be traced later.
 
+**Must change password at next login (#269).** The **Player Information** part of the Edit page has a switch for making a
+player choose a new password, for example after a leaked or shared password. Saving it on does three things at once: the
+player's **API tokens are all revoked**, so an app or script signed in with the old password stops working straight away
+(the API answers 401 for the old tokens); from the player's next page on, the game shows **only the change-password page**
+(`/settings/password`, also linked from the Status page) and sign out, whether they were signed in at the time or sign in
+later (any other page or game action sends them to it); and the API's `auth/login` refuses to give them a new token
+(`403 PASSWORD_CHANGE_REQUIRED`) until the password is changed. The player gives the current password and picks a new one
+(the length limits are the usual ones, `security.password_min_length` and `security.password_max_length`); that clears the
+switch and revokes any API token again, so apps sign in again with the new password. Finishing a password reset from an
+email link or the **Create reset link** button clears the switch too, which is the way out for a player who has forgotten
+the current password. Saving the switch off clears it without a password change (revoked tokens stay revoked). Leaving the
+switch as it is, in a form saved for other changes, changes nothing about it. Both changes go into the admin log line
+(`must_change_password: false -> true; api_tokens: 3 -> 0`) and the message after saving says how many tokens were
+revoked. NPC ships have no password and cannot be switched. The switch needs the database update
+`add_forced_password_reset` (the column `ships.must_change_password`); until it is applied the Edit page says so and the
+switch is not offered, and nothing else breaks.
+
 An edit that is not saved always says so: a red message at the top of the Edit page names what was not saved and why
 (a value that is not a whole number or is outside its range, a name or email address that is not valid or is taken, a
 load that does not fit the ship, a field the form does not know, an expired form, a player that no longer exists, or a
@@ -358,7 +375,7 @@ ships). Until the first is applied the hazard summary just stays empty; until th
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
 
-Coming from 3.1.x, 3.2.0 has four updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
+Coming from 3.1.x, 3.2.0 has six updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
 had a free rebuild), `add_planet_scans` (the table `planet_scans`, the results of players' planet scans) and
 `add_planet_independence` (the planet columns `last_tended_at`, `neglect_warned`, `neglect_rolled_at`, `independent_since` and `unrest_enabled`, and the scheduler task
 `planet_independence`). Until the first is applied nothing breaks, but there is no free rebuild for small ships. Until the second is
@@ -366,7 +383,12 @@ applied nothing breaks either: another player's planet shows ??? for everything 
 refused with a message that names the update. Until the third is applied nothing breaks: no planet is tracked, nothing breaks
 away, and the task reports that the update is not applied. The fourth, `add_missions`, adds the tables `player_counters` (what each
 player has done this round) and `mission_claims` (the mission tiers claimed): until it is applied nothing breaks, nothing is
-counted, and the Missions page says that the update is needed (the API answers `UPDATE_NEEDED`).
+counted, and the Missions page says that the update is needed (the API answers `UPDATE_NEEDED`). The fifth,
+`add_forced_password_reset`, adds the column `ships.must_change_password` behind the player editor's "must change password"
+switch: until it is applied nothing breaks, the switch is not offered and no player is asked to change a password. The sixth,
+`add_contacts_blocks`, adds the tables `player_contacts` and `player_blocks` (players' saved contacts and block lists):
+until it is applied messages work as before and nobody is blocked, the Contacts page says that the update is needed, and
+the contact and block buttons are hidden.
 
 **NPC starting planets (`universe.npc_planet_pct`).** Admin -> Settings -> Planets sets the share of a new universe's
 planets that go to the NPC factions when it is created or reset (0-50 percent, default 10; 0 turns it off). The planets

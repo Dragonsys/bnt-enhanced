@@ -10,6 +10,8 @@ use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Planet;
 use BNT\Models\Team;
+use BNT\Core\ApiAuth;
+use BNT\Services\ForcedPasswordReset;
 use BNT\Services\PlanetEditor;
 use BNT\Services\ShipEditor;
 
@@ -202,6 +204,8 @@ class AdminController
         }
 
         $shipHints = (new ShipEditor($this->shipModel->getDb(), $this->config))->hints($player);
+        // The "must change password" switch (issue #269) needs its database update; without it the editor says so.
+        $forcedAvailable = ForcedPasswordReset::available($this->shipModel->getDb());
 
         // What the admin typed in a save that was refused, shown again instead of the saved values (issue #215).
         $oldPlayer = [];
@@ -290,11 +294,17 @@ class AdminController
         }
     }
 
+    private function forcedPasswords(): ForcedPasswordReset
+    {
+        $db = $this->shipModel->getDb();
+        return new ForcedPasswordReset($db, new ApiAuth($db, $this->shipModel), $this->config);
+    }
+
     /** Check and save the player form; ends with a redirect. A database error is left to updatePlayer(). */
     private function savePlayer(int $shipId): never
     {
         $db = $this->shipModel->getDb();
-        $before = $db->fetchOne('SELECT character_name, email, credits, turns, score FROM ships WHERE ship_id = :id', ['id' => $shipId]);
+        $before = $db->fetchOne('SELECT character_name, email, credits, turns, score, is_npc FROM ships WHERE ship_id = :id', ['id' => $shipId]);
         if (!$before) {
             $this->editTargetGone($shipId, 'Player');
         }
@@ -302,7 +312,7 @@ class AdminController
         // Checked before saving (security review, issue #125; every refusal says why, issue #215).
         $errors = [];
         foreach (array_keys($_POST) as $key) {
-            if (!in_array((string)$key, ['csrf_token', 'character_name', 'email', 'score', 'credits', 'turns'], true)) {
+            if (!in_array((string)$key, ['csrf_token', 'character_name', 'email', 'score', 'credits', 'turns', 'must_change_password'], true)) {
                 $errors[] = 'The field "' . mb_substr((string)$key, 0, 40) . '" is not one the player form saves';
             }
         }
@@ -329,6 +339,16 @@ class AdminController
             ['id' => $shipId, 'n' => $updates['character_name'], 'e' => $updates['email']])) {
             $errors[] = 'Another player already has that character name or email address';
         }
+        // "Must change password" (issue #269): a form without the field leaves it as it is.
+        $forced = $this->forcedPasswords();
+        $forceAsked = is_string($_POST['must_change_password'] ?? null) ? $_POST['must_change_password'] === '1' : null;
+        $forceWas = ForcedPasswordReset::required($db, $shipId);
+        $forceChange = $forceAsked !== null && $forceAsked !== $forceWas;
+        if ($forceChange && !empty($before['is_npc'])) {
+            $errors[] = 'Must change password: NPC ships have no password to change';
+        } elseif ($forceChange && !ForcedPasswordReset::available($db)) {
+            $errors[] = 'Must change password: the database update add_forced_password_reset has not been applied yet (Admin -> Database)';
+        }
         if ($errors) {
             $this->refuseEdit($shipId, 'player', 'Player', $errors);
         }
@@ -339,18 +359,32 @@ class AdminController
                 $changed[$k] = [$before[$k] ?? null, $v];
             }
         }
-        if (!$changed) {
+        if (!$changed && !$forceChange) {
             $this->session->remove('admin_edit_input');
             $this->session->set('message', 'Player unchanged: the values are the same as the ones already saved.');
             header("Location: /admin/players/$shipId/edit");
             exit;
         }
-        if (!$this->shipModel->update($shipId, array_map(static fn(array $c) => $c[1], $changed))) {
+        if ($changed && !$this->shipModel->update($shipId, array_map(static fn(array $c) => $c[1], $changed))) {
             $this->editTargetGone($shipId, 'Player');
+        }
+        $note = '';
+        if ($forceChange) {
+            $result = $forced->setRequired($shipId, $forceAsked);
+            if (!$result['ok']) {
+                $this->refuseEdit($shipId, 'player', 'Must change password', [rtrim((string)$result['error'], '.')]);
+            }
+            $changed['must_change_password'] = [$forceWas, $forceAsked];
+            if ($forceAsked) {
+                $changed['api_tokens'] = [$result['tokens_revoked'], 0];
+                $note = ' ' . ($updates['character_name']) . ' has to choose a new password before anything else in the game opens; '
+                    . ($result['tokens_revoked'] === 0 ? 'there were no API tokens to revoke.'
+                        : $result['tokens_revoked'] . ' API token' . ($result['tokens_revoked'] === 1 ? ' was' : 's were') . ' revoked.');
+            }
         }
         self::auditLog($shipId, 'player', $changed);
         $this->session->remove('admin_edit_input');
-        $this->session->set('message', 'Player updated successfully');
+        $this->session->set('message', 'Player updated successfully' . ($note !== '' ? '.' . $note : ''));
 
         header('Location: /admin/players');
         exit;

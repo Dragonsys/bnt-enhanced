@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BNT\Core;
 
 use BNT\Services\BanService;
+use BNT\Services\ForcedPasswordReset;
 use BNT\Services\MaintenanceMode;
 
 /**
@@ -19,12 +20,16 @@ class AccessGate
         private Session $session,
         private AdminAuth $adminAuth,
         private ?\BNT\Services\IronmanService $ironman = null,
-        private ?\BNT\Services\WinConditions $win = null
+        private ?\BNT\Services\WinConditions $win = null,
+        private ?Database $db = null
     ) {}
 
     /** What still works after the round is over: signing in and out, password resets and messages. */
     private const ROUND_OVER_OPEN = ['/login', '/register', '/forgot-password', '/reset-password', '/messages/send',
-        '/messages/mark-all-read', '/settings/interviews'];
+        '/messages/mark-all-read', '/settings/interviews', '/settings/password'];
+
+    /** The only pages a player who has to change their password may open. */
+    private const PASSWORD_CHANGE_PATHS = ['/settings/password', '/logout'];
 
     /** Pages an eliminated Ironman player may still open. */
     private const SPECTATOR_PATHS = ['/', '/fallen', '/fallen/restart', '/logout', '/news', '/ranking', '/ranking/teams', '/ranking/factions', '/help'];
@@ -61,6 +66,13 @@ class AccessGate
                 $this->session->logout();
             }
             $this->page(403, 'Access suspended', BanService::describe($ban));
+        }
+
+        // Forced password change (issue #269): an admin made this player choose a new password, so until they have, the
+        // change-password page and logout are the only pages that open.
+        if ($shipId && $this->db && !in_array($path, self::PASSWORD_CHANGE_PATHS, true) && ForcedPasswordReset::required($this->db, $shipId)) {
+            header('Location: /settings/password');
+            exit;
         }
 
         // Round lock: once the round is won, every game action is refused until the admin starts the next round.

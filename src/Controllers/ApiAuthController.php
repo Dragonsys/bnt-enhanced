@@ -69,6 +69,11 @@ class ApiAuthController
             ApiResponse::error(\BNT\Services\BanService::describe($ban), 'BANNED', 403);
         }
         
+        // An admin made this player choose a new password (issue #269): no token is issued until it has been changed.
+        if (!empty($ship['must_change_password'])) {
+            ApiResponse::error('The game administrator requires a new password for this account. Change it on the website first.', 'PASSWORD_CHANGE_REQUIRED', 403);
+        }
+
         $restart = null;
         if ($ship['ship_destroyed']) {
             // Escape pod, free rebuild for a small ship, or gone: Ship::restartAfterDestruction decides.

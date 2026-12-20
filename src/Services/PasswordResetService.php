@@ -205,6 +205,8 @@ class PasswordResetService
             $this->db->execute('UPDATE password_resets SET expires_at = LEAST(expires_at, now()) WHERE ship_id = :id AND used_at IS NULL', ['id' => $shipId]);
             // Anyone holding an app token from before the reset has to log in again.
             $this->db->execute('DELETE FROM api_tokens WHERE ship_id = :id', ['id' => $shipId]);
+            // A reset also answers an admin's "must change password" (issue #269).
+            ForcedPasswordReset::clear($this->db, $shipId);
             if ($own) {
                 $pdo->commit();
             }

@@ -366,7 +366,7 @@ for the sending domain so the messages are not marked as spam.
    the pictures uploaded on Admin -> Images). If you copy the files over
    by hand, you may leave out `public/setup/`.
 3. **Apply the migrations.** A patch release (3.0.1, 3.0.2) has none: copying the files is enough, and Admin ->
-   Database shows nothing pending. Otherwise (3.1.0 has two, see [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310); 3.2.0 has one, see [Upgrading from 3.1.x to 3.2.0](#upgrading-from-31x-to-320)) open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
+   Database shows nothing pending. Otherwise (3.1.0 has two, see [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310); 3.2.0 has six, see [Upgrading from 3.1.x to 3.2.0](#upgrading-from-31x-to-320)) open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
    lists every file in `database/migrations/` as applied or pending. **Apply** runs the pending ones in order, each in
    its own transaction. If one fails, it is rolled back, the ones after it are not run, and the error is shown. A migration that
    cannot get a table lock within 10 seconds is rolled back the same way, and one that runs for more than 120 seconds is
@@ -481,7 +481,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ### Upgrading from 3.1.x to 3.2.0
 
-3.2.0 (in development) has no breaking changes and needs **four database updates**. Copy the release over the old folder
+3.2.0 (in development) has no breaking changes and needs **six database updates**. Copy the release over the old folder
 as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply**:
 
 | Update | What it does |
@@ -490,6 +490,8 @@ as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply
 | `add_planet_scans` | What each ship found when it scanned another player's planet (the table `planet_scans`) |
 | `add_planet_independence` | When each planet was last tended, the warning and roll state, and when it broke away (four `planets` columns), and the `planet_independence` scheduler task |
 | `add_missions` | What each player has done this round (the table `player_counters`) and the goal missions they have claimed (the table `mission_claims`) |
+| `add_forced_password_reset` | The switch that makes a player change their password at their next login (the column `ships.must_change_password`) |
+| `add_contacts_blocks` | Each player's saved contacts and block list (the tables `player_contacts` and `player_blocks`) |
 
 They delete nothing and can be run again safely. Until `add_free_rebuild` is applied nothing breaks, but the free rebuild for small ships
 does not happen: a destroyed ship without an escape pod is gone, as before. The three settings are in the **Free rebuild** group on
@@ -499,6 +501,7 @@ either, but another player's planet shows ??? for everything except its name, ow
 (`planet_independence.enabled`, `days_without_base`, `days_with_base`, `warning_days`, `daily_chance_pct`) are in the **Planets** group too. Existing planets start their
 "untended" clock when it is applied. Until `add_missions` is applied nothing breaks, but nothing is counted and the Missions page asks the admin to apply it; its seven settings
 (`missions.enabled` and six `missions.reward_*`) are in the new **Missions** group. Admin -> Settings lists 108 settings.
+Until `add_forced_password_reset` is applied nothing breaks either, but the player editor's "must change password" switch is not offered. Until `add_contacts_blocks` is applied messages work as before (nobody is blocked), but the Contacts page asks for the update and the contact and block buttons are hidden.
 
 **If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
 2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.

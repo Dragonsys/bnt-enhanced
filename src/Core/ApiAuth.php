@@ -82,6 +82,13 @@ class ApiAuth
             return null;
         }
 
+        // An admin made this player choose a new password (issue #269): their tokens were revoked, and none counts until
+        // the password has been changed.
+        if (!empty($ship['must_change_password'])) {
+            $this->lastFailure = 'password_change';
+            return null;
+        }
+
         // NPC tokens are only honoured from the worker's source addresses.
         if (!empty($ship['is_npc']) && !$this->npcSourceAllowed()) {
             $this->lastFailure = 'npc_source';
@@ -127,7 +134,7 @@ class ApiAuth
     private ?array $allowedNpcIps = null;
     private ?string $lastFailure = null;
 
-    /** Why the last validateToken() call refused: unknown, destroyed or npc_source (null when it passed). */
+    /** Why the last validateToken() call refused: unknown, destroyed, password_change or npc_source (null when it passed). */
     public function lastFailure(): ?string
     {
         return $this->lastFailure;

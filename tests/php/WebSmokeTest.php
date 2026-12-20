@@ -431,7 +431,7 @@ class WebSmokeTest extends DbTestCase
             '/admin/universe' => '/admin/universe', '/admin/universe/sector/9' => '/admin/universe',
             '/admin/logs' => '/admin/logs', '/admin/statistics' => '/admin/statistics', '/admin/npcs' => '/admin/npcs',
             '/admin/npcs/global' => '/admin/npcs/global', '/admin/news' => '/admin/news', '/admin/settings' => '/admin/settings',
-            '/admin/database' => '/admin/database', '/admin/images' => '/admin/images'];
+            '/admin/database' => '/admin/database', '/admin/images' => '/admin/images', '/admin/contact' => '/admin/contact'];
         $menus = [];
         foreach ($pages as $path => $marked) {
             $page = $this->web('GET', $path);
@@ -443,7 +443,7 @@ class WebSmokeTest extends DbTestCase
             $this->assertSame([$marked], $here[1], "only $marked is marked on $path");
         }
         $first = reset($menus);
-        $this->assertCount(22, $first, 'every admin page and the way back to the game');
+        $this->assertCount(23, $first, 'every admin page and the way back to the game');
         $this->assertContains('/admin/npcs/global', implode(' ', $first));
         foreach ($menus as $path => $links) {
             $this->assertSame($first, $links, "the menu on $path matches the dashboard's");
@@ -2353,6 +2353,70 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/admin/settings'), 'settings page', ['Goal missions with claimable rewards', 'Trader mission: reward for the first tier']);
     }
 
+    /** Issue #266: a player writes to the admin, the admin reads, answers and closes it, and the daily limit holds. */
+    public function testContactTheAdminPlayerPageAndAdminInbox(): void
+    {
+        $me = $this->makePlayer('Contact Writer', ['credits' => 1000]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/contact-admin'), 'contact page', ['<h2>Contact the admin</h2>', 'New request', 'Report a player',
+            'You have sent <strong>0</strong> of 5', 'You have not sent any requests']);
+        $this->assertContains('href="/contact-admin"', $this->web('GET', '/status')['body'], 'the Status page links to it');
+        $this->assertContains('href="/contact-admin"', $this->web('GET', '/help')['body'], 'the Player Guide page links to it');
+
+        // A form without the token is refused; one with it is stored.
+        $form = ['category' => 'bug', 'subject' => 'Port page broken', 'message' => 'It will not load at sector 7.'];
+        $r = $this->web('POST', '/contact-admin', $form);
+        $this->assertSame('/contact-admin', $r['location']);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM contact_requests')['c'], 'no token, nothing stored');
+        $token = $this->csrf('/contact-admin');
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM contact_requests')['c']);
+
+        // A refused form keeps what was typed.
+        $this->web('POST', '/contact-admin', ['csrf_token' => $token, 'category' => 'question', 'subject' => '', 'message' => 'Keep this text please']);
+        $this->assertPage($this->web('GET', '/contact-admin'), 'refused form', ['Enter a subject', 'Keep this text please']);
+
+        $r = $this->web('POST', '/contact-admin', ['csrf_token' => $token] + $form);
+        $this->assertSame('/contact-admin', $r['location']);
+        $this->assertPage($this->web('GET', '/contact-admin'), 'sent', ['Your request was sent to the admin', 'Port page broken',
+            'It will not load at sector 7.', 'Waiting for the admin', 'You have sent <strong>1</strong> of 5']);
+        $id = (int)$this->db()->fetchOne('SELECT id FROM contact_requests')['id'];
+
+        // Admin side: the inbox, the dashboard reminder, reading and answering.
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin/contact'), 'admin inbox', ['Port page broken', 'Contact Writer', 'Bug', 'Unread', '<strong>1</strong> open, <strong>1</strong> unread']);
+        $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['1 unread request from players']);
+        $this->assertPage($this->web('GET', "/admin/contact/$id"), 'one request', ['Port page broken', 'It will not load at sector 7.', 'Send reply', 'Mark done without a reply']);
+        $this->assertPage($this->web('GET', '/admin/contact'), 'read now', ['<strong>0</strong> unread']);
+        $this->assertContains('/admin/contact', $this->web('GET', '/admin/universe')['body'], 'the admin menu links to Contact');
+
+        $this->web('POST', "/admin/contact/$id/reply", ['reply' => 'No token', 'close' => '1']);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages')['c'], 'a reply without the token sends nothing');
+        $adminToken = $this->csrf("/admin/contact/$id");
+        $r = $this->web('POST', "/admin/contact/$id/reply", ['csrf_token' => $adminToken, 'reply' => 'Fixed, please try again.', 'close' => '1']);
+        $this->assertSame('/admin/contact', $r['location'], 'a reply that closes goes back to the inbox');
+        $this->assertSame('done', $this->db()->fetchOne('SELECT status FROM contact_requests WHERE id = :i', ['i' => $id])['status']);
+        $this->assertSame('Re: Port page broken', $this->db()->fetchOne('SELECT subject FROM messages WHERE to_id = :i', ['i' => $me])['subject'], 'the player got a message');
+        $this->assertPage($this->web('GET', '/admin/contact'), 'open list is empty', ['Nothing here']);
+        $this->assertPage($this->web('GET', '/admin/contact?show=done'), 'done list', ['Port page broken', 'Done']);
+        $this->web('POST', "/admin/contact/$id/reopen", ['csrf_token' => $adminToken]);
+        $this->assertSame('open', $this->db()->fetchOne('SELECT status FROM contact_requests WHERE id = :i', ['i' => $id])['status'], 'opened again');
+        $this->web('POST', "/admin/contact/$id/done", ['csrf_token' => $adminToken]);
+        $this->assertSame('done', $this->db()->fetchOne('SELECT status FROM contact_requests WHERE id = :i', ['i' => $id])['status'], 'marked done');
+        $this->assertSame('/admin/contact', $this->web('GET', '/admin/contact/999999')['location'], 'an unknown request goes back to the inbox');
+
+        // The player sees the answer.
+        $this->assertPage($this->web('GET', '/contact-admin'), 'answered', ['Answered', 'The admin wrote:', 'Fixed, please try again.']);
+
+        // The daily limit (the admin's setting) holds, and 0 closes the page.
+        $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'Communication', 's' => ['contact.daily_limit' => '1']]);
+        $this->assertPage($this->web('GET', '/admin/settings'), 'settings page', ['Contact the admin: requests a player may send in 24 hours']);
+        $this->assertPage($this->web('GET', '/contact-admin'), 'limit reached', ['You have sent <strong>1</strong> of 1', 'You have reached the limit']);
+        $this->web('POST', '/contact-admin', ['csrf_token' => $token] + $form);
+        $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM contact_requests')['c'], 'over the limit, nothing stored');
+        $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'Communication', 's' => ['contact.daily_limit' => '0']]);
+        $this->assertPage($this->web('GET', '/contact-admin'), 'switched off', ['switched off on this server']);
+        $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'Communication', 's' => ['contact.daily_limit' => '5']]);
+    }
     public function testAdminSettingsEditor(): void
     {
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);

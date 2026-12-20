@@ -45,6 +45,14 @@ game administrator makes you change your password (for example after a leak), th
 else in the game opens until you have changed it; **Sign out** still works. If you have forgotten the current password, sign out
 and use **Forgot password** on the front page: finishing that reset also ends the requirement.
 
+**Contact the admin.** To report a bug, report a player or ask a question the guide does not answer, use **Contact the admin** on the
+Status page or the button at the top of this guide (`/contact-admin`). Choose what it is about (Bug, Report a player, Question or Other),
+write a subject (up to 100 characters) and a message (up to 2,000), and send it. For a report about a player, give the player's name and
+what happened. The same page lists your earlier requests and shows whether each is still waiting or was answered; the admin's answer
+also arrives as an in-game message from the Galactic Courier, and the admin closes the request when it is dealt with. To keep the
+admin's inbox usable you can send a limited number of requests in any 24 hours (5 by default); the page shows how many you have used.
+The admin can also switch the page off.
+
 Turns are the game's clock: moving, long-range scans and fighting cost them (trading at a port and the ordinary scan
 do not), and new ones arrive every two minutes up to a maximum you can bank, as long as you have signed in within the
 last 30 days. Turns that arrive while the bank is full are lost, so the Main and Status pages warn you when it is

@@ -21,7 +21,7 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   message after saving says how many were revoked. The change-password page (`/settings/password`) is open to every player
   from a **Change password** button on the Status page, allows six tries a minute, and works after a round is won. New database
   update `add_forced_password_reset` (the column `ships.must_change_password`); until it is applied nothing breaks, the
-  switch is not offered and no one is asked to change a password. No new setting (108 settings in 15 groups).
+  switch is not offered and no one is asked to change a password. No new setting.
 - **Contacts and a block list for messages (#274)**: a player saves captains as contacts and blocks others. The new
   **Contacts** page (`/contacts`, linked from the Inbox, Sent and Compose pages) lists contacts, each with a **Message**
   link, and the blocked captains with **Unblock**; a captain's profile has **Add contact** / **Remove contact** and **Block**
@@ -30,13 +30,28 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   nothing and sees it in their Sent folder, but it is in no inbox and not counted as unread, and no event is queued. Admin
   and system messages (the Galactic Courier) are written outside `MessagingService::send()` and are never blocked.
   Blocking removes the captain from your contacts, a blocked captain cannot be added until unblocked, you cannot add or
-  block yourself, and the limits are 100 contacts and 200 blocks per player (constants, no new settings: still 108 settings in 15
-  groups). The API has `GET/POST /api/v1/game/contacts`, `POST /api/v1/game/contacts/remove`,
+  block yourself, and the limits are 100 contacts and 200 blocks per player (constants, no new settings). The API has `GET/POST /api/v1/game/contacts`, `POST /api/v1/game/contacts/remove`,
   `GET/POST /api/v1/game/blocks` and `POST /api/v1/game/blocks/remove` (new error codes `BLOCKED`, `CONTACT_LIMIT`,
   `BLOCK_LIMIT`). Both pages and API stay open after the round ends, like messages. Database: new migration
   `add_contacts_blocks` (tables `player_contacts` and `player_blocks`, also in `schema.sql`); apply it from Admin -> Database
   when you upgrade; until then messages work as usual (nobody is blocked), the Contacts page says the update is needed,
   the profile buttons and the Compose picker are hidden, and the contact endpoints answer `UPDATE_NEEDED` (409). The Player Guide and API documentation explain both.
+- **Contact the admin (#266)**: a signed-in player can write to the admin from **Contact the admin** (`/contact-admin`, linked from
+  the Status page and the Player Guide page): a category (Bug, Report a player, Question or Other), a subject (up to 100 characters)
+  and a message (up to 2,000). The page lists the player's own requests with whether each is waiting or answered, and shows the
+  answer. **Admin -> Contact** (`/admin/contact`) is the inbox: unread requests first, then the other open ones, with the player,
+  category and time (the **Done** and **All** buttons show closed ones; the dashboard reminds the admin of unread ones). Opening a
+  request marks it read; the admin replies (sent to the player as an in-game message from the Galactic Courier and kept with the
+  request, so the player also reads it on the page), and marks the request done or opens it again. A daily limit per player
+  against spam: `contact.daily_limit` (5; 0 closes the page; Admin -> Settings -> Communication, 0 to 100) counts the player's
+  requests in the last 24 hours, checked inside the insert so two sends at once cannot pass it. `contact.email_admin` (off) also
+  emails each new request to `contact.admin_email` (`config/local.php`) when mail is set up; a failed email never fails the request.
+  Settings are 110 in 15 groups now. **Needs the database update `add_contact_requests`** (Admin -> Database -> Apply; it adds the
+  table `contact_requests`, safe to run again): until it is applied nothing errors and both pages say the update is needed. Logic
+  in `src/Services/ContactRequestService.php`; pages in `src/Controllers/ContactRequestController.php`, `src/Controllers/ContactAdminController.php`
+  and `src/Views/contact_admin.php`, `admin_contact.php`, `admin_contact_view.php`; settings in `config/config.php` and
+  `src/Services/GameSettings.php`; migration `database/migrations/add_contact_requests.sql` (also in `database/schema.sql` and
+  `src/Services/Migrator.php`); tests in `tests/php/ContactAdminTest.php` and `tests/php/WebSmokeTest.php`.
 - **Tow by score from Federation space (#275)**: a second, optional towing rule. The new setting `starbase.max_score` on
   Admin -> Settings -> Starbase prices, next to the hull-level tow setting (0-2,147,483,647, default 0 = off; 94 settings
   in 14 groups now), tows ships whose score is above it out of sector 1 as well as ships whose hull is above

@@ -190,6 +190,7 @@ class Services
         $s['mailer'] = $mailer = new Mailer($config);
         $s['passwordResetService'] = new PasswordResetService($db, $ship, $mailer, new RateLimiter($db), $config);
         $s['forcedPasswordReset'] = new \BNT\Services\ForcedPasswordReset($db, $apiAuth, $config);
+        $s['contactRequestService'] = new \BNT\Services\ContactRequestService($db, $press, $mailer, $config);   // Contact the admin (issue #266)
         $s['contentTasks'] = new ContentSchedulerTasks($protection, $news, $rumours);
         $s['observationBuilder'] = new ObservationBuilder($db, $ship, $planet, $trade, $alignment, $rating, $events, $filter, $config, $contraband);
         return $s;

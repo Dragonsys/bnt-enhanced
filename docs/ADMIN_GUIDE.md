@@ -32,10 +32,11 @@ finished round, and a signed-in admin can still play to check the game.
 | **News**, **Rumours**, **Protection** | Review the Courier's news and rumour lines; newbie-protection overrides |
 | **Events** | Galactic events: on/off, start or end one |
 | **Bans**, **Announcements**, **Maintenance** | Running a live server (below) |
+| **Contact** | The requests players send from the Contact the admin page: read, answer, mark done ([Contact requests](#contact-requests)) |
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 108 game settings, including the page style and width |
+| **Settings** | 110 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -77,7 +78,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 108 settings in 15 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 110 settings in 15 groups (features, look, new players, turns,
    starbase prices, bank, planets, missions, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -278,6 +279,31 @@ posted to the news. Also served at `GET /api/v1/announcements`.
 **Maintenance mode.** Every game page answers 503 with your message and an optional "expected back" time, and every API
 call fails with `MAINTENANCE`. Admin pages keep working and scheduled tasks pause until it is switched off.
 
+## Contact requests
+
+Added in 3.2.0 (#266). Signed-in players can write to you from **Contact the admin** (`/contact-admin`, linked from the Status page
+and the Player Guide page): a category (Bug, Report a player, Question or Other), a subject (100 characters) and a message (2,000).
+It needs the database update `add_contact_requests` (Admin -> Database); until it is applied the player page and **Admin -> Contact**
+say so. NPC ships cannot send requests.
+
+**The inbox** (**Admin -> Contact**, `/admin/contact`) lists the open requests with the player, category, subject and time, unread
+ones first and in bold, then the other open ones; the **Done** and **All** buttons show the closed ones. The dashboard shows a
+reminder with the number of unread requests. Opening a request marks it read and shows the whole message, with a link to the
+player's edit page and the ban form.
+
+**Answering.** Type a reply on the request's page and press **Send reply**. The reply goes to the player as an in-game message from
+the Galactic Courier ("Re: <subject>") and is kept with the request, so the player also reads it on the Contact the admin page.
+A request can be answered more than once; the later replies are added below the earlier ones. The tick box **Mark the request done
+after sending** is on by default. **Mark done without a reply** and **Open again** change only the status. Requests are never
+deleted by the game, except together with the player's account.
+
+**Settings** (Admin -> Settings -> **Communication**): `contact.daily_limit` (default 5, from 0 to 100) is the most requests one
+player can send in any 24 hours, counted from their own requests; the page shows the player how many they have used. 0 closes the
+page. `contact.email_admin` (off by default) also emails each new request to the address in `contact.admin_email`. That address and
+outgoing mail are set in `config/local.php` (for example `'contact' => ['admin_email' => 'admin@example.com']`, with the `mail`
+section described in [INSTALL.md](INSTALL.md)); with mail off or no address nothing is emailed and requests only wait in the inbox.
+A failed email never stops a request from being saved.
+
 ## NPCs, news and rumours
 
 The NPC factions, the optional LLM worker, the Galactic Courier, rumours and newbie protection have their own guide:
@@ -375,7 +401,7 @@ ships). Until the first is applied the hazard summary just stays empty; until th
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
 
-Coming from 3.1.x, 3.2.0 has six updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
+Coming from 3.1.x, 3.2.0 has seven updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
 had a free rebuild), `add_planet_scans` (the table `planet_scans`, the results of players' planet scans) and
 `add_planet_independence` (the planet columns `last_tended_at`, `neglect_warned`, `neglect_rolled_at`, `independent_since` and `unrest_enabled`, and the scheduler task
 `planet_independence`). Until the first is applied nothing breaks, but there is no free rebuild for small ships. Until the second is
@@ -389,6 +415,7 @@ switch: until it is applied nothing breaks, the switch is not offered and no pla
 `add_contacts_blocks`, adds the tables `player_contacts` and `player_blocks` (players' saved contacts and block lists):
 until it is applied messages work as before and nobody is blocked, the Contacts page says that the update is needed, and
 the contact and block buttons are hidden.
+The seventh, `add_contact_requests`, adds the table `contact_requests` (the requests players send from Contact the admin): until it is applied nothing breaks, the player page and Admin -> Contact say that the update is needed.
 
 **NPC starting planets (`universe.npc_planet_pct`).** Admin -> Settings -> Planets sets the share of a new universe's
 planets that go to the NPC factions when it is created or reset (0-50 percent, default 10; 0 turns it off). The planets

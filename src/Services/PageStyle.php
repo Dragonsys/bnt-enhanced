@@ -44,7 +44,7 @@ final class PageStyle
      */
     public const ADMIN_MENU = [
         'Overview' => ['/admin' => 'Dashboard', '/admin/statistics' => 'Statistics', '/admin/logs' => 'Logs'],
-        'Players' => ['/admin/players' => 'Players', '/admin/teams' => 'Teams', '/admin/bans' => 'Bans',
+        'Players' => ['/admin/players' => 'Players', '/admin/teams' => 'Teams', '/admin/bans' => 'Bans', '/admin/contact' => 'Contact',
             '/admin/protection' => 'Protection'],
         'Universe' => ['/admin/universe' => 'Universe', '/admin/planets' => 'Planets', '/admin/events' => 'Events', '/admin/news' => 'News',
             '/admin/rumours' => 'Rumours', '/admin/announcements' => 'Announcements'],

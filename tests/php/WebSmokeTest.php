@@ -2249,6 +2249,26 @@ class WebSmokeTest extends DbTestCase
         $send('to_planet', 0);
         $this->assertPage($this->web('GET', "/planet/manage/$planetId"), 'zero', ['Amount must be positive']);
     }
+    /** Issue #268: the Missions page is in the menu and renders its six mission lines; the admin settings list its group. */
+    public function testMissionsPageAndItsSettings(): void
+    {
+        $me = $this->makePlayer('Mission Reader', ['credits' => 1000]);
+        $this->login($me);
+        $page = $this->web('GET', '/missions');
+        $this->assertPage($page, 'missions page', ['<h2>Missions</h2>', 'Trader', 'Merchant', 'Explorer', 'Builder', 'Bounty Hunter', 'Warrior',
+            '<progress', 'Nothing to claim right now.', 'href="/missions"']);
+        $this->assertContains('href="/missions"', $this->web('GET', '/main')['body'], 'the menu links to Missions on every page');
+
+        $this->svc('playerCounters')->increment($me, 'trades', 60);
+        $this->assertPage($this->web('GET', '/missions'), 'a claimable mission', ['Claim 20,000 credits']);
+        $r = $this->web('POST', '/missions/claim', ['csrf_token' => $this->csrf('/missions'), 'mission' => 'trader']);
+        $this->assertSame('/missions', $r['location']);
+        $this->assertSame(21000, (int)$this->ship($me)['credits']);
+
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin/settings'), 'settings page', ['Goal missions with claimable rewards', 'Trader mission: reward for the first tier']);
+    }
+
     public function testAdminSettingsEditor(): void
     {
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);

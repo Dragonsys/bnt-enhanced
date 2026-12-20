@@ -307,6 +307,13 @@ class PlanetController
         $this->gate = $gate;
     }
 
+    private ?\BNT\Services\PlayerCounters $counters = null;
+
+    public function setCounters(\BNT\Services\PlayerCounters $counters): void
+    {
+        $this->counters = $counters;
+    }
+
     /** POST /planet/gate/:id - start the next tier of the planet's Stellar Gate (Cold War) */
     public function buildGate(int $planetId): void
     {
@@ -373,6 +380,7 @@ class PlanetController
         ]);
 
         $this->planetModel->tend($planetId);   // tending (issue #149)
+        $this->counters?->increment((int)$ship['ship_id'], \BNT\Services\PlayerCounters::BASES_BUILT);   // goal missions (issue #268)
 
         // Update sector ownership
         $this->updateSectorOwnership($planet['sector_id']);

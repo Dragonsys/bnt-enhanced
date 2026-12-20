@@ -23,7 +23,9 @@ class ApiMissionController extends ApiBaseController
     /**
      * GET /game/missions: every mission line with this ship's progress. Each tier has its goal, reward, state (claimed, open
      * or locked), progress and claimable flag; the line's tier is the open tier (null once all are claimed). `counters` are the
-     * running totals the missions read (also for later features).
+     * running totals the missions read (also for later features). Missions the admin has switched off are left out; the goals,
+     * rewards, names and texts are the admin's (Admin -> Missions) or the defaults. `tier_multipliers` is only the default
+     * 1 / 3 / 10 pattern: read each tier's `reward`.
      */
     public function index(): void
     {
@@ -41,7 +43,8 @@ class ApiMissionController extends ApiBaseController
 
     /**
      * POST /game/missions/:key/claim: claim the open tier of one mission line, once. Errors: NOT_FOUND 404 (no such mission),
-     * NOT_READY 400 (goal not reached), ALREADY_CLAIMED 400 (all tiers claimed), MISSIONS_OFF 400 (switched off), FORBIDDEN 403
+     * NOT_READY 400 (goal not reached), ALREADY_CLAIMED 400 (all tiers claimed), MISSIONS_OFF 400 (missions or this one mission
+     * switched off), FORBIDDEN 403
      * (NPC ship), UPDATE_NEEDED 409 (the database update add_missions is not applied).
      */
     public function claim(string $key): void

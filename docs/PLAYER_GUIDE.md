@@ -219,7 +219,7 @@ once you have claimed the one before it. Your progress is a running total, so wh
 can claim it straight away, one tier at a time. A reward is paid only once, and missions start over with every new round
 (credits you were paid stay yours).
 
-| Mission | Counts | Tier goals | Reward (first tier; the second pays 3 times it, the third 10 times) |
+| Mission | Counts | Default tier goals | Default reward (first tier; the second pays 3 times it, the third 10 times) |
 |---------|--------|------------|------|
 | **Trader** | port trades worth at least 1,000 credits each | 50 / 250 / 1,000 | 20,000 |
 | **Merchant** | credits moved through ports, buying and selling | 1 million / 10 million / 100 million | 50,000 |
@@ -228,7 +228,10 @@ can claim it straight away, one tier at a time. A reward is paid only once, and 
 | **Bounty Hunter** | destroyed ships that paid you a bounty | 1 / 5 / 20 | 100,000 |
 | **Warrior** | ships you destroyed in combat | 1 / 10 / 50 | 50,000 |
 
-These are the defaults; the admin can change the rewards or switch missions off (the page then says so). Computer players
+These are the defaults. The admin can switch single missions off (they then disappear from the page), change any goal, reward, name
+or text, and set how much a trade has to move to count for the Trader mission (1,000 credits by default); the page always shows the
+goals and rewards this server uses. If the admin lowers a goal you can claim that tier at once, and raising a goal never takes back a
+tier you have already claimed. The admin can also switch missions off for the whole server (the page then says so). Computer players
 (NPCs) take no part. Progress is counted from the moment the server has the database update for missions, and keeps counting
 while missions are switched off. The same list and claiming are in the API (`GET /api/v1/game/missions`).
 ## Getting around

@@ -337,7 +337,7 @@ class TradeService
             $this->alignment->recordTrade($shipId, $traded);
             if ($this->counters !== null) {
                 $this->counters->increment($shipId, PlayerCounters::CREDITS_TRADED, (int)$traded);
-                if ($traded >= PlayerCounters::MIN_TRADE_VALUE) {
+                if ($traded >= max(1, (int)($this->config['missions']['trader_min_value'] ?? PlayerCounters::MIN_TRADE_VALUE))) {
                     $this->counters->increment($shipId, PlayerCounters::TRADES);
                 }
             }

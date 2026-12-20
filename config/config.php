@@ -399,8 +399,11 @@ $config = [
     // Goal missions (GitHub issue #268): long-term goals with a credit reward the player claims on the Missions page.
     // Each line has three tiers; the first tier pays the reward below, the second 3 times it and the third 10 times it.
     // Progress is counted whether or not missions are on. Needs the database update add_missions.
+    // Admin -> Missions (database update add_mission_settings) can switch single missions off and change each mission's
+    // goals, rewards, name and text; the rewards below are the defaults for a mission that has not been changed there.
     'missions' => [
         'enabled' => true,
+        'trader_min_value' => 1000,      // credits a trade must move to count for the Trader mission (Admin -> Missions)
         'reward_trader' => 20000,        // 50 / 250 / 1,000 trades of at least 1,000 credits
         'reward_merchant' => 50000,      // 1 million / 10 million / 100 million credits traded
         'reward_explorer' => 25000,      // 50 / 200 / 500 sectors visited

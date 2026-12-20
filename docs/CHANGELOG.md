@@ -11,6 +11,25 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Admin -> Missions (#292)**: a new admin page (`/admin/missions`, in the Universe group of the admin menu, classic and Deep Space
+  styles) to change each goal mission. For every mission the admin can switch it off on its own (an off mission is hidden from
+  the Missions page and the API and cannot be claimed, with `MISSIONS_OFF`; progress keeps counting), set the goal and the
+  reward of each of the three tiers (goals whole numbers from 1 and rising, rewards from 0; this replaces the fixed 3 and 10
+  times pattern), and change the name (40 characters) and the text (300) players see. A blank name or text is the default, and
+  **Reset to defaults** puts a mission back. The page also sets the smallest trade that counts for the Trader mission: a new
+  setting `missions.trader_min_value` (default 1,000, as before; from 1; also in Admin -> Settings -> Missions, which now lists 111
+  settings in 15 groups). Progress and claims are kept: lowering a goal lets players claim that tier at once, and raising it
+  never takes back a tier already claimed. A mission nobody changed plays exactly as before (the built-in goals and texts and the
+  Settings rewards), so a game that never opens the page is unchanged. Every saved change, reset and minimum change is written to
+  the admin log (`BNT admin edit: mission trader by admin from ...: goal 1: 50 -> 25; reward 1: 20000 -> 30000`). The Missions
+  page no longer states the 3 and 10 times pattern; the API's `tier_multipliers` stays as the default pattern and each tier's
+  `reward` is the amount to read. **Needs the database update `add_mission_settings`** (Admin -> Database -> Apply; it adds the
+  table `mission_settings`, safe to run again; the eighth 3.2.0 update): until it is applied nothing breaks, every mission plays
+  on its defaults, and Admin -> Missions says the update is needed and does not save missions (the Trader minimum can be saved).
+  Logic in `src/Services/MissionService.php` (`effective()`, which the page, the API and `claim()` all read); page in
+  `src/Controllers/MissionAdminController.php` and `src/Views/admin_missions.php`; migration
+  `database/migrations/add_mission_settings.sql` (also in `database/schema.sql` and `src/Services/Migrator.php`); tests in
+  `tests/php/MissionAdminTest.php`. The Admin Guide, Install guide, Player Guide and API documentation describe it.
 - **Admin-forced password reset (#269)**: the player editor (Admin -> Players -> Edit) has a **Must change password at next
   login** switch. Saving it on revokes all of the player's API tokens at once (the API answers 401 for the old tokens, and
   `auth/login` refuses a new one with `403 PASSWORD_CHANGE_REQUIRED` until the password is changed) and, from the player's next

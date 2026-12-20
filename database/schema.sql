@@ -1269,3 +1269,22 @@ CREATE INDEX IF NOT EXISTS idx_contact_requests_status ON contact_requests (stat
 COMMENT ON TABLE contact_requests IS 'Requests players send to the admin from the Contact the admin page; the admin answers them in Admin -> Contact';
 COMMENT ON COLUMN contact_requests.admin_read_at IS 'When the admin first opened the request; NULL = unread';
 COMMENT ON COLUMN contact_requests.reply IS 'The admin''s reply (every reply is also sent to the player as an in-game message); later replies are added below the earlier ones';
+
+-- Admin -> Missions: what the admin changed on a goal mission (identical to database/migrations/add_mission_settings.sql, issue #292).
+CREATE TABLE IF NOT EXISTS mission_settings (
+  mission     TEXT PRIMARY KEY,
+  enabled     BOOLEAN NOT NULL DEFAULT TRUE,
+  name        VARCHAR(40) NULL,
+  description VARCHAR(300) NULL,
+  goal_1      BIGINT NOT NULL CHECK (goal_1 > 0),
+  goal_2      BIGINT NOT NULL CHECK (goal_2 > goal_1),
+  goal_3      BIGINT NOT NULL CHECK (goal_3 > goal_2),
+  reward_1    BIGINT NOT NULL CHECK (reward_1 >= 0),
+  reward_2    BIGINT NOT NULL CHECK (reward_2 >= 0),
+  reward_3    BIGINT NOT NULL CHECK (reward_3 >= 0),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE mission_settings IS 'What the admin changed on a goal mission (Admin -> Missions); one row per mission line, none = the built-in defaults';
+COMMENT ON COLUMN mission_settings.name IS 'NULL = the default name';
+COMMENT ON COLUMN mission_settings.description IS 'NULL = the default text players see';

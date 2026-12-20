@@ -103,7 +103,8 @@ final class GameSettings
         ],
         'Missions' => [
             'missions.enabled' => ['bool', 'Goal missions with claimable rewards'],
-            'missions.reward_trader' => ['int', 'Trader mission: reward for the first tier (50 trades; tiers 2 and 3 pay 3 and 10 times)', 0, 1000000000],
+            'missions.trader_min_value' => ['int', 'Trader mission: credits a trade must move to count (also on Admin -> Missions)', 1, 1000000000000],
+            'missions.reward_trader' => ['int', 'Trader mission: reward for the first tier (50 trades; tiers 2 and 3 pay 3 and 10 times, unless set on Admin -> Missions)', 0, 1000000000],
             'missions.reward_merchant' => ['int', 'Merchant mission: reward for the first tier (1 million credits traded)', 0, 1000000000],
             'missions.reward_explorer' => ['int', 'Explorer mission: reward for the first tier (50 sectors explored)', 0, 1000000000],
             'missions.reward_builder' => ['int', 'Builder mission: reward for the first tier (1 base built)', 0, 1000000000],

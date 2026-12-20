@@ -39,13 +39,12 @@ class MissionController
         $available = $this->missions->available();
         $missions = $enabled && $available ? $this->missions->forShip((int)$ship['ship_id']) : [];
         $isNpc = !empty($ship['is_npc']);
-        $multipliers = MissionService::TIER_MULTIPLIERS;
         $session = $this->session;
         $title = 'Missions - BlackNova Traders';
         $showHeader = true;
         $config = $this->config;
 
-        extract(compact('ship', 'enabled', 'available', 'missions', 'isNpc', 'multipliers', 'session', 'title', 'showHeader', 'config'));
+        extract(compact('ship', 'enabled', 'available', 'missions', 'isNpc', 'session', 'title', 'showHeader', 'config'));
         ob_start();
         include __DIR__ . '/../Views/missions.php';
         $content = ob_get_clean();

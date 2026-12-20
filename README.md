@@ -28,7 +28,7 @@ and keeps the original's gameplay while adding a great deal of its own.
   the same rules as players; any of them can optionally be driven by an LLM, with prompt-injection defences and spend
   budgets. A new universe starts with a share of its planets (10% by default) held by the factions. An NPC journalist, the Galactic Courier, writes the news, and ports sell rumours that may be true, stale or
   false.
-- **Goal missions.** Six long-term goals (trades, credits traded, sectors explored, bases built, bounties collected, ships destroyed) in three tiers each, with a credit reward claimed on the Missions page; reward sizes and an on/off switch are admin settings.
+- **Goal missions.** Six long-term goals (trades, credits traded, sectors explored, bases built, bounties collected, ships destroyed) in three tiers each, with a credit reward claimed on the Missions page; the admin switches each mission on or off and sets its goals, rewards, name and text on Admin -> Missions.
 - **Galactic events and milestone news.** Plagues, storms, meteor swarms, pirate raids on very rich planets and booms, galaxy-wide trade booms and turn
   surges, and news of every big trade, kill and team achievement, with filters.
 - **A galaxy map**, with sectors at real positions in space, and a navigation computer with autopilot.

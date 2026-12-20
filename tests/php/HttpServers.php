@@ -14,9 +14,12 @@ class HttpServers
     public static function start(string $docRoot, string $router, array $env, string $cwd): int
     {
         $port = random_int(30000, 39000);
+        // A test may ask for the server's error output (where error_log() writes) in a file: $env['BNT_TEST_STDERR'] is its path.
+        $stderr = (string)($env['BNT_TEST_STDERR'] ?? '') ?: '/dev/null';
+        unset($env['BNT_TEST_STDERR']);
         $proc = proc_open(
             [PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $docRoot, $router],
-            [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
+            [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', $stderr, 'a']],
             $pipes,
             $cwd,
             array_filter(array_merge(getenv(), $env), static fn($v) => $v !== null)

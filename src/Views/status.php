@@ -290,6 +290,12 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
     <a href="/settings/api-tokens" class="btn">Manage API tokens</a>
 </div>
 
+<div style="margin-top: 30px;" id="password">
+    <h3>Password</h3>
+    <p>Choose a new password for your account. This also signs out every app that uses one of your API tokens.</p>
+    <a href="/settings/password" class="btn">Change password</a>
+</div>
+
 <div class="hazard-setting" id="hazard-setting">
     <h3>Hazard summary</h3>
     <form method="POST" action="/settings/hazard-summary">

@@ -170,7 +170,7 @@ if (in_array(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/', ['/
 }
 
 // Maintenance mode and bans: blocked requests stop here (admin pages always pass).
-(new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth, $ironmanService, $winConditions))->check($_SERVER['REQUEST_URI'] ?? '/');
+(new \BNT\Core\AccessGate($maintenanceMode, $banService, $session, $adminAuth, $ironmanService, $winConditions, $db))->check($_SERVER['REQUEST_URI'] ?? '/');
 
 // Run the game's timed tasks that are due (the same list bin/scheduler.php runs from cron). Paused during maintenance;
 // skipped when cron runs them (see GameSchedule::runOnPageLoad).
@@ -218,6 +218,7 @@ $tradeRouteController->setRanking($routeRanking);
 $missionController = new MissionController($shipModel, $missionService, $session, $config);
 $deviceController = new DeviceController($shipModel, $universeModel, $deviceService, $session, $config);
 $apiTokenController = new ApiTokenController($shipModel, $apiAuth, $session, $config);
+$passwordChangeController = new \BNT\Controllers\PasswordChangeController($shipModel, $forcedPasswordReset, new RateLimiter($db), $session, $config);
 $combatController = new CombatController($shipModel, $universeModel, $planetModel, $combatModel, $attackLogModel, $skillModel, $session, $config, $combatService, $alignmentService);
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
 $planetController->setPlanetTransfers($planetTransferService);
@@ -354,6 +355,8 @@ $router->get('/settings/api-tokens', fn() => $apiTokenController->index());
 $router->post('/settings/api-tokens', fn() => $apiTokenController->create());
 $router->post('/settings/api-tokens/revoke-all', fn() => $apiTokenController->revokeAll());
 $router->post('/settings/api-tokens/:id/revoke', fn($id) => $apiTokenController->revoke((int)$id));
+$router->get('/settings/password', fn() => $passwordChangeController->index());
+$router->post('/settings/password', fn() => $passwordChangeController->update());
 $router->post('/rumours/buy', fn() => $contentWebController->rumourBuy());
 
 $router->get('/alignment', fn() => $alignmentController->show());

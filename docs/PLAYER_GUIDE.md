@@ -39,6 +39,12 @@ password: **Manage API tokens** on the Status page (`/settings/api-tokens`). Nam
 only once), and put it in the app. The page lists each token's name, when it was made and when it was last used, and revokes one
 token or all of them at once, which signs that app out straight away. You can hold a limited number of tokens at a time (10 by default).
 
+**Changing your password.** **Change password** on the Status page (`/settings/password`) asks for your current password and a
+new one (twice). Changing it signs out every app that uses one of your API tokens; make a new token afterwards. If the
+game administrator makes you change your password (for example after a leak), the next page you open is this one, and nothing
+else in the game opens until you have changed it; **Sign out** still works. If you have forgotten the current password, sign out
+and use **Forgot password** on the front page: finishing that reset also ends the requirement.
+
 Turns are the game's clock: moving, long-range scans and fighting cost them (trading at a port and the ordinary scan
 do not), and new ones arrive every two minutes up to a maximum you can bank, as long as you have signed in within the
 last 30 days. Turns that arrive while the bank is full are lost, so the Main and Status pages warn you when it is

@@ -1217,3 +1217,8 @@ CREATE TABLE IF NOT EXISTS mission_claims (
 );
 
 COMMENT ON TABLE mission_claims IS 'The mission tiers a player has claimed this round, with the credits paid';
+
+-- Admin-forced password reset (identical to database/migrations/add_forced_password_reset.sql, issue #269).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+
+COMMENT ON COLUMN ships.must_change_password IS 'TRUE: an admin made the player choose a new password; until then only the change-password page and logout work';

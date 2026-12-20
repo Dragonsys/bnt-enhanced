@@ -53,6 +53,26 @@ $typed = static fn(array $old, string $name, string $saved): string => htmlspeci
                         Use team management to change teams
                     </small>
                 </div>
+
+                <div class="pe-field">
+                    <?php $mustChange = isset($oldPlayer['must_change_password']) ? $oldPlayer['must_change_password'] === '1' : !empty($player['must_change_password']); ?>
+                    <?php if (!empty($forcedAvailable) && empty($player['is_npc'])): ?>
+                    <input type="hidden" name="must_change_password" value="0">
+                    <label for="f-must-change-password">
+                        <input id="f-must-change-password" type="checkbox" name="must_change_password" value="1"<?= $mustChange ? ' checked' : '' ?>>
+                        Must change password at next login
+                    </label>
+                    <small>
+                        Saving this switched on revokes the player's API tokens at once. After signing in, the player can open only the
+                        change-password page (and sign out) until the password is changed.
+                    </small>
+                    <?php elseif (empty($player['is_npc'])): ?>
+                    <small>
+                        The "must change password" switch needs the database update <code>add_forced_password_reset</code>
+                        (Admin -&gt; Database).
+                    </small>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <div>

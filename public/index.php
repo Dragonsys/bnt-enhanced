@@ -84,6 +84,8 @@ use BNT\Controllers\MissionController;
 use BNT\Controllers\ApiMissionController;
 use BNT\Controllers\DeviceController;
 use BNT\Controllers\ApiTokenController;
+use BNT\Controllers\ContactController;
+use BNT\Controllers\ApiContactController;
 use BNT\Controllers\ApiDeviceController;
 use BNT\Controllers\EventController;
 use BNT\Controllers\ApiEventController;
@@ -222,12 +224,13 @@ $combatController = new CombatController($shipModel, $universeModel, $planetMode
 $planetController = new PlanetController($shipModel, $universeModel, $planetModel, $session, $config, $protectionService);
 $planetController->setPlanetTransfers($planetTransferService);
 $teamController = new TeamController($shipModel, $teamModel, $session, $config, $teamTreasuryService);
-$messageController = new MessageController($shipModel, $messageModel, $session, $messagingService, $config);
+$messageController = new MessageController($shipModel, $messageModel, $session, $messagingService, $config, $contactService);
+$contactController = new ContactController($shipModel, $contactService, $session, $config);
 $rankingController = new RankingController($rankingModel, $shipModel, $session, $config, $alignmentService);
 $helpController = new \BNT\Controllers\HelpController($session, $shipModel, $config);
 $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillModel, $session, $config, $tradeService);
 $upgradeController->setUpgradeTarget($upgradeTarget);
-$playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService, $searchService);
+$playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService, $searchService, $contactService);
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
 $ibankController->setPlanetCredits($planetCreditTransfer);
 $attackLogController = new AttackLogController($shipModel, $attackLogModel, $session, $config);
@@ -283,6 +286,7 @@ $apiEventController = new ApiEventController($eventService, $apiMiddleware);
 $navigationController = new NavigationController($shipModel, $session, $navigationService);
 $apiNavigationController = new ApiNavigationController($navigationService, $apiMiddleware);
 $apiTeamController = new ApiTeamController($teamModel, $teamTreasuryService, $apiMiddleware);
+$apiContactController = new ApiContactController($shipModel, $contactService, $apiMiddleware);
 $contentWebController = new ContentWebController($shipModel, $protectionService, $rumourService, $session);
 $alignmentController = new AlignmentController($shipModel, $alignmentService, $bountyService, $session, $config);
 $npcAdminController = new NpcAdminController($db, $npcService, $npcSettings, $npcControl, $npcMonitor, $npcEvents,
@@ -403,6 +407,11 @@ $router->get('/messages/view/:id', fn($id) => $messageController->view((int)$id)
 $router->post('/messages/:id/delete', fn($id) => $messageController->delete((int)$id));
 $router->post('/messages/delete-selected', fn() => $messageController->deleteSelected());
 $router->post('/messages/mark-all-read', fn() => $messageController->markAllRead());
+$router->get('/contacts', fn() => $contactController->index());
+$router->post('/contacts/add', fn() => $contactController->add());
+$router->post('/contacts/remove', fn() => $contactController->remove());
+$router->post('/contacts/block', fn() => $contactController->block());
+$router->post('/contacts/unblock', fn() => $contactController->unblock());
 
 $router->get('/ranking', fn() => $rankingController->index());
 $router->get('/help', fn() => $helpController->index());
@@ -588,6 +597,12 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->get('/api/v1/game/messages', fn() => $apiActionController->messagesIndex());
     $router->post('/api/v1/game/messages', fn() => $apiActionController->messagesSend());
     $router->post('/api/v1/game/messages/delete', fn() => $apiActionController->messagesDelete());
+    $router->get('/api/v1/game/contacts', fn() => $apiContactController->contacts());
+    $router->post('/api/v1/game/contacts', fn() => $apiContactController->addContact());
+    $router->post('/api/v1/game/contacts/remove', fn() => $apiContactController->removeContact());
+    $router->get('/api/v1/game/blocks', fn() => $apiContactController->blocks());
+    $router->post('/api/v1/game/blocks', fn() => $apiContactController->block());
+    $router->post('/api/v1/game/blocks/remove', fn() => $apiContactController->unblock());
     $router->get('/api/v1/game/alignment', fn() => $apiActionController->alignment());
     $router->post('/api/v1/game/bounty', fn() => $apiActionController->placeBounty());
     $router->get('/api/v1/game/bounties', fn() => $apiActionController->bounties());

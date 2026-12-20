@@ -852,6 +852,35 @@ Answers `{"success": true, "data": {"deleted": 2}, "message": "2 messages delete
 deleted by this call. An empty or missing `ids`, more than 500 ids, or an id that is not a positive whole number gives
 `INVALID_REQUEST` (400) and deletes nothing. To delete one message, send a one-item list.
 
+### Contacts and blocks
+Saved contacts are the players you pick from when you send a message; blocking stops a player's messages reaching you. The
+same lists are on the Contacts web page (`/contacts`). A change names the other player by `"ship_id"` (a whole number) or by
+exact `"name"` in the JSON body, and answers with the updated list (`data.contacts` or `data.blocks`). Each list item is
+`{ship_id, character_name, is_npc, destroyed, since}`; `max` is the most one player may hold (100 contacts, 200 blocks).
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/api/v1/game/contacts` | Your contacts, sorted by name |
+| POST | `/api/v1/game/contacts` | Save a contact (saving one twice is harmless) |
+| POST | `/api/v1/game/contacts/remove` | Remove a contact (a player who is not one is ignored) |
+| GET | `/api/v1/game/blocks` | The players you blocked |
+| POST | `/api/v1/game/blocks` | Block a player; they are removed from your contacts |
+| POST | `/api/v1/game/blocks/remove` | Unblock a player |
+
+A blocked player's messages are dropped without telling them: `POST /api/v1/game/messages` from them still answers
+`success` with a `message_id` and the message is in their sent list, but it is never in your inbox. Messages from the game
+(the Galactic Courier) and from the admin are never blocked, and blocking does nothing else (it does not stop attacks or
+hide you). Unblocking does not bring back what was dropped. Errors: `INVALID_REQUEST` (400, no `ship_id` or `name`),
+`INVALID_TARGET` (400, yourself), `TARGET_NOT_FOUND` (404, no such player or the ship is destroyed), `BLOCKED` (409, you
+blocked that player; unblock before adding them as a contact), `CONTACT_LIMIT` and `BLOCK_LIMIT` (422), and `UPDATE_NEEDED`
+(409, the server admin has not applied the database update `add_contacts_blocks` yet; messages still work meanwhile).
+
+```json
+POST /api/v1/game/blocks   {"ship_id": 12}
+{ "success": true, "data": { "blocks": [ { "ship_id": 12, "character_name": "Nuisance", "is_npc": false, "destroyed": false,
+  "since": "2026-12-20 10:15:00+00" } ] }, "message": "Nuisance is blocked. Their messages will not reach you." }
+```
+
 ### GET `/api/v1/game/alignment`
 Your exact alignment, tier, Wanted status, open bounty on you, fine quote and the last 20 changes.
 

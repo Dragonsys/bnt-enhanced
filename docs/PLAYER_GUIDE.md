@@ -507,6 +507,19 @@ read" clears the rest. Deleting removes it from your view only. To delete severa
 page (the box in the header ticks them all) and press **Delete selected**; you are asked to confirm the number first. A message is up to 5,000 characters, passes the
 profanity filter, and you can send 30 an hour (the admin can change that).
 
+**Contacts and blocking** (`/contacts`, the **Contacts** button on the Inbox, Sent and Compose pages): **Contacts** are
+captains you saved so you can pick them when you write a message. Open a captain's profile and press **Add contact** (or
+**Remove contact**), or type an exact name on the Contacts page. On **Compose**, click the "To" box to pick one of your
+contacts from the list, or start typing a name. The Contacts page lists each contact with a **Message** link. You can keep
+up to 100 contacts. A contact is private to you: the other captain is not told, and it does not mean they have saved you.
+**Block** a captain, from their profile or the Contacts page, to stop their messages: a message they send you is not
+delivered, it is in no inbox and does not count as unread, and they are not told: it looks sent to them and stays in their
+Sent folder. Messages from the game (the Galactic Courier) and from the admin are never blocked. Blocking also removes
+the captain from your contacts, and you must unblock them before you can add them again. **Unblock** on the Contacts page
+or their profile lets new messages through again; messages sent while they were blocked do not come back. You can block up
+to 200 captains, and you cannot add or block yourself. Blocking only affects messages. Apps do the same through the
+API (`/api/v1/game/contacts` and `/api/v1/game/blocks`; see the API documentation).
+
 **News** (`/news`, open to everyone, signed in or not): the Galactic News is a daily newspaper, the *Galactic Courier*, and one page is one day's paper
 (today's by default). The masthead shows how many happenings the day had (no calendar date) and the edition; under it a strip names the round and its
 day and tallies the day by kind ("2 ships destroyed · 1 planet captured · 3 milestones"). The lead story comes next: the newest Courier story,
@@ -542,7 +555,8 @@ alignment, team or efficiency; the top 20 teams by total score; and the NPC fact
 A captain's score grows with their net worth.
 
 **Profiles**: click a name for a captain's team, alignment, statistics, milestones and whether they are online (active
-in the last 5 minutes).
+in the last 5 minutes). On another captain's profile, **Add contact** and **Block** save them as a contact or stop their
+messages (see Messages above).
 
 **Search**: the box in the menu (and the page it opens, `/player/search`) is one search for everything you may
 see. Type at least 2 characters (one digit finds the sector with that number); results come grouped by kind, each linking

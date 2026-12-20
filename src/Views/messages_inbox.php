@@ -16,6 +16,9 @@ ob_start();
     <a href="/messages/compose" class="btn" style="background: rgba(52, 152, 219, 0.3); border-color: #3498db;">
         ✉️ Compose
     </a>
+    <a href="/contacts" class="btn">
+        👥 Contacts
+    </a>
     <?php if ($stats['inbox_unread'] > 0): ?>
     <form action="/messages/mark-all-read" method="post" style="display: inline; margin: 0;">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">

@@ -176,7 +176,8 @@ class Services
         $brain->setRealspace($realspace);
         $brain->setFuel($fuel);
         $s['npcTasks'] = new NpcSchedulerTasks($db, $config, $settings, $npcs, $brain, $control, $monitor, $police, $alignment, $graph);
-        $s['messagingService'] = new MessagingService($db, $filter, $events, $config);
+        $s['contactService'] = $contacts = new \BNT\Services\ContactService($db);   // contacts and blocks (issue #274)
+        $s['messagingService'] = new MessagingService($db, $filter, $events, $config, $contacts);
         $s['planetTransferService'] = new PlanetTransferService($db);
         $s['planetCreditTransfer'] = new \BNT\Services\PlanetCreditTransfer($db, $config);
         $s['routeRanking'] = $ranking = new \BNT\Services\RouteRanking($config, $graph, $knownPorts, $ironman);

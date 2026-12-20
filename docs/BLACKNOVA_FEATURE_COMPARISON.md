@@ -320,6 +320,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Read/unread tracking | ✅ | Status tracking |
 | Reply to messages | ✅ | Full functionality |
 | Delete messages | ✅ | Each side deletes from its own list; the message is removed once both have (PR #117). Tick several messages (or all) on the Inbox or Sent page and delete them together, with a count prompt, or through `POST /api/v1/game/messages/delete` (issue #249) |
+| Contacts and blocking | ✅ | A saved contact list to pick from when writing (up to 100), and a block list (up to 200) whose messages are dropped without telling the sender; the Courier and admin messages always arrive. On the web (`/contacts`, the profile page) and through the API (issue #274) |
 | Message length limits | ✅ | 5000 chars max |
 | Pagination | ✅ | 25 per page |
 
@@ -613,7 +614,7 @@ Most of them had little we lack. Every idea worth doing now has its own issue, o
 | Optional Docker Compose setup | RPTST/docker-BlackNovaTraders, rikbon/blacknovatraders | 📋 #271 |
 | Sector log device (who arrived or left; names only, never where they went) | upperdarkness/blacknova-gemini | 📋 #272 |
 | Self-destruct to start over, with guards and a cooldown | Xenobe Rage | 📋 #273 |
-| Contacts and a block list for messages | xplosivoctopus/BlackNovaTraders | 📋 #274 |
+| Contacts and a block list for messages | xplosivoctopus/BlackNovaTraders | ✅ #274 (`/contacts`, `/api/v1/game/contacts` and `/blocks`) |
 | Tow by score from Federation space, as well as by hull level | Xenobe Rage | ✅ #275 (`starbase.max_score`, off by default) |
 | Messages about attacks, bounties and planet scans (instead of a notification page) | upperdarkness/blacknova, xplosivoctopus/BlackNovaTraders | 📋 #276 |
 | Fair-play report for the admin (flags only, no automatic punishment) | Xenobe Rage (data-sanity task), widened | 📋 #277 |

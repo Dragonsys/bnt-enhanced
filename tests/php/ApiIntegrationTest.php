@@ -80,6 +80,85 @@ class ApiIntegrationTest extends DbTestCase
         return ['status' => $status, 'headers' => $headerLines, 'json' => json_decode(substr($raw, $size), true)];
     }
 
+    /** Issue #274: contacts and blocks over the API, and a blocked player's message is not delivered. */
+    public function testContactsAndBlocksOverTheApi(): void
+    {
+        [$me, $tm] = $this->player('Contactor', ['sector' => 5]);
+        [$pest, $tp] = $this->player('Nuisance', ['sector' => 5]);
+        [$pal, $tl] = $this->player('Pal', ['sector' => 5]);
+
+        $this->assertSame(401, $this->http('GET', '/api/v1/game/contacts')['status']);
+        $this->assertSame(401, $this->http('POST', '/api/v1/game/blocks', null, ['ship_id' => $pest])['status']);
+        $empty = $this->http('GET', '/api/v1/game/contacts', $tm);
+        $this->assertSame(200, $empty['status']);
+        $this->assertSame([], $empty['json']['data']['contacts']);
+        $this->assertSame([], $this->http('GET', '/api/v1/game/blocks', $tm)['json']['data']['blocks']);
+
+        $add = $this->http('POST', '/api/v1/game/contacts', $tm, ['ship_id' => $pal]);
+        $this->assertSame(200, $add['status'], json_encode($add['json']));
+        $this->assertSame('Pal', $add['json']['data']['contacts'][0]['character_name']);
+        $this->assertSame($pal, $add['json']['data']['contacts'][0]['ship_id']);
+        $byName = $this->http('POST', '/api/v1/game/contacts', $tm, ['name' => 'Nuisance']);
+        $this->assertSame(2, count($byName['json']['data']['contacts']), 'a contact can be added by exact name');
+        $this->assertSame(404, $this->http('POST', '/api/v1/game/contacts', $tm, ['name' => 'Nobody Here'])['status']);
+        $this->assertSame(400, $this->http('POST', '/api/v1/game/contacts', $tm, [])['status']);
+        $this->assertSame('INVALID_REQUEST', $this->http('POST', '/api/v1/game/contacts', $tm, ['ship_id' => 'abc'])['json']['error']['code']);
+        $self = $this->http('POST', '/api/v1/game/contacts', $tm, ['ship_id' => $me]);
+        $this->assertSame(400, $self['status']);
+        $this->assertSame('INVALID_TARGET', $self['json']['error']['code']);
+        $this->assertSame(404, $this->http('POST', '/api/v1/game/contacts', $tm, ['ship_id' => 99999])['status']);
+
+        $blk = $this->http('POST', '/api/v1/game/blocks', $tm, ['ship_id' => $pest]);
+        $this->assertSame(200, $blk['status'], json_encode($blk['json']));
+        $this->assertSame([$pest], array_column($blk['json']['data']['blocks'], 'ship_id'));
+        $this->assertSame([$pal], array_column($this->http('GET', '/api/v1/game/contacts', $tm)['json']['data']['contacts'], 'ship_id'), 'blocking removed the contact');
+        $selfBlock = $this->http('POST', '/api/v1/game/blocks', $tm, ['ship_id' => $me]);
+        $this->assertSame('INVALID_TARGET', $selfBlock['json']['error']['code'], 'you cannot block yourself');
+        $again = $this->http('POST', '/api/v1/game/contacts', $tm, ['ship_id' => $pest]);
+        $this->assertSame(409, $again['status']);
+        $this->assertSame('BLOCKED', $again['json']['error']['code']);
+
+        // The blocked player's message looks sent but never reaches the inbox; other players' messages do.
+        $sent = $this->http('POST', '/api/v1/game/messages', $tp, ['ship_id' => $me, 'text' => 'Hello?', 'subject' => 'Hi']);
+        $this->assertSame(200, $sent['status'], json_encode($sent['json']));
+        $this->assertTrue((int)$sent['json']['data']['message_id'] > 0, 'the sender is told nothing');
+        $this->assertSame(200, $this->http('POST', '/api/v1/game/messages', $tl, ['ship_id' => $me, 'text' => 'Hi from Pal'])['status']);
+        $inbox = $this->http('GET', '/api/v1/game/messages', $tm)['json']['data']['messages'];
+        $this->assertSame(['Hi from Pal'], array_column($inbox, 'message'), 'only the unblocked message is in the inbox');
+
+        $un = $this->http('POST', '/api/v1/game/blocks/remove', $tm, ['ship_id' => $pest]);
+        $this->assertSame(200, $un['status']);
+        $this->assertSame([], $un['json']['data']['blocks']);
+        $this->http('POST', '/api/v1/game/messages', $tp, ['ship_id' => $me, 'text' => 'Back again']);
+        $this->assertSame(2, count($this->http('GET', '/api/v1/game/messages', $tm)['json']['data']['messages']), 'delivery resumes once unblocked');
+
+        $gone = $this->http('POST', '/api/v1/game/contacts/remove', $tm, ['ship_id' => $pal]);
+        $this->assertSame([], $gone['json']['data']['contacts']);
+        $this->assertSame([], $this->http('GET', '/api/v1/game/contacts', $tp)['json']['data']['contacts'], 'lists are per player');
+    }
+
+    /** Before the update add_contacts_blocks is applied the contact endpoints answer UPDATE_NEEDED and messages still send. */
+    public function testContactEndpointsBeforeTheUpdate(): void
+    {
+        [$me, $tm] = $this->player('Early', ['sector' => 5]);
+        [$other, $to] = $this->player('Sender', ['sector' => 5]);
+        $this->db()->execute('DROP TABLE player_contacts, player_blocks');
+        \BNT\Core\Database::forgetColumns();
+        try {
+            foreach ([['GET', '/api/v1/game/contacts'], ['GET', '/api/v1/game/blocks'], ['POST', '/api/v1/game/contacts'],
+                ['POST', '/api/v1/game/blocks'], ['POST', '/api/v1/game/contacts/remove'], ['POST', '/api/v1/game/blocks/remove']] as [$method, $path]) {
+                $r = $this->http($method, $path, $tm, $method === 'POST' ? ['ship_id' => $other] : null);
+                $this->assertSame(409, $r['status'], "$method $path");
+                $this->assertSame('UPDATE_NEEDED', $r['json']['error']['code'], "$method $path");
+            }
+            $this->assertSame(200, $this->http('POST', '/api/v1/game/messages', $to, ['ship_id' => $me, 'text' => 'Hi'])['status']);
+            $this->assertSame(1, count($this->http('GET', '/api/v1/game/messages', $tm)['json']['data']['messages']));
+        } finally {
+            $this->db()->getConnection()->exec((string)file_get_contents(dirname(__DIR__, 2) . '/database/migrations/add_contacts_blocks.sql'));
+            \BNT\Core\Database::forgetColumns();
+        }
+    }
+
     public function testIronmanSalvageCanBeClaimedOverTheApi(): void
     {
         $this->db()->execute("INSERT INTO npc_settings (key, value, updated_at) VALUES ('universe.modifiers', :v, now())",

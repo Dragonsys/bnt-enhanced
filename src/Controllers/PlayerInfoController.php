@@ -17,7 +17,8 @@ class PlayerInfoController
         private ?\BNT\Services\AlignmentService $alignment = null,
         private ?\BNT\Services\BountyService $bounties = null,
         private ?\BNT\Services\MilestoneService $milestones = null,
-        private ?\BNT\Services\SearchService $search = null
+        private ?\BNT\Services\SearchService $search = null,
+        private ?\BNT\Services\ContactService $contacts = null
     ) {}
 
     /**
@@ -85,6 +86,9 @@ class PlayerInfoController
             'activitySummary' => $activitySummary,
             'teamMembers' => $teamMembers,
             'isOwnProfile' => $isOwnProfile,
+            'contactsAvailable' => $this->contacts !== null && $this->contacts->available(),
+            'isContact' => !$isOwnProfile && $this->contacts && $this->contacts->isContact($playerId, $targetPlayerId),
+            'isBlocked' => !$isOwnProfile && $this->contacts && $this->contacts->isBlocked($playerId, $targetPlayerId),
             'alignmentService' => $this->alignment,
             'openBounty' => $this->bounties ? $this->bounties->openTotal($targetPlayerId) : 0,
             'canMessage' => $this->playerInfoModel->canMessage($targetPlayerId),

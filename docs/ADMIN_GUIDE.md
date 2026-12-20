@@ -375,7 +375,7 @@ ships). Until the first is applied the hazard summary just stays empty; until th
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
 
-Coming from 3.1.x, 3.2.0 has five updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
+Coming from 3.1.x, 3.2.0 has six updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
 had a free rebuild), `add_planet_scans` (the table `planet_scans`, the results of players' planet scans) and
 `add_planet_independence` (the planet columns `last_tended_at`, `neglect_warned`, `neglect_rolled_at`, `independent_since` and `unrest_enabled`, and the scheduler task
 `planet_independence`). Until the first is applied nothing breaks, but there is no free rebuild for small ships. Until the second is
@@ -385,7 +385,10 @@ away, and the task reports that the update is not applied. The fourth, `add_miss
 player has done this round) and `mission_claims` (the mission tiers claimed): until it is applied nothing breaks, nothing is
 counted, and the Missions page says that the update is needed (the API answers `UPDATE_NEEDED`). The fifth,
 `add_forced_password_reset`, adds the column `ships.must_change_password` behind the player editor's "must change password"
-switch: until it is applied nothing breaks, the switch is not offered and no player is asked to change a password.
+switch: until it is applied nothing breaks, the switch is not offered and no player is asked to change a password. The sixth,
+`add_contacts_blocks`, adds the tables `player_contacts` and `player_blocks` (players' saved contacts and block lists):
+until it is applied messages work as before and nobody is blocked, the Contacts page says that the update is needed, and
+the contact and block buttons are hidden.
 
 **NPC starting planets (`universe.npc_planet_pct`).** Admin -> Settings -> Planets sets the share of a new universe's
 planets that go to the NPC factions when it is created or reset (0-50 percent, default 10; 0 turns it off). The planets

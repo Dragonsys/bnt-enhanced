@@ -22,6 +22,21 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   from a **Change password** button on the Status page, allows six tries a minute, and works after a round is won. New database
   update `add_forced_password_reset` (the column `ships.must_change_password`); until it is applied nothing breaks, the
   switch is not offered and no one is asked to change a password. No new setting (108 settings in 15 groups).
+- **Contacts and a block list for messages (#274)**: a player saves captains as contacts and blocks others. The new
+  **Contacts** page (`/contacts`, linked from the Inbox, Sent and Compose pages) lists contacts, each with a **Message**
+  link, and the blocked captains with **Unblock**; a captain's profile has **Add contact** / **Remove contact** and **Block**
+  / **Unblock** buttons, and the Compose page offers your contacts in the "To" box (a list to pick from; the profile's
+  **Send Message** link now fills the name in too). A message from a blocked captain is not delivered: the sender is told
+  nothing and sees it in their Sent folder, but it is in no inbox and not counted as unread, and no event is queued. Admin
+  and system messages (the Galactic Courier) are written outside `MessagingService::send()` and are never blocked.
+  Blocking removes the captain from your contacts, a blocked captain cannot be added until unblocked, you cannot add or
+  block yourself, and the limits are 100 contacts and 200 blocks per player (constants, no new settings: still 108 settings in 15
+  groups). The API has `GET/POST /api/v1/game/contacts`, `POST /api/v1/game/contacts/remove`,
+  `GET/POST /api/v1/game/blocks` and `POST /api/v1/game/blocks/remove` (new error codes `BLOCKED`, `CONTACT_LIMIT`,
+  `BLOCK_LIMIT`). Both pages and API stay open after the round ends, like messages. Database: new migration
+  `add_contacts_blocks` (tables `player_contacts` and `player_blocks`, also in `schema.sql`); apply it from Admin -> Database
+  when you upgrade; until then messages work as usual (nobody is blocked), the Contacts page says the update is needed,
+  the profile buttons and the Compose picker are hidden, and the contact endpoints answer `UPDATE_NEEDED` (409). The Player Guide and API documentation explain both.
 - **Tow by score from Federation space (#275)**: a second, optional towing rule. The new setting `starbase.max_score` on
   Admin -> Settings -> Starbase prices, next to the hull-level tow setting (0-2,147,483,647, default 0 = off; 94 settings
   in 14 groups now), tows ships whose score is above it out of sector 1 as well as ships whose hull is above

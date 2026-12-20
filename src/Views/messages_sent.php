@@ -16,6 +16,9 @@ ob_start();
     <a href="/messages/compose" class="btn" style="background: rgba(52, 152, 219, 0.3); border-color: #3498db;">
         ✉️ Compose
     </a>
+    <a href="/contacts" class="btn">
+        👥 Contacts
+    </a>
 </div>
 
 <?php if (empty($messages)): ?>

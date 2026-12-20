@@ -290,6 +290,12 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
     <a href="/settings/api-tokens" class="btn">Manage API tokens</a>
 </div>
 
+<div style="margin-top: 30px;" id="contact-admin">
+    <h3>Contact the admin</h3>
+    <p>Report a bug or a player, or ask the admin a question, and read the answers.</p>
+    <a href="/contact-admin" class="btn">Contact the admin</a>
+</div>
+
 <div class="hazard-setting" id="hazard-setting">
     <h3>Hazard summary</h3>
     <form method="POST" action="/settings/hazard-summary">

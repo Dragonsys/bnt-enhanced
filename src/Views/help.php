@@ -29,6 +29,7 @@
         <a href="/" class="btn">&larr; Front page</a>
     <?php endif; ?>
     <?php if (!$isGuide): ?><a href="/help" class="btn">Player Guide</a><?php endif; ?>
+    <?php if ($ship && (int)($config['contact']['daily_limit'] ?? 5) > 0): ?><a href="/contact-admin" class="btn">Contact the admin</a><?php endif; ?>
     <a href="/ranking" class="btn">Rankings</a>
 </div>
 <div class="guide">

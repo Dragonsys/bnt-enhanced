@@ -157,6 +157,8 @@ final class GameSettings
             'api.player_message_limit_per_hour' => ['int', 'Messages a player can send per hour', 0, 10000],
             'api.max_tokens_per_player' => ['int', 'API tokens a player can hold at once (API Tokens page)', 1, 100],
             'admin_tools.banner_limit' => ['int', 'Announcements shown on game pages at once', 0, 20],
+            'contact.daily_limit' => ['int', 'Contact the admin: requests a player may send in 24 hours (0 = the page is closed)', 0, 100],
+            'contact.email_admin' => ['bool', 'Contact the admin: also email each new request to the admin address (set in config/local.php; needs working mail)'],
         ],
     ];
 

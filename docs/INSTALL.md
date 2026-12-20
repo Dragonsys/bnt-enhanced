@@ -481,7 +481,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ### Upgrading from 3.1.x to 3.2.0
 
-3.2.0 (in development) has no breaking changes and needs **four database updates**. Copy the release over the old folder
+3.2.0 (in development) has no breaking changes and needs **five database updates**. Copy the release over the old folder
 as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply**:
 
 | Update | What it does |
@@ -490,6 +490,7 @@ as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply
 | `add_planet_scans` | What each ship found when it scanned another player's planet (the table `planet_scans`) |
 | `add_planet_independence` | When each planet was last tended, the warning and roll state, and when it broke away (four `planets` columns), and the `planet_independence` scheduler task |
 | `add_missions` | What each player has done this round (the table `player_counters`) and the goal missions they have claimed (the table `mission_claims`) |
+| `add_contact_requests` | The requests players send to the admin from Contact the admin (the table `contact_requests`) |
 
 They delete nothing and can be run again safely. Until `add_free_rebuild` is applied nothing breaks, but the free rebuild for small ships
 does not happen: a destroyed ship without an escape pod is gone, as before. The three settings are in the **Free rebuild** group on
@@ -498,7 +499,7 @@ either, but another player's planet shows ??? for everything except its name, ow
 `planet_scan.turns` in the **Planets** group. Until `add_planet_independence` is applied nothing breaks either, but no planet breaks away; its four settings
 (`planet_independence.enabled`, `days_without_base`, `days_with_base`, `warning_days`, `daily_chance_pct`) are in the **Planets** group too. Existing planets start their
 "untended" clock when it is applied. Until `add_missions` is applied nothing breaks, but nothing is counted and the Missions page asks the admin to apply it; its seven settings
-(`missions.enabled` and six `missions.reward_*`) are in the new **Missions** group. Admin -> Settings lists 108 settings.
+(`missions.enabled` and six `missions.reward_*`) are in the new **Missions** group. Until `add_contact_requests` is applied nothing breaks, but the Contact the admin page and Admin -> Contact ask for the update; its two settings (`contact.daily_limit` and `contact.email_admin`) are in the **Communication** group, and the optional email address is `contact.admin_email` in `config/local.php`. Admin -> Settings lists 110 settings.
 
 **If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
 2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.

@@ -409,6 +409,15 @@ $config = [
         'reward_warrior' => 50000,       // 1 / 10 / 50 ships destroyed
     ],
 
+    // Contact the admin (GitHub issue #266): the page where a signed-in player sends the admin a request (a bug, a report
+    // about a player, a question), and Admin -> Contact where the admin reads, answers and closes them. Needs the database
+    // update add_contact_requests.
+    'contact' => [
+        'daily_limit' => 5,              // requests one player may send in 24 hours; 0 closes the page (Admin -> Settings -> Communication)
+        'email_admin' => false,          // also email the admin address below when a request arrives (needs a working 'mail' driver)
+        'admin_email' => $env('CONTACT_ADMIN_EMAIL', 'contact.admin_email') ?: '',   // set in config/local.php: 'contact' => ['admin_email' => '...']
+    ],
+
     // NPC journalist (Galactic News stories written by an LLM around facts the game supplies)
     'news' => [
         'journalist_enabled' => filter_var($env('NEWS_JOURNALIST_ENABLED', 'news.journalist_enabled') ?: 'false', FILTER_VALIDATE_BOOLEAN),

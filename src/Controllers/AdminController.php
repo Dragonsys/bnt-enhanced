@@ -117,6 +117,13 @@ class AdminController
             $pendingMigrations = 0;
         }
 
+        // Contact requests from players the admin has not opened yet: a reminder with a link to Admin -> Contact.
+        try {
+            $unreadContact = (int)($this->shipModel->getDb()->fetchOne("SELECT COUNT(*) AS c FROM contact_requests WHERE status = 'open' AND admin_read_at IS NULL")['c'] ?? 0);
+        } catch (\Throwable) {
+            $unreadContact = 0;   // the update is not applied yet
+        }
+
         // The update check's last answer (UpdateCheck): a notice when GitHub has a newer release.
         $update = (new \BNT\Services\UpdateCheck($this->shipModel->getDb(), $this->config))->status();
 

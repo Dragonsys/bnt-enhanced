@@ -85,6 +85,8 @@ Login and receive an API token.
 **Error Responses:**
 - `401` `INVALID_CREDENTIALS` - Wrong email or password
 - `403` `SHIP_DESTROYED` - Ship destroyed (no escape pod, and no free rebuild: see below), or `BANNED`
+- `403` `PASSWORD_CHANGE_REQUIRED` - The game administrator made this player choose a new password. No token is given
+  until it has been changed on the website (or with `auth/forgot-password` and `auth/reset-password`)
 - `422` - Validation error
 
 **Destroyed ships:** signing in with a destroyed ship starts it over. With an escape pod the ship restarts in sector 1
@@ -618,6 +620,9 @@ All error responses follow this format:
 - `PROTECTION_CONFIRM` (409) - The action would end your newbie protection: repeat it with
   `"confirm_end_protection": true`
 - `PVP_OFF` (403) - Player combat is off in this round (Xenobe Swarm, a Cold War ceasefire)
+- `PASSWORD_CHANGE_REQUIRED` (403) - An admin made the player choose a new password (issue #269). Setting that revokes all
+  the player's API tokens, so their old tokens answer `UNAUTHORIZED` (401) and `auth/login` answers this; a token that
+  exists while it is set is refused with this too. Changing the password on the website, or finishing a reset by email, ends it.
 - `BANNED` (403) - The account, or the address the request comes from, is banned; the message gives the reason and
   when it ends. Returned by login and by every authenticated call (an address ban by every call).
 - `MAINTENANCE` (503) - The server is in maintenance mode; every endpoint answers this (with a `Retry-After` header

@@ -34,6 +34,10 @@ class ApiMiddleware
         
         $ship = $this->apiAuth->validateToken($token);
         
+        if (!$ship && $this->apiAuth->lastFailure() === 'password_change') {
+            ApiResponse::error('The game administrator requires a new password for this account. Change it on the website first.', 'PASSWORD_CHANGE_REQUIRED', 403);
+            return null;
+        }
         if (!$ship) {
             ApiResponse::unauthorized($this->apiAuth->lastFailure() === 'npc_source'
                 ? 'NPC token refused: this call did not come from the game\'s LLM worker (no valid worker key, and '

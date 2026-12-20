@@ -26,7 +26,10 @@ final class PlayerCounters
     public const BOUNTIES_COLLECTED = 'bounties_collected';  // destroyed ships that paid a bounty
     public const SHIPS_DESTROYED = 'ships_destroyed';        // ships the player destroyed in combat
 
-    /** A trade counts toward TRADES when it moves at least this many credits, so one-unit trades cannot pad the total. */
+    /**
+     * A trade counts toward TRADES when it moves at least this many credits, so one-unit trades cannot pad the total.
+     * This is the default; the admin sets it with the setting missions.trader_min_value (Admin -> Missions).
+     */
     public const MIN_TRADE_VALUE = 1000;
 
     public function __construct(private Database $db) {}

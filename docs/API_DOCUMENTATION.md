@@ -938,7 +938,9 @@ switch (when off, `missions` is empty), `available` is false until the database 
 true for an NPC ship (which takes no part). `counters` are the running totals this round (`trades`, `credits_traded`,
 `sectors_explored`, `bases_built`, `bounties_collected`, `ships_destroyed`). A tier's `state` is `claimed`, `open` (the one to
 work on) or `locked` (an earlier tier is not claimed yet); `tier` is the open tier, null when every tier is claimed. Tiers
-pay `tier_multipliers` (1, 3 and 10) times the line's first-tier reward.
+pay the `reward` shown: by default `tier_multipliers` (1, 3 and 10) times the line's first-tier reward, but the admin can set every
+goal, reward, name and text (Admin -> Missions), so read each tier's `goal` and `reward` instead of calculating them. A mission the
+admin has switched off is left out of `missions` (and cannot be claimed).
 
 ```json
 { "success": true, "data": { "enabled": true, "available": true, "npc": false, "tier_multipliers": [1, 3, 10],
@@ -951,7 +953,7 @@ pay `tier_multipliers` (1, 3 and 10) times the line's first-tier reward.
 
 `POST /api/v1/game/missions/trader/claim` (no body) claims the open tier of one line and pays it once. It returns
 `credits_claimed` and the line as it is now (`mission`). Errors: `NOT_FOUND` (404, no such mission), `NOT_READY` (400, the goal is
-not reached; the message gives the progress), `ALREADY_CLAIMED` (400, every tier is claimed), `MISSIONS_OFF` (400), `FORBIDDEN`
+not reached; the message gives the progress), `ALREADY_CLAIMED` (400, every tier is claimed), `MISSIONS_OFF` (400, missions or this one mission are switched off), `FORBIDDEN`
 (403, an NPC ship) and `UPDATE_NEEDED` (409, the database update is not applied).
 
 ### Navigation computer and long-range scan

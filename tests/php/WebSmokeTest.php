@@ -431,7 +431,8 @@ class WebSmokeTest extends DbTestCase
             '/admin/universe' => '/admin/universe', '/admin/universe/sector/9' => '/admin/universe',
             '/admin/logs' => '/admin/logs', '/admin/statistics' => '/admin/statistics', '/admin/npcs' => '/admin/npcs',
             '/admin/npcs/global' => '/admin/npcs/global', '/admin/news' => '/admin/news', '/admin/settings' => '/admin/settings',
-            '/admin/database' => '/admin/database', '/admin/images' => '/admin/images', '/admin/contact' => '/admin/contact'];
+            '/admin/database' => '/admin/database', '/admin/images' => '/admin/images', '/admin/contact' => '/admin/contact',
+            '/admin/missions' => '/admin/missions'];
         $menus = [];
         foreach ($pages as $path => $marked) {
             $page = $this->web('GET', $path);
@@ -443,7 +444,7 @@ class WebSmokeTest extends DbTestCase
             $this->assertSame([$marked], $here[1], "only $marked is marked on $path");
         }
         $first = reset($menus);
-        $this->assertCount(23, $first, 'every admin page and the way back to the game');
+        $this->assertCount(24, $first, 'every admin page and the way back to the game');
         $this->assertContains('/admin/npcs/global', implode(' ', $first));
         foreach ($menus as $path => $links) {
             $this->assertSame($first, $links, "the menu on $path matches the dashboard's");

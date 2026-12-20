@@ -31,12 +31,13 @@ finished round, and a signed-in admin can still play to check the game.
 | **NPCs**, **NPC Controls** | The NPC list, with a form to spawn NPCs; the global switches, budgets, alerts and the LLM worker's settings (OpenRouter key, API address, tokens) |
 | **News**, **Rumours**, **Protection** | Review the Courier's news and rumour lines; newbie-protection overrides |
 | **Events** | Galactic events: on/off, start or end one |
+| **Missions** | Switch each goal mission on or off and set its goals, rewards, name and text ([Missions](#missions)) |
 | **Bans**, **Announcements**, **Maintenance** | Running a live server (below) |
 | **Contact** | The requests players send from the Contact the admin page: read, answer, mark done ([Contact requests](#contact-requests)) |
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 110 game settings, including the page style and width |
+| **Settings** | 111 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -78,7 +79,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 110 settings in 15 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 111 settings in 15 groups (features, look, new players, turns,
    starbase prices, bank, planets, missions, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -133,13 +134,15 @@ Player Guide.
 API tokens one player can have. The player's API Tokens page (`/settings/api-tokens`) refuses to make another past it; tokens
 made by signing in through the API count too, and expire after 90 days. Lowering it does not remove tokens already made.
 
-Added in 3.2.0: **goal missions** (#268): the **Missions** group has `missions.enabled` (on) and one reward per mission line:
+Added in 3.2.0: **goal missions** (#268): the **Missions** group has `missions.enabled` (on), `missions.trader_min_value` (1,000, from 1:
+the credits a trade must move to count for the Trader mission) and one reward per mission line:
 `missions.reward_trader` (20,000), `reward_merchant` (50,000), `reward_explorer` (25,000), `reward_builder` (250,000),
 `reward_bounty_hunter` (100,000) and `reward_warrior` (50,000), each 0 to 1,000,000,000. A reward setting is what the
 **first tier** of that line pays; the second tier pays 3 times it and the third 10 times it (Trader: 50, 250 and 1,000
 trades of at least 1,000 credits; Merchant: 1 million, 10 million and 100 million credits traded; Explorer: 50, 200 and 500
 sectors visited; Builder: 1, 3 and 10 bases built; Bounty Hunter: 1, 5 and 20 bounties collected; Warrior: 1, 10 and 50
-ships destroyed). The goals are fixed in `MissionService::LINES`. A player claims the open tier of a line on the Missions
+ships destroyed). Those are the defaults: [Admin -> Missions](#missions) can switch a single mission off and set its goals, rewards, name and
+text instead (a reward set there replaces the setting for that mission). A player claims the open tier of a line on the Missions
 page (or through the API); a tier is paid once, and the next one opens when it is claimed. Progress is counted while
 missions are switched off too, so switching them on finds it; off, the page says so and nothing can be claimed. NPC
 ships are never counted and cannot claim. Missions belong to the round: every universe reset (keeping the players or
@@ -279,6 +282,40 @@ posted to the news. Also served at `GET /api/v1/announcements`.
 **Maintenance mode.** Every game page answers 503 with your message and an optional "expected back" time, and every API
 call fails with `MAINTENANCE`. Admin pages keep working and scheduled tasks pause until it is switched off.
 
+## Missions
+
+Added in 3.2.0 (#292). **Admin -> Missions** (`/admin/missions`) changes the goal missions players claim rewards from (see
+[Settings and configuration](#settings-and-configuration) for the first-tier reward settings). Each of the six missions (Trader,
+Merchant, Explorer, Builder, Bounty Hunter, Warrior) has its own box with:
+
+- **Switched on**: untick it to switch that one mission off. A mission that is off is hidden from the Missions page and the API
+  (`GET /api/v1/game/missions` leaves it out) and cannot be claimed (`MISSIONS_OFF`). Players' progress keeps counting, so
+  switching it on again finds it. The game-wide switch `missions.enabled` in Admin -> Settings still turns all of them off.
+- **Name** and **Text**: what players see (40 and 300 characters). Blank means the default.
+- **Goal** and **Reward** for each of the three tiers: the amount of the counter the player needs (for example 50 trades) and the
+  credits the tier pays. Goals are whole numbers from 1 and must rise from tier to tier; a reward is a whole number from 0 (a
+  reward of 0 still completes the tier). The unit (trades, credits traded, sectors explored, bases built, bounties collected,
+  ships destroyed) cannot be changed. Without this page a tier pays the Settings reward times 1, 3 and 10; saving here sets all
+  three rewards as typed.
+
+The box shows the defaults under its heading, marks a mission you changed, and has **Reset to defaults** for it. A mission you
+never save keeps the built-in goals, texts and the Settings rewards, so a game that never opens the page plays as before. Saving
+a mission with exactly the defaults removes its saved row.
+
+**Smallest trade that counts** (top of the page, also `missions.trader_min_value` in Admin -> Settings -> Missions; default
+1,000, from 1 to 1,000,000,000,000): a port trade adds to the Trader mission only when it moves at least this many credits. The
+default Trader text names the number. Trades already counted stay counted.
+
+**Changing missions while a round runs.** Progress is a running total and claims are kept. Lowering a goal lets every player who
+is already past it claim that tier at once (the next open tier, since tiers still open one after another). Raising a goal never
+takes back a tier already claimed; players who have not claimed it yet must reach the new goal. Changed rewards pay from the next
+claim on and never change claims already made. A universe reset clears counters and claims as before, but keeps your changes.
+
+Every saved change (and every reset or Trader minimum change) is written to the server's PHP error log as a `BNT admin edit:
+mission <key> by admin from <address>: ...` line with the old and new values (the text itself is only noted as changed).
+Missions need the database update `add_mission_settings` (Admin -> Database): until it is applied every mission plays on its
+defaults, the page says so and the missions cannot be saved (the Trader minimum can).
+
 ## Contact requests
 
 Added in 3.2.0 (#266). Signed-in players can write to you from **Contact the admin** (`/contact-admin`, linked from the Status page
@@ -401,7 +438,7 @@ ships). Until the first is applied the hazard summary just stays empty; until th
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
 
-Coming from 3.1.x, 3.2.0 has seven updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
+Coming from 3.1.x, 3.2.0 has eight updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
 had a free rebuild), `add_planet_scans` (the table `planet_scans`, the results of players' planet scans) and
 `add_planet_independence` (the planet columns `last_tended_at`, `neglect_warned`, `neglect_rolled_at`, `independent_since` and `unrest_enabled`, and the scheduler task
 `planet_independence`). Until the first is applied nothing breaks, but there is no free rebuild for small ships. Until the second is
@@ -416,6 +453,7 @@ switch: until it is applied nothing breaks, the switch is not offered and no pla
 until it is applied messages work as before and nobody is blocked, the Contacts page says that the update is needed, and
 the contact and block buttons are hidden.
 The seventh, `add_contact_requests`, adds the table `contact_requests` (the requests players send from Contact the admin): until it is applied nothing breaks, the player page and Admin -> Contact say that the update is needed.
+The eighth, `add_mission_settings`, adds the table `mission_settings` (what you change on Admin -> Missions): until it is applied nothing breaks, every mission plays on its defaults, and Admin -> Missions says that the update is needed and does not save missions.
 
 **NPC starting planets (`universe.npc_planet_pct`).** Admin -> Settings -> Planets sets the share of a new universe's
 planets that go to the NPC factions when it is created or reset (0-50 percent, default 10; 0 turns it off). The planets

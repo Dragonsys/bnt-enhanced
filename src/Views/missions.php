@@ -1,6 +1,6 @@
 <?php
 /**
- * @var array $ship @var bool $enabled @var bool $available @var list<array> $missions @var bool $isNpc @var int[] $multipliers
+ * @var array $ship @var bool $enabled @var bool $available @var list<array> $missions @var bool $isNpc
  */
 $csrf = htmlspecialchars($session->getCsrfToken());
 $claimable = 0;
@@ -13,9 +13,9 @@ foreach ($missions as $m) {
 <h2>Missions</h2>
 
 <p style="color:#95a5a6; margin-bottom: 20px;">
-    Long-term goals that pay credits once. Every mission has three tiers: the first pays the amount shown, the second
-    <?= (int)($multipliers[1] ?? 3) ?> times it and the third <?= (int)($multipliers[2] ?? 10) ?> times it. The next tier opens when you have claimed the one before it,
-    and your progress carries over, so you may be able to claim it at once. Missions start over with every new round.
+    Long-term goals that pay credits once. Every mission has three tiers, each with its own goal and reward. The next tier
+    opens when you have claimed the one before it, and your progress carries over, so you may be able to claim it at once.
+    Missions start over with every new round.
 </p>
 
 <?php if (!$enabled): ?>
@@ -28,6 +28,10 @@ foreach ($missions as $m) {
 <p style="margin-bottom: 20px;"><?= $claimable > 0
     ? '<strong>' . $claimable . '</strong> ' . ($claimable === 1 ? 'reward is' : 'rewards are') . ' ready to claim.'
     : 'Nothing to claim right now.' ?></p>
+
+<?php if (!$missions): ?>
+<div class="alert alert-info">No missions are open on this server right now.</div>
+<?php endif; ?>
 
 <div class="upgrade-grid">
 <?php foreach ($missions as $m): ?>

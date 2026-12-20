@@ -1218,6 +1218,36 @@ CREATE TABLE IF NOT EXISTS mission_claims (
 
 COMMENT ON TABLE mission_claims IS 'The mission tiers a player has claimed this round, with the credits paid';
 
+-- Admin-forced password reset (identical to database/migrations/add_forced_password_reset.sql, issue #269).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+
+COMMENT ON COLUMN ships.must_change_password IS 'TRUE: an admin made the player choose a new password; until then only the change-password page and logout work';
+-- Contacts and a block list for player messages (identical to database/migrations/add_contacts_blocks.sql, issue #274).
+-- A player's saved contacts: the captains offered in the "To" box when sending a message.
+CREATE TABLE IF NOT EXISTS player_contacts (
+  ship_id    INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  contact_id INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ship_id, contact_id),
+  CHECK (ship_id <> contact_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_player_contacts_contact ON player_contacts (contact_id);
+
+COMMENT ON TABLE player_contacts IS 'Captains a player saved as contacts (picked from when sending a message); one row per pair';
+
+-- A player's block list: messages from a blocked captain are not delivered to the blocker (the sender is not told).
+CREATE TABLE IF NOT EXISTS player_blocks (
+  blocker_id INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  blocked_id INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (blocker_id, blocked_id),
+  CHECK (blocker_id <> blocked_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_player_blocks_blocked ON player_blocks (blocked_id);
+
+COMMENT ON TABLE player_blocks IS 'Captains a player blocked; their player-to-player messages are dropped (admin and system messages never are)';
 -- Contact the admin (identical to database/migrations/add_contact_requests.sql, issue #266).
 CREATE TABLE IF NOT EXISTS contact_requests (
   id            BIGSERIAL PRIMARY KEY,

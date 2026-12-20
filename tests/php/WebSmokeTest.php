@@ -179,6 +179,90 @@ class WebSmokeTest extends DbTestCase
         return (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     }
 
+    /** Issue #274: the Contacts page, the profile buttons, the compose picker and a blocked player's message. */
+    public function testContactsPageAndBlocking(): void
+    {
+        $me = $this->makePlayer('Skipper', ['sector' => 5]);
+        $pal = $this->makePlayer('Wingmate', ['sector' => 6]);
+        $pest = $this->makePlayer('Spammer', ['sector' => 6]);
+        $this->assertSame('/', $this->web('GET', '/contacts')['location'], 'signed-out visitors are sent away');
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/contacts'), 'contacts, empty', ['You have no contacts yet', 'You have not blocked anyone']);
+        foreach (['/messages', '/messages/sent', '/messages/compose'] as $page) {
+            $this->assertPage($this->web('GET', $page), $page, ['href="/contacts"']);
+        }
+
+        $csrf = $this->csrf('/contacts');
+        $r = $this->web('POST', '/contacts/add', ['ship_id' => (string)$pal]);
+        $this->assertSame('/contacts', $r['location'], 'a post without the CSRF token is bounced');
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM player_contacts')['n']);
+        $this->web('POST', '/contacts/add', ['csrf_token' => $csrf, 'ship_id' => (string)$me]);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM player_contacts')['n'], 'you cannot add yourself');
+        $this->web('POST', '/contacts/block', ['csrf_token' => $csrf, 'ship_id' => (string)$me]);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM player_blocks')['n'], 'you cannot block yourself');
+
+        // The profile has the buttons and returns to the profile.
+        $profile = $this->web('GET', '/player/' . $pal);
+        $this->assertPage($profile, 'profile', ['action="/contacts/add"', 'action="/contacts/block"', 'Add contact']);
+        $added = $this->web('POST', '/contacts/add', ['csrf_token' => $csrf, 'ship_id' => (string)$pal, 'return_to' => 'profile']);
+        $this->assertSame('/player/' . $pal, $added['location']);
+        $this->assertPage($this->web('GET', '/player/' . $pal), 'profile of a contact', ['action="/contacts/remove"', 'Remove contact']);
+        $page = $this->web('GET', '/contacts');
+        $this->assertPage($page, 'contacts, one', ['Wingmate', 'Your contacts (1 of', '/messages/compose?to=Wingmate']);
+        $this->assertPage($this->web('GET', '/messages/compose'), 'compose picker', ['<datalist id="contacts-list">', '<option value="Wingmate">']);
+        $this->assertNotContains('value="Spammer"', $this->web('GET', '/messages/compose')['body'], 'only contacts are offered');
+
+        // Adding by name from the Contacts page.
+        $this->web('POST', '/contacts/add', ['csrf_token' => $csrf, 'name' => 'Spammer']);
+        $this->assertTrue($this->svc('contactService')->isContact($me, $pest), 'added by exact name');
+        $this->web('POST', '/contacts/remove', ['csrf_token' => $csrf, 'ship_id' => (string)$pest]);
+        $this->assertFalse($this->svc('contactService')->isContact($me, $pest));
+
+        // Blocking removes the contact, the page lists the block, and the message is not delivered.
+        $this->web('POST', '/contacts/block', ['csrf_token' => $csrf, 'ship_id' => (string)$pest]);
+        $this->assertPage($this->web('GET', '/contacts'), 'contacts, one block', ['Blocked captains (1 of', 'action="/contacts/unblock"']);
+        $this->assertPage($this->web('GET', '/player/' . $pest), 'profile of a blocked player', ['action="/contacts/unblock"', 'You have blocked this captain']);
+        $this->assertSame(1, count($this->svc('contactService')->contacts($me)), 'Wingmate is still a contact');
+        $sent = $this->svc('messagingService')->send($this->ship($pest), $me, 'Buy my stuff', 'Offer');
+        $this->assertTrue($sent['success'], 'the sender is told nothing');
+        $this->assertNotContains('Offer', $this->web('GET', '/messages')['body'], 'the blocked message is not in the inbox');
+        $this->svc('messagingService')->send($this->ship($pal), $me, 'Hello skipper', 'Greeting');
+        $this->assertPage($this->web('GET', '/messages'), 'inbox', ['Greeting']);
+
+        $this->web('POST', '/contacts/unblock', ['csrf_token' => $csrf, 'ship_id' => (string)$pest]);
+        $this->assertPage($this->web('GET', '/contacts'), 'contacts, unblocked', ['You have not blocked anyone']);
+    }
+
+    /** Issue #274: before the update add_contacts_blocks is applied the pages load, say what is needed and messages still work. */
+    public function testContactsPageBeforeTheUpdate(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $me = $this->makePlayer('Waiter', ['sector' => 5]);
+        $other = $this->makePlayer('Neighbour2', ['sector' => 6]);
+        $this->login($me);
+        $this->db()->execute('DROP TABLE player_contacts, player_blocks');
+        \BNT\Core\Database::forgetColumns();
+        try {
+            $this->assertPage($this->web('GET', '/contacts'), 'contacts before the update', ['add_contacts_blocks', 'Admin']);
+            $this->assertNotContains('action="/contacts/add"', $this->web('GET', '/contacts')['body'], 'no forms before the update');
+            $profile = $this->web('GET', '/player/' . $other);
+            $this->assertPage($profile, 'profile before the update', ['Send Message']);
+            $this->assertNotContains('id="contact-actions"', $profile['body'], 'no contact buttons');
+            $compose = $this->web('GET', '/messages/compose');
+            $this->assertPage($compose, 'compose before the update');
+            $this->assertNotContains('contacts-list', $compose['body'], 'no contacts picker');
+            $r = $this->web('POST', '/contacts/block', ['csrf_token' => $this->csrf('/status'), 'ship_id' => (string)$other]);
+            $this->assertSame('/contacts', $r['location']);
+            $this->assertPage($this->web('GET', '/contacts'), 'contacts after a refused change', ['add_contacts_blocks']);
+            $sent = $this->svc('messagingService')->send($this->ship($other), $me, 'Hello', 'Hi');
+            $this->assertTrue($sent['success'], 'player messages still send');
+            $this->assertPage($this->web('GET', '/messages'), 'inbox', ['Hi']);
+        } finally {
+            $this->db()->getConnection()->exec((string)file_get_contents($root . '/database/migrations/add_contacts_blocks.sql'));
+            \BNT\Core\Database::forgetColumns();
+        }
+    }
+
     /** Issue #270: the API token page makes, lists and revokes tokens, behind CSRF and a per-player cap. */
     public function testApiTokenPage(): void
     {

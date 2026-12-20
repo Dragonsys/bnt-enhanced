@@ -85,6 +85,8 @@ Login and receive an API token.
 **Error Responses:**
 - `401` `INVALID_CREDENTIALS` - Wrong email or password
 - `403` `SHIP_DESTROYED` - Ship destroyed (no escape pod, and no free rebuild: see below), or `BANNED`
+- `403` `PASSWORD_CHANGE_REQUIRED` - The game administrator made this player choose a new password. No token is given
+  until it has been changed on the website (or with `auth/forgot-password` and `auth/reset-password`)
 - `422` - Validation error
 
 **Destroyed ships:** signing in with a destroyed ship starts it over. With an escape pod the ship restarts in sector 1
@@ -618,6 +620,9 @@ All error responses follow this format:
 - `PROTECTION_CONFIRM` (409) - The action would end your newbie protection: repeat it with
   `"confirm_end_protection": true`
 - `PVP_OFF` (403) - Player combat is off in this round (Xenobe Swarm, a Cold War ceasefire)
+- `PASSWORD_CHANGE_REQUIRED` (403) - An admin made the player choose a new password (issue #269). Setting that revokes all
+  the player's API tokens, so their old tokens answer `UNAUTHORIZED` (401) and `auth/login` answers this; a token that
+  exists while it is set is refused with this too. Changing the password on the website, or finishing a reset by email, ends it.
 - `BANNED` (403) - The account, or the address the request comes from, is banned; the message gives the reason and
   when it ends. Returned by login and by every authenticated call (an address ban by every call).
 - `MAINTENANCE` (503) - The server is in maintenance mode; every endpoint answers this (with a `Retry-After` header
@@ -851,6 +856,35 @@ too, and the message is removed once both have. Ids that are not yours, do not e
 Answers `{"success": true, "data": {"deleted": 2}, "message": "2 messages deleted"}`; `deleted` counts only what was
 deleted by this call. An empty or missing `ids`, more than 500 ids, or an id that is not a positive whole number gives
 `INVALID_REQUEST` (400) and deletes nothing. To delete one message, send a one-item list.
+
+### Contacts and blocks
+Saved contacts are the players you pick from when you send a message; blocking stops a player's messages reaching you. The
+same lists are on the Contacts web page (`/contacts`). A change names the other player by `"ship_id"` (a whole number) or by
+exact `"name"` in the JSON body, and answers with the updated list (`data.contacts` or `data.blocks`). Each list item is
+`{ship_id, character_name, is_npc, destroyed, since}`; `max` is the most one player may hold (100 contacts, 200 blocks).
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/api/v1/game/contacts` | Your contacts, sorted by name |
+| POST | `/api/v1/game/contacts` | Save a contact (saving one twice is harmless) |
+| POST | `/api/v1/game/contacts/remove` | Remove a contact (a player who is not one is ignored) |
+| GET | `/api/v1/game/blocks` | The players you blocked |
+| POST | `/api/v1/game/blocks` | Block a player; they are removed from your contacts |
+| POST | `/api/v1/game/blocks/remove` | Unblock a player |
+
+A blocked player's messages are dropped without telling them: `POST /api/v1/game/messages` from them still answers
+`success` with a `message_id` and the message is in their sent list, but it is never in your inbox. Messages from the game
+(the Galactic Courier) and from the admin are never blocked, and blocking does nothing else (it does not stop attacks or
+hide you). Unblocking does not bring back what was dropped. Errors: `INVALID_REQUEST` (400, no `ship_id` or `name`),
+`INVALID_TARGET` (400, yourself), `TARGET_NOT_FOUND` (404, no such player or the ship is destroyed), `BLOCKED` (409, you
+blocked that player; unblock before adding them as a contact), `CONTACT_LIMIT` and `BLOCK_LIMIT` (422), and `UPDATE_NEEDED`
+(409, the server admin has not applied the database update `add_contacts_blocks` yet; messages still work meanwhile).
+
+```json
+POST /api/v1/game/blocks   {"ship_id": 12}
+{ "success": true, "data": { "blocks": [ { "ship_id": 12, "character_name": "Nuisance", "is_npc": false, "destroyed": false,
+  "since": "2026-12-20 10:15:00+00" } ] }, "message": "Nuisance is blocked. Their messages will not reach you." }
+```
 
 ### GET `/api/v1/game/alignment`
 Your exact alignment, tier, Wanted status, open bounty on you, fine quote and the last 20 changes.

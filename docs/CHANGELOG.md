@@ -11,6 +11,31 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Admin-forced password reset (#269)**: the player editor (Admin -> Players -> Edit) has a **Must change password at next
+  login** switch. Saving it on revokes all of the player's API tokens at once (the API answers 401 for the old tokens, and
+  `auth/login` refuses a new one with `403 PASSWORD_CHANGE_REQUIRED` until the password is changed) and, from the player's next
+  page on, the web game opens only the new change-password page and sign out; every other page or action goes to it. The
+  player gives the current password and chooses a new one (the usual length limits); that clears the switch and revokes API
+  tokens again. Finishing a password reset from an email link or the admin's reset link clears it too. The change and the
+  number of tokens revoked are written to the admin log (`must_change_password: false -> true; api_tokens: 3 -> 0`), and the
+  message after saving says how many were revoked. The change-password page (`/settings/password`) is open to every player
+  from a **Change password** button on the Status page, allows six tries a minute, and works after a round is won. New database
+  update `add_forced_password_reset` (the column `ships.must_change_password`); until it is applied nothing breaks, the
+  switch is not offered and no one is asked to change a password. No new setting.
+- **Contacts and a block list for messages (#274)**: a player saves captains as contacts and blocks others. The new
+  **Contacts** page (`/contacts`, linked from the Inbox, Sent and Compose pages) lists contacts, each with a **Message**
+  link, and the blocked captains with **Unblock**; a captain's profile has **Add contact** / **Remove contact** and **Block**
+  / **Unblock** buttons, and the Compose page offers your contacts in the "To" box (a list to pick from; the profile's
+  **Send Message** link now fills the name in too). A message from a blocked captain is not delivered: the sender is told
+  nothing and sees it in their Sent folder, but it is in no inbox and not counted as unread, and no event is queued. Admin
+  and system messages (the Galactic Courier) are written outside `MessagingService::send()` and are never blocked.
+  Blocking removes the captain from your contacts, a blocked captain cannot be added until unblocked, you cannot add or
+  block yourself, and the limits are 100 contacts and 200 blocks per player (constants, no new settings). The API has `GET/POST /api/v1/game/contacts`, `POST /api/v1/game/contacts/remove`,
+  `GET/POST /api/v1/game/blocks` and `POST /api/v1/game/blocks/remove` (new error codes `BLOCKED`, `CONTACT_LIMIT`,
+  `BLOCK_LIMIT`). Both pages and API stay open after the round ends, like messages. Database: new migration
+  `add_contacts_blocks` (tables `player_contacts` and `player_blocks`, also in `schema.sql`); apply it from Admin -> Database
+  when you upgrade; until then messages work as usual (nobody is blocked), the Contacts page says the update is needed,
+  the profile buttons and the Compose picker are hidden, and the contact endpoints answer `UPDATE_NEEDED` (409). The Player Guide and API documentation explain both.
 - **Contact the admin (#266)**: a signed-in player can write to the admin from **Contact the admin** (`/contact-admin`, linked from
   the Status page and the Player Guide page): a category (Bug, Report a player, Question or Other), a subject (up to 100 characters)
   and a message (up to 2,000). The page lists the player's own requests with whether each is waiting or answered, and shows the

@@ -133,6 +133,7 @@ Once a round is over, every task except `round_check`, `cleanup`, `metrics_prune
 - **Interval**: Every 24 hours
 - **Details**: Asks the game's GitHub repository for its latest release and stores it; Admin -> Dashboard shows a notice when it is newer than `src/Version.php`. Nothing is downloaded. Off with `update_check.enabled` (Admin -> Settings) or `UPDATE_CHECK=false`. The request gives up after 5 seconds. See [VERSIONING.md](VERSIONING.md#the-update-check).
 - **Method**: `UpdateCheck::run()`
+
 ## Configuration
 
 Set these in `config/local.php` (never edit `config/config.php`, which upgrades replace):

@@ -92,7 +92,11 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
   (`npc.credit_cap_multiplier` x loadout credits, so successful traders don't compound without bound), and a trading skill for Guild (20) and Free
   Captains (10) - without a skill the default price model leaves no margin to trade on.
 * NPCs never attack their own faction (the combat service refuses and raises an anomaly alert), and Raiders pace
-  themselves with `npc.raider_attack_cooldown_min` (180) and only attack ships rated below `npc.raider_target_ratio` (0.5) of their own. Raiders hunt ships, not planets.
+  themselves with `npc.raider_attack_cooldown_min` (180) and only attack ships rated below `npc.raider_target_ratio` (0.5) of their own. Ordinary Raiders hunt ships, not planets; only the raiders of a Xenobe Swarm round also go after the captains' planets (see [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md#xenobe-swarm)).
+* **Chance in combat and repairs (issues #142 and #140).** When the admin turns chance in combat on, NPC fights roll like any
+  other ship fight, but the rating NPCs use to size up a target (`CombatRating`) keeps the expected values and ignores
+  component damage. NPC ships are left out of the slow, free repair at their own planets, they keep their free repair
+  and restock at home, and a respawn clears any component damage.
 * Scripted tick: `npc_scripted_tick` runs at most 25 NPCs and 200 ms per run (least recently run first) and never
   starts an action with less than `scripted_tick_margin_ms` left. Pathfinding is BFS over a cached graph rebuilt
   every 10 minutes, depth 20.
@@ -114,7 +118,8 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
   rules. In a Xenobe Swarm round the Xenobe holder's planets are placed in the hive sectors, one per hive in turn (the
   Hive Mind and the hives are untouched; Capitals and relays get no such treatment). The planet pictures follow the
   holder's faction (issue #188). NPC-owned planets, these included, never break away when neglected (issue #149: the
-  `planet_independence` task only looks at planets owned by players).
+  `planet_independence` task only looks at planets owned by players). A pirate raid on a very rich planet (issue #156), on the
+  other hand, does not skip NPC-owned planets.
 * Fallback: an LLM NPC runs scripted when `npc.llm_enabled` is off, its daily or the global budget is spent, three
   OpenRouter calls in a row failed, or the worker's heartbeat is older than 15 minutes. The worker retries a
   failing NPC after a 30-minute cool-down.
@@ -224,7 +229,7 @@ Database tests create a throw-away database per class; they are skipped (not fai
 | `go_to` NPC-only? | Yes in v1 (`/agent/go_to`). |
 | NPC turn multipliers? | Supported per faction (`turn_multiplier`), default 1.0, shown to admins. |
 | Models / spend? | Not chosen: `npc.default_model` is empty until an admin sets it; budgets default to $1/NPC/day, $10/day global. |
-| Can Raiders capture player planets? | No - scripted Raiders only attack ships and lay mines. |
+| Can Raiders capture player planets? | No - scripted Raiders only attack ships and lay mines. (Xenobe Swarm rounds are the exception: their raiders hunt and attack planets.) |
 
 ## Contraband (Void Relics)
 
@@ -280,7 +285,7 @@ and rumours (`RUMOURS_ENABLED`) are off by default and can also be switched from
 
 ### Protection
 
-* **Who:** new ships start `protected`; a ship rebuilt after an escape pod gets a 24 h respawn shield (once per 7 days).
+* **Who:** new ships start `protected`; a ship rebuilt after an escape pod gets a 24 h respawn shield (once per 7 days; the free rebuild of a small ship, which keeps its levels, gets none).
   Protected ships and their oldest three planets cannot be attacked (`PROTECTED_TARGET`, 403), mines/fighters/defences in
   a sector don't hurt them and don't block their moves (`DEFENCES_BLOCK_PROTECTED`, 400), and scripted Raiders cannot see them.
 * **Exit:** score at 25% of the active-player median (floor 10,000), 14 active days, attacking, deploying defences, or an

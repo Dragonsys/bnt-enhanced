@@ -221,8 +221,9 @@ switch is not offered, and nothing else breaks.
 **Component damage (#140).** Below the Ship section the Edit page has a **Component damage** box that lists each damaged
 component of the ship (its level, the damage and the working level) with a **Clear** button per row and **Clear all damage**
 for the ship. Clearing is written to the admin log (`BNT admin edit: ... damage beams: 2 -> 0`) and needs no other
-change on the form. Nothing in this version damages components by itself; the box is where you undo damage that came from
-the chance-in-combat rolls or a test. It needs the database update `add_component_damage`; until it is applied the box says so.
+change on the form. Components are only damaged by the chance-in-combat rolls (a damaging hit, or an escape that costs a
+level; both off by default, see [Chance in combat](#chance-in-combat)); the box is where you undo that damage, or damage from a
+test. It needs the database update `add_component_damage`; until it is applied the box says so.
 
 An edit that is not saved always says so: a red message at the top of the Edit page names what was not saved and why
 (a value that is not a whole number or is outside its range, a name or email address that is not valid or is taken, a
@@ -495,10 +496,13 @@ ships). Until the first is applied the hazard summary just stays empty; until th
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
 
-Coming from 3.1.x, 3.2.0 has ten updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
-had a free rebuild), `add_planet_scans` (the table `planet_scans`, the results of players' planet scans) and
-`add_planet_independence` (the planet columns `last_tended_at`, `neglect_warned`, `neglect_rolled_at`, `independent_since` and `unrest_enabled`, and the scheduler task
-`planet_independence`). Until the first is applied nothing breaks, but there is no free rebuild for small ships. Until the second is
+Coming from 3.1.x, 3.2.0 has ten updates, which one **Apply** runs together (from an older version the earlier updates are pending too):
+`add_free_rebuild`, `add_planet_scans`, `add_planet_independence`, `add_missions`, `add_forced_password_reset`, `add_contacts_blocks`,
+`add_contact_requests`, `add_mission_settings`, `add_component_damage` and `add_combat_replay`. They delete nothing and can be run again
+safely. What each adds, and what happens until it is applied: `add_free_rebuild` adds the column `ships.last_free_rebuild_at` (when each ship last
+had a free rebuild), `add_planet_scans` the table `planet_scans` (the results of players' planet scans) and
+`add_planet_independence` the planet columns `last_tended_at`, `neglect_warned`, `neglect_rolled_at`, `independent_since` and `unrest_enabled`, and the scheduler task
+`planet_independence`. Until the first is applied nothing breaks, but there is no free rebuild for small ships. Until the second is
 applied nothing breaks either: another player's planet shows ??? for everything but its name, owner and base, and a scan is
 refused with a message that names the update. Until the third is applied nothing breaks: no planet is tracked, nothing breaks
 away, and the task reports that the update is not applied. The fourth, `add_missions`, adds the tables `player_counters` (what each

@@ -45,7 +45,10 @@ Upgrading from an earlier version
 Upgrading from 2.x to 3.0 needs PHP 8.4 and PostgreSQL 16 or newer: check them before you copy anything, or the site
 stops with a server error. Turn on maintenance mode (Admin -> Maintenance) while you upgrade. The full steps, and what
 changes for players, are in docs/INSTALL.md, "Upgrading from 2.2.0 to 3.0.0". From 3.0.x to 3.1.0 two database
-updates are pending (add_explored_sectors and add_blind_navigation), and from 3.1.x to 3.2.0 one (add_free_rebuild): step 3 below applies them. Between patch
+updates are pending (add_explored_sectors and add_blind_navigation), and from 3.1.x to 3.2.0 ten (add_free_rebuild,
+add_planet_scans, add_planet_independence, add_missions, add_forced_password_reset, add_contacts_blocks,
+add_contact_requests, add_mission_settings, add_component_damage and add_combat_replay): step 3 below applies them
+together, from any older version. Between patch
 releases of the same minor version (for example 3.1.0 to 3.1.1) there is normally nothing to apply: copying the
 files is enough.
 

@@ -6,6 +6,8 @@ The BlackNova Traders API provides a RESTful interface for accessing game data a
 
 **Base URL:** `https://yourdomain.com/api/v1`
 
+**Version:** this document describes BlackNova Traders 3.2.0.
+
 ## Authentication
 
 Every API endpoint needs a token, except: `auth/login`, `auth/register`, `auth/forgot-password`,
@@ -19,9 +21,9 @@ The trading, combat and agent endpoints further down exist while `api.extended_e
 The recommended way is the **API Tokens** page in the game (Status -> **Manage API tokens**, `/settings/api-tokens`). Signed in
 on the web, you name a token (for example the app or script that will use it), copy it from the page (it is shown once and only
 its hash is stored) and put it in your app, so your password never leaves the browser. The page also lists each token's name,
-creation date and last use (accurate to about a minute), and revokes one token or all of them. A player holds at most
-`api.max_tokens_per_player` (10) unexpired tokens, counting those made by the two endpoints below. The API rate limits are the same
-for every token.
+creation date and last use (accurate to about a minute), and revokes one token or all of them. The page makes no new token once a
+player holds `api.max_tokens_per_player` (10) unexpired tokens; the tokens made by the two endpoints below count towards that
+number, but `auth/login` and `auth/register` themselves are not refused for it. The API rate limits are the same for every token.
 
 An app can also get a token itself:
 
@@ -146,8 +148,10 @@ Register a new account and receive an API token.
 ```
 
 **Error Responses:**
-- `409` - Email or character name already exists
-- `422` - Validation error
+- `409` `EMAIL_EXISTS` / `NAME_EXISTS` - Email or character name already exists
+- `422` - Validation error: a valid email, a password of at least `security.password_min_length` (8) characters and a
+  character name of at least 3 characters are required. An unknown `ship_type` falls back to `balanced`
+- `500` `REGISTRATION_ERROR` - The account could not be created
 
 ---
 
@@ -198,7 +202,15 @@ Get current authenticated user information.
 
 #### GET `/api/v1/game/main`
 
-Get main game screen data (current sector, links, planets, ships).
+Get main game screen data (current sector, links, planets, ships). Calling it while the ship is landed on a planet takes the
+ship off the planet first, as the web main page does. `ship.component_damage` (see the repairs below) is included, and a
+planet of another player is shown masked until you scan it (see `GET /api/v1/game/planet/:id`).
+
+`is_starbase_sector` is true in a starbase sector, except the Citadel Control sector. The starbase in sector 1 only berths ships
+with a hull level of `starbase.max_hull_level` (5) or less and, when `starbase.max_score` is above 0 (the default, 0, is off), a
+score of that or less (the Rankings score, which counts planets and credits). A scheduled task tows bigger ships out to a
+random linked sector every few minutes and sends the captain an inbox message about it. There is no API call for it: a ship
+that was towed simply has a new `sector`. Citadel Control rounds tow nobody.
 
 **Headers:**
 - `Authorization: Bearer <token>`
@@ -610,12 +622,13 @@ All error responses follow this format:
 - `UNAUTHORIZED` (401) - Authentication required or invalid token
 - `FORBIDDEN` (403) - Access denied
 - `NOT_FOUND` (404) - Resource not found
-- `VALIDATION_ERROR` (422) - Input validation failed
+- `VALIDATION_ERROR` (422) - Input validation failed; `error.details.fields` maps each field to its problem
 - `INSUFFICIENT_TURNS` (400) - Not enough turns
 - `SECTORS_NOT_LINKED` (400) - Sectors are not connected
 - `SHIP_DESTROYED` (400/403) - Ship has been destroyed
 - `RATE_LIMITED` (429) - See [Rate Limiting](#rate-limiting)
-- `ROUND_OVER` (409) - The round has been won; every `POST` is refused until the next one starts
+- `ROUND_OVER` (409) - The round has been won; every `POST` is refused until the next one starts, except the `auth/*`
+  endpoints, sending and deleting messages (`game/messages...`) and the contacts and blocks endpoints. `GET` calls still work
 - `NOT_INSTALLED` (503) - The database has no tables yet
 - `PROTECTION_CONFIRM` (409) - The action would end your newbie protection: repeat it with
   `"confirm_end_protection": true`
@@ -644,6 +657,7 @@ All are authenticated and rate limited. Request bodies are JSON.
 
 ### POST `/api/v1/game/port/trade`
 Buy or sell at the port in your sector. Body: `{"commodity": "ore|organics|goods|energy", "action": "buy|sell", "amount": 100}`.
+Returns `data.amount`, `data.unit_price`, `data.credits_delta` and the updated `ship`.
 Starbase prices reflect alignment (by default Paragon -5%, Outlaw +15% on purchases: `alignment.starbase_paragon_discount_pct`, at most 15, and `starbase_outlaw_surcharge_pct`); Pirates are refused (`SERVICE_REFUSED`, 403).
 `commodity` may also be `contraband` (black-market sectors only, when enabled): each deal costs alignment; errors `NOT_BLACKMARKET`, `CONTRABAND_CAP`, `MARKET_FULL`, `CONTRABAND_DISABLED`.
 Errors: `NO_PORT`, `PORT_WONT_SELL`, `PORT_WONT_BUY`, `PORT_STOCK`, `INSUFFICIENT_CREDITS`, `NO_CARGO_SPACE`, `INVALID_TRADE`,
@@ -698,9 +712,13 @@ ends, priced like a realspace jump; no warp path needed). Neither kind scoops fu
   Errors: `SAME_SECTOR`, `SECTOR_NOT_FOUND`, `NO_TRADING_PORT`, `SAME_PRODUCT`, `NO_ROUTE`, `DUPLICATE_ROUTE`, `ROUTE_LIMIT`, `INVALID_NAME`, `NOT_OWNER`,
   `INVALID_MOVE_TYPE`, `REALSPACE_DISABLED`.
 - `POST /api/v1/game/traderoutes/:id/run` - body `{"times": 3}` (1 to `max_runs_per_request`). Returns `completed`,
-  `stopped_because` (null, or `defences`, `destroyed`, `hostile_ship`, `insufficient_turns`, `nothing_to_carry`, ...), `profit`,
-  `turns_used`, per-run `runs` with every trade, and the updated `ship`. If the first run cannot start at all the call fails with
-  that reason as the code (`INSUFFICIENT_TURNS`, `NOTHING_TO_CARRY`, `NO_ROUTE`, `PORT_CHANGED`, `PLANET_LOST`); also `NOT_AT_ENDPOINT`, `INVALID_RUNS`, `NOT_FOUND`.
+  `stopped_because` (null, or `defences`, `destroyed`, `hostile_ship`, `defences_block_protected`, `insufficient_turns`,
+  `nothing_to_carry`, `no_route`, `port_changed`, `planet_lost`, or a lower-cased code of a refused realspace jump), `profit`,
+  `turns_used`, `runs` (one entry per run: `{from, to, trades, turns_used, profit, completed, stopped_because, reason, note}`, with
+  `stopped_at` added when travel stopped; each `trades` item has `sector`, `action` (`buy`, `sell`, `load`, `unload` or `refuel`)
+  and `commodity`), and the updated `ship`. If the first run cannot start at all (no turns used, no trades) the call fails with
+  that reason in upper case as the code (`INSUFFICIENT_TURNS`, `NOTHING_TO_CARRY`, `NO_ROUTE`, `PORT_CHANGED`, `PLANET_LOST`, ...,
+  400); also `NOT_AT_ENDPOINT`, `INVALID_RUNS`, `SHIP_DESTROYED` (all 400) and `NOT_FOUND` (404).
 - `POST /api/v1/game/traderoutes/:id/delete`.
 
 ### Special devices
@@ -713,10 +731,11 @@ The same rules as the port shop and the web `/devices` page.
   Errors: `NOT_STARBASE`, `SERVICE_REFUSED`, `INVALID_DEVICE`, `ALREADY_OWNED`, `DEVICE_LIMIT`, `INSUFFICIENT_CREDITS`,
   `DEVICE_UNAVAILABLE` (Ironman bans pods and emergency warp; The Gauntlet map bans warp editors),
   `UPDATE_NEEDED` (409, `survey_probe` only: the database update `add_blind_navigation` has not been applied; Admin -> Database).
-- `POST /api/v1/game/devices/beacon` - body `{"text": "..."}`: uses one beacon to set the current sector's beacon.
-  Errors: `NO_DEVICE`, `RESTRICTED_SECTOR` (403, Federation space or a starbase), `INVALID_TEXT`.
+- `POST /api/v1/game/devices/beacon` - body `{"text": "..."}`: uses one beacon to set the current sector's beacon. Returns
+  `sector`, `beacon` and the updated `ship`. Errors: `NO_DEVICE`, `RESTRICTED_SECTOR` (403, Federation space or a starbase), `INVALID_TEXT`.
 - `POST /api/v1/game/devices/warp-edit` - body `{"target": 42, "action": "create|destroy", "both_ways": true}`: uses one warp
-  editor on the link between the current sector and `target`. Errors: `NO_DEVICE`, `RESTRICTED_SECTOR`, `INVALID_ACTION`,
+  editor on the link between the current sector and `target`. Returns `action`, `from`, `to`, `both_ways` and the updated
+  `ship`. Errors: `NO_DEVICE`, `RESTRICTED_SECTOR`, `INVALID_ACTION`,
   `INVALID_SECTOR`, `NOT_FOUND`, `ALREADY_LINKED`, `NOT_LINKED`, `TOO_MANY_LINKS`, `LAST_LINK`.
 - `POST /api/v1/game/devices/genesis` - body `{"name": "New Eden"}`: uses one genesis torpedo to create an empty planet owned
   by the ship in its sector. Returns `planet_id`, `sector`, `name` and the updated `ship`. Errors: `NO_DEVICE`,
@@ -725,7 +744,7 @@ The same rules as the port shop and the web `/devices` page.
   `planet_name_max_length`.
 - `POST /api/v1/game/devices/survey` - body `{"sector": 42}`: launches one survey probe (device `survey_probe`, bought like
   the others; 25,000 credits and up to 10 carried by default) at a sector. It charts every sector within
-  `survey_probe_range` jumps (3 by default; returned by `GET /api/v1/game/devices`) of it, and the ship's explored-sector
+  `devices.survey_probe_range` jumps (3 by default; returned by `GET /api/v1/game/devices`) of it, and the ship's explored-sector
   record keeps each as a full snapshot seen from a distance (never as a visit). Returns `sector`, `range`, `revealed`,
   `newly_charted`, `sectors` (every sector charted, ascending) and the updated `ship` (`dev_surveyprobe` is the count
   left). Errors: `NO_DEVICE`, `NOT_FOUND` (404, no such sector), `UNKNOWN_SECTOR` (in a Blind Navigation round the
@@ -739,13 +758,16 @@ With a fuel scoop, `POST /api/v1/game/move/:sector` reports `movement.fuel_scoop
 detector, `GET /api/v1/game/scan` adds `last_ship_seen`: `{sector_id: {character_name, ship_name, time}}` for the current and linked sectors.
 
 ### POST `/api/v1/game/attack/ship/:id`  ·  POST `/api/v1/game/attack/planet/:id`
-Attack a ship or planet in your sector. A ship attack returns `outcome` `escaped`, `destroyed` or `damaged`; a planet
-attack (5 turns) returns `outcome` `destroyed`, `success` or `failure`, and a boolean `captured`.
+Attack a ship or planet in your sector. A ship attack (1 turn) returns `data.outcome` `escaped`, `destroyed` or `damaged`, with
+`target_id`, `attacker_alignment_tier` and the updated `ship`; a destroyed target adds `credits`, `bounty`, `contraband_looted`,
+`infamy` and `damage`, a damaged one `damage`. A planet attack (5 turns) returns `outcome` `destroyed`, `success` or `failure`,
+a boolean `captured`, `damage`, `planet_id`, `infamy` and the updated `ship`. Both can be sent `{"confirm_end_protection": true}`.
 Rejected with 403 `STARBASE_NO_COMBAT` in starbase sectors (except the contested sector of a Citadel Control round)
 and `FEDSPACE_PROTECTED` when the target is Neutral or better in FedSpace, or an unowned planet there (message:
 "Combat is not allowed in starbase sectors"). Other errors: `TARGET_NOT_FOUND`, `TARGET_NOT_IN_SECTOR`
 (`PLANET_NOT_FOUND`, `PLANET_NOT_IN_SECTOR` for planets), `INVALID_TARGET`, `TEAM_MEMBER`, `INSUFFICIENT_TURNS`,
-`FACTION_LOYALTY` (NPCs never attack their own faction), `PVP_OFF`, `PROTECTION_CONFIRM`, `CAPITAL_SHIELDED`,
+`FACTION_LOYALTY` (NPCs never attack their own faction), `PVP_OFF`, `PROTECTED_TARGET` (403, the target is under newbie
+protection), `PROTECTION_CONFIRM`, `CAPITAL_SHIELDED`,
 `PROTECTED_NO_DEFENCE_WALL`, and `TARGET_GONE` when another attack destroyed the ship a moment earlier (only the first
 attack is paid for the kill).
 
@@ -766,8 +788,9 @@ planet_energy_used, turns_used}`. Errors as for planet attacks, plus `NO_FIGHTER
 
 ### POST `/api/v1/game/defences`
 Deploy sector defences. Body: `{"fighters": 20, "mines": 5}` (either or both), or `{"type": "F"|"M", "quantity": 20}`.
-Mines use your torpedo stock. Errors also include `INVALID_DEFENCE_TYPE`, `INVALID_QUANTITY`, `INSUFFICIENT_STOCK` and
-`PROTECTION_CONFIRM` (409).
+Mines use your torpedo stock. Returns the updated `ship` and a message; with both fighters and mines they are deployed in that
+order (a refusal on the second leaves the first deployed). A body with none of these is a 422 `VALIDATION_ERROR`. Errors
+(400 unless noted) include `INVALID_DEFENCE_TYPE`, `INVALID_QUANTITY`, `INSUFFICIENT_STOCK` and `PROTECTION_CONFIRM` (409).
 403 `FEDSPACE_NO_DEFENCES` for Outlaws/Pirates in FedSpace, 403 `STARBASE_NO_DEFENCES` in starbase sectors.
 
 ### POST `/api/v1/game/planet/:id/scan`
@@ -784,18 +807,22 @@ values_total, turns_used, planet, ship}`: `found` has each value, or null when i
 ### POST `/api/v1/game/planet/:id/transfer`
 Move cargo between your ship and a planet you own and are landed on. Body:
 `{"commodity": "ore|organics|goods|energy|colonists|fighters|credits", "amount": 10, "direction": "to_planet|to_ship"}`.
-Errors: `INVALID_RESOURCE`, `INVALID_DIRECTION`, `INVALID_AMOUNT` (the amount must be above 0), `NOT_OWNER`, `NOT_ON_PLANET`,
-`INSUFFICIENT_SHIP` / `INSUFFICIENT_PLANET` (not enough of it there), `NO_CARGO_SPACE` (the ship's holds are full) and
-`NO_FIGHTER_ROOM` (the ship's computer holds no more fighters).
+`resource` is accepted as an alias of `commodity`. It answers with a message only (`data` is empty), so read the planet or the
+ship again for the new amounts. Transferring counts as tending the planet (it holds off independence). Errors (400 unless
+noted): `INVALID_RESOURCE`, `INVALID_DIRECTION`, `INVALID_AMOUNT` (the amount must be above 0), `NOT_OWNER` (403; also for a
+planet that does not exist), `NOT_ON_PLANET` (409), `INSUFFICIENT_SHIP` / `INSUFFICIENT_PLANET` (not enough of it there),
+`NO_CARGO_SPACE` (the ship's holds are full; credits and fighters do not use holds) and `NO_FIGHTER_ROOM` (the ship's computer
+holds no more fighters).
 
 ### POST `/api/v1/game/planet/:id/gate`
-Cold War rounds: start the next tier of the Stellar Gate on a planet you own. Returns `{tier, cost}`. Errors:
-`GATE_NOT_THIS_ROUND` (403), `GATE_FINISHED` or `GATE_BUSY` (409), `GATE_COST` (422). See
+Cold War rounds: start the next tier of the Stellar Gate on a planet you own and are landed on. Returns `{tier, cost}`. Errors:
+`GATE_NOT_THIS_ROUND` (403), `NOT_OWNER` (403), `NOT_ON_PLANET` (409), `GATE_FINISHED` or `GATE_BUSY` (409), `GATE_COST` (422,
+the planet lacks the goods). See
 [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md).
 
 ### POST `/api/v1/game/planet/:id/share`
 Share one of your planets with your team, or stop sharing it: body `{"shared": true}` or `{"shared": false}`. Teammates can
-then use it as a trade route end. Returns `{shared, team_id}`. Errors: `PLANET_NOT_FOUND`, `NOT_OWNER` (403),
+then use it as a trade route end. Returns `{shared, team_id}` (`team_id` is null when you stop sharing). Errors: `PLANET_NOT_FOUND`, `NOT_OWNER` (403),
 `NOT_IN_TEAM` (403).
 
 ### GET `/api/v1/game/planets/credits`  ·  POST `/api/v1/game/planets/credits/move`  ·  POST `/api/v1/game/planets/credits/sweep`
@@ -846,8 +873,8 @@ database update `add_component_damage` is applied (then `components` is empty).
 upgrade price. Both return `data.repair` (`points` or `component` and `levels`, `cost`, and the new `armour` or
 `remaining_damage`), the new `ship` and `component_damage`. Errors: `NOT_STARBASE` (403), `SERVICE_REFUSED` (403, Pirates),
 `INVALID_AMOUNT`, `ARMOUR_FULL`, `ARMOUR_ROOM` (more points than fit), `INVALID_COMPONENT`, `NOT_DAMAGED`, `TOO_MANY_LEVELS`,
-`INSUFFICIENT_CREDITS`, `REPAIR_CHANGED` (the ship changed while paying; try again) and `UPDATE_NEEDED` (the database update is not
-applied).
+`INSUFFICIENT_CREDITS`, `REPAIR_CHANGED` (the ship changed while paying; try again), `NOT_FOUND` (404, the ship is gone) and
+`UPDATE_NEEDED` (409, the database update is not applied; it refuses component repairs only: armour can still be bought).
 
 Ship data in `main`, `status` and `scan` responses has `ship.component_damage`: for each of the ten components
 `{level, damage, effective}`, where `effective` is the working level (`level` minus `damage`, never below 0) that combat, the
@@ -874,8 +901,14 @@ sells back could not hold the ship's energy, fighters, torpedoes or armour point
 ship changed meanwhile; try again).
 
 ### GET `/api/v1/game/messages`  ·  POST `/api/v1/game/messages`
-Read your inbox (`?limit=20`) or send `{"ship_id": 12, "text": "...", "subject": "optional"}`. Players: 30/hour, profanity
-filtered. NPC accounts: 280 characters, 5/hour, recipient must be in sight or have messaged within 24 hours.
+Read your inbox (`?limit=20`, 1-100; `data.messages` = `[{message_id, from_id, from_name, subject, message, sent_at, read}]`,
+newest first) or send `{"ship_id": 12, "text": "...", "subject": "optional"}` (`message` works as an alias of `text`); a send
+returns `data.message_id`. Players: up to 5,000 characters and `api.player_message_limit_per_hour` (30) messages an hour,
+profanity filtered. NPC accounts: `npc.message_max_chars` (280) characters, `npc.message_limit_per_hour` (5) an hour, recipient
+must be in sight or have messaged within 24 hours. A subject is at most 100 characters. Errors: `EMPTY_MESSAGE`,
+`MESSAGE_TOO_LONG`, `SUBJECT_TOO_LONG`, `INVALID_RECIPIENT` (yourself), `RECIPIENT_NOT_FOUND` (404, also for a destroyed ship),
+`PROFANITY`, `MESSAGE_RATE_LIMITED` (429), and for NPCs `NOT_IN_SIGHT` and `PROMPT_LEAK`. If the recipient has blocked you the
+call still succeeds (see Contacts and blocks).
 
 ### POST `/api/v1/game/messages/delete`
 Delete messages from your own lists: `{"ids": [12, 13]}` (at most 500 ids). Each id is deleted from the side you are on
@@ -903,7 +936,8 @@ exact `"name"` in the JSON body, and answers with the updated list (`data.contac
 A blocked player's messages are dropped without telling them: `POST /api/v1/game/messages` from them still answers
 `success` with a `message_id` and the message is in their sent list, but it is never in your inbox. Messages from the game
 (the Galactic Courier) and from the admin are never blocked, and blocking does nothing else (it does not stop attacks or
-hide you). Unblocking does not bring back what was dropped. Errors: `INVALID_REQUEST` (400, no `ship_id` or `name`),
+hide you). Unblocking does not bring back what was dropped. `GET` answers `data.contacts` or `data.blocks` plus `max`; the
+changes answer the list only. Errors: `INVALID_REQUEST` (400, no `ship_id` or `name`),
 `INVALID_TARGET` (400, yourself), `TARGET_NOT_FOUND` (404, no such player or the ship is destroyed), `BLOCKED` (409, you
 blocked that player; unblock before adding them as a contact), `CONTACT_LIMIT` and `BLOCK_LIMIT` (422), and `UPDATE_NEEDED`
 (409, the server admin has not applied the database update `add_contacts_blocks` yet; messages still work meanwhile).
@@ -930,7 +964,7 @@ The public bounty board and your own bounties:
 { "success": true, "data": {
   "board": [ { "target_id": 12, "character_name": "Mark", "ship_name": "Kestrel", "tier": "Outlaw", "total": 45000,
                "federation": 15000, "player": 30000, "count": 3, "placers": ["Funder"], "anonymous": 1,
-               "expires_at": "2027-01-05 10:00:00+00" } ],
+               "expires_at": "2027-01-05 10:00:00+00", "last_seen_sector": 42, "last_seen_at": "2026-12-19 18:30:00+00" } ],
   "on_you": [ { "id": 7, "amount": 20000, "source": "player", "anonymous": true, "placed_by": null, "placed_by_name": null,
                "created_at": "...", "expires_at": "..." } ],
   "placed_by_you": [ { "id": 9, "target_id": 12, "target_name": "Mark", "amount": 20000, "anonymous": false,
@@ -939,6 +973,9 @@ The public bounty board and your own bounties:
 ```
 
 The board lists up to 50 ships that are not destroyed, largest total first; `expires_at` is the soonest-expiring player bounty.
+`last_seen_sector` and `last_seen_at` are set only for a Wanted or Pirate-tier captain seen within `alignment.last_seen_hours`
+(48), else null. In `on_you`, `source` is `player`, `federation` or `havens` (a Pirate Havens score bounty), each row also has an
+`infamy` value, and `placed_by` and `placed_by_name` are null for an anonymous bounty. `placed_by_you` is your 25 newest.
 
 ### GET `/api/v1/game/events`
 Galactic events: the server-wide event in effect (or null), events of the last 7 days and the kinds that exist.
@@ -1008,9 +1045,9 @@ Your team (`"team": null` if you are not in one), its members and its treasury:
 
 | Endpoint | Body | Notes |
 | --- | --- | --- |
-| `POST /api/v1/game/team/treasury/deposit` | `{"amount": 40000}` | From the credits on your ship. Returns `treasury` (new balance) |
-| `POST /api/v1/game/team/treasury/withdraw` | `{"amount": 1500}` | Founder: any amount. Others: up to `member_withdraw_limit` per day (403 `WITHDRAW_LIMIT`) |
-| `POST /api/v1/game/team/treasury/limit` | `{"limit": 2000}` | Founder only (403 `FORBIDDEN`); daily limit per member, `0` = founder only |
+| `POST /api/v1/game/team/treasury/deposit` | `{"amount": 40000}` | From the credits on your ship. Returns `treasury` (new balance) and `amount` |
+| `POST /api/v1/game/team/treasury/withdraw` | `{"amount": 1500}` | Founder: any amount. Others: up to `member_withdraw_limit` per day (403 `WITHDRAW_LIMIT`). Returns `treasury` and `amount` |
+| `POST /api/v1/game/team/treasury/limit` | `{"limit": 2000}` | Founder only (403 `FORBIDDEN`); daily limit per member, `0` = founder only. Returns `member_withdraw_limit` |
 
 Other errors: 403 `NOT_IN_TEAM`, 403 `TREASURY_DISABLED`, 400 `INSUFFICIENT_CREDITS`, `INSUFFICIENT_FUNDS`, `INVALID_AMOUNT`.
 
@@ -1026,7 +1063,11 @@ to this team went out too recently). Withdrawals are not limited this way.
 `{amount, fee, anonymous, expires_at}`: an anonymous bounty costs `alignment.anonymous_bounty_fee_pct` (10%) on top and never
 shows your name to players. Player bounties expire after `alignment.player_bounty_days` (30; `expires_at` null = never) and
 `alignment.player_bounty_expiry_refund_pct` (50%) is paid back to your IGB account by the daily `alignment_drift` task.
-`/fine` pays the Federation fine at a starbase (clears Wanted, alignment restored to -99; Pirates cannot pay).
+`/fine` pays the Federation fine at a starbase (clears Wanted and the Federation bounty, alignment restored to
+`alignment.fine_restore_to`, -99 by default, or kept if it is already higher; Pirates cannot pay) and returns `{fine, alignment}`.
+NPC accounts cannot place bounties, and a retired NPC cannot be a target. Refusals of both calls (below the minimum, yourself, an
+unknown target, too little IGB balance, not at a starbase, nothing to pay, Pirate) carry the code `ACTION_FAILED` (400) with the
+reason in `error.message`.
 
 Other players appear in `ships_in_sector` with `alignment_tier` and `wanted` only - never the number. NPCs are
 flagged `npc: true` with their faction; whether an LLM drives them is never exposed.
@@ -1035,15 +1076,15 @@ flagged `npc: true` with their faction; whether an LLM drives them is never expo
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/v1/game/protection` | Protection state, progress text, thresholds, grace/respawn shield times |
-| `POST /api/v1/game/protection/opt-out` | Give up protection permanently |
-| `GET /api/v1/game/news?source=journalist` | Courier stories (`source` omitted = all; `limit`; `type` = `combat`, `milestones`, `events` or `federation` filters by kind; milestone items have `news_type` `trade_milestone`, `player_milestone` or `team_milestone`). `data.news` = `[{news_id, headline, newstext, date, news_type, source, byline}]`, newest first, `limit` 1-100 (30 by default). Since 3.1.0 the Courier's interview stories also quote NPCs: an NPC speaker is marked with `(NPC)` after its first mention in `newstext` (or after its quotation) |
-| `POST /api/v1/game/settings/interviews` | `{"opt_out": true|false}` interview requests |
+| `GET /api/v1/game/protection` | Protection state, progress text, thresholds, grace/respawn shield times, plus `can_opt_out` and `interview_opt_out` |
+| `POST /api/v1/game/protection/opt-out` | Give up protection permanently; 400 `NOT_PROTECTED` when the ship is not protected |
+| `GET /api/v1/game/news?source=journalist` | Courier stories (`source` is `journalist` or `system`, omitted = all; `limit`; `type` = `combat`, `milestones`, `events` or `federation` filters by kind; milestone items have `news_type` `trade_milestone`, `player_milestone` or `team_milestone`). `data.news` = `[{news_id, headline, newstext, date, news_type, source, byline}]`, newest first, `limit` 1-100 (30 by default). Since 3.1.0 the Courier's interview stories also quote NPCs: an NPC speaker is marked with `(NPC)` after its first mention in `newstext` (or after its quotation) |
+| `POST /api/v1/game/settings/interviews` | `{"opt_out": true|false}` interview requests; returns `{interview_opt_out}` |
 | `POST /api/v1/game/settings/turn-reminder` | `{"on": true|false}` an inbox message when your stored turns are full |
 | `POST /api/v1/game/settings/hazard-summary` | `{"on": true|false}` show or hide the `hazards` field and the web hazard banner |
 | `GET /api/v1/game/rumours` | Offers at the current port (tiers, prices, bought today) |
-| `POST /api/v1/game/rumours/buy` | `{"tier": "tavern"|"informant"}`; 429 `RUMOUR_LIMIT` at the daily port limit |
-| `GET /api/v1/game/rumours/log` | Your purchases, with truth revealed once expired |
+| `POST /api/v1/game/rumours/buy` | `{"tier": "tavern"|"informant"}`; returns `data.rumour`; 429 `RUMOUR_LIMIT` at the daily port limit |
+| `GET /api/v1/game/rumours/log` | Your purchases (`data.rumours`, `?limit=50`), with truth revealed once expired |
 
 New error codes: `PROTECTED_TARGET` (403), `DEFENCES_BLOCK_PROTECTED` (400), `RUMOUR_LIMIT` (429). Attack and defence endpoints accept
 `confirm_end_protection: true` when the caller is protected.
@@ -1168,7 +1209,9 @@ curl -X POST https://yourdomain.com/api/v1/game/move/2 \
 ## Not in the API yet
 
 These are only on the web pages so far:
-- the rankings and the IGB (bank), apart from moving credits between your planets;
+- the rankings and the IGB (bank), apart from moving credits between your planets (the bank's transfer limits against mule
+  accounts, `ibank.transfer_*`, apply to bank transfers on the web as well as to team treasury deposits here);
+- the search box (players, planets, sectors and your own messages), player profile pages and the Contact the admin form;
 - selling upgrade levels back (Downgrade), and buying fighters and torpedoes at a starbase;
 - loading and unloading colonists at a port;
 - skills (including the exploration points) and the galaxy map (including what Blind Navigation hides on it);

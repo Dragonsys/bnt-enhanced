@@ -262,6 +262,7 @@ goals and rewards this server uses. If the admin lowers a goal you can claim tha
 tier you have already claimed. The admin can also switch missions off for the whole server (the page then says so). Computer players
 (NPCs) take no part. Progress is counted from the moment the server has the database update for missions, and keeps counting
 while missions are switched off. The same list and claiming are in the API (`GET /api/v1/game/missions`).
+
 ## Getting around
 
 **Warp.** Each sector links to a few others; a jump along a link costs 1 turn, scaled by your ship type (see Ship
@@ -506,12 +507,13 @@ Destroying a ship pays its bounty to a lawful killer and, in Ironman and Wreck F
 
 **Chance in combat.** The admin can turn on a set of rolls for ship fights (it is off by default, and then every fight is fixed:
 the same ships always give the same result). With it on, your shots can miss: the hit chance is 85%, plus 5% for each level of your
-beams, minus 5% for each level of the target's engines (never under 10% or over 95%), and a hit does 90% to 110% of its damage. A hit that
-gets through the shields can knock levels off one of the target's components (beams, shields, armour, engines, cloak or sensors) until it is repaired
-(see Repairs); your own ship can be hurt by the return fire in the same way. The ship you fire at has a 5% chance that a return hit that lands is a
+beams, minus 5% for each level of the target's engines (never under 10% or over 95%), and a hit does 90% to 110% of its damage. The return
+fire rolls to hit in the same way. A hit that gets through the shields and does not destroy the ship has a 30% chance to knock 1 or 2 levels
+off one of the target's components (beams, shields, armour, engines, cloak or sensors) until it is repaired (see Repairs); your own ship can
+be hurt by the return fire in the same way. The ship you fire at has a 5% chance that a return hit that lands is a
 lucky one and does double damage. Getting away is a roll too, not a fixed check: its chance is 30% plus 10% for each level your engines
 are ahead of the attacker's engines, or your cloak is ahead of the attacker's sensors (the better of the two), never under 5% or over 95%, and a
-ship that gets away can lose a level of its engines, shields or armour (20% of the time). The fight report tells you when a roll mattered: a miss,
+ship that gets away has a 20% chance to lose a level of its engines, shields or armour. The fight report tells you when a roll mattered: a miss,
 a lucky hit, damaged components, the escape roll. The admin can replay any such fight from its stored seed; it comes out the same every time. The
 admin can change every number or switch single rolls off.
 

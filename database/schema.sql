@@ -1288,3 +1288,15 @@ CREATE TABLE IF NOT EXISTS mission_settings (
 COMMENT ON TABLE mission_settings IS 'What the admin changed on a goal mission (Admin -> Missions); one row per mission line, none = the built-in defaults';
 COMMENT ON COLUMN mission_settings.name IS 'NULL = the default name';
 COMMENT ON COLUMN mission_settings.description IS 'NULL = the default text players see';
+
+-- Damaged ship components (identical to database/migrations/add_component_damage.sql, issue #140).
+CREATE TABLE IF NOT EXISTS ship_component_damage (
+  ship_id    INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  component  TEXT NOT NULL CHECK (component IN ('hull', 'engines', 'power', 'computer', 'sensors', 'beams', 'torp_launchers', 'shields', 'armor', 'cloak')),
+  levels     INTEGER NOT NULL CHECK (levels > 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ship_id, component)
+);
+
+COMMENT ON TABLE ship_component_damage IS 'Levels each damaged ship component has lost until repaired (starbase repair, or slowly on its captain''s own planet); no row = undamaged';
+COMMENT ON COLUMN ship_component_damage.updated_at IS 'When the component was last damaged or repaired: the own-planet repair takes one level back per repairs.planet_component_hours after this';

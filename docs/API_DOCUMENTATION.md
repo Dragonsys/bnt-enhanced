@@ -825,6 +825,27 @@ own. `data.upgrade` has `old_level`, `new_level`, `levels` and `cost`. Starbase 
 are refused (`SERVICE_REFUSED`, 403); an unknown component is `INVALID_COMPONENT`; going past the ship class's limit for
 that component (35-50, see the Player Guide) is `MAX_LEVEL` (400, with `details.max_level`); too few credits or a level count out of range is `UPGRADE_FAILED` (400).
 
+### GET `/api/v1/game/repair`  ·  POST `/api/v1/game/repair/armour`  ·  POST `/api/v1/game/repair/component`
+Repairs, the same as the **Repairs** section of the web Upgrades page. `GET` returns `data.repair` = `{at_starbase,
+update_applied, component_pct, armour, components, planet}`: `armour` is `{points, max, room, price_each, cost_full,
+affordable, blocked}` (`blocked` is null or the reason nothing can be bought now), `components` has one entry for each damaged
+component (`{component, name, level, damage, effective, cost_one, cost_all, blocked}`) and `planet` shows the own-planet repair
+(`{enabled, armor_pct, component_hours, at_own_planet}`; free, done by the `planet_repair` task). `update_applied` is false until the
+database update `add_component_damage` is applied (then `components` is empty).
+
+`POST /api/v1/game/repair/armour` with `{"points": N}` buys N armour points, all or nothing, at the starbase price
+(`repairs.armor_price`, with the starbase alignment prices); `POST /api/v1/game/repair/component` with `{"component": "beams",
+"levels": 1}` repairs that many damaged levels of one component (omit `levels` for all of them) for `repairs.component_pct` of the
+upgrade price. Both return `data.repair` (`points` or `component` and `levels`, `cost`, and the new `armour` or
+`remaining_damage`), the new `ship` and `component_damage`. Errors: `NOT_STARBASE` (403), `SERVICE_REFUSED` (403, Pirates),
+`INVALID_AMOUNT`, `ARMOUR_FULL`, `ARMOUR_ROOM` (more points than fit), `INVALID_COMPONENT`, `NOT_DAMAGED`, `TOO_MANY_LEVELS`,
+`INSUFFICIENT_CREDITS`, `REPAIR_CHANGED` (the ship changed while paying; try again) and `UPDATE_NEEDED` (the database update is not
+applied).
+
+Ship data in `main`, `status` and `scan` responses has `ship.component_damage`: for each of the ten components
+`{level, damage, effective}`, where `effective` is the working level (`level` minus `damage`, never below 0) that combat, the
+escape check and realspace speed use.
+
 ### GET `/api/v1/game/upgrade-target`  ·  POST `/api/v1/game/upgrade-target`
 The component level this ship is saving for. GET returns `data.upgrade_target` = `{component, name, icon, current, level,
 levels, cost, credits, needed, ready}` or null; `cost` is what the levels from `current` to `level` cost together at a

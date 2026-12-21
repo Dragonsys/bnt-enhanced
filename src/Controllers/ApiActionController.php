@@ -231,6 +231,47 @@ class ApiActionController extends ApiBaseController
         $this->respond($result);
     }
 
+    private ?\BNT\Services\RepairService $repairs = null;
+
+    /** Armour and component repairs (issue #140). */
+    public function setRepairs(\BNT\Services\RepairService $repairs): void
+    {
+        $this->repairs = $repairs;
+    }
+
+    /** GET /game/repair: armour points and damaged components with their prices, and why a repair cannot be bought now. */
+    public function repairOptions(): void
+    {
+        $ship = $this->requireAuth();
+        ApiResponse::success(['repair' => $this->repairs?->options($ship)]);
+    }
+
+    /** POST /game/repair/armour  {points}: buy armour points at a starbase, up to what the Armor level holds. */
+    public function repairArmour(): void
+    {
+        $ship = $this->requireAuth();
+        $this->repairResult($ship, $this->repairs?->buyArmour($ship, (int)($this->body()['points'] ?? 0)));
+    }
+
+    /** POST /game/repair/component  {component, levels?}: repair damaged levels of a component at a starbase (levels omitted = all). */
+    public function repairComponent(): void
+    {
+        $ship = $this->requireAuth();
+        $b = $this->body();
+        $this->repairResult($ship, $this->repairs?->repairComponent($ship, (string)($b['component'] ?? ''), (int)($b['levels'] ?? 0)));
+    }
+
+    private function repairResult(array $ship, ?array $result): void
+    {
+        $result ??= ['success' => false, 'error' => 'Repairs are not available', 'code' => 'UNAVAILABLE'];
+        if ($result['success']) {
+            $fresh = $this->shipModel->find((int)$ship['ship_id']);
+            $result['data'] = ['repair' => array_diff_key($result, ['success' => 1, 'message' => 1]), 'ship' => $this->cleanShip($fresh),
+                'component_damage' => $this->repairs->damage()->summary($fresh)];
+        }
+        $this->respond($result);
+    }
+
     /** GET /game/refit: the ship types this ship can be refitted as, with the price and why each cannot be bought now. */
     public function refitOptions(): void
     {

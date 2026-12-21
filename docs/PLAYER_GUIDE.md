@@ -141,6 +141,34 @@ say when you can afford it. You can keep one target at a time; it clears itself 
 At a starbase you can also buy fighters and torpedoes (as many as your computer and torpedo launchers hold), and
 devices.
 
+### Repairs
+
+**Armour points.** Armour points do not come back by themselves in a fight or a trade; you buy them at a starbase, in
+the **Repairs** section of the Upgrades page (the same page as the upgrades). A point costs 5 credits (the admin sets the
+price; an Outlaw pays the usual starbase surcharge and a Paragon the discount), and your ship holds as many points as its
+Armor level allows (100 at level 0, then 1.5 times as many for each level). Type how many points to buy; you cannot buy
+more than fit. **Fill up** buys every point that still fits, or as many as your credits cover. Pirates are refused at starbases, as for everything else.
+
+**Damaged components.** A component can be damaged: it then works at its level minus the damage (never below 0) until it
+is repaired, while its upgrade level stays what you paid for. A damaged ship fights, and flees, at those lower levels: beams,
+shields, armour, sensors and cloak count at their working levels, and so do the engines in the escape check and in realspace
+flight (a realspace jump takes more turns). The Status page shows each damaged component ("5 (damaged by 2, works at 3)") and
+so does the API (`ship.component_damage`). Nothing damages components yet in this version except the admin; the
+chance-in-combat setting (when the admin turns it on) is what makes fights do it.
+
+At a starbase the Repairs section lists each damaged component with the price of repairing one level or all of its damage.
+A damaged level costs 60% of what that upgrade level costs to buy (your Engineering bonus and the starbase's alignment
+prices count as for upgrades); the admin sets the percentage. Selling levels back trims the damage to the levels that
+are left. The hull, power, computer and torpedo launchers can be damaged and repaired too, but what they limit (cargo, energy,
+fighters, torpedoes) stays as their upgrade level allows.
+
+**On your own planet.** Ships also repair slowly, for free, while they are in a sector with one of their own planets
+(landed or not; it does not matter which planet). Every 2 minutes the ship gets back half a percent of its armour maximum
+(at least 1 point), and one level of each damaged component comes back for every 6 hours since it was last damaged or
+repaired. The admin can change the rates or switch it off. NPC ships do not use it.
+
+An escape pod or a free rebuild gives you a ship with no damage.
+
 ### Devices
 
 Bought at a starbase, used under **Devices** or automatically:

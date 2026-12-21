@@ -27,6 +27,60 @@ class UpgradeController
         $this->upgradeTarget = $target;
     }
 
+    private ?\BNT\Services\RepairService $repairs = null;
+
+    /** Armour and component repairs at a starbase (issue #140). */
+    public function setRepairs(\BNT\Services\RepairService $repairs): void
+    {
+        $this->repairs = $repairs;
+    }
+
+    /**
+     * POST /upgrades/repair-armour: buy armour points at the starbase. The Fill up button (fill=1) buys every point
+     * the Armor level still has room for, or as many of them as the captain's credits cover.
+     */
+    public function repairArmour(): void
+    {
+        $this->repair(function (array $ship): array {
+            $points = (int)trim(self::postString('points'));
+            if (self::postString('fill') === '1') {
+                $armour = $this->repairs->options($ship)['armour'];
+                $points = $armour['affordable'] > 0 ? $armour['affordable'] : $armour['room'];
+            }
+            return $this->repairs->buyArmour($ship, $points);
+        });
+    }
+
+    /** POST /upgrades/repair: repair damaged levels of one component at the starbase (levels blank or 0 = all of them). */
+    public function repairComponent(): void
+    {
+        $this->repair(fn(array $ship) => $this->repairs->repairComponent($ship, self::postString('component'), (int)trim(self::postString('levels'))));
+    }
+
+    /** The shared steps of both repair forms: sign-in, CSRF, run it, say what happened, back to the page. */
+    private function repair(callable $run): void
+    {
+        $playerId = $this->session->isLoggedIn() ? $this->session->getUserId() : null;
+        if (!$playerId) {
+            header('Location: /');
+            exit;
+        }
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->repairs === null) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /upgrades#repairs');
+            exit;
+        }
+        $ship = $this->shipModel->find($playerId);
+        if (!$ship) {
+            header('Location: /');
+            exit;
+        }
+        $result = $run($ship);
+        $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
+        header('Location: /upgrades#repairs');
+        exit;
+    }
+
     /**
      * Display ship upgrades page
      */
@@ -66,6 +120,7 @@ class UpgradeController
             'atStarbase' => $this->tradeService === null || $this->tradeService->isAtStarbase($ship),
             'upgradeInfo' => $upgradeInfo,
             'refit' => $this->tradeService?->refitOptions($ship),
+            'repairs' => $this->repairs?->options($ship),
             'target' => $this->upgradeTarget?->forShip($ship),
             'totalLevel' => $totalLevel,
             'session' => $this->session,

@@ -234,6 +234,8 @@ $rankingController = new RankingController($rankingModel, $shipModel, $session, 
 $helpController = new \BNT\Controllers\HelpController($session, $shipModel, $config);
 $upgradeController = new UpgradeController($shipModel, $upgradeModel, $skillModel, $session, $config, $tradeService);
 $upgradeController->setUpgradeTarget($upgradeTarget);
+$upgradeController->setRepairs($repairService);
+$gameController->setComponentDamage($componentDamage);
 $playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService, $searchService, $contactService);
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
 $ibankController->setPlanetCredits($planetCreditTransfer);
@@ -266,6 +268,8 @@ $apiGameController->setContraband($contrabandService);
 $apiActionController = new ApiActionController($db, $shipModel, $tradeService, $combatService, $planetTransferService,
     $messagingService, $alignmentService, $bountyService, $apiMiddleware, $config);
 $apiActionController->setStellarGate($stellarGate);
+$apiActionController->setRepairs($repairService);
+$apiGameController->setComponentDamage($componentDamage);
 $apiActionController->setQuickTrade($quickTradeService);
 $portController->setQuickTrade($quickTradeService);
 $planetController->setTriage($planetTriageService);
@@ -429,6 +433,8 @@ $router->get('/upgrades', fn() => $upgradeController->index());
 $router->post('/upgrades/upgrade', fn() => $upgradeController->upgrade());
 $router->post('/upgrades/downgrade', fn() => $upgradeController->downgrade());
 $router->post('/upgrades/refit', fn() => $upgradeController->refit());
+$router->post('/upgrades/repair-armour', fn() => $upgradeController->repairArmour());
+$router->post('/upgrades/repair', fn() => $upgradeController->repairComponent());
 $router->post('/upgrades/target', fn() => $upgradeController->target());
 
 $router->get('/player/search', fn() => $playerInfoController->search());
@@ -463,6 +469,7 @@ $router->get('/admin/players', fn() => $adminController->players());
 $router->get('/admin/players/:id/edit', fn($id) => $adminController->editPlayer((int)$id));
 $router->post('/admin/players/:id/update', fn($id) => $adminController->updatePlayer((int)$id));
 $router->post('/admin/players/:id/ship', fn($id) => $adminController->updateShip((int)$id));
+$router->post('/admin/players/:id/damage', fn($id) => $adminController->clearDamage((int)$id));
 $router->post('/admin/players/:id/delete', fn($id) => $adminController->deletePlayer((int)$id));
 $router->get('/admin/planets', fn() => $adminController->planets());
 $router->get('/admin/planets/:id/edit', fn($id) => $adminController->editPlanet((int)$id));
@@ -610,6 +617,9 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/upgrade-target', fn() => $apiGameController->setUpgradeTargetFromApi());
     $router->get('/api/v1/game/refit', fn() => $apiActionController->refitOptions());
     $router->post('/api/v1/game/refit', fn() => $apiActionController->refit());
+    $router->get('/api/v1/game/repair', fn() => $apiActionController->repairOptions());
+    $router->post('/api/v1/game/repair/armour', fn() => $apiActionController->repairArmour());
+    $router->post('/api/v1/game/repair/component', fn() => $apiActionController->repairComponent());
     $router->get('/api/v1/game/messages', fn() => $apiActionController->messagesIndex());
     $router->post('/api/v1/game/messages', fn() => $apiActionController->messagesSend());
     $router->post('/api/v1/game/messages/delete', fn() => $apiActionController->messagesDelete());

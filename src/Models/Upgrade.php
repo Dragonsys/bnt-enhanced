@@ -352,6 +352,8 @@ class Upgrade
         if (!$done) {
             return ['success' => false, 'error' => 'Your ship changed while ordering; please try again'];
         }
+        // Damage cannot exceed the levels that are left (issue #140).
+        (new \BNT\Services\ComponentDamage($this->db))->clamp($shipId, $component, $newLevel);
 
         return [
             'success' => true,

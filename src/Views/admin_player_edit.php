@@ -259,6 +259,39 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
     </form>
 </div>
 
+<div id="damage" class="pe-box pe-gap">
+    <h3>Component damage</h3>
+    <?php if (!$damageAvailable): ?>
+        <p class="pe-note">The database update <code>add_component_damage</code> is not applied yet, so nothing can be damaged. <a href="/admin/database">Apply it in Admin &rarr; Database</a>.</p>
+    <?php elseif (!$damageRows): ?>
+        <p class="pe-note">No component is damaged. A damaged component works at its level minus the damage until the captain repairs it at a starbase or, slowly, on their own planet.</p>
+    <?php else: ?>
+        <p class="pe-note">A damaged component works at its level minus the damage. Clearing the damage repairs it at once and for free.</p>
+        <table>
+            <tr><th>Component</th><th>Level</th><th>Damage</th><th>Works at</th><th></th></tr>
+            <?php foreach ($damageRows as $component => $d): ?>
+            <tr>
+                <td><?= htmlspecialchars(\BNT\Models\Upgrade::getComponentInfo($component)['name']) ?></td>
+                <td><?= (int)$d['level'] ?></td>
+                <td><?= (int)$d['damage'] ?></td>
+                <td><?= (int)$d['effective'] ?></td>
+                <td>
+                    <form action="/admin/players/<?= (int)$player['ship_id'] ?>/damage" method="post">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                        <input type="hidden" name="component" value="<?= htmlspecialchars($component) ?>">
+                        <button type="submit" class="btn">Clear</button>
+                    </form>
+                </td>
+            </tr>
+            <?php endforeach; ?>
+        </table>
+        <form action="/admin/players/<?= (int)$player['ship_id'] ?>/damage" method="post" class="pe-reset-form">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <button type="submit" class="btn">Clear all damage</button>
+        </form>
+    <?php endif; ?>
+</div>
+
 <div class="pe-box pe-gap">
     <h3>Password reset</h3>
     <p class="pe-note">Create a one-time reset link for this player and send it to them yourself (for example when the server cannot send email).

@@ -7,6 +7,7 @@ namespace BNT\Models;
 use BNT\Core\Database;
 use BNT\Services\AlignmentRules;
 use BNT\Services\BountyService;
+use BNT\Services\ComponentDamage;
 use BNT\Services\ProtectionRules;
 use BNT\Services\SectorRules;
 
@@ -54,11 +55,31 @@ class Combat
         return $this->rules->defenceMayAct(true, $ownerAlignment, $victimAlignment);
     }
 
+    private ?ComponentDamage $damage = null;
+
+    /** Damaged components (issue #140): every fight below reads each ship's working levels, upgrade level minus damage. */
+    public function setDamage(ComponentDamage $damage): void
+    {
+        $this->damage = $damage;
+    }
+
+    /** The ship row with damaged components at their working levels (unchanged when nothing is damaged). */
+    private function effective(array $ship): array
+    {
+        return $this->damage?->applyTo($ship) ?? $ship;
+    }
+
     /**
      * Calculate if attack is successful based on engines and cloak
-     * Now includes ship type speed bonuses
+     * Now includes ship type speed bonuses. Damaged components count at their working levels.
      */
     public function canEscape(array $attacker, array $defender): bool
+    {
+        return $this->escapeCheck($this->effective($attacker), $this->effective($defender));
+    }
+
+    /** canEscape() for ships whose working levels are already applied. */
+    private function escapeCheck(array $attacker, array $defender): bool
     {
         // Apply ship type speed bonuses if ship_type is present
         $attackerEngines = $attacker['engines'];
@@ -134,6 +155,12 @@ class Combat
      */
     public function destroysShip(array $defender, int $damage): bool
     {
+        return $this->destroys($this->effective($defender), $damage);
+    }
+
+    /** destroysShip() for a ship whose working levels are already applied. */
+    private function destroys(array $defender, int $damage): bool
+    {
         if ($damage <= 0) {
             return false;
         }
@@ -146,6 +173,9 @@ class Combat
      */
     public function shipVsShip(array $attacker, array $defender): array
     {
+        // Damaged components fight at their working levels (issue #140).
+        $attacker = $this->effective($attacker);
+        $defender = $this->effective($defender);
         $result = [
             'success' => false,
             'escaped' => false,
@@ -159,7 +189,7 @@ class Combat
         ];
 
         // Check if defender can escape
-        if ($this->canEscape($attacker, $defender)) {
+        if ($this->escapeCheck($attacker, $defender)) {
             $result['escaped'] = true;
             $result['message'] = 'Target escaped! They had better engines or cloaking.';
             return $result;
@@ -203,7 +233,7 @@ class Combat
         $result['attacker_damage'] = (int)$attackerDamage;
 
         // Check if defender is destroyed
-        if ($this->destroysShip($defender, (int)$damageAfterShields)) {
+        if ($this->destroys($defender, (int)$damageAfterShields)) {
             $result['defender_destroyed'] = true;
             $result['success'] = true;
             $result['message'] = 'Target destroyed!';
@@ -222,6 +252,7 @@ class Combat
      */
     public function shipVsPlanet(array $ship, array $planet, float $damageMultiplier = 1.0): array
     {
+        $ship = $this->effective($ship);   // damaged components fight at their working levels (issue #140)
         $result = [
             'success' => false,
             'planet_destroyed' => false,
@@ -476,7 +507,7 @@ class Combat
         $result['attacked'] = true;
         $fighterDamage = $this->calculateFighterDamage($totalEnemyFighters);
 
-        $shieldStrength = $this->calculateShieldStrength($ship['shields']);
+        $shieldStrength = $this->calculateShieldStrength($this->effective($ship)['shields']);
         $result['damage'] = max(0, $fighterDamage - $shieldStrength);
         $result['message'] = "Sector fighters attacked! $totalEnemyFighters fighters dealt {$result['damage']} damage!";
 

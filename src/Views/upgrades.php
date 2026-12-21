@@ -158,6 +158,67 @@
 </div>
 <?php endif; ?>
 
+<?php if (!empty($repairs)): ?>
+<?php $armour = $repairs['armour']; ?>
+<div id="repairs" style="margin-top: 20px; padding: 20px; background: rgba(46, 204, 113, 0.12); border-radius: 8px;">
+    <h3 style="color: #2ecc71; margin: 0 0 8px 0;">Repairs</h3>
+    <p style="color: #e0e0e0; margin: 0 0 15px 0; font-size: 14px;">
+        The starbase sells armour points and repairs damaged components. Armour costs <?= number_format($armour['price_each']) ?> credits a point
+        and your ship holds up to <?= number_format($armour['max']) ?> at Armor level <?= (int)$ship['armor'] ?>; a damaged component level costs
+        <?= (int)$repairs['component_pct'] ?>% of what that upgrade level costs. A damaged component works at its level minus the damage in fights
+        and, for the engines, in realspace flight.
+        <?php if (!empty($repairs['planet']['enabled'])): ?>
+        Ships also repair slowly, for free, while they are in a sector with one of their own planets<?= $repairs['planet']['at_own_planet'] ? ' (yours is here)' : '' ?>.
+        <?php endif; ?>
+    </p>
+    <?php if (!$repairs['at_starbase']): ?>
+    <div class="alert alert-error" style="margin-bottom: 15px;">Repairs are bought at a starbase, such as sector 1. You can check the prices here.</div>
+    <?php endif; ?>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 15px;">
+        <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 8px;">
+            <h4 style="margin: 0 0 8px 0;">🔰 Armour points</h4>
+            <div>You have <?= number_format($armour['points']) ?> of <?= number_format($armour['max']) ?></div>
+            <?php if ($armour['room'] > 0): ?>
+            <div style="color: #2ecc71;">Price: <?= number_format($armour['price_each']) ?> cr each (<?= number_format($armour['cost_full']) ?> cr to fill up)</div>
+            <?php endif; ?>
+            <form action="/upgrades/repair-armour" method="post" style="margin-top: 10px;">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <input aria-label="Armour points to buy" type="number" name="points" min="1" max="<?= max(1, $armour['room']) ?>"
+                           value="<?= max(1, $armour['affordable'] > 0 ? $armour['affordable'] : $armour['room']) ?>" style="width: 120px;" <?= $armour['blocked'] !== null ? 'disabled' : '' ?>>
+                    <button type="submit" class="btn" <?= $armour['blocked'] !== null ? 'disabled title="' . htmlspecialchars($armour['blocked']) . '"' : '' ?>>Buy armour</button>
+                    <button type="submit" name="fill" value="1" class="btn" formnovalidate <?= $armour['blocked'] !== null ? 'disabled' : 'title="Buy every point your Armor level has room for, or as many as your credits cover"' ?>>Fill up</button>
+                </div>
+                <?php if ($armour['blocked'] !== null && $repairs['at_starbase']): ?>
+                <small style="display: block; color: #e67e22; margin-top: 5px;"><?= htmlspecialchars($armour['blocked']) ?></small>
+                <?php endif; ?>
+            </form>
+        </div>
+        <?php if (empty($repairs['components'])): ?>
+        <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 8px;">
+            <h4 style="margin: 0 0 8px 0;">🔧 Components</h4>
+            <div style="color: #95a5a6;"><?= $repairs['update_applied'] ? 'No component is damaged.' : 'Component damage is not in use on this server yet.' ?></div>
+        </div>
+        <?php endif; ?>
+        <?php foreach ($repairs['components'] as $part): ?>
+        <div style="background: rgba(22, 33, 62, 0.6); padding: 15px; border-radius: 8px;">
+            <h4 style="margin: 0 0 8px 0;">🔧 <?= htmlspecialchars($part['name']) ?></h4>
+            <div>Level <?= (int)$part['level'] ?>, damaged by <?= (int)$part['damage'] ?>: works at level <?= (int)$part['effective'] ?></div>
+            <div style="color: #2ecc71;">Repair: <?= number_format($part['cost_one']) ?> cr for one level, <?= number_format($part['cost_all']) ?> cr for all <?= (int)$part['damage'] ?></div>
+            <form action="/upgrades/repair" method="post" style="margin-top: 10px;">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                <input type="hidden" name="component" value="<?= htmlspecialchars($part['component']) ?>">
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input aria-label="Levels of <?= htmlspecialchars($part['name']) ?> to repair" type="number" name="levels" min="1" max="<?= (int)$part['damage'] ?>" value="<?= (int)$part['damage'] ?>" style="width: 100px;" <?= $part['blocked'] !== null ? 'disabled' : '' ?>>
+                    <button type="submit" class="btn" <?= $part['blocked'] !== null ? 'disabled title="' . htmlspecialchars($part['blocked']) . '"' : '' ?>>Repair</button>
+                </div>
+            </form>
+        </div>
+        <?php endforeach; ?>
+    </div>
+</div>
+<?php endif; ?>
+
 <div style="margin-top: 30px; padding: 20px; background: rgba(15, 76, 117, 0.2); border-radius: 8px;">
     <h3 style="color: #3498db; margin-bottom: 15px;">Component Details</h3>
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;">

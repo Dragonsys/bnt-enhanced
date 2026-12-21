@@ -32,6 +32,23 @@ class ApiGameController
         private ?\BNT\Services\DeviceService $devices = null
     ) {}
 
+    private ?\BNT\Services\ComponentDamage $componentDamage = null;
+
+    /** Damaged components in the ship data of GET /game/status and /game/main (issue #140). */
+    public function setComponentDamage(\BNT\Services\ComponentDamage $damage): void
+    {
+        $this->componentDamage = $damage;
+    }
+
+    /** The ship with its component damage: {component: {level, damage, effective}} for the ten components. */
+    private function withDamage(array $ship): array
+    {
+        if ($this->componentDamage !== null) {
+            $ship['component_damage'] = $this->componentDamage->summary($ship);
+        }
+        return $ship;
+    }
+
     private ?\BNT\Services\UpgradeTarget $upgradeTarget = null;
 
     public function setUpgradeTarget(\BNT\Services\UpgradeTarget $target): void
@@ -271,7 +288,7 @@ class ApiGameController
         $isStarbaseSector = $this->universeModel->isStarbase((int)$ship['sector']) && !((int)($this->config['citadel']['sector'] ?? 0) === (int)$ship['sector']);
         
         ApiResponse::success([
-            'ship' => $this->cleanShip($ship),
+            'ship' => $this->withDamage($this->cleanShip($ship)),
             'sector' => $sector,
             'links' => $links,
             'planets' => $planets,
@@ -360,7 +377,7 @@ class ApiGameController
         $defenses = $this->shipModel->getDb()->fetchAll($sql, ['sector_id' => $ship['sector']]);
         
         ApiResponse::success([
-            'ship' => $this->cleanShip($ship),
+            'ship' => $this->withDamage($this->cleanShip($ship)),
             'sector' => $sector,
             'links' => $links,
             'planets' => $planets,
@@ -390,7 +407,7 @@ class ApiGameController
         $maxTorps = $this->calculateTorps($ship['torp_launchers']);
         
         ApiResponse::success([
-            'ship' => $this->cleanShip($ship),
+            'ship' => $this->withDamage($this->cleanShip($ship)),
             'planets' => $planets,
             'capacities' => [
                 'holds' => $maxHolds,

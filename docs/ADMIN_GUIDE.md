@@ -37,7 +37,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 111 game settings, including the page style and width |
+| **Settings** | 116 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 
 ## Universe and rounds
@@ -79,8 +79,8 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 111 settings in 15 groups (features, look, new players, turns,
-   starbase prices, bank, planets, missions, law and bounties, newbie protection, free rebuild, travel, trade routes, events and combat,
+5. **Admin -> Settings** (`/admin/settings`): 116 settings in 16 groups (features, look, new players, turns,
+   starbase prices, bank, planets, missions, law and bounties, newbie protection, free rebuild, repairs, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
    round starts.
@@ -117,6 +117,19 @@ planets kept, no respawn shield. The same ship gets one free rebuild per cooldow
 pod is gone as before, and the sign-in message says when the next free rebuild would be possible. An escape pod always
 comes first and works as before. There is no free rebuild in Sudden Death / Ironman rounds, and NPCs respawn by their
 own rules. It needs the database update `add_free_rebuild` (see below).
+
+Also in 3.2.0: **repairs** (#140): the **Repairs** group has `repairs.armor_price` (5 credits per armour point at a starbase,
+0 to 1,000,000,000; 0 makes armour free), `repairs.component_pct` (60: a damaged component level is repaired at this percentage
+of what that upgrade level costs to buy, 0 to 1,000), `repairs.planet_enabled` (on: ships repair for free in a sector with one
+of their own planets), `repairs.planet_armor_pct` (0.5%: the share of the armour maximum, at least 1 point, a ship gets back
+every 2 minutes there) and `repairs.planet_component_hours` (6: one level of each damaged component comes back for every
+this many hours since it was damaged or last repaired; 0 turns component repairs there off). Players buy armour and repairs in
+the **Repairs** section of the Upgrades page (and over the API) at a starbase, with the usual starbase alignment prices; the
+planet repair is the `planet_repair` scheduler task (every 2 minutes), which skips NPC ships. Damaged components work at their
+level minus the damage in combat, the escape check and realspace flight; hull, power, computer and torpedo launchers can be
+damaged and repaired but their loads stay as the upgrade level allows. Damage is cleared by an escape pod, a free rebuild and
+an NPC respawn, and trimmed by selling levels back. It needs the database update `add_component_damage` (see below); until it
+is applied nothing breaks, armour can still be bought, and the Repairs section says the update is needed.
 
 Also in 3.2.0: the **score limit for towing** (#275): **Starbase prices** -> `starbase.max_score` (0 = off, the default),
 next to the hull-level limit `starbase.max_hull_level` (5). When it is above 0, the `tow_large_ships` task (every 2 minutes) tows a ship out of sector 1 if its hull is above the hull limit **or** its score is above the
@@ -201,6 +214,12 @@ switch as it is, in a form saved for other changes, changes nothing about it. Bo
 revoked. NPC ships have no password and cannot be switched. The switch needs the database update
 `add_forced_password_reset` (the column `ships.must_change_password`); until it is applied the Edit page says so and the
 switch is not offered, and nothing else breaks.
+
+**Component damage (#140).** Below the Ship section the Edit page has a **Component damage** box that lists each damaged
+component of the ship (its level, the damage and the working level) with a **Clear** button per row and **Clear all damage**
+for the ship. Clearing is written to the admin log (`BNT admin edit: ... damage beams: 2 -> 0`) and needs no other
+change on the form. Nothing in this version damages components by itself; the box is where you undo damage that came from
+the chance-in-combat rolls or a test. It needs the database update `add_component_damage`; until it is applied the box says so.
 
 An edit that is not saved always says so: a red message at the top of the Edit page names what was not saved and why
 (a value that is not a whole number or is outside its range, a name or email address that is not valid or is taken, a
@@ -438,7 +457,7 @@ ships). Until the first is applied the hazard summary just stays empty; until th
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
 
-Coming from 3.1.x, 3.2.0 has eight updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
+Coming from 3.1.x, 3.2.0 has nine updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
 had a free rebuild), `add_planet_scans` (the table `planet_scans`, the results of players' planet scans) and
 `add_planet_independence` (the planet columns `last_tended_at`, `neglect_warned`, `neglect_rolled_at`, `independent_since` and `unrest_enabled`, and the scheduler task
 `planet_independence`). Until the first is applied nothing breaks, but there is no free rebuild for small ships. Until the second is
@@ -454,6 +473,7 @@ until it is applied messages work as before and nobody is blocked, the Contacts 
 the contact and block buttons are hidden.
 The seventh, `add_contact_requests`, adds the table `contact_requests` (the requests players send from Contact the admin): until it is applied nothing breaks, the player page and Admin -> Contact say that the update is needed.
 The eighth, `add_mission_settings`, adds the table `mission_settings` (what you change on Admin -> Missions): until it is applied nothing breaks, every mission plays on its defaults, and Admin -> Missions says that the update is needed and does not save missions.
+The ninth, `add_component_damage`, adds the table `ship_component_damage` (the levels each ship has lost on each component, see Repairs above): until it is applied nothing breaks, ships have no damage, armour can still be bought at a starbase, the Repairs section of the Upgrades page and the player editor say that the update is needed, and the API answers `UPDATE_NEEDED` for component repairs.
 
 **NPC starting planets (`universe.npc_planet_pct`).** Admin -> Settings -> Planets sets the share of a new universe's
 planets that go to the NPC factions when it is created or reset (0-50 percent, default 10; 0 turns it off). The planets

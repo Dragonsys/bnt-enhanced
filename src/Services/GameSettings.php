@@ -133,6 +133,13 @@ final class GameSettings
             'rebuild.max_average_level' => ['float', 'A destroyed ship qualifies when its average component level is at or below this', 0, 100],
             'rebuild.cooldown_days' => ['int', 'Cooldown: days before the same ship can have another free rebuild', 0, 365],
         ],
+        'Repairs' => [
+            'repairs.armor_price' => ['int', 'Starbase: price of one armour point', 0, 1000000000],
+            'repairs.component_pct' => ['int', 'Starbase: what repairing a damaged component level costs, as a % of the price of that upgrade level', 0, 1000],
+            'repairs.planet_enabled' => ['bool', 'Own planet: ships in a sector with one of their own planets repair over time (free)'],
+            'repairs.planet_armor_pct' => ['pct', 'Own planet: share of the armour maximum restored per tick (every 2 minutes; at least 1 point)', 0, 100],
+            'repairs.planet_component_hours' => ['int', 'Own planet: hours for one damaged component level to repair (0 = components do not repair there)', 0, 720],
+        ],
         'Travel' => [
             'navigation.lrscan_turns' => ['int', 'Turns a long-range scan costs', 0, 100],
             'realspace.base_speed' => ['float', 'Realspace light-years per turn at engines 0', 0.1, 100000],

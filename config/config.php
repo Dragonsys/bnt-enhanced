@@ -369,6 +369,17 @@ $config = [
         'cooldown_days' => 7,            // at most one free rebuild per ship in this many days
     ],
 
+    // Repairs (GitHub issue #140). At a starbase a captain buys armour points (up to what the ship's Armor level holds) and
+    // repairs damaged components; on their own planet ships repair slowly and for free. Damage itself needs the database
+    // update add_component_damage; nothing is damaged until then.
+    'repairs' => [
+        'armor_price' => 5,              // credits per armour point at a starbase (at the starbase's alignment prices)
+        'component_pct' => 60,           // a damaged level costs this % of what that level costs at the Upgrades page
+        'planet_enabled' => true,        // ships in a sector with one of their own planets repair over time
+        'planet_armor_pct' => 0.005,     // share of the armour maximum restored per tick (every 2 minutes; at least 1 point)
+        'planet_component_hours' => 6,   // hours for one damaged level to repair itself there (0 = components do not repair there)
+    ],
+
     // Neglected planets declare independence (GitHub issue #149): a planet its owner has not tended (landed on, opened,
     // moved cargo or credits, changed production, built on, shared, claimed) for this many days MAY break away; from then
     // on it rolls once a day (daily_chance_pct). A planet that breaks away has no owner, is derelict and keeps 75-100 percent

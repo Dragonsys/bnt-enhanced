@@ -225,6 +225,7 @@ class Ship extends Model
         $id = (int)$ship['ship_id'];
         if (!empty($ship['dev_escapepod'])) {
             $this->update($id, array_fill_keys(self::COMPONENTS, 0) + $this->restartFields());
+            (new \BNT\Services\ComponentDamage($this->db))->clear($id);   // the rebuilt ship is new (issue #140)
             $protection = $config['protection'] ?? [];
             if (!empty($protection['enabled'])) {
                 $this->grantRespawnShield($id, (int)$protection['respawn_shield_hours'], (int)$protection['respawn_shield_cooldown_days']);
@@ -235,6 +236,7 @@ class Ship extends Model
         $rebuild = $this->freeRebuildState($ship, $config);
         if ($rebuild['state'] === 'ready') {
             $this->update($id, $this->restartFields());
+            (new \BNT\Services\ComponentDamage($this->db))->clear($id);   // the free rebuild repairs the ship (issue #140)
             $this->db->execute("UPDATE {$this->table} SET last_free_rebuild_at = now() WHERE ship_id = :id", ['id' => $id]);
             $days = max(0, (int)($config['rebuild']['cooldown_days'] ?? 7));
             return ['outcome' => 'rebuild', 'message' => 'Your ship was small enough for a free rebuild. Starting over in sector 1'

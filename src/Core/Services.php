@@ -77,6 +77,8 @@ class Services
         $s['sectorRules'] = $sectors = new SectorRules($db, $config);
         $s['protectionRules'] = $protRules = new ProtectionRules($config);
         $s['combatModel'] = $combat = new Combat($db, $rules, $sectors, $bounty, $protRules);
+        $s['componentDamage'] = $componentDamage = new \BNT\Services\ComponentDamage($db);   // damaged components (issue #140)
+        $combat->setDamage($componentDamage);
         $s['universeModifiers'] = $modifiers = new \BNT\Services\UniverseModifiers($db);
         $s['ironmanService'] = $ironman = new \BNT\Services\IronmanService($db, $modifiers, $config);
         $s['salvageService'] = $salvage = new \BNT\Services\SalvageService($db, $modifiers, $config);
@@ -125,6 +127,8 @@ class Services
         $s['planetScanService'] = new \BNT\Services\PlanetScanService($db, $ship, $planet, $config);
         $s['ruleNotices'] = new \BNT\Services\RuleNotices($db, $config, $s['gameRules'], $sectors, $contraband);
         $s['realspaceService'] = $realspace = new \BNT\Services\RealspaceService($db, $config);
+        $realspace->setDamage($componentDamage);
+        $s['repairService'] = new \BNT\Services\RepairService($db, $trade, $componentDamage, $config);   // armour and component repairs (issue #140)
         $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $serverConfig, $contraband, $graph, $sectors, $realspace);
         $s['universeGenerator']->setNpcSettings($settings);
         $s['universeGenerator']->setSwarm(new \BNT\Services\XenobeSwarm($db, $serverConfig, $npcs));

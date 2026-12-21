@@ -11,6 +11,28 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Repairs (#140)**: armour points and damaged components can be bought back. At a starbase the **Repairs** section of the
+  Upgrades page (classic and Deep Space styles) sells armour points (`repairs.armor_price`, 5 credits a point, with the usual
+  starbase alignment prices, never past what the Armor level holds) and repairs each damaged component, one level or all of
+  it, for `repairs.component_pct` (60%) of what that upgrade level costs to buy (Engineering bonus and alignment prices
+  count). A ship in a sector with one of its own planets repairs slowly and for free: the new `planet_repair` scheduler task
+  (every 2 minutes) gives back `repairs.planet_armor_pct` (0.5% of the armour maximum, at least 1 point) and one level of
+  each damaged component per `repairs.planet_component_hours` (6) hours since the damage; NPC ships are left out, and
+  `repairs.planet_enabled` switches it off. Damage is kept per ship in the new table `ship_component_damage`; a damaged
+  component works at its level minus the damage (never below 0) in combat (beams, shields, armour, cloak, sensors, engines),
+  in the escape check and in realspace flight, while hull, power, computer and torpedo launchers can be damaged and repaired
+  but their loads stay as before. The Status page ("5 (damaged by 2, works at 3)") and the API (`ship.component_damage` in
+  the main, status and scan data) show it; new API calls `GET /api/v1/game/repair`, `POST /api/v1/game/repair/armour` and
+  `POST /api/v1/game/repair/component`; the player editor has a **Component damage** box with Clear and Clear all (written to
+  the admin log). An escape pod, a free rebuild and an NPC respawn clear the damage, selling levels back trims it. Nothing damages
+  components yet except the admin tools; the chance-in-combat work builds on it. Five new settings in a new **Repairs**
+  group (Admin -> Settings now lists 116 settings in 16 groups). **Needs the database update `add_component_damage`**
+  (Admin -> Database -> Apply; it adds the table `ship_component_damage`, safe to run again; the ninth 3.2.0 update): until it
+  is applied nothing breaks, armour can still be bought, and the Repairs section and the player editor say the update is
+  needed (the API answers `UPDATE_NEEDED`). Logic in `src/Services/ComponentDamage.php` and `src/Services/RepairService.php`;
+  migration `database/migrations/add_component_damage.sql` (also in `database/schema.sql` and `src/Services/Migrator.php`);
+  tests in `tests/php/RepairsTest.php`. The Player Guide, Admin Guide, Install guide, Scheduler notes and API documentation
+  describe it.
 - **Admin -> Missions (#292)**: a new admin page (`/admin/missions`, in the Universe group of the admin menu, classic and Deep Space
   styles) to change each goal mission. For every mission the admin can switch it off on its own (an off mission is hidden from
   the Missions page and the API and cannot be claimed, with `MISSIONS_OFF`; progress keeps counting), set the goal and the

@@ -574,6 +574,10 @@ class TradeService
         if (!$done) {
             return $this->fail('Your ship changed during the refit; please try again', 'REFIT_CHANGED');
         }
+        $damage = new ComponentDamage($this->db);
+        foreach ($trim['levels'] as $component => $l) {
+            $damage->clamp((int)$ship['ship_id'], $component, (int)$l['to']);   // damage cannot exceed the levels left (issue #140)
+        }
         $name = ShipType::getInfo($type)['name'];
         $message = sprintf('Your ship was refitted as a %s for %s credits', $name, number_format($cost));
         if ($trim['levels']) {

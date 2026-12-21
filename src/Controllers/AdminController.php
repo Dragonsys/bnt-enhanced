@@ -211,6 +211,9 @@ class AdminController
         }
 
         $shipHints = (new ShipEditor($this->shipModel->getDb(), $this->config))->hints($player);
+        $damageTool = new \BNT\Services\ComponentDamage($this->shipModel->getDb());   // damaged components (issue #140)
+        $damageAvailable = $damageTool->available();
+        $damageRows = array_filter($damageTool->summary($player), static fn(array $d): bool => $d['damage'] > 0);
         // The "must change password" switch (issue #269) needs its database update; without it the editor says so.
         $forcedAvailable = ForcedPasswordReset::available($this->shipModel->getDb());
 
@@ -452,6 +455,47 @@ class AdminController
             $this->session->set('message', sprintf('Ship saved (%d field%s changed)', $count, $count === 1 ? '' : 's'));
         }
         // No #ship anchor: the message is at the top of the page, and the anchor would scroll it out of sight.
+        header("Location: /admin/players/$shipId/edit");
+        exit;
+    }
+
+    /**
+     * Clear a ship's component damage (issue #140): one component when `component` is given, otherwise all of it. The
+     * levels come back at once, free; the change goes to the admin log.
+     */
+    public function clearDamage(int $shipId): void
+    {
+        $this->requireAuthForEdit($shipId, 'ship', 'Ship');
+
+        $token = $_POST['csrf_token'] ?? '';
+        if (!is_string($token) || !$this->session->validateCsrfToken($token)) {
+            $this->refuseEdit($shipId, 'ship', 'Ship', ['The form could not be verified: it had expired, was opened in another tab after a sign-in, or was too large. Reload the page and clear the damage again']);
+        }
+        if (!$this->shipModel->find($shipId)) {
+            $this->editTargetGone($shipId, 'Ship');
+        }
+        $damage = new \BNT\Services\ComponentDamage($this->shipModel->getDb());
+        $component = is_string($_POST['component'] ?? null) ? trim($_POST['component']) : '';
+        $before = $damage->forShip($shipId);
+        if ($component !== '' && !in_array($component, \BNT\Models\Ship::COMPONENTS, true)) {
+            $this->refuseEdit($shipId, 'ship', 'Ship', ['Component damage: unknown component']);
+        }
+        $changed = [];
+        if ($component === '') {
+            $damage->clear($shipId);
+            foreach ($before as $name => $levels) {
+                $changed["damage $name"] = [$levels, 0];
+            }
+        } elseif (isset($before[$component])) {
+            $damage->repair($shipId, $component);
+            $changed["damage $component"] = [$before[$component], 0];
+        }
+        if ($changed) {
+            self::auditLog($shipId, 'ship', $changed);
+            $this->session->set('message', sprintf('Cleared the damage on %d component%s', count($changed), count($changed) === 1 ? '' : 's'));
+        } else {
+            $this->session->set('message', 'No damage to clear.');
+        }
         header("Location: /admin/players/$shipId/edit");
         exit;
     }

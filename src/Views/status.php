@@ -5,6 +5,16 @@ ob_start();
 
 // Get ship type information
 $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
+
+// A component's level, with its damage when it has any (issue #140): "5 (damaged by 2, works at 3)".
+$damageSummary = $damageSummary ?? [];
+$levelCell = static function (string $component) use ($ship, $damageSummary): string {
+    $level = (int)$ship[$component];
+    $lost = (int)($damageSummary[$component]['damage'] ?? 0);
+    return $lost > 0
+        ? $level . ' <span style="color:#e67e22;">(damaged by ' . $lost . ', works at ' . max(0, $level - $lost) . ')</span>'
+        : (string)$level;
+};
 ?>
 
 <h2><?= htmlspecialchars($ship['character_name']) ?> - Ship Status</h2>
@@ -84,52 +94,52 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
     </tr>
     <tr>
         <td>Hull</td>
-        <td><?= (int)$ship['hull'] ?></td>
+        <td><?= $levelCell('hull') ?></td>
         <td><?= number_format($maxHolds) ?> holds</td>
     </tr>
     <tr>
         <td>Engines</td>
-        <td><?= (int)$ship['engines'] ?></td>
+        <td><?= $levelCell('engines') ?></td>
         <td>-</td>
     </tr>
     <tr>
         <td>Power</td>
-        <td><?= (int)$ship['power'] ?></td>
+        <td><?= $levelCell('power') ?></td>
         <td><?= number_format($maxEnergy) ?> units</td>
     </tr>
     <tr>
         <td>Computer</td>
-        <td><?= (int)$ship['computer'] ?></td>
+        <td><?= $levelCell('computer') ?></td>
         <td><?= number_format($maxFighters) ?> fighters</td>
     </tr>
     <tr>
         <td>Sensors</td>
-        <td><?= (int)$ship['sensors'] ?></td>
+        <td><?= $levelCell('sensors') ?></td>
         <td>-</td>
     </tr>
     <tr>
         <td>Beams</td>
-        <td><?= (int)$ship['beams'] ?></td>
+        <td><?= $levelCell('beams') ?></td>
         <td>-</td>
     </tr>
     <tr>
         <td>Torpedo Launchers</td>
-        <td><?= (int)$ship['torp_launchers'] ?></td>
+        <td><?= $levelCell('torp_launchers') ?></td>
         <td><?= number_format($maxTorps) ?> torpedoes</td>
     </tr>
     <tr>
         <td>Shields</td>
-        <td><?= (int)$ship['shields'] ?></td>
+        <td><?= $levelCell('shields') ?></td>
         <td>-</td>
     </tr>
     <tr>
         <td>Armor</td>
-        <td><?= (int)$ship['armor'] ?></td>
+        <td><?= $levelCell('armor') ?></td>
         <td><?= number_format($ship['armor_pts']) ?> pts</td>
     </tr>
     <tr>
         <td>Cloak</td>
-        <td><?= (int)$ship['cloak'] ?></td>
+        <td><?= $levelCell('cloak') ?></td>
         <td>-</td>
     </tr>
 </table>

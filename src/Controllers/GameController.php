@@ -138,6 +138,14 @@ class GameController
         exit;
     }
 
+    private ?\BNT\Services\ComponentDamage $componentDamage = null;
+
+    /** Damaged components shown on the status page (issue #140). */
+    public function setComponentDamage(\BNT\Services\ComponentDamage $damage): void
+    {
+        $this->componentDamage = $damage;
+    }
+
     private ?\BNT\Services\DumpCargoService $dumpCargo = null;
 
     public function setDumpCargo(\BNT\Services\DumpCargoService $dumpCargo): void
@@ -584,7 +592,8 @@ class GameController
         $session = $this->session;
         $turnCap = $this->turnCap?->status($ship);
         $dump = $this->dumpCargo?->view($ship);   // the Dump cargo form (issue #264)
-        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session', 'turnCap', 'dump');
+        $damageSummary = $this->componentDamage?->summary($ship) ?? [];   // damaged components (issue #140)
+        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session', 'turnCap', 'dump', 'damageSummary');
 
         ob_start();
         include __DIR__ . '/../Views/status.php';

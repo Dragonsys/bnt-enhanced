@@ -104,6 +104,7 @@ $config = [
         'fighter_price' => 50,      // Price per fighter
         'torpedo_price' => 100,     // Price per torpedo
         'max_hull_level' => 5,      // Ships with hull above this level are towed out of sector 1
+        'max_score' => 0,           // Ships with a score above this are towed out too (0 = off; the Rankings score counts planets and credits)
         'emergency_warp_price' => 50000, // Price for Emergency Warp Drive device
         'mine_deflector_price' => 25000, // Price for Mine Deflector device
         'escape_pod_price' => 100000,       // Escape pod: respawn in sector 1 on the next login after your ship is destroyed
@@ -172,6 +173,17 @@ $config = [
         'loan_fee' => 0.10,        // one-time origination fee, kept back from a new loan
         'loan_limit' => 0.25,      // total outstanding loans may not exceed this share of net worth (the score squared)
         'min_net_worth' => 10000,  // net worth used for the loan limit when a ship's own is lower
+        // Limits against mule accounts feeding a main account (issue #265), 0 = off. They cover bank transfers to a player
+        // and deposits into the team treasury, so a team cannot be used to get around them.
+        'transfer_min_turns' => 100,            // turns an account must have used before it can send credits
+        'transfer_max_pct' => 0.5,              // most one transfer or treasury deposit may be, as a share of the sender's net worth
+        'transfer_wait_minutes' => 5,           // minutes a sender waits between transfers (to anyone)
+        'transfer_receiver_wait_minutes' => 30, // minutes a sender waits between transfers to the same player (or the same team treasury)
+        // Moving credits between your own planets through the bank (issue #157); both planets need a base.
+        'planet_fee' => 0.05,        // share of the credits moved that the bank keeps (the target planet gets the rest)
+        'planet_move_turns' => 1,    // turns one move costs
+        'planet_sweep_turns' => 1,   // turns a sweep costs for every ten planets it takes from (rounded up)
+        'planet_daily_cap' => 0,     // most credits (before the fee) one ship may move per real day; 0 = no limit
     ],
 
     // Public address used in emailed links (password resets). Set APP_URL in production; when unset the links use the
@@ -326,6 +338,8 @@ $config = [
         // Token bucket per API token: requests per minute.
         'rate_limit_player_per_min' => 60,
         'rate_limit_npc_per_min' => 30,
+        // Unexpired API tokens one player can hold (the API token page makes no more past this; tokens made by signing in count).
+        'max_tokens_per_player' => 10,
         'player_message_limit_per_hour' => 30,
     ],
 
@@ -344,6 +358,108 @@ $config = [
         'transfer_cap' => 50000,         // credits per real day between protected and non-protected accounts
         'max_team_protected' => 2,
         'active_player_days' => 7,       // "active player" for the median: logged in within this many days
+    ],
+
+    // Free rebuild (GitHub issue #160): a ship destroyed without an escape pod starts over as the same ship (components
+    // kept, cargo and devices lost, no respawn shield) when its average component level is small enough. Needs the
+    // database update add_free_rebuild; never in Sudden Death / Ironman rounds.
+    'rebuild' => [
+        'enabled' => true,
+        'max_average_level' => 8,        // average of the ten component levels (hull ... cloak) at or below this
+        'cooldown_days' => 7,            // at most one free rebuild per ship in this many days
+    ],
+
+    // Chance in combat (GitHub issue #142). OFF by default: with 'enabled' false every ship fight gives exactly the results it
+    // always did. On, a fight rolls (all numbers are Admin -> Settings): to hit (base + per beams level of the shooter - per engines
+    // level of the target, kept between min and max, damage varying by spread either way), for component damage (levels knocked off
+    // a component of the ship hit until it is repaired, see 'repairs'), for the target's lucky return hit, and to escape (base + per
+    // level of the better of the engines and cloak advantages; a successful escape can cost a level of engines, shields or armour).
+    // Each roll has its own switch that counts only while 'enabled' is on. Every fight stores its seed and what a replay needs with
+    // its attack log (database update add_combat_replay), and Admin -> Replays plays it again without changing anything.
+    'combat_chance' => [
+        'enabled' => false,
+        'hit_enabled' => true,
+        'hit_base_pct' => 85,
+        'hit_per_beam_pct' => 5,
+        'hit_per_engine_pct' => 5,
+        'hit_min_pct' => 10,
+        'hit_max_pct' => 95,
+        'spread_pct' => 10,
+        'damage_enabled' => true,
+        'damage_chance_pct' => 30,
+        'damage_max_levels' => 2,
+        'lucky_enabled' => true,
+        'lucky_chance_pct' => 5,
+        'lucky_multiplier' => 2.0,
+        'escape_enabled' => true,
+        'escape_base_pct' => 30,
+        'escape_per_level_pct' => 10,
+        'escape_min_pct' => 5,
+        'escape_max_pct' => 95,
+        'escape_damage_pct' => 20,
+    ],
+
+    // Repairs (GitHub issue #140). At a starbase a captain buys armour points (up to what the ship's Armor level holds) and
+    // repairs damaged components; on their own planet ships repair slowly and for free. Damage itself needs the database
+    // update add_component_damage; nothing is damaged until then.
+    'repairs' => [
+        'armor_price' => 5,              // credits per armour point at a starbase (at the starbase's alignment prices)
+        'component_pct' => 60,           // a damaged level costs this % of what that level costs at the Upgrades page
+        'planet_enabled' => true,        // ships in a sector with one of their own planets repair over time
+        'planet_armor_pct' => 0.005,     // share of the armour maximum restored per tick (every 2 minutes; at least 1 point)
+        'planet_component_hours' => 6,   // hours for one damaged level to repair itself there (0 = components do not repair there)
+    ],
+
+    // Neglected planets declare independence (GitHub issue #149): a planet its owner has not tended (landed on, opened,
+    // moved cargo or credits, changed production, built on, shared, claimed) for this many days MAY break away; from then
+    // on it rolls once a day (daily_chance_pct). A planet that breaks away has no owner, is derelict and keeps 75-100 percent
+    // of its fighters and torpedoes. NPC planets and faction capitals never do. Needs the database update
+    // add_planet_independence.
+    'planet_independence' => [
+        'enabled' => true,
+        'days_without_base' => 14,       // days untended before a planet without a base may break away (1-365)
+        'days_with_base' => 30,          // days untended before a planet with a base may break away (1-365)
+        'warning_days' => 5,             // days of warning before that (1-30); the last warning is always 1 day before
+        'daily_chance_pct' => 20,        // chance per day, once past the days above, that it breaks away (1-100)
+    ],
+
+    // Planet scans (GitHub issue #159): another player's planet shows only its name, owner and base until its sensors
+    // are scanned; each value is a roll (10 + your sensors - the owner's cloak / 2, times 5, kept between 5 and 95 percent)
+    // and the result is saved with its time. Needs the database update add_planet_scans.
+    'planet_scan' => [
+        'turns' => 1,                    // turns one scan costs (0-10)
+    ],
+
+    // Dump cargo (GitHub issue #264): throw ore, organics, goods, energy or colonists out of the hold. Not in Federation space.
+    // What is dumped drifts in the sector as debris (a salvage field) that any ship there can scoop up for a turn.
+    'dump_cargo' => [
+        'turns' => 1,                    // turns one dump costs (0-10)
+        'colonist_penalty' => 10,        // alignment points dumping colonists costs (0-1000; 0 = none)
+    ],
+
+    // Goal missions (GitHub issue #268): long-term goals with a credit reward the player claims on the Missions page.
+    // Each line has three tiers; the first tier pays the reward below, the second 3 times it and the third 10 times it.
+    // Progress is counted whether or not missions are on. Needs the database update add_missions.
+    // Admin -> Missions (database update add_mission_settings) can switch single missions off and change each mission's
+    // goals, rewards, name and text; the rewards below are the defaults for a mission that has not been changed there.
+    'missions' => [
+        'enabled' => true,
+        'trader_min_value' => 1000,      // credits a trade must move to count for the Trader mission (Admin -> Missions)
+        'reward_trader' => 20000,        // 50 / 250 / 1,000 trades of at least 1,000 credits
+        'reward_merchant' => 50000,      // 1 million / 10 million / 100 million credits traded
+        'reward_explorer' => 25000,      // 50 / 200 / 500 sectors visited
+        'reward_builder' => 250000,      // 1 / 3 / 10 bases built
+        'reward_bounty_hunter' => 100000, // 1 / 5 / 20 bounties collected
+        'reward_warrior' => 50000,       // 1 / 10 / 50 ships destroyed
+    ],
+
+    // Contact the admin (GitHub issue #266): the page where a signed-in player sends the admin a request (a bug, a report
+    // about a player, a question), and Admin -> Contact where the admin reads, answers and closes them. Needs the database
+    // update add_contact_requests.
+    'contact' => [
+        'daily_limit' => 5,              // requests one player may send in 24 hours; 0 closes the page (Admin -> Settings -> Communication)
+        'email_admin' => false,          // also email the admin address below when a request arrives (needs a working 'mail' driver)
+        'admin_email' => $env('CONTACT_ADMIN_EMAIL', 'contact.admin_email') ?: '',   // set in config/local.php: 'contact' => ['admin_email' => '...']
     ],
 
     // NPC journalist (Galactic News stories written by an LLM around facts the game supplies)
@@ -574,6 +690,9 @@ $config = [
         'default_planets' => 200,
         'min_sectors' => 10,
         'max_planets' => 10000,
+        // Share of the new planets given to the NPC factions when a universe is created or reset, % (0 = none, 50 at most),
+        // split by each faction's npc.factions count_per_1000 (NpcStartingPlanets). Admin -> Settings -> Planets.
+        'npc_planet_pct' => 10,
     ],
 
     // Admin tools: bans, announcements and maintenance mode (AdminToolsController, AccessGate).
@@ -633,9 +752,11 @@ $config = [
         'random_chance_pct' => 25,      // chance each hour that a random local event happens somewhere
         'global_chance_pct' => 4,       // chance each hour that a server-wide event starts (when none is running)
         'global_hours' => [12, 48],     // length of a server-wide event, picked at random
+        'pirate_min_credits' => 1000000000, // pirate raids (#156) only target planets holding at least this many credits
         // Per-kind overrides, e.g. 'random' => ['space_plague' => ['weight' => 0]] turns one kind off,
         // 'global' => ['trade_boom' => ['effects' => ['sell_bonus_pct' => 30]]] changes an effect.
-        // Kinds and defaults: EventService::RANDOM and EventService::GLOBAL.
+        // Kinds and defaults: EventService::RANDOM and EventService::GLOBAL. A pirate raid's repel chance can be tuned
+        // with 'random' => ['pirate_raid' => ['repel_scale' => 10000, 'repel_max' => 75, 'pct' => [1, 20]]].
         'random' => [],
         'global' => [],
     ],

@@ -17,7 +17,8 @@ class MessagingService
         private Database $db,
         private TextFilter $filter,
         private NpcEvents $events,
-        private array $config
+        private array $config,
+        private ?ContactService $contacts = null
     ) {}
 
     /** @return array{success: bool, error?: string, code?: string, message_id?: int} */
@@ -71,6 +72,19 @@ class MessagingService
             if (!$inSight && !$contacted) {
                 return $this->fail('You can only message ships in sight or that messaged you in the last 24 hours', 'NOT_IN_SIGHT');
             }
+        }
+
+        // A recipient who blocked the sender (issue #274) never sees the message, and nobody is told: the sender gets
+        // the same success and a copy in their Sent folder, but the row is filed as already read and deleted by the
+        // recipient, so it is in no inbox or count and raises no event. Only this path checks blocks; admin and
+        // system messages are written elsewhere and always arrive.
+        if ($this->contacts !== null && $this->contacts->isBlocked($recipientId, (int)$sender['ship_id'])) {
+            $row = $this->db->fetchOne(
+                'INSERT INTO messages (from_id, to_id, subject, message, sent_at, read, deleted_by_recipient)
+                 VALUES (:from, :to, :subject, :body, NOW(), TRUE, TRUE) RETURNING message_id',
+                ['from' => (int)$sender['ship_id'], 'to' => $recipientId, 'subject' => $subject, 'body' => $body]
+            );
+            return ['success' => true, 'message_id' => (int)$row['message_id']];
         }
 
         $row = $this->db->fetchOne(

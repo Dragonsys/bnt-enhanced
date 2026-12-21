@@ -108,6 +108,14 @@ class TradeService
         return $rows;
     }
 
+    private ?PlayerCounters $counters = null;
+
+    /** Count trades and credits traded for the goal missions (issue #268). */
+    public function setCounters(PlayerCounters $counters): void
+    {
+        $this->counters = $counters;
+    }
+
     /** Server-wide events (a trade boom raises what ports pay). */
     public function setEvents(EventService $events): void
     {
@@ -327,6 +335,12 @@ class TradeService
                 $this->skills->awardSkillPoints($shipId, $points);
             }
             $this->alignment->recordTrade($shipId, $traded);
+            if ($this->counters !== null) {
+                $this->counters->increment($shipId, PlayerCounters::CREDITS_TRADED, (int)$traded);
+                if ($traded >= max(1, (int)($this->config['missions']['trader_min_value'] ?? PlayerCounters::MIN_TRADE_VALUE))) {
+                    $this->counters->increment($shipId, PlayerCounters::TRADES);
+                }
+            }
             $this->snapshotPort($ship, (int)$sector['sector_id']);   // the prices after this trade (issue #88)
             if ($own) {
                 $pdo->commit();
@@ -559,6 +573,10 @@ class TradeService
         );
         if (!$done) {
             return $this->fail('Your ship changed during the refit; please try again', 'REFIT_CHANGED');
+        }
+        $damage = new ComponentDamage($this->db);
+        foreach ($trim['levels'] as $component => $l) {
+            $damage->clamp((int)$ship['ship_id'], $component, (int)$l['to']);   // damage cannot exceed the levels left (issue #140)
         }
         $name = ShipType::getInfo($type)['name'];
         $message = sprintf('Your ship was refitted as a %s for %s credits', $name, number_format($cost));

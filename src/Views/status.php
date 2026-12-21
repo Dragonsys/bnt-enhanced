@@ -5,6 +5,16 @@ ob_start();
 
 // Get ship type information
 $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
+
+// A component's level, with its damage when it has any (issue #140): "5 (damaged by 2, works at 3)".
+$damageSummary = $damageSummary ?? [];
+$levelCell = static function (string $component) use ($ship, $damageSummary): string {
+    $level = (int)$ship[$component];
+    $lost = (int)($damageSummary[$component]['damage'] ?? 0);
+    return $lost > 0
+        ? $level . ' <span style="color:#e67e22;">(damaged by ' . $lost . ', works at ' . max(0, $level - $lost) . ')</span>'
+        : (string)$level;
+};
 ?>
 
 <h2><?= htmlspecialchars($ship['character_name']) ?> - Ship Status</h2>
@@ -84,52 +94,52 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
     </tr>
     <tr>
         <td>Hull</td>
-        <td><?= (int)$ship['hull'] ?></td>
+        <td><?= $levelCell('hull') ?></td>
         <td><?= number_format($maxHolds) ?> holds</td>
     </tr>
     <tr>
         <td>Engines</td>
-        <td><?= (int)$ship['engines'] ?></td>
+        <td><?= $levelCell('engines') ?></td>
         <td>-</td>
     </tr>
     <tr>
         <td>Power</td>
-        <td><?= (int)$ship['power'] ?></td>
+        <td><?= $levelCell('power') ?></td>
         <td><?= number_format($maxEnergy) ?> units</td>
     </tr>
     <tr>
         <td>Computer</td>
-        <td><?= (int)$ship['computer'] ?></td>
+        <td><?= $levelCell('computer') ?></td>
         <td><?= number_format($maxFighters) ?> fighters</td>
     </tr>
     <tr>
         <td>Sensors</td>
-        <td><?= (int)$ship['sensors'] ?></td>
+        <td><?= $levelCell('sensors') ?></td>
         <td>-</td>
     </tr>
     <tr>
         <td>Beams</td>
-        <td><?= (int)$ship['beams'] ?></td>
+        <td><?= $levelCell('beams') ?></td>
         <td>-</td>
     </tr>
     <tr>
         <td>Torpedo Launchers</td>
-        <td><?= (int)$ship['torp_launchers'] ?></td>
+        <td><?= $levelCell('torp_launchers') ?></td>
         <td><?= number_format($maxTorps) ?> torpedoes</td>
     </tr>
     <tr>
         <td>Shields</td>
-        <td><?= (int)$ship['shields'] ?></td>
+        <td><?= $levelCell('shields') ?></td>
         <td>-</td>
     </tr>
     <tr>
         <td>Armor</td>
-        <td><?= (int)$ship['armor'] ?></td>
+        <td><?= $levelCell('armor') ?></td>
         <td><?= number_format($ship['armor_pts']) ?> pts</td>
     </tr>
     <tr>
         <td>Cloak</td>
-        <td><?= (int)$ship['cloak'] ?></td>
+        <td><?= $levelCell('cloak') ?></td>
         <td>-</td>
     </tr>
 </table>
@@ -169,6 +179,35 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
         <td><?= number_format($ship['torps']) ?></td>
     </tr>
 </table>
+
+<?php if (!empty($dump)): ?>
+<h3>Dump cargo</h3>
+<?php if ($dump['refusal'] !== null): ?>
+<p style="color: #95a5a6;"><?= htmlspecialchars($dump['refusal']) ?>. Move to another sector to throw cargo out.</p>
+<?php else: ?>
+<form method="POST" action="/dump" id="dump-cargo-form" onsubmit="return confirm('Throw this cargo out into space?');">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+    <p style="color: #95a5a6; font-size: 13px;">
+        Throw cargo out of your holds. It costs <?= (int)$dump['turns'] ?> turn<?= (int)$dump['turns'] === 1 ? '' : 's' ?>,
+        and it drifts in this sector as debris that any ship there can scoop up for about <?= (int)$dump['hours'] ?> hours.
+        <?php if ($dump['colonist_penalty'] > 0): ?>Spacing colonists costs <?= (int)$dump['colonist_penalty'] ?> alignment.<?php endif; ?>
+        Not allowed in Federation space.
+    </p>
+    <table>
+        <tr><th>Item</th><th>You have</th><th>Dump</th></tr>
+        <?php foreach (['ore' => ['Ore', 'ship_ore'], 'organics' => ['Organics', 'ship_organics'], 'goods' => ['Goods', 'ship_goods'],
+            'energy' => ['Energy', 'ship_energy'], 'colonists' => ['Colonists', 'ship_colonists']] as $key => [$label, $col]): ?>
+        <tr>
+            <td><label for="dump-<?= $key ?>"><?= $label ?></label></td>
+            <td><?= number_format((int)$ship[$col]) ?></td>
+            <td><input type="number" name="<?= $key ?>" id="dump-<?= $key ?>" min="0" max="<?= (int)$ship[$col] ?>" step="1" placeholder="0" style="width: 120px;"></td>
+        </tr>
+        <?php endforeach; ?>
+    </table>
+    <button type="submit" class="btn" style="margin-top: 8px;">Dump cargo (<?= (int)$dump['turns'] ?> turn<?= (int)$dump['turns'] === 1 ? '' : 's' ?>)</button>
+</form>
+<?php endif; ?>
+<?php endif; ?>
 
 <h3>Special Devices</h3>
 <table>
@@ -253,6 +292,24 @@ $shipTypeInfo = \BNT\Models\ShipType::getInfo($ship['ship_type'] ?? 'balanced');
         <button class="btn" type="submit"><?= $reminderOn ? 'Turn the reminder off' : 'Remind me when my turns are full' ?></button>
     </form>
     <small style="color:#7f8c8d;">One message each time your stored turns reach the most a ship can bank.</small>
+</div>
+
+<div style="margin-top: 30px;" id="api-tokens">
+    <h3>API tokens</h3>
+    <p>Make a token for an app or script, see when each was last used, and revoke any of them.</p>
+    <a href="/settings/api-tokens" class="btn">Manage API tokens</a>
+</div>
+
+<div style="margin-top: 30px;" id="password">
+    <h3>Password</h3>
+    <p>Choose a new password for your account. This also signs out every app that uses one of your API tokens.</p>
+    <a href="/settings/password" class="btn">Change password</a>
+</div>
+
+<div style="margin-top: 30px;" id="contact-admin">
+    <h3>Contact the admin</h3>
+    <p>Report a bug or a player, or ask the admin a question, and read the answers.</p>
+    <a href="/contact-admin" class="btn">Contact the admin</a>
 </div>
 
 <div class="hazard-setting" id="hazard-setting">

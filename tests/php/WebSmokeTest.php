@@ -170,6 +170,153 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($main, "main, few turns", ["of " . number_format($max) . ", full in"]);
         $this->assertNotContains("id=\"turn-cap-notice\"", $main["body"], "no notice below the warning share");
     }
+    /** The status code of GET /api/v1/auth/me with a bearer token, on the smoke-test server. */
+    private function apiMe(string $token): int
+    {
+        $ch = curl_init('http://127.0.0.1:' . self::$port . '/api/v1/auth/me');
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token], CURLOPT_TIMEOUT => 30]);
+        curl_exec($ch);
+        return (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    }
+
+    /** Issue #274: the Contacts page, the profile buttons, the compose picker and a blocked player's message. */
+    public function testContactsPageAndBlocking(): void
+    {
+        $me = $this->makePlayer('Skipper', ['sector' => 5]);
+        $pal = $this->makePlayer('Wingmate', ['sector' => 6]);
+        $pest = $this->makePlayer('Spammer', ['sector' => 6]);
+        $this->assertSame('/', $this->web('GET', '/contacts')['location'], 'signed-out visitors are sent away');
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/contacts'), 'contacts, empty', ['You have no contacts yet', 'You have not blocked anyone']);
+        foreach (['/messages', '/messages/sent', '/messages/compose'] as $page) {
+            $this->assertPage($this->web('GET', $page), $page, ['href="/contacts"']);
+        }
+
+        $csrf = $this->csrf('/contacts');
+        $r = $this->web('POST', '/contacts/add', ['ship_id' => (string)$pal]);
+        $this->assertSame('/contacts', $r['location'], 'a post without the CSRF token is bounced');
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM player_contacts')['n']);
+        $this->web('POST', '/contacts/add', ['csrf_token' => $csrf, 'ship_id' => (string)$me]);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM player_contacts')['n'], 'you cannot add yourself');
+        $this->web('POST', '/contacts/block', ['csrf_token' => $csrf, 'ship_id' => (string)$me]);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM player_blocks')['n'], 'you cannot block yourself');
+
+        // The profile has the buttons and returns to the profile.
+        $profile = $this->web('GET', '/player/' . $pal);
+        $this->assertPage($profile, 'profile', ['action="/contacts/add"', 'action="/contacts/block"', 'Add contact']);
+        $added = $this->web('POST', '/contacts/add', ['csrf_token' => $csrf, 'ship_id' => (string)$pal, 'return_to' => 'profile']);
+        $this->assertSame('/player/' . $pal, $added['location']);
+        $this->assertPage($this->web('GET', '/player/' . $pal), 'profile of a contact', ['action="/contacts/remove"', 'Remove contact']);
+        $page = $this->web('GET', '/contacts');
+        $this->assertPage($page, 'contacts, one', ['Wingmate', 'Your contacts (1 of', '/messages/compose?to=Wingmate']);
+        $this->assertPage($this->web('GET', '/messages/compose'), 'compose picker', ['<datalist id="contacts-list">', '<option value="Wingmate">']);
+        $this->assertNotContains('value="Spammer"', $this->web('GET', '/messages/compose')['body'], 'only contacts are offered');
+
+        // Adding by name from the Contacts page.
+        $this->web('POST', '/contacts/add', ['csrf_token' => $csrf, 'name' => 'Spammer']);
+        $this->assertTrue($this->svc('contactService')->isContact($me, $pest), 'added by exact name');
+        $this->web('POST', '/contacts/remove', ['csrf_token' => $csrf, 'ship_id' => (string)$pest]);
+        $this->assertFalse($this->svc('contactService')->isContact($me, $pest));
+
+        // Blocking removes the contact, the page lists the block, and the message is not delivered.
+        $this->web('POST', '/contacts/block', ['csrf_token' => $csrf, 'ship_id' => (string)$pest]);
+        $this->assertPage($this->web('GET', '/contacts'), 'contacts, one block', ['Blocked captains (1 of', 'action="/contacts/unblock"']);
+        $this->assertPage($this->web('GET', '/player/' . $pest), 'profile of a blocked player', ['action="/contacts/unblock"', 'You have blocked this captain']);
+        $this->assertSame(1, count($this->svc('contactService')->contacts($me)), 'Wingmate is still a contact');
+        $sent = $this->svc('messagingService')->send($this->ship($pest), $me, 'Buy my stuff', 'Offer');
+        $this->assertTrue($sent['success'], 'the sender is told nothing');
+        $this->assertNotContains('Offer', $this->web('GET', '/messages')['body'], 'the blocked message is not in the inbox');
+        $this->svc('messagingService')->send($this->ship($pal), $me, 'Hello skipper', 'Greeting');
+        $this->assertPage($this->web('GET', '/messages'), 'inbox', ['Greeting']);
+
+        $this->web('POST', '/contacts/unblock', ['csrf_token' => $csrf, 'ship_id' => (string)$pest]);
+        $this->assertPage($this->web('GET', '/contacts'), 'contacts, unblocked', ['You have not blocked anyone']);
+    }
+
+    /** Issue #274: before the update add_contacts_blocks is applied the pages load, say what is needed and messages still work. */
+    public function testContactsPageBeforeTheUpdate(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $me = $this->makePlayer('Waiter', ['sector' => 5]);
+        $other = $this->makePlayer('Neighbour2', ['sector' => 6]);
+        $this->login($me);
+        $this->db()->execute('DROP TABLE player_contacts, player_blocks');
+        \BNT\Core\Database::forgetColumns();
+        try {
+            $this->assertPage($this->web('GET', '/contacts'), 'contacts before the update', ['add_contacts_blocks', 'Admin']);
+            $this->assertNotContains('action="/contacts/add"', $this->web('GET', '/contacts')['body'], 'no forms before the update');
+            $profile = $this->web('GET', '/player/' . $other);
+            $this->assertPage($profile, 'profile before the update', ['Send Message']);
+            $this->assertNotContains('id="contact-actions"', $profile['body'], 'no contact buttons');
+            $compose = $this->web('GET', '/messages/compose');
+            $this->assertPage($compose, 'compose before the update');
+            $this->assertNotContains('contacts-list', $compose['body'], 'no contacts picker');
+            $r = $this->web('POST', '/contacts/block', ['csrf_token' => $this->csrf('/status'), 'ship_id' => (string)$other]);
+            $this->assertSame('/contacts', $r['location']);
+            $this->assertPage($this->web('GET', '/contacts'), 'contacts after a refused change', ['add_contacts_blocks']);
+            $sent = $this->svc('messagingService')->send($this->ship($other), $me, 'Hello', 'Hi');
+            $this->assertTrue($sent['success'], 'player messages still send');
+            $this->assertPage($this->web('GET', '/messages'), 'inbox', ['Hi']);
+        } finally {
+            $this->db()->getConnection()->exec((string)file_get_contents($root . '/database/migrations/add_contacts_blocks.sql'));
+            \BNT\Core\Database::forgetColumns();
+        }
+    }
+
+    /** Issue #270: the API token page makes, lists and revokes tokens, behind CSRF and a per-player cap. */
+    public function testApiTokenPage(): void
+    {
+        $me = $this->makePlayer('Tokenist', ['sector' => 5]);
+        $other = $this->makePlayer('Neighbour', ['sector' => 6]);
+        $theirs = $this->svc('apiAuth')->createNamedToken($other, 'Not yours', 10);
+        $theirId = (int)$this->db()->fetchOne('SELECT token_id FROM api_tokens WHERE ship_id = :i', ['i' => $other])['token_id'];
+        $this->assertSame('/', $this->web('GET', '/settings/api-tokens')['location'], 'signed-out visitors are sent away');
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/status'), 'status', ['href="/settings/api-tokens"']);
+        $this->assertPage($this->web('GET', '/settings/api-tokens'), 'token page, empty', ['You have no API tokens', 'Make token']);
+
+        $csrf = $this->csrf('/settings/api-tokens');
+        $r = $this->web('POST', '/settings/api-tokens', ['name' => 'No csrf']);
+        $this->assertSame('/settings/api-tokens', $r['location'], 'a post without the CSRF token is bounced');
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM api_tokens WHERE ship_id = :i', ['i' => $me])['n']);
+
+        $made = $this->web('POST', '/settings/api-tokens', ['csrf_token' => $csrf, 'name' => 'My script']);
+        $this->assertPage($made, 'token made', ['id="new-token"', 'My script']);
+        $this->assertTrue(preg_match('#id="new-token-value"[^>]*>([0-9a-f]{128})<#', $made['body'], $m) === 1, 'the token is shown');
+        $token = $m[1];
+        $this->assertSame(200, $this->apiMe($token), 'the new token works against the API');
+        $row = $this->db()->fetchOne('SELECT * FROM api_tokens WHERE ship_id = :i', ['i' => $me]);
+        $this->assertSame(hash('sha256', $token), $row['token_hash'], 'only the hash is stored');
+
+        $list = $this->web('GET', '/settings/api-tokens');
+        $this->assertPage($list, 'token page, one token', ['My script', 'Last used']);
+        $this->assertNotContains($token, $list['body'], 'the token is never shown again');
+        $this->assertNotContains('id="new-token"', $list['body']);
+
+        $gone = $this->web('POST', '/settings/api-tokens/' . $theirId . '/revoke', ['csrf_token' => $csrf]);
+        $this->assertSame('/settings/api-tokens', $gone['location']);
+        $this->assertSame(200, $this->apiMe($theirs['token']), 'another player\'s token cannot be revoked');
+
+        $this->web('POST', '/settings/api-tokens/' . (int)$row['token_id'] . '/revoke', ['csrf_token' => $csrf]);
+        $this->assertSame(401, $this->apiMe($token), 'a revoked token fails against the API');
+
+        $cap = (int)self::$config['api']['max_tokens_per_player'];
+        $tokens = [];
+        for ($i = 0; $i < $cap; $i++) {
+            $tokens[] = $this->svc('apiAuth')->createNamedToken($me, 'T' . $i, $cap)['token'];
+        }
+        $full = $this->web('GET', '/settings/api-tokens');
+        $this->assertPage($full, 'token page at the cap', ['the most tokens allowed']);
+        $this->web('POST', '/settings/api-tokens', ['csrf_token' => $csrf, 'name' => 'One too many']);
+        $this->assertSame($cap, (int)$this->db()->fetchOne('SELECT COUNT(*) AS n FROM api_tokens WHERE ship_id = :i', ['i' => $me])['n'], 'the cap holds');
+
+        $this->web('POST', '/settings/api-tokens/revoke-all', ['csrf_token' => $csrf]);
+        foreach ($tokens as $t) {
+            $this->assertSame(401, $this->apiMe($t), 'revoke all signs every token out');
+        }
+        $this->assertSame(200, $this->apiMe($theirs['token']), 'and leaves other players alone');
+    }
+
     public function testPlayerPagesRenderWithAlignmentInformation(): void
     {
         $me = $this->makePlayer('Skipper', ['sector' => 5]);
@@ -277,12 +424,15 @@ class WebSmokeTest extends DbTestCase
     public function testEveryAdminPageHasTheSameMenuWithItsOwnPageMarked(): void
     {
         $player = $this->makePlayer('Menu Check', ['sector' => 5]);
+        $planet = $this->webPlanet('Menu Planet', 6);
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $pages = ['/admin' => '/admin', '/admin/players' => '/admin/players', "/admin/players/$player/edit" => '/admin/players',
-            '/admin/teams' => '/admin/teams', '/admin/universe' => '/admin/universe', '/admin/universe/sector/9' => '/admin/universe',
+            '/admin/teams' => '/admin/teams', '/admin/planets' => '/admin/planets', "/admin/planets/$planet/edit" => '/admin/planets',
+            '/admin/universe' => '/admin/universe', '/admin/universe/sector/9' => '/admin/universe',
             '/admin/logs' => '/admin/logs', '/admin/statistics' => '/admin/statistics', '/admin/npcs' => '/admin/npcs',
             '/admin/npcs/global' => '/admin/npcs/global', '/admin/news' => '/admin/news', '/admin/settings' => '/admin/settings',
-            '/admin/database' => '/admin/database', '/admin/images' => '/admin/images'];
+            '/admin/database' => '/admin/database', '/admin/images' => '/admin/images', '/admin/contact' => '/admin/contact',
+            '/admin/missions' => '/admin/missions', '/admin/replays' => '/admin/replays'];
         $menus = [];
         foreach ($pages as $path => $marked) {
             $page = $this->web('GET', $path);
@@ -294,7 +444,7 @@ class WebSmokeTest extends DbTestCase
             $this->assertSame([$marked], $here[1], "only $marked is marked on $path");
         }
         $first = reset($menus);
-        $this->assertCount(21, $first, 'every admin page and the way back to the game');
+        $this->assertCount(25, $first, 'every admin page and the way back to the game');
         $this->assertContains('/admin/npcs/global', implode(' ', $first));
         foreach ($menus as $path => $links) {
             $this->assertSame($first, $links, "the menu on $path matches the dashboard's");
@@ -583,6 +733,215 @@ class WebSmokeTest extends DbTestCase
         $this->assertContains('name="hull"', $this->web('GET', "/admin/players/$id2/edit")['body']);
     }
 
+    /** A planet for the planet editor tests; returns its id. */
+    private function webPlanet(string $name, int $sector = 5, ?int $owner = null, array $over = []): int
+    {
+        $over += ['planet_name' => $name, 'sector_id' => $sector, 'owner' => $owner];
+        $cols = array_keys($over);
+        $this->db()->execute('INSERT INTO planets (' . implode(', ', $cols) . ') VALUES (' . implode(', ', array_map(static fn($c) => ":$c", $cols)) . ')', $over);
+        return (int)$this->db()->fetchOne('SELECT MAX(planet_id) AS id FROM planets')['id'];
+    }
+
+    /** The planet form as the edit page posts it, with some values replaced. */
+    private function planetForm(int $id, array $over = []): array
+    {
+        $p = $this->db()->fetchOne('SELECT * FROM planets WHERE planet_id = :i', ['i' => $id]);
+        $form = ['planet_name' => $p['planet_name'], 'owner' => $p['owner'] === null ? '' : (string)$p['owner'], 'sector' => (string)$p['sector_id'],
+            'colonists' => (string)$p['colonists'], 'fighters' => (string)$p['fighters'], 'torps' => (string)$p['torps'],
+            'base_present' => '1', 'defeated_present' => '1'];
+        foreach (['ore', 'organics', 'goods', 'energy', 'credits'] as $c) {
+            $form[$c] = (string)$p[$c];
+        }
+        foreach (['prod_ore', 'prod_organics', 'prod_goods', 'prod_energy', 'prod_fighters', 'prod_torp'] as $c) {
+            $form[$c] = rtrim(rtrim(number_format((float)$p[$c], 2, '.', ''), '0'), '.');
+        }
+        foreach (['base', 'defeated'] as $flag) {
+            if (!empty($p[$flag])) {
+                $form[$flag] = '1';   // a checkbox sends nothing when unticked
+            }
+        }
+        return $over + $form;
+    }
+
+    /** Post the planet form with a fresh token; returns the redirect and the page it leads to. */
+    private function planetPost(int $id, array $fields, bool $withToken = true): array
+    {
+        $csrf = $this->csrf("/admin/planets/$id/edit");
+        $r = $this->web('POST', "/admin/planets/$id/update", ($withToken ? ['csrf_token' => $csrf] : []) + $fields);
+        $page = $r['location'] !== null && str_starts_with($r['location'], '/admin/planets') ? $this->web('GET', $r['location']) : ['status' => 0, 'body' => ''];
+        return [$r, $page];
+    }
+
+    /** Issue #216: the Planets list pages through every planet and finds them by name, owner or sector number. */
+    public function testAdminPlanetsListSearchesAndPages(): void
+    {
+        $owner = $this->makePlayer('Landed Gentry', ['sector' => 3]);
+        $npc = $this->makePlayer('Corsair Npc', ['sector' => 3, 'is_npc' => true]);
+        $a = $this->webPlanet('Alpha Prime', 4, $owner, ['colonists' => 1234567]);
+        $b = $this->webPlanet('Beta Rock', 7, null);
+        $this->webPlanet('Gamma NPC World', 7, $npc, ['base' => true]);
+        $this->web('GET', '/admin/planets');
+        $this->assertSame('/admin/login', $this->web('GET', '/admin/planets')['location'], 'sign-in is needed');
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+
+        $page = $this->web('GET', '/admin/planets');
+        $this->assertPage($page, 'planets list', ['Planet Management', '3 planet(s)', 'Alpha Prime', 'Beta Rock', 'Gamma NPC World', 'Landed Gentry', 'Corsair Npc', '(NPC)',
+            'nobody', '1,234,567', "/admin/planets/$a/edit", "/admin/planets/$b/edit", 'name="search"']);
+        $this->assertPage($this->web('GET', '/admin/planets?search=alpha'), 'by name', ['1 planet(s) matching "alpha"', 'Alpha Prime']);
+        $this->assertNotContains('Beta Rock', $this->web('GET', '/admin/planets?search=alpha')['body']);
+        $this->assertPage($this->web('GET', '/admin/planets?search=corsair'), 'by owner', ['Gamma NPC World']);
+        $this->assertNotContains('Alpha Prime', $this->web('GET', '/admin/planets?search=corsair')['body']);
+        $by = $this->web('GET', '/admin/planets?search=7');
+        $this->assertPage($by, 'by sector', ['Beta Rock', 'Gamma NPC World']);
+        $this->assertNotContains('Alpha Prime', $by['body'], 'sector 7 only');
+        $this->assertPage($this->web('GET', '/admin/planets?search=%25'), 'a percent sign is text', ['0 planet(s)', 'No planets found.']);
+
+        for ($i = 1; $i <= 52; $i++) {
+            $this->webPlanet("Filler $i", 9);
+        }
+        $first = $this->web('GET', '/admin/planets');
+        $this->assertPage($first, 'first page', ['55 planet(s)', 'page 1 of 2', 'Next']);
+        $this->assertNotContains('Filler 52', $first['body']);
+        $this->assertPage($this->web('GET', '/admin/planets?page=2'), 'second page', ['page 2 of 2', 'Filler 52', 'Previous']);
+        $this->assertPage($this->web('GET', '/admin/planets?page=99'), 'a page past the end shows the last', ['page 2 of 2']);
+        $this->assertPage($this->web('GET', '/admin/planets?search=filler&page=2'), 'search and page', ['52 planet(s) matching "filler"', 'search=filler']);
+    }
+
+    /** Issue #216: the sector editor links to the planet editor, which shows the planet and saves a change to it. */
+    public function testAdminCanEditAPlanet(): void
+    {
+        $owner = $this->makePlayer('Planet Holder', ['sector' => 3]);
+        $new = $this->makePlayer('Next Holder', ['sector' => 3]);
+        $hold = $this->makePlayer('Guild Holdings', ['sector' => 3, 'is_npc' => true]);
+        $raid = $this->makePlayer('Smoke Raider', ['sector' => 3, 'is_npc' => true]);
+        $this->db()->execute("INSERT INTO npc_profiles (ship_id, faction, archetype, state) VALUES (:id, 'guild', 'trader', '{\"planet_holder\": true}'::jsonb)", ['id' => $hold]);
+        $this->db()->execute("INSERT INTO npc_profiles (ship_id, faction, archetype) VALUES (:id, 'xenobe', 'raider')", ['id' => $raid]);
+        $id = $this->webPlanet('Old Name', 6, $owner, ['colonists' => 100, 'corp' => 2]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+
+        $this->assertPage($this->web('GET', '/admin/universe/sector/6'), 'sector editor', ["/admin/planets/$id/edit", 'Old Name']);
+        $form = $this->web('GET', "/admin/planets/$id/edit");
+        $this->assertPage($form, 'planet editor', ['Edit Planet: Old Name', 'Save Planet', 'name="planet_name" value="Old Name"', 'name="owner"', 'Planet Holder',
+            'Next Holder', 'Nobody', 'name="sector" value="6"', 'name="colonists" value="100"', 'name="prod_ore" value="20"', 'name="prod_torp" value="10"',
+            'name="base_present"', 'name="defeated_present"', 'name="restless_now_present"', 'Restless now: skip to the 14-day mark', 'Not editable here', 'Team sharing it', 'Derelict', 'novalidate']);
+        $this->assertPage($form, 'owner groups', ['<optgroup label="Faction holders">', 'Guild Holdings (Merchant Guild)', '<optgroup label="Players and NPCs">', 'Smoke Raider (NPC, Xenobe Raiders)']);
+        $this->assertTrue(strpos($form['body'], 'Faction holders') < strpos($form['body'], 'Players and NPCs') && strpos($form['body'], 'Nobody') < strpos($form['body'], 'Faction holders'), 'Nobody, then the holders, then the rest');
+        $this->assertNotContains(' style="', explode('</form>', explode('id="planet"', $form['body'], 2)[1], 2)[0], 'no inline styles in the planet form');
+        $this->assertTrue((bool)preg_match('#<option value="' . $owner . '"\s+selected#', $form['body']), 'the current owner is selected');
+
+        [$r, $page] = $this->planetPost($id, $this->planetForm($id, ['planet_name' => 'Renamed', 'owner' => (string)$new, 'colonists' => '5000', 'base' => '1',
+            'prod_ore' => '30', 'prod_goods' => '10']));
+        $this->assertSame("/admin/planets/$id/edit", $r['location']);
+        $this->assertPage($page, 'after saving', ['Planet saved (7 fields changed)', 'Renamed', 'value="5000"']);
+        $p = $this->db()->fetchOne('SELECT * FROM planets WHERE planet_id = :i', ['i' => $id]);
+        $this->assertSame(['Renamed', $new, 5000, true, 0, 30.0, 10.0], [$p['planet_name'], (int)$p['owner'], (int)$p['colonists'], (bool)$p['base'], (int)$p['corp'],
+            (float)$p['prod_ore'], (float)$p['prod_goods']]);
+        $this->assertContains('Planet saved (9 fields changed)', $this->planetPost($id, $this->planetForm($id, ['planet_name' => 'Again', 'owner' => '', 'ore' => '5', 'goods' => '6', 'energy' => '7', 'credits' => '8', 'fighters' => '9', 'torps' => '10', 'sector' => '8']))[1]['body']);
+
+        // Issue #149: the unrest checkbox is on the form (ticked by default) and unticking it saves.
+        $form = $this->web('GET', "/admin/planets/$id/edit");
+        $this->assertPage($form, 'unrest checkbox', ['name="unrest_enabled_present"', 'Unrest: can declare independence when neglected', 'Restless now: skip to the ', 'Not available for this planet: nobody owns it']);
+        $this->assertTrue((bool)preg_match('#name="unrest_enabled" value="1"\s+checked#', $form['body']), 'ticked by default');
+        $this->assertContains('Planet saved (1 field changed)', $this->planetPost($id, $this->planetForm($id, ['unrest_enabled_present' => '1']))[1]['body']);
+        $this->assertFalse((bool)$this->db()->fetchOne('SELECT unrest_enabled FROM planets WHERE planet_id = :i', ['i' => $id])['unrest_enabled']);
+        $this->assertFalse((bool)preg_match('#name="unrest_enabled" value="1"\s+checked#', $this->web('GET', "/admin/planets/$id/edit")['body']), 'unticked after saving');
+    }
+
+    /** Issue #216: every way the planet form can fail names what was not saved and why, saves nothing, and keeps what was typed. */
+    public function testPlanetFormRefusalsShowAMessageAndKeepTheInput(): void
+    {
+        $owner = $this->makePlayer('Steady Owner', ['sector' => 3]);
+        $id = $this->webPlanet('Steady', 6, $owner, ['colonists' => 100]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $cases = [
+            'blank name' => [['planet_name' => '  '], 'Name: must be 1 to 100 characters'],
+            'text colonists' => [['colonists' => 'lots'], 'Colonists: enter a whole number'],
+            'negative ore' => [['ore' => '-3'], 'Ore: must be between 0 and'],
+            'huge fighters' => [['fighters' => '2147483648'], 'Fighters: must be between 0 and'],
+            'sector 1' => [['sector' => '1'], 'Sector: planets cannot be placed in sector 1'],
+            'no such sector' => [['sector' => '9999'], 'Sector: there is no sector 9999'],
+            'no such owner' => [['owner' => '424242'], 'Owner: there is no ship 424242'],
+            'production total' => [['prod_ore' => '50'], 'Production: the six shares add up to 130%'],
+            'production decimals' => [['prod_ore' => '1.234'], 'Ore production: enter a number from 0 to 100 with at most two decimals'],
+            'unknown field' => [['corp' => '3'], 'is not one the planet editor saves'],
+        ];
+        foreach ($cases as $label => [$over, $expect]) {
+            $typed = $over + ['planet_name' => 'Typed Name'];
+            [$r, $page] = $this->planetPost($id, $this->planetForm($id, $typed));
+            $this->assertSame("/admin/planets/$id/edit", $r['location'], $label);
+            $this->assertPage($page, $label, ['alert alert-error', 'Planet not saved. ', $expect, 'Nothing was changed, and what you typed is still in the form']);
+            $this->assertContains('value="' . htmlspecialchars($typed['planet_name']) . '"', $page['body'], "$label keeps the typed name");
+            foreach (['colonists', 'ore', 'fighters', 'sector', 'prod_ore'] as $f) {
+                if (isset($over[$f])) {
+                    $this->assertContains('name="' . $f . '" value="' . htmlspecialchars($over[$f]) . '"', $page['body'], "$label keeps what was typed in $f");
+                }
+            }
+            $row = $this->db()->fetchOne('SELECT planet_name, colonists, ore, sector_id, owner FROM planets WHERE planet_id = :i', ['i' => $id]);
+            $this->assertSame(['Steady', 100, 0, 6, $owner], [$row['planet_name'], (int)$row['colonists'], (int)$row['ore'], (int)$row['sector_id'], (int)$row['owner']], "$label saves nothing");
+            $this->assertNotContains('Typed Name', $this->web('GET', "/admin/planets/$id/edit")['body'], "$label: the typed values are shown once");
+        }
+        // Several problems are all listed; a bad token is refused on the edit page with what was typed.
+        [, $page] = $this->planetPost($id, $this->planetForm($id, ['colonists' => 'x', 'sector' => '9999']));
+        $this->assertPage($page, 'several', ['Colonists: enter a whole number', 'Sector: there is no sector 9999']);
+        $r = $this->web('POST', "/admin/planets/$id/update", $this->planetForm($id, ['planet_name' => 'Kept Name', 'csrf_token' => 'expired']));
+        $this->assertSame("/admin/planets/$id/edit", $r['location']);
+        $this->assertPage($this->web('GET', $r['location']), 'expired form', ['Planet not saved. The form could not be verified', 'value="Kept Name"']);
+        $r = $this->web('POST', "/admin/planets/$id/update", $this->planetForm($id));
+        $this->assertSame("/admin/planets/$id/edit", $r['location'], 'no token at all');
+        $this->assertSame('Steady', $this->db()->fetchOne('SELECT planet_name FROM planets WHERE planet_id = :i', ['i' => $id])['planet_name']);
+    }
+
+    /** Issue #216: a save with nothing different says so, and a database error is shown on the edit page. */
+    public function testPlanetSavesThatChangeNothingSayUnchangedAndDatabaseErrorsAreShown(): void
+    {
+        $id = $this->webPlanet('Same Planet', 6, null, ['colonists' => 10]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        [$r, $page] = $this->planetPost($id, $this->planetForm($id));
+        $this->assertSame("/admin/planets/$id/edit", $r['location']);
+        $this->assertPage($page, 'unchanged', ['alert alert-success', 'Planet unchanged']);
+        $this->assertNotContains('Planet saved', $page['body']);
+
+        $this->db()->query('CREATE OR REPLACE FUNCTION bnt_test_refuse_planet() RETURNS trigger AS $f$ BEGIN
+            IF NEW.planet_name = \'Refused Planet\' THEN RAISE EXCEPTION \'refused by the test trigger\'; END IF; RETURN NEW; END $f$ LANGUAGE plpgsql');
+        $this->db()->query('CREATE TRIGGER bnt_test_refuse_planet BEFORE UPDATE ON planets FOR EACH ROW EXECUTE FUNCTION bnt_test_refuse_planet()');
+        try {
+            [$r, $page] = $this->planetPost($id, $this->planetForm($id, ['planet_name' => 'Refused Planet', 'colonists' => '55']));
+            $this->assertSame("/admin/planets/$id/edit", $r['location']);
+            $this->assertPage($page, 'db error', ['Planet not saved. The database refused the change', 'value="Refused Planet"', 'value="55"']);
+        } finally {
+            $this->db()->query('DROP TRIGGER IF EXISTS bnt_test_refuse_planet ON planets');
+            $this->db()->query('DROP FUNCTION IF EXISTS bnt_test_refuse_planet()');
+        }
+        $this->assertSame('Same Planet', $this->db()->fetchOne('SELECT planet_name FROM planets WHERE planet_id = :i', ['i' => $id])['planet_name']);
+    }
+
+    /** Issue #216: a planet deleted while the form was open, and an admin session that ended, each say so. */
+    public function testEditOfAMissingPlanetOrAnEndedSessionShowsAMessage(): void
+    {
+        $id = $this->webPlanet('Soon Gone', 6);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $csrf = $this->csrf("/admin/planets/$id/edit");
+        $form = $this->planetForm($id, ['planet_name' => 'Late Edit']);
+        $this->db()->execute('DELETE FROM planets WHERE planet_id = :i', ['i' => $id]);
+        $r = $this->web('POST', "/admin/planets/$id/update", ['csrf_token' => $csrf] + $form);
+        $this->assertSame('/admin/planets', $r['location']);
+        $this->assertPage($this->web('GET', '/admin/planets'), 'missing planet on save', ["Planet not saved. Planet $id no longer exists"]);
+        $r = $this->web('GET', "/admin/planets/$id/edit");
+        $this->assertSame('/admin/planets', $r['location']);
+        $this->assertPage($this->web('GET', '/admin/planets'), 'missing planet on open', ['Planet not found']);
+
+        // Without a signed-in admin: the sign-in page says the edit was not saved, and the typed values are kept.
+        $id2 = $this->webPlanet('Open Form', 6, null, ['colonists' => 10]);
+        $this->web('GET', '/admin/logout');
+        $r = $this->web('POST', "/admin/planets/$id2/update", $this->planetForm($id2, ['colonists' => '99', 'csrf_token' => $csrf]));
+        $this->assertSame('/admin/login', $r['location']);
+        $this->assertContains('Planet not saved. Your admin session has ended', $this->web('GET', '/admin/login')['body']);
+        $this->assertSame(10, (int)$this->db()->fetchOne('SELECT colonists FROM planets WHERE planet_id = :i', ['i' => $id2])['colonists']);
+        $this->assertSame('/admin/login', $this->web('GET', "/admin/planets/$id2/edit")['location']);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertContains('name="colonists" value="99"', $this->web('GET', "/admin/planets/$id2/edit")['body']);
+    }
+
     /** Issue #215: every way the ship form can fail names what was not saved and why, saves nothing, and keeps what was typed. */
     public function testShipFormRefusalsShowAMessageAndKeepTheInput(): void
     {
@@ -737,6 +1096,40 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($this->web('GET', '/help'), 'player help', ['Back to Main', 'href="/help"']);
     }
 
+    /** Issue #263: one search box in the menu finds players, planets, sectors and the captain's own messages. */
+    public function testTheMenuSearchBoxFindsPlayersPlanetsSectorsAndMessages(): void
+    {
+        $this->assertSame('/', $this->web('GET', '/player/search?q=nova')['location'], 'guests are sent to the front page');
+
+        $me = $this->makePlayer('Nova Searcher', ['sector' => 5]);
+        $friend = $this->makePlayer('Nova Friend', ['sector' => 6]);
+        $other = $this->makePlayer('Quiet Stranger', ['sector' => 7]);
+        $this->webPlanet('Nova Colony', 4, $me);
+        $this->webPlanet('Nova Secret', 9, $other);
+        $this->db()->execute("UPDATE universe SET sector_name = 'Nova Reach' WHERE sector_id = 8");
+        $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m)', ['f' => $friend, 't' => $me, 's' => 'Nova convoy', 'm' => 'Hello']);
+        $this->db()->execute('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m)', ['f' => $other, 't' => $friend, 's' => 'Nova plans', 'm' => 'Private']);
+        $this->login($me);
+
+        $main = $this->web('GET', '/main');
+        $this->assertPage($main, 'main page', ['action="/player/search"', 'name="q"', 'role="search"', 'aria-label="Search players, planets, sectors and messages"']);
+
+        $found = $this->web('GET', '/player/search?q=nova');
+        $this->assertPage($found, 'search results', ['id="search-players"', 'id="search-planets"', 'id="search-sectors"', 'id="search-messages"',
+            'Nova Friend', 'Nova Colony', 'Nova Reach', 'Nova convoy', '/messages/view/', '/planet/manage/', '/galaxy?sector=8', 'value="nova"']);
+        $this->assertNotContains('Nova Secret', $found['body'], 'another player\'s planet never appears');
+        $this->assertNotContains('Nova plans', $found['body'], 'another pair\'s message never appears');
+
+        $this->assertPage($this->web('GET', '/player/search?q=7'), 'sector by number', ['id="search-sectors"', '/galaxy?sector=7']);
+        $this->assertPage($this->web('GET', '/player/search?q=x'), 'too short', ['at least 2 characters']);
+        $this->assertPage($this->web('GET', '/player/search'), 'empty search', ['Enter a player, planet, sector or message']);
+        $this->assertPage($this->web('GET', '/player/search?q=zzzz'), 'nothing found', ['Nothing found matching']);
+        $this->assertPage($this->web('GET', '/player/search?q[]=nova'), 'an array as the query is no query', ['Enter a player, planet, sector or message']);
+        $xss = $this->web('GET', '/player/search?q=' . urlencode('<script>alert(1)</script>'));
+        $this->assertPage($xss, 'markup in the query', ['&lt;script&gt;']);
+        $this->assertNotContains('<script>alert(1)</script>', $xss['body'], 'the query is escaped');
+    }
+
     public function testTheMessagesLinkStandsOutWhileMessagesAreUnread(): void
     {
         $me = $this->makePlayer('Reader', ['sector' => 5]);
@@ -861,6 +1254,140 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', '/port/purchase', ['csrf_token' => $csrf, 'item' => 'fighters', 'amount' => '3']);
         $this->assertSame(\BNT\Models\ShipCapacity::fighters(0), (int)$this->ship($me)['ship_fighters'], 'filled to capacity');
         $this->assertContains('disabled title="Your ship carries all the fighters it can hold"', $this->web('GET', '/port')['body']);
+    }
+
+    /** Issue #279: the trade table reads from the player's side (Selling / Buying, "costs" / "pays"), not the port's. */
+    public function testPortTradeTableIsReadFromThePlayersSide(): void
+    {
+        $this->db()->execute("UPDATE universe SET port_type = 'energy' WHERE sector_id = 1");
+        $me = $this->makePlayer('Table Reader', ['sector' => 1, 'credits' => 500000, 'hull' => 5,
+            'ship_ore' => 0, 'ship_organics' => 7, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->login($me);
+        $body = $this->web('GET', '/port')['body'];
+        $flat = trim((string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body))));
+
+        foreach (['Commodity', 'Port Status', 'Price', 'Port stock', 'In your holds', 'Trade'] as $heading) {
+            $this->assertContains('<th scope="col">' . $heading . '</th>', $body, "column header $heading");
+        }
+        foreach (['Buy Price', 'Sell Price', 'Your Stock</th>', 'Port Stock</th>'] as $old) {
+            $this->assertNotContains($old, $body, "old column $old is gone");
+        }
+        $this->assertContains('Energy port:', $flat, 'the port-type line');
+        $this->assertContains('selling energy; buying ore, organics and goods.', $flat, 'what the port sells and buys');
+        $this->assertNotContains('Port Type:', $body, 'the old notice is gone');
+        $this->assertSame(1, substr_count($flat, 'Energy port'), 'the port type is shown once');
+
+        $row = static function (string $html, string $commodity): string {
+            preg_match('#<tr>\s*<th scope="row"[^>]*>' . $commodity . '</th>(.*?)</tr>#s', $html, $m);
+            return trim((string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $m[1] ?? ''))));
+        };
+        $this->assertSame(1, preg_match('/^Selling costs [\d,]+ cr each /', $row($body, 'energy')), 'energy: ' . $row($body, 'energy'));
+        $this->assertSame(1, preg_match('/^Buying pays [\d,]+ cr each /', $row($body, 'ore')), 'ore: ' . $row($body, 'ore'));
+        $this->assertContains('You have no ore to sell', $row($body, 'ore'), 'nothing aboard: a note, not a form');
+        $this->assertContains('aria-label="Units of energy to buy"', $body, 'the port sells energy: a Buy form');
+        $this->assertNotContains('aria-label="Units of ore to sell"', $body, 'no Sell form for ore with empty holds');
+        $this->assertNotContains('aria-label="Units of energy to sell"', $body, 'the port does not buy energy');
+        $this->assertNotContains('aria-label="Units of ore to buy"', $body, 'the port does not sell ore');
+
+        // With some aboard, the Sell form appears with the same field names as before.
+        $this->assertContains('aria-label="Units of organics to sell"', $body, 'organics are aboard: a Sell form');
+        $this->assertNotContains('You have no organics to sell', $body);
+        $this->assertSame(1, preg_match('#name="action" value="sell">\s*<input type="hidden" name="commodity" value="organics">\s*<input aria-label="Units of organics to sell" type="number" name="amount" min="1" max="7" value="7"#', $body), 'sell form fields unchanged');
+
+        // The hints are worded from the player's side.
+        $this->assertContains("Buying here costs more when the port's stock is low", $flat);
+        $this->assertContains("Selling here pays less when the port's stock is high", $flat);
+        $this->assertNotContains('Port sells expensive', $body);
+    }
+
+    public function testSuperPortAndSpecialPortLinesAndRows(): void
+    {
+        $this->db()->execute("UPDATE universe SET port_type = 'super' WHERE sector_id = 1");
+        $me = $this->makePlayer('Super Reader', ['sector' => 1, 'credits' => 500000, 'hull' => 5,
+            'ship_ore' => 3, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->login($me);
+        $body = $this->web('GET', '/port')['body'];
+        $flat = (string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body)));
+        $this->assertContains('Super port: selling ore, organics, goods and energy; buying nothing.', $flat);
+        $this->assertNotContains('to sell</span>', $body, 'a Super-Port buys nothing, so no sell notes or forms');
+        $this->assertNotContains('value="sell"', $body);
+
+        $this->db()->execute("UPDATE universe SET port_type = 'special' WHERE sector_id = 1");
+        $body = $this->web('GET', '/port')['body'];
+        $flat = (string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body)));
+        $this->assertContains('Special port: nothing is bought or sold here.', $flat);
+        $this->assertContains('Not traded here', $body);
+    }
+
+    /** Issue #281: the port type is said once, on every kind of port page. */
+    public function testPortTypeIsShownOnceOnEveryKindOfPortPage(): void
+    {
+        $me = $this->makePlayer('Once Reader', ['sector' => 1, 'credits' => 500000, 'hull' => 5]);
+        $this->login($me);
+        $flatOf = static fn (string $body): string => trim((string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body))));
+
+        // Ordinary, Super and special ports.
+        foreach (['ore' => 'Ore port:', 'super' => 'Super port:', 'special' => 'Special port:'] as $type => $line) {
+            $this->db()->execute("UPDATE universe SET port_type = '$type' WHERE sector_id = 1");
+            $body = $this->web('GET', '/port')['body'];
+            $this->assertNotContains('Port Type:', $body, "$type port: no old notice");
+            $this->assertSame(1, substr_count($flatOf($body), $line), "$type port: the type line appears once");
+            $this->assertSame(1, preg_match_all('/\b(ore|super|special) port\b/i', $flatOf($body)), "$type port: no other mention of the type");
+        }
+
+        // Starbase with a trade port: the type once, and the safe-zone words still there.
+        $this->db()->execute("UPDATE universe SET port_type = 'goods', is_starbase = TRUE WHERE sector_id = 1");
+        $body = $this->web('GET', '/port')['body'];
+        $flat = $flatOf($body);
+        $this->assertNotContains('Port Type:', $body);
+        $this->assertSame(1, substr_count($flat, 'Goods port:'), 'starbase with a port: the type once');
+        $this->assertContains('ORBITAL STARBASE', $body);
+        $this->assertContains('Starbase Services', $flat);
+        $this->assertContains('Combat is prohibited', $flat, 'the safe-zone information is kept');
+
+        // Starbase without a trade port.
+        $this->db()->execute("UPDATE universe SET port_type = 'none', is_starbase = TRUE WHERE sector_id = 1");
+        $body = $this->web('GET', '/port')['body'];
+        $flat = $flatOf($body);
+        $this->assertNotContains('Port Type:', $body);
+        $this->assertNotContains('None port', $flat, 'no "None port" wording');
+        $this->assertSame(1, substr_count($flat, 'No trade port: nothing is bought or sold here.'), 'starbase without a port: one line');
+        $this->assertContains('Combat is prohibited', $flat);
+
+        // Black-market sector (a special port).
+        $this->db()->execute("UPDATE universe SET is_starbase = FALSE, is_blackmarket = TRUE, port_type = 'special', port_contraband = 100 WHERE sector_id = 1");
+        $body = $this->web('GET', '/port')['body'];
+        $flat = $flatOf($body);
+        $this->assertNotContains('Port Type:', $body);
+        $this->assertSame(1, substr_count($flat, 'Special port:'), 'black market: the type once');
+        $this->assertContains('Black Market:', $body);
+    }
+
+    /** Issue #282: Known Ports uses the port page's wording (Selling / Buying, "costs" / "pays"). */
+    public function testKnownPortsUsesSellingAndBuyingWording(): void
+    {
+        $this->db()->execute("UPDATE universe SET port_type = 'energy' WHERE sector_id = 1");
+        $this->db()->execute("UPDATE universe SET port_type = 'ore' WHERE sector_id = 2");
+        $me = $this->makePlayer('Known Reader', ['sector' => 1, 'credits' => 500000, 'hull' => 5]);
+        $this->login($me);
+        $this->web('GET', '/port');                                                   // docking saves the prices seen
+        $this->svc('tradeService')->snapshotPort($this->ship($me), 2);               // and a port elsewhere, seen earlier
+        $this->db()->execute("UPDATE ship_known_ports SET priced_at = now() - interval '14 minutes' WHERE ship_id = :id AND sector_id = 2", ['id' => $me]);
+        $body = $this->web('GET', '/known-ports')['body'];
+        $flat = trim((string)preg_replace('/\s+/', ' ', strip_tags(str_replace('>', '> ', $body))));
+
+        $this->assertContains('Selling', $body);
+        $this->assertContains('Buying', $body);
+        $this->assertSame(1, preg_match('/Selling costs [\d,]+ cr each stock [\d,]+/', $flat), 'a selling cell: ' . $flat);
+        $this->assertSame(1, preg_match('/Buying pays [\d,]+ cr each/', $flat), 'a buying cell');
+        $this->assertContains('title="The port is selling: you can buy it here"', $body);
+        $this->assertContains('title="The port is buying: you can sell it here"', $body);
+        foreach (['The port sells: you pay', 'The port buys: you receive'] as $old) {
+            $this->assertNotContains($old, $body, "old tooltip $old is gone");
+        }
+        $this->assertSame(0, preg_match('/\b(sells|buys) [\d,]+/', $flat), 'no "sells N" / "buys N" in the port\'s own words');
+        $this->assertContains('14m ago', $flat, 'the price age is kept');
+        $this->assertContains('You are here', $flat, 'the live row is kept');
     }
 
     public function testUpgradesAreBoughtAndSoldOnlyAtAStarbase(): void
@@ -1568,9 +2095,81 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame('/', $this->web('GET', '/messages')['location']);
     }
 
+    /** Issue #249: tick messages on Inbox or Sent and delete them in one go. */
+    public function testPlayerMailBulkDelete(): void
+    {
+        $alice = $this->makePlayer('Bulk Alice');
+        $bob = $this->makePlayer('Bulk Bob');
+        $cara = $this->makePlayer('Bulk Cara');
+        $add = function (int $from, int $to, string $subject): int {
+            return (int)$this->db()->fetchOne('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m) RETURNING message_id',
+                ['f' => $from, 't' => $to, 's' => $subject, 'm' => 'x'])['message_id'];
+        };
+        $in = [$add($bob, $alice, 'Inbox one'), $add($bob, $alice, 'Inbox two'), $add($cara, $alice, 'Inbox three')];
+        $out = [$add($alice, $bob, 'Sent one'), $add($alice, $cara, 'Sent two')];
+        $others = $add($bob, $cara, 'Not for Alice');
+        $deleted = fn(int $id): array => $this->db()->fetchOne('SELECT deleted_by_sender AS s, deleted_by_recipient AS r FROM messages WHERE message_id = :id', ['id' => $id]) ?? ['s' => null, 'r' => null];
+
+        $this->login($alice);
+        $inbox = $this->web('GET', '/messages');
+        $this->assertPage($inbox, 'inbox with checkboxes', ['id="select-all"', 'Delete selected', '/messages/delete-selected', 'name="return_to" value="inbox"',
+            '/assets/js/messages.js', 'name="ids[]" value="' . $in[0] . '"', 'form="bulk-delete"']);
+        $this->assertPage($this->web('GET', '/messages/sent'), 'sent with checkboxes', ['id="select-all"', 'Delete selected', 'name="return_to" value="sent"', 'name="ids[]" value="' . $out[0] . '"']);
+        $this->assertSame(200, $this->web('GET', '/assets/js/messages.js')['status'], 'the script is served');
+        $csrf = $this->csrf('/messages');
+
+        // Bad CSRF changes nothing.
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => 'nope', 'return_to' => 'inbox', 'ids' => [$in[0]]]);
+        $this->assertSame('/messages', $r['location']);
+        $this->assertPage($this->web('GET', '/messages'), 'bad csrf', ['Invalid request']);
+        $this->assertFalse((bool)$deleted($in[0])['r'], 'bad CSRF deletes nothing');
+
+        // Nothing selected, or only junk ids.
+        foreach ([[], ['ids' => []], ['ids' => ['abc', '0', '-4']], ['ids' => 'x']] as $form) {
+            $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $csrf, 'return_to' => 'inbox'] + $form);
+            $this->assertSame('/messages', $r['location']);
+            $this->assertPage($this->web('GET', '/messages'), 'nothing selected', ['No messages selected']);
+        }
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $csrf, 'return_to' => 'inbox', 'ids' => range(1, 501)]);
+        $this->assertPage($this->web('GET', $r['location']), 'too many', ['Too many messages selected']);
+
+        // Inbox: two of hers, one that is in her Sent folder (ignored here), someone else's, and one that does not exist.
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $csrf, 'return_to' => 'inbox', 'ids' => [$in[0], $in[2], $out[0], $others, 999999]]);
+        $this->assertSame('/messages', $r['location']);
+        $page = $this->web('GET', '/messages');
+        $this->assertPage($page, 'inbox after bulk delete', ['2 messages deleted', 'Inbox two']);
+        $this->assertNotContains('Inbox one', $page['body']);
+        $this->assertNotContains('Inbox three', $page['body']);
+        $this->assertTrue((bool)$deleted($in[0])['r'] && !$deleted($in[0])['s'], 'recipient side only');
+        $this->assertFalse((bool)$deleted($in[1])['r'], 'not ticked: kept');
+        $this->assertFalse((bool)$deleted($out[0])['s'], 'a sent message is not deleted from the Inbox page');
+        $this->assertTrue(!$deleted($others)['s'] && !$deleted($others)['r'], 'a message between other players is untouched');
+
+        // Only ids that are not hers: nothing is deleted.
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $csrf, 'return_to' => 'inbox', 'ids' => [$others, $out[1]]]);
+        $this->assertPage($this->web('GET', $r['location']), 'only foreign ids', ['No messages deleted']);
+
+        // Sent: one message, by the singular wording; the recipient still has it.
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $csrf, 'return_to' => 'sent', 'ids' => [$out[0], $in[1]]]);
+        $this->assertSame('/messages/sent', $r['location']);
+        $page = $this->web('GET', '/messages/sent');
+        $this->assertPage($page, 'sent after bulk delete', ['1 message deleted', 'Sent two']);
+        $this->assertNotContains('Sent one', $page['body']);
+        $this->assertTrue((bool)$deleted($out[0])['s'] && !$deleted($out[0])['r'], 'sender side only');
+        $this->assertFalse((bool)$deleted($in[1])['r'], 'an inbox message is not deleted from the Sent page');
+
+        // A message deleted on both sides is removed for good.
+        self::$jar = tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->login($bob);
+        $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => $this->csrf('/messages'), 'return_to' => 'sent', 'ids' => [$in[0], $in[1], $in[2]]]);
+        $this->assertPage($this->web('GET', $r['location']), 'bob sent', ['2 messages deleted']);
+        $this->assertNull($this->db()->fetchOne('SELECT 1 AS x FROM messages WHERE message_id = :id', ['id' => $in[0]]), 'deleted on both sides: gone');
+        $this->assertTrue((bool)$deleted($in[1])['s'] && !$deleted($in[1])['r'], 'the recipient still has the other one');
+    }
+
     public function testTeamPagesAndTreasury(): void
     {
-        $founder = $this->makePlayer('Guild Boss', ['credits' => 200000]);
+        $founder = $this->makePlayer('Guild Boss', ['credits' => 200000, 'turns_used' => 1000]);   // deposits meet the transfer limits (issue #265)
         $member = $this->makePlayer('Guild Hand', ['credits' => 50000]);
         $this->login($founder);
         $this->assertPage($this->web('GET', '/teams'), 'teams', ['Teams', 'shared treasury']);
@@ -1734,6 +2333,90 @@ class WebSmokeTest extends DbTestCase
 
         $send('to_planet', 0);
         $this->assertPage($this->web('GET', "/planet/manage/$planetId"), 'zero', ['Amount must be positive']);
+    }
+    /** Issue #268: the Missions page is in the menu and renders its six mission lines; the admin settings list its group. */
+    public function testMissionsPageAndItsSettings(): void
+    {
+        $me = $this->makePlayer('Mission Reader', ['credits' => 1000]);
+        $this->login($me);
+        $page = $this->web('GET', '/missions');
+        $this->assertPage($page, 'missions page', ['<h2>Missions</h2>', 'Trader', 'Merchant', 'Explorer', 'Builder', 'Bounty Hunter', 'Warrior',
+            '<progress', 'Nothing to claim right now.', 'href="/missions"']);
+        $this->assertContains('href="/missions"', $this->web('GET', '/main')['body'], 'the menu links to Missions on every page');
+
+        $this->svc('playerCounters')->increment($me, 'trades', 60);
+        $this->assertPage($this->web('GET', '/missions'), 'a claimable mission', ['Claim 20,000 credits']);
+        $r = $this->web('POST', '/missions/claim', ['csrf_token' => $this->csrf('/missions'), 'mission' => 'trader']);
+        $this->assertSame('/missions', $r['location']);
+        $this->assertSame(21000, (int)$this->ship($me)['credits']);
+
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin/settings'), 'settings page', ['Goal missions with claimable rewards', 'Trader mission: reward for the first tier']);
+    }
+
+    /** Issue #266: a player writes to the admin, the admin reads, answers and closes it, and the daily limit holds. */
+    public function testContactTheAdminPlayerPageAndAdminInbox(): void
+    {
+        $me = $this->makePlayer('Contact Writer', ['credits' => 1000]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/contact-admin'), 'contact page', ['<h2>Contact the admin</h2>', 'New request', 'Report a player',
+            'You have sent <strong>0</strong> of 5', 'You have not sent any requests']);
+        $this->assertContains('href="/contact-admin"', $this->web('GET', '/status')['body'], 'the Status page links to it');
+        $this->assertContains('href="/contact-admin"', $this->web('GET', '/help')['body'], 'the Player Guide page links to it');
+
+        // A form without the token is refused; one with it is stored.
+        $form = ['category' => 'bug', 'subject' => 'Port page broken', 'message' => 'It will not load at sector 7.'];
+        $r = $this->web('POST', '/contact-admin', $form);
+        $this->assertSame('/contact-admin', $r['location']);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM contact_requests')['c'], 'no token, nothing stored');
+        $token = $this->csrf('/contact-admin');
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM contact_requests')['c']);
+
+        // A refused form keeps what was typed.
+        $this->web('POST', '/contact-admin', ['csrf_token' => $token, 'category' => 'question', 'subject' => '', 'message' => 'Keep this text please']);
+        $this->assertPage($this->web('GET', '/contact-admin'), 'refused form', ['Enter a subject', 'Keep this text please']);
+
+        $r = $this->web('POST', '/contact-admin', ['csrf_token' => $token] + $form);
+        $this->assertSame('/contact-admin', $r['location']);
+        $this->assertPage($this->web('GET', '/contact-admin'), 'sent', ['Your request was sent to the admin', 'Port page broken',
+            'It will not load at sector 7.', 'Waiting for the admin', 'You have sent <strong>1</strong> of 5']);
+        $id = (int)$this->db()->fetchOne('SELECT id FROM contact_requests')['id'];
+
+        // Admin side: the inbox, the dashboard reminder, reading and answering.
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $this->assertPage($this->web('GET', '/admin/contact'), 'admin inbox', ['Port page broken', 'Contact Writer', 'Bug', 'Unread', '<strong>1</strong> open, <strong>1</strong> unread']);
+        $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['1 unread request from players']);
+        $this->assertPage($this->web('GET', "/admin/contact/$id"), 'one request', ['Port page broken', 'It will not load at sector 7.', 'Send reply', 'Mark done without a reply']);
+        $this->assertPage($this->web('GET', '/admin/contact'), 'read now', ['<strong>0</strong> unread']);
+        $this->assertContains('/admin/contact', $this->web('GET', '/admin/universe')['body'], 'the admin menu links to Contact');
+
+        $this->web('POST', "/admin/contact/$id/reply", ['reply' => 'No token', 'close' => '1']);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages')['c'], 'a reply without the token sends nothing');
+        $adminToken = $this->csrf("/admin/contact/$id");
+        $r = $this->web('POST', "/admin/contact/$id/reply", ['csrf_token' => $adminToken, 'reply' => 'Fixed, please try again.', 'close' => '1']);
+        $this->assertSame('/admin/contact', $r['location'], 'a reply that closes goes back to the inbox');
+        $this->assertSame('done', $this->db()->fetchOne('SELECT status FROM contact_requests WHERE id = :i', ['i' => $id])['status']);
+        $this->assertSame('Re: Port page broken', $this->db()->fetchOne('SELECT subject FROM messages WHERE to_id = :i', ['i' => $me])['subject'], 'the player got a message');
+        $this->assertPage($this->web('GET', '/admin/contact'), 'open list is empty', ['Nothing here']);
+        $this->assertPage($this->web('GET', '/admin/contact?show=done'), 'done list', ['Port page broken', 'Done']);
+        $this->web('POST', "/admin/contact/$id/reopen", ['csrf_token' => $adminToken]);
+        $this->assertSame('open', $this->db()->fetchOne('SELECT status FROM contact_requests WHERE id = :i', ['i' => $id])['status'], 'opened again');
+        $this->web('POST', "/admin/contact/$id/done", ['csrf_token' => $adminToken]);
+        $this->assertSame('done', $this->db()->fetchOne('SELECT status FROM contact_requests WHERE id = :i', ['i' => $id])['status'], 'marked done');
+        $this->assertSame('/admin/contact', $this->web('GET', '/admin/contact/999999')['location'], 'an unknown request goes back to the inbox');
+
+        // The player sees the answer.
+        $this->assertPage($this->web('GET', '/contact-admin'), 'answered', ['Answered', 'The admin wrote:', 'Fixed, please try again.']);
+
+        // The daily limit (the admin's setting) holds, and 0 closes the page.
+        $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'Communication', 's' => ['contact.daily_limit' => '1']]);
+        $this->assertPage($this->web('GET', '/admin/settings'), 'settings page', ['Contact the admin: requests a player may send in 24 hours']);
+        $this->assertPage($this->web('GET', '/contact-admin'), 'limit reached', ['You have sent <strong>1</strong> of 1', 'You have reached the limit']);
+        $this->web('POST', '/contact-admin', ['csrf_token' => $token] + $form);
+        $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM contact_requests')['c'], 'over the limit, nothing stored');
+        $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'Communication', 's' => ['contact.daily_limit' => '0']]);
+        $this->assertPage($this->web('GET', '/contact-admin'), 'switched off', ['switched off on this server']);
+        $this->web('POST', '/admin/settings', ['csrf_token' => $this->csrf('/admin/settings'), 'group' => 'Communication', 's' => ['contact.daily_limit' => '5']]);
     }
     public function testAdminSettingsEditor(): void
     {
@@ -1905,7 +2588,7 @@ class WebSmokeTest extends DbTestCase
     public function testUniverseCanBeCreatedAndResetFromTheAdminPages(): void
     {
         // A fresh install: no universe yet.
-        $this->db()->execute('TRUNCATE universe, links, planets, sector_defence, traderoutes, salvage RESTART IDENTITY');
+        $this->db()->execute('TRUNCATE universe, links, planets, planet_scans, sector_defence, traderoutes, salvage RESTART IDENTITY');
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['No universe yet']);
         $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe', 'Map layout',
@@ -2283,6 +2966,97 @@ class WebSmokeTest extends DbTestCase
             $holder = null;
         }
     }
+    /** Issue #157: the Planet credits section on the IGB page and its move and sweep forms. */
+    public function testIbankPlanetCreditsMoveAndSweep(): void
+    {
+        $me = $this->makePlayer('Treasurer', ['turns' => 50]);
+        $this->login($me);
+        $this->assertPage($this->web('GET', '/ibank'), 'IGB without planets', ['Planet credits', 'You do not own any planets yet']);
+
+        $planet = function (string $name, int $credits, bool $base) use ($me): int {
+            $this->db()->execute('INSERT INTO planets (planet_name, sector_id, owner, credits, base) VALUES (:n, 5, :o, :c, :b)',
+                ['n' => $name, 'o' => $me, 'c' => $credits, 'b' => $base ? 'true' : 'false']);
+            return (int)$this->db()->fetchOne('SELECT MAX(planet_id) AS id FROM planets')['id'];
+        };
+        $a = $planet('Treasury', 10000, true);
+        $this->assertPage($this->web('GET', '/ibank'), 'IGB with one base', ['You need at least two planets with a base']);
+        $b = $planet('Vault', 500, true);
+        $c = $planet('Outpost', 3000, false);
+        $d = $planet('Mine', 4000, true);
+
+        $page = $this->web('GET', '/ibank');
+        $this->assertPage($page, 'IGB planet credits', ['id="planet-credits"', 'Planet credits', 'action="/ibank/planet-move"', 'action="/ibank/planet-sweep"',
+            'name="from_planet"', 'name="to_planet"', 'name="min"', 'name="max"', 'Move Credits', 'Sweep Credits', 'Treasury (sector 5, 10,000 CR)',
+            'Your planets', 'The bank keeps <strong>5%</strong>', '<strong>1 turn</strong>', 'You have 50 turns']);
+        $this->assertNotContains('left today', $page['body'], 'no cap line while the cap is 0');
+
+        // Move 2,000 from Treasury to Vault: 100 fee, 1,900 arrive, one turn.
+        $r = $this->web('POST', '/ibank/planet-move', ['csrf_token' => $this->csrf('/ibank'), 'from_planet' => (string)$a, 'to_planet' => (string)$b, 'amount' => '2000']);
+        $this->assertSame('/ibank', $r['location']);
+        $this->assertPage($this->web('GET', '/ibank'), 'after the move', ['Moved 2,000 credits from Treasury to Vault']);
+        $credits = fn(int $id): int => (int)$this->db()->fetchOne('SELECT credits FROM planets WHERE planet_id = :id', ['id' => $id])['credits'];
+        $this->assertSame([8000, 2400, 49], [$credits($a), $credits($b), (int)$this->ship($me)['turns']]);
+
+        // A planet without a base is refused, and so is a bad token.
+        $this->web('POST', '/ibank/planet-move', ['csrf_token' => $this->csrf('/ibank'), 'from_planet' => (string)$c, 'to_planet' => (string)$b, 'amount' => '100']);
+        $this->assertPage($this->web('GET', '/ibank'), 'no base', ['Outpost has no base']);
+        $this->web('POST', '/ibank/planet-move', ['csrf_token' => 'wrong', 'from_planet' => (string)$a, 'to_planet' => (string)$b, 'amount' => '100']);
+        $this->assertPage($this->web('GET', '/ibank'), 'bad token', ['Invalid request']);
+        $this->assertSame([8000, 2400], [$credits($a), $credits($b)]);
+
+        // Sweep into Vault, only planets holding at least 5,000: Treasury (8,000) gives at most 6,000; Mine (4,000) is below the minimum.
+        $this->web('POST', '/ibank/planet-sweep', ['csrf_token' => $this->csrf('/ibank'), 'to_planet' => (string)$b, 'min' => '5000', 'max' => '6000']);
+        $this->assertPage($this->web('GET', '/ibank'), 'after the sweep', ['Swept 6,000 credits from 1 planet into Vault', 'Skipped 1 planet without a base']);
+        $this->assertSame([2000, 2400 + 5700, 4000, 3000, 48], [$credits($a), $credits($b), $credits($d), $credits($c), (int)$this->ship($me)['turns']]);
+
+        // The daily cap shows on the page.
+        \BNT\Services\GameSettings::set($this->db(), 'ibank.planet_daily_cap', 20000);
+        try {
+            $this->assertPage($this->web('GET', '/ibank'), 'cap', ['at most <strong>20,000</strong> credits', '<strong>12,000</strong> left today', 'only what is left of the daily limit']);
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ibank.planet_daily_cap');
+        }
+
+        // The Deep Space style carries the same section.
+        \BNT\Services\GameSettings::set($this->db(), 'ui.deep_space', true);
+        try {
+            $this->assertPage($this->web('GET', '/ibank'), 'Deep Space IGB', ['class="ds-side"', 'id="planet-credits"', 'Sweep Credits']);
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
+        }
+    }
+
+    /** Issue #264: the Dump cargo form on the Ship Status page leaves debris on the main page; Federation space refuses it. */
+    public function testDumpCargoFormOnTheShipPage(): void
+    {
+        $id = $this->makePlayer('Dumper', ['sector' => 5, 'turns' => 10, 'ship_ore' => 100, 'ship_colonists' => 20]);
+        $this->login($id);
+        $status = $this->web('GET', '/status');
+        $this->assertPage($status, 'status', ['Dump cargo', 'action="/dump"', 'name="ore"', 'name="colonists"', 'costs 1 turn', 'Spacing colonists costs 10 alignment']);
+
+        $post = $this->web('POST', '/dump', ['csrf_token' => $this->csrf('/status'), 'ore' => '25', 'colonists' => '4', 'goods' => '']);
+        $this->assertSame('/status', $post['location']);
+        $this->assertPage($this->web('GET', '/status'), 'status after the dump', ['You dumped 25 ore, 4 colonists']);
+        $ship = $this->ship($id);
+        $this->assertSame(75, (int)$ship['ship_ore']);
+        $this->assertSame(16, (int)$ship['ship_colonists']);
+        $this->assertSame(9, (int)$ship['turns']);
+        $this->assertPage($this->web('GET', '/main'), 'main', ['Salvage', 'Jettisoned cargo', '25 ore, 4 colonists', 'Scoop (1 turn)']);
+
+        // Bad amounts are refused with a message and change nothing.
+        $this->web('POST', '/dump', ['csrf_token' => $this->csrf('/status'), 'ore' => '9999']);
+        $this->assertContains('You only have 75 ore', $this->web('GET', '/status')['body']);
+        $this->web('POST', '/dump', ['csrf_token' => 'wrong', 'ore' => '1']);
+        $this->assertSame(75, (int)$this->ship($id)['ship_ore']);
+
+        // In Federation space the form is replaced by the reason, and a posted dump is refused.
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $id]);
+        $this->assertPage($this->web('GET', '/status'), 'status in Federation space', ['You cannot dump cargo in Federation space']);
+        $this->assertNotContains('action="/dump"', $this->web('GET', '/status')['body']);
+        $this->web('POST', '/dump', ['csrf_token' => $this->csrf('/status'), 'ore' => '1']);
+        $this->assertSame(75, (int)$this->ship($id)['ship_ore']);
+    }
+
     public function testWebInstallerSetsUpANewServerAndDeletesItself(): void
     {
         $root = dirname(__DIR__, 2);

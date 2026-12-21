@@ -153,6 +153,7 @@ class PlanetController
         $this->shipModel->update((int)$ship['ship_id'], [
             'ship_colonists' => $ship['ship_colonists'] - $colonistsToTransfer
         ]);
+        $this->planetModel->tend($planetId);   // claiming a planet starts its clock and ends independence (issue #149)
 
         $this->session->set('message', "Planet colonized! Transferred $colonistsToTransfer colonists.");
         header('Location: /planet/' . $planetId);
@@ -174,6 +175,7 @@ class PlanetController
             exit;
         }
 
+        $this->planetModel->tend($planetId);   // opening the manage page tends the planet (issue #149)
         $planet['owner_faction'] = GameArtwork::PLAYER;   // only the player who owns it gets here: the banner shows the player colony (issue #188)
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
 
@@ -289,6 +291,7 @@ class PlanetController
             'prod_torp' => $prodTorp
         ]);
 
+        $this->planetModel->tend($planetId);   // tending (issue #149)
         $this->session->set('message', 'Production allocation updated');
         header('Location: /planet/manage/' . $planetId);
         exit;
@@ -302,6 +305,13 @@ class PlanetController
     public function setStellarGate(\BNT\Services\StellarGate $gate): void
     {
         $this->gate = $gate;
+    }
+
+    private ?\BNT\Services\PlayerCounters $counters = null;
+
+    public function setCounters(\BNT\Services\PlayerCounters $counters): void
+    {
+        $this->counters = $counters;
     }
 
     /** POST /planet/gate/:id - start the next tier of the planet's Stellar Gate (Cold War) */
@@ -368,6 +378,9 @@ class PlanetController
             'organics' => $planet['organics'] - $baseOrganics,
             'goods' => $planet['goods'] - $baseGoods
         ]);
+
+        $this->planetModel->tend($planetId);   // tending (issue #149)
+        $this->counters?->increment((int)$ship['ship_id'], \BNT\Services\PlayerCounters::BASES_BUILT);   // goal missions (issue #268)
 
         // Update sector ownership
         $this->updateSectorOwnership($planet['sector_id']);

@@ -37,6 +37,9 @@ final class ShipEditor
     {
         $devices = [];
         foreach (DeviceService::DEVICES as $key => $d) {
+            if ($key === 'survey_probe' && !$this->db->hasColumn('ships', $d['column'])) {
+                continue;   // the database update add_blind_navigation has not been applied yet (#246)
+            }
             $devices[$d['column']] = ['name' => $d['name'], 'kind' => $d['kind'], 'max' => DeviceService::configuredMax($this->config, $key)];
         }
         return ['limits' => ShipCapacity::limits($ship), 'devices' => $devices];

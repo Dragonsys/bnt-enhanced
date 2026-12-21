@@ -77,10 +77,13 @@ class Services
         $s['sectorRules'] = $sectors = new SectorRules($db, $config);
         $s['protectionRules'] = $protRules = new ProtectionRules($config);
         $s['combatModel'] = $combat = new Combat($db, $rules, $sectors, $bounty, $protRules);
+        $s['componentDamage'] = $componentDamage = new \BNT\Services\ComponentDamage($db);   // damaged components (issue #140)
+        $combat->setDamage($componentDamage);
         $s['universeModifiers'] = $modifiers = new \BNT\Services\UniverseModifiers($db);
         $s['ironmanService'] = $ironman = new \BNT\Services\IronmanService($db, $modifiers, $config);
         $s['salvageService'] = $salvage = new \BNT\Services\SalvageService($db, $modifiers, $config);
         $ironman->setSalvage($salvage);
+        $s['dumpCargoService'] = new \BNT\Services\DumpCargoService($db, $salvage, $sectors, $alignment, $config);
         // Ironman handles its own salvage; Wreck Fields (#77) drops salvage in any other round.
         $combat->setOnDestroyed(function (int $shipId, ?int $killerId) use ($ironman, $salvage): void {
             if ($ironman->enabled()) {
@@ -107,6 +110,7 @@ class Services
         $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
         $s['turnCap'] = new \BNT\Services\TurnCap($db, $config, $gameEvents, $press);
         $s['milestoneService'] = new MilestoneService($db, $config);
+        $s['planetIndependence'] = new \BNT\Services\PlanetIndependenceService($db, $config, $press);
         $s['teamTreasuryService'] = new TeamTreasuryService($db, $config);
         $s['banService'] = new \BNT\Services\BanService($db);
         $s['announcementService'] = new \BNT\Services\AnnouncementService($db, $config);
@@ -120,20 +124,30 @@ class Services
         $s['tradeService'] = $trade = new TradeService($db, $ship, $universe, $skill, $alignment, $sectors, $config, $contraband);
         $s['quickTradeService'] = new \BNT\Services\QuickTradeService($db, $trade);
         $s['planetTriageService'] = new \BNT\Services\PlanetTriageService($db, $config);
+        $s['planetScanService'] = new \BNT\Services\PlanetScanService($db, $ship, $planet, $config);
         $s['ruleNotices'] = new \BNT\Services\RuleNotices($db, $config, $s['gameRules'], $sectors, $contraband);
         $s['realspaceService'] = $realspace = new \BNT\Services\RealspaceService($db, $config);
+        $realspace->setDamage($componentDamage);
+        $s['repairService'] = new \BNT\Services\RepairService($db, $trade, $componentDamage, $config);   // armour and component repairs (issue #140)
         $s['universeGenerator'] = new \BNT\Services\UniverseGenerator($db, $serverConfig, $contraband, $graph, $sectors, $realspace);
         $s['universeGenerator']->setNpcSettings($settings);
         $s['universeGenerator']->setSwarm(new \BNT\Services\XenobeSwarm($db, $serverConfig, $npcs));
         $s['asymmetricFactions'] = $factions = new \BNT\Services\AsymmetricFactions($db, $npcs);
         $s['universeGenerator']->setFactions($factions);
+        $s['npcStartingPlanets'] = new \BNT\Services\NpcStartingPlanets($db, $serverConfig, $npcs);
+        $s['universeGenerator']->setNpcPlanets($s['npcStartingPlanets']);
         $s['winConditions']->setFactions($factions);
         $trade->setEvents($gameEvents);
         $s['knownPorts'] = $knownPorts = new \BNT\Services\KnownPorts($db, $config);
         $trade->setKnownPorts($knownPorts);
         $s['exploredSectors'] = $explored = new \BNT\Services\ExploredSectors($db, $skill);
+        $s['playerCounters'] = $counters = new \BNT\Services\PlayerCounters($db);
+        $s['missionService'] = new \BNT\Services\MissionService($db, $config, $counters);
+        $explored->setCounters($counters);
+        $trade->setCounters($counters);
         $s['hazardSummary'] = $hazards = new \BNT\Services\HazardSummary($db, $explored, $sectors);
         $s['blindNavigation'] = $blind = new \BNT\Services\BlindNavigation($db, $modifiers, $explored, $config);
+        $s['searchService'] = new \BNT\Services\SearchService($db, $blind);   // the one search box (issue #263)
         $s['upgradeTarget'] = new \BNT\Services\UpgradeTarget($db, $config, $trade);
         $s['npcControl'] = $control = new NpcControl($db, $settings, $config);
         $s['npcMonitor'] = $monitor = new NpcMonitor($db, $settings, $control, $config);
@@ -141,6 +155,10 @@ class Services
             $skill, $alignment, $sectors, $events, $config, $monitor, $contraband, $protection);
         $s['infamyService'] = new \BNT\Services\InfamyService($db, $config);
         $combatService->setInfamy($s['infamyService']);
+        $combatService->setCounters($counters);
+        $s['combatChance'] = $combatChance = new \BNT\Services\CombatChance($config);   // chance in combat, off by default (issue #142)
+        $combatService->setChance($combatChance, $componentDamage);
+        $s['combatReplay'] = new \BNT\Services\CombatReplay($combat, $attackLog);
         $combatService->setFactions($factions);
         $s['winConditions']->setInfamy($s['infamyService']);
         $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);
@@ -165,8 +183,10 @@ class Services
         $brain->setRealspace($realspace);
         $brain->setFuel($fuel);
         $s['npcTasks'] = new NpcSchedulerTasks($db, $config, $settings, $npcs, $brain, $control, $monitor, $police, $alignment, $graph);
-        $s['messagingService'] = new MessagingService($db, $filter, $events, $config);
+        $s['contactService'] = $contacts = new \BNT\Services\ContactService($db);   // contacts and blocks (issue #274)
+        $s['messagingService'] = new MessagingService($db, $filter, $events, $config, $contacts);
         $s['planetTransferService'] = new PlanetTransferService($db);
+        $s['planetCreditTransfer'] = new \BNT\Services\PlanetCreditTransfer($db, $config);
         $s['routeRanking'] = $ranking = new \BNT\Services\RouteRanking($config, $graph, $knownPorts, $ironman);
         $s['agentService'] = new AgentService($db, $trade, $graph, $config);
         $s['agentService']->setRanking($ranking);
@@ -176,6 +196,8 @@ class Services
         $news->setNpcAnswerer([new \BNT\NpcAgent\NpcInterviewAnswerer($db, $config), 'answer']);
         $s['mailer'] = $mailer = new Mailer($config);
         $s['passwordResetService'] = new PasswordResetService($db, $ship, $mailer, new RateLimiter($db), $config);
+        $s['forcedPasswordReset'] = new \BNT\Services\ForcedPasswordReset($db, $apiAuth, $config);
+        $s['contactRequestService'] = new \BNT\Services\ContactRequestService($db, $press, $mailer, $config);   // Contact the admin (issue #266)
         $s['contentTasks'] = new ContentSchedulerTasks($protection, $news, $rumours);
         $s['observationBuilder'] = new ObservationBuilder($db, $ship, $planet, $trade, $alignment, $rating, $events, $filter, $config, $contraband);
         return $s;

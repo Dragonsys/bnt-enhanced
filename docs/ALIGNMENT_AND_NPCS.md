@@ -43,6 +43,8 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
 * **NPC kill rows replace, not add to, the generic "destroy" row.** Destroying a Xenobe NPC gives +100 (not
   +150 +100); destroying a Guild/Police/Free NPC that is Neutral or better costs -300 (not -250 -300).
   The attack row (+50 / -100) still applies. All values are in `alignment.deltas`.
+* Dumping colonists into space (Dump cargo, issue #264) costs `dump_cargo.colonist_penalty` points (10 by default, Admin ->
+  Settings -> Travel; 0 = none), logged as `dump_colonists`. It is a setting, not an `alignment.deltas` row, and dumping other cargo costs none.
 * Defences that destroy a ship penalise the defence owner (-100 and -250) only if the victim was Neutral or
   better at the moment of the kill, and never for team-mates.
 * "Same message as today's safe-zone block": blocked FedSpace attacks return the existing text
@@ -90,7 +92,11 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
   (`npc.credit_cap_multiplier` x loadout credits, so successful traders don't compound without bound), and a trading skill for Guild (20) and Free
   Captains (10) - without a skill the default price model leaves no margin to trade on.
 * NPCs never attack their own faction (the combat service refuses and raises an anomaly alert), and Raiders pace
-  themselves with `npc.raider_attack_cooldown_min` (180) and only attack ships rated below `npc.raider_target_ratio` (0.5) of their own. Raiders hunt ships, not planets.
+  themselves with `npc.raider_attack_cooldown_min` (180) and only attack ships rated below `npc.raider_target_ratio` (0.5) of their own. Ordinary Raiders hunt ships, not planets; only the raiders of a Xenobe Swarm round also go after the captains' planets (see [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md#xenobe-swarm)).
+* **Chance in combat and repairs (issues #142 and #140).** When the admin turns chance in combat on, NPC fights roll like any
+  other ship fight, but the rating NPCs use to size up a target (`CombatRating`) keeps the expected values and ignores
+  component damage. NPC ships are left out of the slow, free repair at their own planets, they keep their free repair
+  and restock at home, and a respawn clears any component damage.
 * Scripted tick: `npc_scripted_tick` runs at most 25 NPCs and 200 ms per run (least recently run first) and never
   starts an action with less than `scripted_tick_margin_ms` left. Pathfinding is BFS over a cached graph rebuilt
   every 10 minutes, depth 20.
@@ -99,6 +105,21 @@ Existing databases upgrade with `psql -v ON_ERROR_STOP=1 --single-transaction -f
   never sell it. An NPC docking at a port saves its prices like a player, and `find_trade` ranks only those saved
   prices (empty, with a note, when `trade_routes.ranking` is off or in Sudden Death / Ironman). Blind Navigation does
   not apply to NPCs: they see the whole map and keep no explored-sector record.
+* **Planet holders (issue #217).** When a universe is created or reset, `universe.npc_planet_pct` (default 10%) of its
+  planets go to the factions, split by `count_per_1000` (Courier and zero-count factions excluded; see
+  [ADMIN_GUIDE.md](ADMIN_GUIDE.md) for the placement and values). Each faction that gets planets has one holder NPC
+  ("Federation Holdings", "Guild Holdings", "Xenobe Brood", "Free Captains' Holdings"), spawned like the Xenobe Hive Mind
+  and the Asymmetric Factions command NPCs: `npc_profiles.state` has `retired` and `planet_holder`, it has 0 turns and
+  waits docked on its first planet. Retired means the population task does not count or respawn it, the scripted tick,
+  the LLM worker and the faction rankings skip it, the Federation police do not hunt it (it is a pirate in the
+  Xenobe case), it is never marked Wanted and carries no Federation bounty (the daily alignment sweep clears one an
+  older game left on it, and players cannot place a bounty on it: "That captain can't be reached"), and Living Galaxy being off does not remove its planets. A later reset that keeps the accounts reuses the
+  same four holders; Ironman does not strip a holder's planets. Players attack and capture these planets with the normal
+  rules. In a Xenobe Swarm round the Xenobe holder's planets are placed in the hive sectors, one per hive in turn (the
+  Hive Mind and the hives are untouched; Capitals and relays get no such treatment). The planet pictures follow the
+  holder's faction (issue #188). NPC-owned planets, these included, never break away when neglected (issue #149: the
+  `planet_independence` task only looks at planets owned by players). A pirate raid on a very rich planet (issue #156), on the
+  other hand, does not skip NPC-owned planets.
 * Fallback: an LLM NPC runs scripted when `npc.llm_enabled` is off, its daily or the global budget is spent, three
   OpenRouter calls in a row failed, or the worker's heartbeat is older than 15 minutes. The worker retries a
   failing NPC after a 30-minute cool-down.
@@ -150,7 +171,7 @@ environment variable (`OPENROUTER_API_KEY`, `NPC_TOKENS_FILE`, `NPC_API_BASE_URL
 * Per-wake limits: `npc.max_steps` (8), `npc.wake_budget_usd` ($0.25), plus per-NPC and global daily USD caps (the daily caps are on
   the admin page; `max_steps` and `wake_budget_usd` go in `config/local.php`).
   OpenRouter's reported `usage.cost` is used; if absent, a conservative `npc.price_per_million` estimate applies.
-* Tools (14, schema-validated before any call): `go_to`, `scan`, `find_trade`, `trade`, `buy_rumour`, `attack_ship`,
+* Tools (15, schema-validated before any call): `go_to`, `scan`, `scan_planet`, `find_trade`, `trade`, `buy_rumour`, `attack_ship`,
   `deploy_defences`, `land`, `leave`, `planet_transfer`, `buy_upgrade`, `send_message`, `update_notebook`,
   `end_turn`. There is no tool that moves credits to another player, touches the IGB, or manages teams.
 * Prompts live in `config/npc_prompts/` (rules digest, persona, untrusted-data rule, output contract, and the
@@ -208,7 +229,7 @@ Database tests create a throw-away database per class; they are skipped (not fai
 | `go_to` NPC-only? | Yes in v1 (`/agent/go_to`). |
 | NPC turn multipliers? | Supported per faction (`turn_multiplier`), default 1.0, shown to admins. |
 | Models / spend? | Not chosen: `npc.default_model` is empty until an admin sets it; budgets default to $1/NPC/day, $10/day global. |
-| Can Raiders capture player planets? | No - scripted Raiders only attack ships and lay mines. |
+| Can Raiders capture player planets? | No - scripted Raiders only attack ships and lay mines. (Xenobe Swarm rounds are the exception: their raiders hunt and attack planets.) |
 
 ## Contraband (Void Relics)
 
@@ -264,7 +285,7 @@ and rumours (`RUMOURS_ENABLED`) are off by default and can also be switched from
 
 ### Protection
 
-* **Who:** new ships start `protected`; a ship rebuilt after an escape pod gets a 24 h respawn shield (once per 7 days).
+* **Who:** new ships start `protected`; a ship rebuilt after an escape pod gets a 24 h respawn shield (once per 7 days; the free rebuild of a small ship, which keeps its levels, gets none).
   Protected ships and their oldest three planets cannot be attacked (`PROTECTED_TARGET`, 403), mines/fighters/defences in
   a sector don't hurt them and don't block their moves (`DEFENCES_BLOCK_PROTECTED`, 400), and scripted Raiders cannot see them.
 * **Exit:** score at 25% of the active-player median (floor 10,000), 14 active days, attacking, deploying defences, or an

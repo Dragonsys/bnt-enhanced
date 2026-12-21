@@ -7,6 +7,428 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-20
+
+A feature release: repairs for armour and damaged components, optional chance in combat with replayable fights, goal missions
+and Admin -> Missions, contacts and a block list, Contact the admin, admin-forced password resets, a player API token page, a
+search box for players, planets, sectors and messages, dump cargo, bank transfer limits, planet scans, free rebuilds,
+neglected planets that declare independence, NPC factions that start with planets, an admin planet editor, towing by
+score and the clearer port trade table. Admin -> Settings now lists 136 settings in 17 groups (78 in 3.1.0).
+
+Upgrading from 3.1.0: copy the files over as usual, then open Admin -> Database and apply the
+ten pending updates, in this order: `add_free_rebuild` (#160), `add_planet_scans` (#159), `add_planet_independence` (#149),
+`add_missions` (#268), `add_forced_password_reset` (#269), `add_contacts_blocks` (#274), `add_contact_requests` (#266),
+`add_mission_settings` (#292), `add_component_damage` (#140) and `add_combat_replay` (#142). All ten are safe to run
+again. Nothing else in this release changes the database, and the new settings all have defaults in `config/config.php`,
+so `config/local.php` needs no edit. Until an update is applied the page or feature it belongs to says the update is
+needed (or simply does nothing) and nothing else breaks; the details are under each entry. Chance in combat is off by
+default, so fights give the results they always did until an admin turns it on.
+Upgrading from 3.0.x: the 3.1.0 updates (`add_explored_sectors` and `add_blind_navigation`) are pending too and come first
+in the same list. Upgrading from 2.2.0: follow [Upgrading from 2.2.0 to 3.0.0](INSTALL.md#upgrading-from-220-to-300) first;
+the updates are then listed with the others and apply in one go.
+
+### Added
+
+- **CONTRIBUTING.md (#301)**: how to write a bug report or feature request that can be acted on, how to report a
+  security problem privately, what happens after an issue is filed, and the short version of the pull request steps.
+- **Some chance in combat (#142)**: ship fights can roll. **Off by default** (Admin -> Settings -> Chance in combat,
+  `combat_chance.enabled`): with it off every fight gives exactly the results it always did. With it on, four rolls, each with its
+  own switch and numbers: **hit chance** (85% + 5% for each level of the shooter's beams - 5% for each level of the target's
+  engines, kept between 10% and 95%, a hit doing 90-110% of its damage; the return fire rolls too); **component damage** (a hit that
+  did damage has a 30% chance to knock 1-2 levels off the target's beams, shields, armour, engines, cloak or sensors, until
+  repaired as in #140); the defender's **lucky hit** (5% of the return hits that land do double damage); and **escape chance**
+  (getting away is a roll of 30% + 10% for each level of the better of the engines and cloak advantages, kept between 5% and 95%,
+  instead of the fixed check; a ship that gets away has a 20% chance to lose a level of engines, shields or armour). Every random
+  number comes from one seedable generator (`src/Services/CombatRng.php`, an integer xorshift, the same on every PHP version).
+  The fight report and the API (`data.chance`: seed, log id, rolls, notes, damaged components; new outcome `missed`) tell when a
+  roll mattered. Each such fight stores its seed and the inputs a replay needs (the two ships at their working levels, the
+  settings and the multipliers, no account data) with its attack log, and the new **Admin -> Replays** lists them and plays one
+  again roll for roll, showing whether it matches the log; a replay only reads. The attack rating NPCs use and the attack previews
+  keep the expected values. 20 new settings in a new **Chance in combat** group on Admin -> Settings.
+  **Needs the database update `add_combat_replay`** (Admin -> Database -> Apply; it adds the columns `attack_logs.seed`
+  and `attack_logs.replay`, safe to run again; the tenth 3.2.0 update): until it is applied nothing breaks, fights are logged as
+  before and Admin -> Replays says the update is needed. Logic in `src/Models/Combat.php` (`fightWithChance()`),
+  `src/Services/CombatChance.php`, `CombatReplay.php` and `CombatRng.php`; page in `src/Controllers/CombatReplayController.php`; migration
+  `database/migrations/add_combat_replay.sql` (also in `database/schema.sql` and `src/Services/Migrator.php`); tests in
+  `tests/php/CombatChanceTest.php`. The Player Guide, Admin Guide, Install guide and API documentation describe it.
+- **Repairs (#140)**: armour points and damaged components can be bought back. At a starbase the **Repairs** section of the
+  Upgrades page (classic and Deep Space styles) sells armour points (`repairs.armor_price`, 5 credits a point, with the usual
+  starbase alignment prices, never past what the Armor level holds) and repairs each damaged component, one level or all of
+  it, for `repairs.component_pct` (60%) of what that upgrade level costs to buy (Engineering bonus and alignment prices
+  count). A ship in a sector with one of its own planets repairs slowly and for free: the new `planet_repair` scheduler task
+  (every 2 minutes) gives back `repairs.planet_armor_pct` (0.5% of the armour maximum, at least 1 point) and one level of
+  each damaged component per `repairs.planet_component_hours` (6) hours since the damage; NPC ships are left out, and
+  `repairs.planet_enabled` switches it off. Damage is kept per ship in the new table `ship_component_damage`; a damaged
+  component works at its level minus the damage (never below 0) in combat (beams, shields, armour, cloak, sensors, engines),
+  in the escape check and in realspace flight, while hull, power, computer and torpedo launchers can be damaged and repaired
+  but their loads stay as before. The Status page ("5 (damaged by 2, works at 3)") and the API (`ship.component_damage` in
+  the main, status and scan data) show it; new API calls `GET /api/v1/game/repair`, `POST /api/v1/game/repair/armour` and
+  `POST /api/v1/game/repair/component`; the player editor has a **Component damage** box with Clear and Clear all (written to
+  the admin log). An escape pod, a free rebuild and an NPC respawn clear the damage, selling levels back trims it. Fights damage
+  components only with chance in combat on (#142, off by default). Five new settings in a new **Repairs**
+  group on Admin -> Settings. **Needs the database update `add_component_damage`**
+  (Admin -> Database -> Apply; it adds the table `ship_component_damage`, safe to run again; the ninth 3.2.0 update): until it
+  is applied nothing breaks, armour can still be bought, and the Repairs section and the player editor say the update is
+  needed (the API answers `UPDATE_NEEDED`). Logic in `src/Services/ComponentDamage.php` and `src/Services/RepairService.php`;
+  migration `database/migrations/add_component_damage.sql` (also in `database/schema.sql` and `src/Services/Migrator.php`);
+  tests in `tests/php/RepairsTest.php`. The Player Guide, Admin Guide, Install guide, Scheduler notes and API documentation
+  describe it.
+- **Admin -> Missions (#292)**: a new admin page (`/admin/missions`, in the Universe group of the admin menu, classic and Deep Space
+  styles) to change each goal mission. For every mission the admin can switch it off on its own (an off mission is hidden from
+  the Missions page and the API and cannot be claimed, with `MISSIONS_OFF`; progress keeps counting), set the goal and the
+  reward of each of the three tiers (goals whole numbers from 1 and rising, rewards from 0; this replaces the fixed 3 and 10
+  times pattern), and change the name (40 characters) and the text (300) players see. A blank name or text is the default, and
+  **Reset to defaults** puts a mission back. The page also sets the smallest trade that counts for the Trader mission: a new
+  setting `missions.trader_min_value` (default 1,000, as before; from 1; also in Admin -> Settings -> Missions, which now has 8
+  settings). Progress and claims are kept: lowering a goal lets players claim that tier at once, and raising it
+  never takes back a tier already claimed. A mission nobody changed plays exactly as before (the built-in goals and texts and the
+  Settings rewards), so a game that never opens the page is unchanged. Every saved change, reset and minimum change is written to
+  the admin log (`BNT admin edit: mission trader by admin from ...: goal 1: 50 -> 25; reward 1: 20000 -> 30000`). The Missions
+  page no longer states the 3 and 10 times pattern; the API's `tier_multipliers` stays as the default pattern and each tier's
+  `reward` is the amount to read. **Needs the database update `add_mission_settings`** (Admin -> Database -> Apply; it adds the
+  table `mission_settings`, safe to run again; the eighth 3.2.0 update): until it is applied nothing breaks, every mission plays
+  on its defaults, and Admin -> Missions says the update is needed and does not save missions (the Trader minimum can be saved).
+  Logic in `src/Services/MissionService.php` (`effective()`, which the page, the API and `claim()` all read); page in
+  `src/Controllers/MissionAdminController.php` and `src/Views/admin_missions.php`; migration
+  `database/migrations/add_mission_settings.sql` (also in `database/schema.sql` and `src/Services/Migrator.php`); tests in
+  `tests/php/MissionAdminTest.php`. The Admin Guide, Install guide, Player Guide and API documentation describe it.
+- **Admin-forced password reset (#269)**: the player editor (Admin -> Players -> Edit) has a **Must change password at next
+  login** switch. Saving it on revokes all of the player's API tokens at once (the API answers 401 for the old tokens, and
+  `auth/login` refuses a new one with `403 PASSWORD_CHANGE_REQUIRED` until the password is changed) and, from the player's next
+  page on, the web game opens only the new change-password page and sign out; every other page or action goes to it. The
+  player gives the current password and chooses a new one (the usual length limits); that clears the switch and revokes API
+  tokens again. Finishing a password reset from an email link or the admin's reset link clears it too. The change and the
+  number of tokens revoked are written to the admin log (`must_change_password: false -> true; api_tokens: 3 -> 0`), and the
+  message after saving says how many were revoked. The change-password page (`/settings/password`) is open to every player
+  from a **Change password** button on the Status page, allows six tries a minute, and works after a round is won. New database
+  update `add_forced_password_reset` (the column `ships.must_change_password`); until it is applied nothing breaks, the
+  switch is not offered and no one is asked to change a password. No new setting.
+- **Contacts and a block list for messages (#274)**: a player saves captains as contacts and blocks others. The new
+  **Contacts** page (`/contacts`, linked from the Inbox, Sent and Compose pages) lists contacts, each with a **Message**
+  link, and the blocked captains with **Unblock**; a captain's profile has **Add contact** / **Remove contact** and **Block**
+  / **Unblock** buttons, and the Compose page offers your contacts in the "To" box (a list to pick from; the profile's
+  **Send Message** link now fills the name in too). A message from a blocked captain is not delivered: the sender is told
+  nothing and sees it in their Sent folder, but it is in no inbox and not counted as unread, and no event is queued. Admin
+  and system messages (the Galactic Courier) are written outside `MessagingService::send()` and are never blocked.
+  Blocking removes the captain from your contacts, a blocked captain cannot be added until unblocked, you cannot add or
+  block yourself, and the limits are 100 contacts and 200 blocks per player (constants, no new settings). The API has `GET/POST /api/v1/game/contacts`, `POST /api/v1/game/contacts/remove`,
+  `GET/POST /api/v1/game/blocks` and `POST /api/v1/game/blocks/remove` (new error codes `BLOCKED`, `CONTACT_LIMIT`,
+  `BLOCK_LIMIT`). Both pages and API stay open after the round ends, like messages. Database: new migration
+  `add_contacts_blocks` (tables `player_contacts` and `player_blocks`, also in `schema.sql`); apply it from Admin -> Database
+  when you upgrade; until then messages work as usual (nobody is blocked), the Contacts page says the update is needed,
+  the profile buttons and the Compose picker are hidden, and the contact endpoints answer `UPDATE_NEEDED` (409). The Player Guide and API documentation explain both.
+- **Contact the admin (#266)**: a signed-in player can write to the admin from **Contact the admin** (`/contact-admin`, linked from
+  the Status page and the Player Guide page): a category (Bug, Report a player, Question or Other), a subject (up to 100 characters)
+  and a message (up to 2,000). The page lists the player's own requests with whether each is waiting or answered, and shows the
+  answer. **Admin -> Contact** (`/admin/contact`) is the inbox: unread requests first, then the other open ones, with the player,
+  category and time (the **Done** and **All** buttons show closed ones; the dashboard reminds the admin of unread ones). Opening a
+  request marks it read; the admin replies (sent to the player as an in-game message from the Galactic Courier and kept with the
+  request, so the player also reads it on the page), and marks the request done or opens it again. A daily limit per player
+  against spam: `contact.daily_limit` (5; 0 closes the page; Admin -> Settings -> Communication, 0 to 100) counts the player's
+  requests in the last 24 hours, checked inside the insert so two sends at once cannot pass it. `contact.email_admin` (off) also
+  emails each new request to `contact.admin_email` (`config/local.php`) when mail is set up; a failed email never fails the request.
+  **Needs the database update `add_contact_requests`** (Admin -> Database -> Apply; it adds the
+  table `contact_requests`, safe to run again): until it is applied nothing errors and both pages say the update is needed. Logic
+  in `src/Services/ContactRequestService.php`; pages in `src/Controllers/ContactRequestController.php`, `src/Controllers/ContactAdminController.php`
+  and `src/Views/contact_admin.php`, `admin_contact.php`, `admin_contact_view.php`; settings in `config/config.php` and
+  `src/Services/GameSettings.php`; migration `database/migrations/add_contact_requests.sql` (also in `database/schema.sql` and
+  `src/Services/Migrator.php`); tests in `tests/php/ContactAdminTest.php` and `tests/php/WebSmokeTest.php`.
+- **Tow by score from Federation space (#275)**: a second, optional towing rule. The new setting `starbase.max_score` on
+  Admin -> Settings -> Starbase prices, next to the hull-level tow setting (0-2,147,483,647, default 0 = off), tows ships whose score is above it out of sector 1 as well as ships whose hull is above
+  `starbase.max_hull_level`, so a rich captain with a small hull cannot sit there safely. The `tow_large_ships` task
+  tows to the same kind of destination (a random sector linked from sector 1), NPC ships are treated like players, and
+  Citadel Control still overrides both rules. The Courier message names the rule that applied (hull, score or both),
+  and the tow log entry records the score. The score is the Rankings score (it counts planets, the bank balance and
+  credits), so the Admin Guide says to compare candidate limits with Rankings; the Player Guide explains the rule, and
+  the Starbase Sector notice on the main page (sector 1) states the hull level and, when the score rule is on, the
+  score limit. No database change.
+- **API token page (#270)**: a signed-in player can make named API tokens on the web instead of passing their password to the
+  login API. **Status -> Manage API tokens** (`/settings/api-tokens`) makes a token with a name, shows it once (only its
+  SHA-256 hash is stored), lists each token's name, creation date, last use and expiry, and revokes one token or all of them
+  (a revoked token fails against the API at once; a player cannot revoke another player's token). Forms use the usual CSRF
+  token. A player holds at most `api.max_tokens_per_player` unexpired tokens (10; Admin -> Settings -> Communication, 1 to 100);
+  tokens made by the login API count. The `last_used_at` column that already existed is now written at most
+  once a minute per token instead of on every call. API rate limits are unchanged. No database update is needed. The API
+  documentation points to the page as the recommended way to get a token.
+- **Dump cargo (#264)**: the Ship Status page has a **Dump cargo** form (and the API `POST /api/v1/game/dump`) that throws
+  ore, organics, goods, energy or colonists out of the hold. Amounts must be whole numbers, 0 or more and no more than the
+  ship holds, with at least one above 0, and nothing changes unless the whole request is valid. It costs
+  `dump_cargo.turns` turns (default 1; a ship without them is refused) and is refused in Federation space. What is dumped
+  becomes debris: it is added to the salvage of the sector (one debris field per sector, named "Jettisoned cargo", no first
+  claim), so any ship there scoops it from the Salvage list or `POST /api/v1/salvage/:id/claim` for a turn, cargo as far as
+  free holds allow. Debris lasts as long as a wreck (the round's wreck lifetime in Ironman and Wreck Fields rounds, else 48
+  hours), a later dump in the same sector joins the field and renews its lifetime, and the scheduler clears it with the
+  wrecks. Colonists are salvageable, so dumped colonists can be scooped up again; dumping them costs
+  `dump_cargo.colonist_penalty` alignment (default 10, 0 = none; reason `dump_colonists`). Two new settings in Admin ->
+  Settings -> Travel. No database update is needed. Logic in
+  `src/Services/DumpCargoService.php` (wired in `src/Core/Services.php`); the shared debris field is
+  `SalvageService::addDebris()`, which the random space debris of #151 can reuse; routes in `public/index.php`; tests in
+  `tests/php/DumpCargoTest.php`.
+- **One search box for players, planets, sectors and messages (#263)**: the menu has a search box (Deep Space sidebar and
+  classic menu), and the search page behind it (`/player/search`, used to find player names only) now finds, grouped by
+  kind and each result linking to its page: captains by name; planets by name, limited to the captain's own, the ones
+  teammates share with the team, the ones in the captain's sector and the ones the captain has scanned (the scan record
+  of #159; until the admin applies that database update only the first three are searched); sectors by number
+  ("12" or "sector 12") or by name, showing only what the galaxy map shows (under Blind Navigation an uncharted sector
+  has no searchable name and is found by number only, as "not charted"); and the captain's own messages by subject or the
+  other captain's name (messages they deleted and other captains' mail never match). Queries use prepared statements with
+  the LIKE wildcards escaped, need at least 2 characters (one digit finds a sector) and return at most 10 of each kind.
+  Web only: the API has no player search. No database update is needed.
+- **Bank transfer limits against mule accounts (#265)**: a fresh "mule" account can no longer pour its credits into a
+  main account at will. Four settings in Admin -> Settings -> Bank, each 0 = off: `ibank.transfer_min_turns` (100: turns
+  an account must have used before it can send credits), `ibank.transfer_max_pct` (50%: most one transfer may be, as a
+  share of the sender's net worth, which is the score squared, never less than the credits on the ship, plus the bank
+  balance, less any loan), `ibank.transfer_wait_minutes` (5: wait between transfers from the same sender) and
+  `ibank.transfer_receiver_wait_minutes` (30: wait between transfers from the same sender to the same player). They are on
+  with these mild defaults, in `config/config.php` like the other bank settings; no database update is needed (the wait
+  reads `igb_transfers`, which already holds every transfer's time; planet credit moves, a row with the ship at both ends,
+  do not count). A deposit into the team treasury is a transfer to the team, so it meets the same four limits (the receiver
+  is the team for the same-receiver wait, and bank transfers and deposits count together for the waits): otherwise one
+  member could deposit and another withdraw. Withdrawals are not checked, because every credit in a treasury came in
+  through a checked deposit, and moving credits between your own planets sends nothing to anyone else. A refusal says why on the
+  Intergalactic Bank page and the team page, and over the API as `TRANSFER_MIN_TURNS` (403), `TRANSFER_TOO_LARGE` (422),
+  `TRANSFER_WAIT` and `TRANSFER_WAIT_RECEIVER` (429) on `POST /api/v1/game/team/treasury/deposit` (there is no API for
+  player-to-player transfers yet). The bank page lists the limits in force. Logic in `src/Services/TransferLimits.php`
+  (wired in `public/index.php` for `IBank::transfer` and inside `TeamTreasuryService::deposit`); tests in
+  `tests/php/BankTransferLimitsTest.php`, `IBankTest.php` and `ApiIntegrationTest.php`. Four new settings.
+- **Goal missions with claimable rewards (#268)**: a new **Missions** page (in the menu, Ship group in Deep Space) lists six
+  long-term goals, each with three tiers, a progress bar and a **Claim** button that pays credits once. Only the first
+  unclaimed tier of a line is open; the next opens when it is claimed, and progress is a running total, so a player already
+  past the next goal can claim it at once. The lines and goals: **Trader** (port trades worth at least 1,000 credits: 50 /
+  250 / 1,000), **Merchant** (credits traded: 1 million / 10 million / 100 million), **Explorer** (sectors visited, once each:
+  50 / 200 / 500), **Builder** (bases built: 1 / 3 / 10), **Bounty Hunter** (bounties collected: 1 / 5 / 20) and **Warrior**
+  (ships destroyed: 1 / 10 / 50). A line's reward setting is what its first tier pays (defaults 20,000, 50,000, 25,000,
+  250,000, 100,000 and 50,000); the second tier pays 3 times it and the third 10 times it. Seven new settings in Admin ->
+  Settings -> Missions (a new group): `missions.enabled` (on) and `missions.reward_trader`,
+  `reward_merchant`, `reward_explorer`, `reward_builder`, `reward_bounty_hunter` and `reward_warrior` (0 to 1,000,000,000).
+  Off, the page says so and nothing can be claimed; progress is counted either way. Missions belong to the round: every
+  universe reset clears the counters and the claims (credits paid stay). NPC ships are never counted and cannot claim. A
+  reward is paid once: the claim row's primary key (ship, mission, tier) refuses a second claim and the claim runs in one
+  transaction with the credits and a lock on the ship. The totals are kept in one generic table, `player_counters` (ship,
+  counter key, value), written by `PlayerCounters::increment()` where the action happens (a port trade in `TradeService`, a
+  newly visited sector in `ExploredSectors::recordVisit`, a finished base in `PlanetController::buildBase`, a ship destroyed
+  and a bounty collected in `CombatService`), so the starter checklist (#262) and achievement badges (#267) can read the same
+  counters. Also over the API: `GET /api/v1/game/missions` and `POST /api/v1/game/missions/:key/claim`. **Needs the database
+  update `add_missions`** (Admin -> Database -> Apply; it adds the tables `player_counters` and `mission_claims`, safe to run
+  again): until it is applied nothing errors, nothing is counted, the Missions page says the update is needed and the API
+  answers `UPDATE_NEEDED`. Logic in `src/Services/MissionService.php` and `src/Services/PlayerCounters.php`; page and API in
+  `src/Controllers/MissionController.php`, `src/Controllers/ApiMissionController.php` and `src/Views/missions.php`; settings in
+  `config/config.php` and `src/Services/GameSettings.php`; migration `database/migrations/add_missions.sql` (also in
+  `database/schema.sql` and `src/Services/Migrator.php`); tests in `tests/php/MissionsTest.php` and `tests/php/WebSmokeTest.php`.
+- **Neglected planets declare independence (#149)**: a planet its owner does not tend may break away. Without a base it
+  can do so from 14 days untended on, with a base from 30 days on: those days are the earliest it can happen. From then
+  on the planet rolls once a day (never more, however often the task runs), at 20% by default, and breaks away when the
+  roll succeeds; the size of the owner's empire does not matter. Tending is anything the owner does with it: landing on
+  it (web and API), opening its **Manage** page, moving cargo, colonists, fighters or credits (ship to planet, planet to
+  planet through the bank, trade-route loading and unloading by the owner), changing its production, building a base or
+  Stellar Gate on it, sharing it with the team, claiming or capturing it, or an admin changing its owner; a ship of the
+  owner parked on the planet (landed) keeps it tended for as long as it stays. Tending starts the clock and the daily
+  rolls over. The owner gets a Galactic Courier message about unrest 5 days before the earliest day (setting: "Unrest is
+  growing on NAME": if it stays untended past that date it may declare independence), another 1 day before it ("NAME is
+  restless": from that date it may break away on any day), and one when it breaks away; each is sent once per neglect,
+  nothing is sent every day after the earliest day, and each names the planet, its sector and the date. A planet that
+  breaks away has no owner and no team, is derelict (landing and colonising are refused until its fighters are beaten, as
+  for an Ironman derelict; attacking it does not end newbie protection), keeps 75-100% of its fighters and torpedoes (a
+  random share for each planet, the same for both) and its base, produces nothing, and is never removed; anyone can
+  claim it by defeating its fighters and colonising or capturing it. The planet page says "Independent: it broke away from
+  its owner; defeat its fighters to claim it", the sector and Combat pages list its owner as "Independent", and the planet
+  editor shows "Independent since". The news carries "Colony of NAME breaks away" (type `planet_independence`, in the
+  Events filter and the Front Page). NPC-owned planets (including the starting planets of #217) and the capitals and
+  relays of Asymmetric Factions never break away; newbie protection does not spare a planet; an admin can untick **Unrest** in
+  the planet editor to exempt one planet (no warnings, no rolls, no break-away), or tick **Restless now** to move a planet to its
+  earliest day at once (the owner gets the "restless" warning, and the daily rolls start at the next run). Five new settings in
+  Admin -> Settings -> Planets: `planet_independence.enabled` (on), `days_without_base`
+  (14, 1-365), `days_with_base` (30, 1-365), `warning_days` (5, 1-30; the last warning is always 1 day before) and
+  `daily_chance_pct` (20, 1-100). A new hourly scheduler task, `planet_independence`, does the work (held when a round is
+  over). **Needs the database update `add_planet_independence`** (Admin -> Database -> Apply; it adds
+  `planets.last_tended_at`, `planets.neglect_warned`, `planets.neglect_rolled_at`, `planets.independent_since` and
+  `planets.unrest_enabled` and the task row, safe to run again; existing planets start their clock when it is applied, so none can break away at once):
+  until it is applied nothing errors, nothing is tracked and the task idles. Logic in
+  `src/Services/PlanetIndependenceService.php` (`tend()` is called from the places above; `setRoller()` lets tests force
+  the dice; wired in `src/Core/Services.php` and `src/Core/GameSchedule.php`); settings in `config/config.php` and
+  `src/Services/GameSettings.php`; migration `database/migrations/add_planet_independence.sql` (also in
+  `database/schema.sql` and `src/Services/Migrator.php`); tests in `tests/php/PlanetIndependenceTest.php`.
+- **NPC factions start with planets (#217)**: when a universe is created or reset, a share of its planets goes to the NPC
+  factions, so a new game has NPC-held planets to find, raid or capture. The share is the new setting
+  `universe.npc_planet_pct` (Admin -> Settings -> Planets, "Share of planets given to NPCs at universe creation, %",
+  0-50, default 10, 0 = off). It is taken from the planets just made (the planet count
+  stays what you asked for; planets a game mode already gave out, such as hives, Capitals and relays, are left alone) and
+  split by each faction's `npc.factions` `count_per_1000` with largest-remainder rounding, at least one each once there
+  are enough planets (200 planets at 10% give about Federation 4, Guild 9, Xenobe 3, Free Captains 4). The Galactic
+  Courier and any faction with a count of 0 get none. Each planet moves to a sector that fits its owner and never to
+  sector 1: Federation planets in FedSpace first, then the sectors nearest sector 1; Xenobe planets in the War Zone first,
+  then the sectors farthest away (in a Xenobe Swarm round they go to the hive sectors instead, one planet per hive in turn,
+  more than one a sector only when there are more planets than hives; the hives and the Hive Mind are untouched, and Last
+  Stand and Asymmetric Factions placement stays as described); Guild planets at port sectors warp-linked to another port ("trade lanes"); Free Captain
+  planets in the Free Trade Zone first, then at ports. Starting values per faction (colonists, fighters, torpedoes, base,
+  credits) are the constants in `NpcStartingPlanets::PLANETS`: Federation 500,000 / 5,000 / 2,000 / base / 0; Guild
+  800,000 / 2,000 / 500 / base / 5,000,000; Xenobe 200,000 / 8,000 / 4,000 / base / 0; Free Captains 300,000 / 1,500 / 500 /
+  no base / 1,000,000. Each faction that gets planets has one holder NPC ("Federation Holdings", "Guild Holdings",
+  "Xenobe Brood", "Free Captains' Holdings"), kept out of play like the Xenobe Hive Mind: retired and flagged
+  `planet_holder`, 0 turns, docked on its first planet, never moving, respawning or counting towards the faction's
+  population, and reused when a later reset keeps the accounts. Players attack and capture the planets by the normal rules;
+  the planet pictures follow the owner's faction (#188). The universe-created message and the result list how many planets
+  each faction got. Two small guards go with it: the Federation police no longer hunt a retired pirate (the Xenobe holder),
+  and Ironman does not strip a holder's planets. No retired NPC (a holder, the Hive Mind, an Asymmetric Factions command NPC) is ever
+  marked Wanted or carries a Federation bounty, since it is docked and cannot be attacked: the daily alignment sweep skips them and
+  clears any left by an older game, players cannot place a bounty on one ("That captain can't be reached"), and rumours do not
+  name one as a Wanted sighting; ordinary Xenobe raiders stay Wanted with claimable bounties. The admin planet editor lists the four holders first in its Owner box
+  ("Guild Holdings (Merchant Guild)"), so giving a planet to a faction is one pick, and shows every other NPC with its faction
+  ("Name (NPC, Xenobe Raiders)"). Logic in `src/Services/NpcStartingPlanets.php` (called from
+  `UniverseGenerator::build`, wired in `src/Core/Services.php`), setting in `src/Services/GameSettings.php` and
+  `config/config.php`; tests in `tests/php/NpcStartingPlanetsTest.php`. No database update is needed.
+- **Pirate raids on very rich planets (#156)**: a new random local event, `pirate_raid` ("Pirate raid"), fired by the hourly
+  `random_events` task (weight 2) or from Admin -> Events. It picks a random planet holding at least
+  `events.pirate_min_credits` credits (default 1,000,000,000) and takes 1-20% of them, half as much when the planet has a
+  base. Unlike the other harmful events it does not spare players under newbie protection and does not skip NPC-owned
+  planets. The planet's defences can repel the raid: the chance in percent is (fighters + 2 x torpedoes) / `repel_scale`
+  (default 10,000), never more than `repel_max` (default 75). A repelled raid steals nothing and costs the planet
+  1-10% of its fighters (`fighter_loss_pct`). The owner gets a Courier message (the amount taken, or "repelled") and the
+  news reports it. The threshold is on Admin -> Settings -> Events and combat; `repel_scale`,
+  `repel_max`, `pct`, `fighter_loss_pct` and `weight` can be changed under `events.random.pirate_raid` in
+  `config/local.php`. No database update is needed (`game_events.kind` is plain text). Logic in
+  `src/Services/EventService.php`, setting in `src/Services/GameSettings.php` and `config/config.php`, texts in
+  `src/Views/events.php`, `src/Views/admin_events.php`, `docs/PLAYER_GUIDE.md`; tests in `tests/php/GameEventsTest.php`.
+- **Move credits between your planets through the bank (#157)**: the IGB page has a new **Planet credits** section, and the
+  API has `GET /api/v1/game/planets/credits`, `POST /api/v1/game/planets/credits/move` and
+  `POST /api/v1/game/planets/credits/sweep`. **Move** takes credits from one of your planets to another; **Sweep** takes
+  them from all your other planets that have a base into one planet, optionally only from planets holding at least a
+  minimum and at most a maximum from each. Both planets of a move, and every planet a sweep takes from or fills, need a
+  base: a sweep skips the others and says how many it skipped and why. Planets only (nothing goes to or from the bank
+  account), and only planets you own (a planet shared with your team is not yours). The bank keeps a fee out of the
+  credits moved, `ibank.planet_fee` (default 5%), rounded up to a whole credit so that rounding never creates credits, and
+  the action costs turns: `ibank.planet_move_turns` (1) for a move, `ibank.planet_sweep_turns` (1) for every ten planets a
+  sweep takes from, rounded up. `ibank.planet_daily_cap` (default 0 = no limit) is the most credits, before the fee, one
+  ship may move per real day; a move that would pass it is refused, and a sweep takes only what is left of it (richest
+  planets first). The daily total is counted in the existing `igb_transfers` table (a move is a row with the ship as both
+  sender and recipient, which the player transfers and newbie protection's transfer cap never produce or count), so there
+  is no database update to apply. Each move and sweep is also written to `logs` (type 101). One transaction locks the
+  planets in `planet_id` order and then the ship, so concurrent moves cannot overdraw a planet or the cap. The four
+  settings are on Admin -> Settings -> Bank. New API errors: `NO_BASE` (409), `DAILY_CAP` (429),
+  `SAME_PLANET`, `NOTHING_TO_SWEEP`. Logic in `src/Services/PlanetCreditTransfer.php`, wired in `src/Core/Services.php`;
+  `src/Controllers/IBankController.php`, `src/Controllers/ApiActionController.php`, `src/Views/ibank.php`; tests in
+  `tests/php/PlanetCreditTransferTest.php`, `WebSmokeTest` and `ApiIntegrationTest`.
+- **Delete many messages at once (#249)**: the Inbox and Sent pages have a checkbox on every message, a "select all"
+  checkbox in the table header and a **Delete selected** button. With JavaScript, the button asks "Delete 12 messages?"
+  first (and does nothing when nothing is ticked); without it, the form still works, minus the prompt, and "select all"
+  is not available. It deletes exactly like the single **Delete** button: each side hides the message from its own list
+  only (`messages.deleted_by_sender` / `deleted_by_recipient`), and the row goes once both sides have. Only messages in
+  the page's own folder count (the Inbox deletes messages sent to you, Sent those you sent); ids that are not yours, or
+  already deleted, are ignored, and the notice says how many were deleted ("3 messages deleted"; "No messages
+  selected" when nothing was ticked). At most 500 ids per request. There is no database update to apply. The API has
+  `POST /api/v1/game/messages/delete` with `{"ids": [12, 13]}`: it deletes each message from the side you are on, answers
+  `{"deleted": 2}`, and refuses an empty, over-long (more than 500) or non-integer list with `INVALID_REQUEST` (400).
+  New route `POST /messages/delete-selected` in `public/index.php`. Bulk logic in `src/Models/Message.php`
+  (`cleanIds()`, `deleteMany()`: one `UPDATE` per request with the ownership check in its `WHERE`),
+  `src/Controllers/MessageController.php` (`deleteSelected()`), `src/Controllers/ApiActionController.php`
+  (`messagesDelete()`), `src/Views/messages_inbox.php`, `src/Views/messages_sent.php`, `public/assets/js/messages.js`;
+  tests in `tests/php/MessageDeleteTest.php`, `WebSmokeTest` and `ApiIntegrationTest`.
+- **Free rebuild for small ships (#160)**: a ship destroyed **without** an escape pod is no longer always gone. If the
+  average of its ten component levels (hull, engines, power, computer, sensors, beams, torpedo launchers, shields, armour,
+  cloak) is at or below `rebuild.max_average_level` (default 8), the captain's next sign-in, on the web or over the API,
+  rebuilds **the same ship**: every component keeps its level, the hull damage is repaired, and armour points (100),
+  fighters (100), energy (1,000) and torpedoes (0) are reset to the same basic load an escape pod gives. Cargo and all
+  devices are lost, and the ship starts again in sector 1; credits, bank account and planets are kept. There is no
+  respawn shield. The same ship gets one free rebuild per `rebuild.cooldown_days` (default 7): destroyed again sooner,
+  without a pod, it is gone as before, and the sign-in message ("It was small enough for a free rebuild, but you had one
+  lately: the next is in 6 days 3 hours.") says when the next one is possible. An escape pod always comes first and works
+  exactly as before (every level back to 0, respawn shield). Sudden Death / Ironman rounds keep their own rules (no free
+  rebuild), and NPCs respawn through their own cooldown, unchanged. The message on a rebuild is "Your ship was small
+  enough for a free rebuild. Starting over in sector 1 (the next free rebuild is 7 days away)."; over the API the login
+  answer then has `restart` (`{"type": "pod" | "rebuild", "message": ...}`, also for an escape pod) beside `token` and
+  `ship`. **Needs the database update `add_free_rebuild`** (Admin -> Database -> Apply; it adds the ships column
+  `last_free_rebuild_at`, safe to run again): until it is applied nothing errors and there is simply no free rebuild.
+  The three settings are in their own **Free rebuild** group on Admin -> Settings: `rebuild.enabled` (on),
+  `rebuild.max_average_level` and `rebuild.cooldown_days`. The rules for what a restart resets
+  now live in one place, `Ship::restartFields()` and `Ship::restartAfterDestruction()` in `src/Models/Ship.php`, used by
+  `src/Controllers/AuthController.php` and `src/Controllers/ApiAuthController.php` (the pod path behaves as before);
+  `Ship::COMPONENTS` is the shared list of the ten components. Settings in `config/config.php` and
+  `src/Services/GameSettings.php`, migration `database/migrations/add_free_rebuild.sql` (also in `database/schema.sql`
+  and `src/Services/Migrator.php`); player text in the Devices list (escape pod), `docs/PLAYER_GUIDE.md`; tests in
+  `tests/php/FreeRebuildTest.php`.
+- **Planet scans that can fail (#159)**: another player's planet now shows only its name, owner and base until you scan
+  it. Colonists, credits, fighters, torpedoes, ore, organics, goods, energy and the production percentages show as ???.
+  The new **Scan planet (1 turn)** button on the planet's page (`POST /planet/:id/scan`) costs `planet_scan.turns` turns
+  (default 1, 0-10; Admin -> Settings -> Planets) and rolls every value on its own, with the classic odds: (10 + your
+  sensors - the owner's cloak / 2) x 5 percent, never below 5 or above 95, ship-type bonuses counted (a Seeker's sensors,
+  a Phantom's cloak). The production percentages are rolled as one value. What a scan finds is saved with its time, one
+  result per scanner and planet (a rescan replaces it), and the planet page shows it with its age ("Last scan: 12m ago");
+  a missed value stays ???, and a result can be out of date because the planet keeps changing. Your own planets, planets
+  of your team and unowned planets are shown in full and need no scan. The **Combat** page takes a planet's fighters from
+  the saved scan (??? until one found them) and shows a Scan link; the base stays visible. The sector scan page keeps its
+  rough defence band but shows colonists as ??? for another player's planet. API: `GET /api/v1/game/planet/:id` (and the
+  planets in `GET /api/v1/game/main` and `GET /api/v1/game/scan`) return null for unscanned values of another player's
+  planet, plus a `scan` object (`scanned_at`, `chance`) or null; the new `POST /api/v1/game/planet/:id/scan` makes the
+  scan (errors `NOT_FOUND` 404, `WRONG_SECTOR`, `SCAN_NOT_NEEDED` for your own, a teammate's or an unowned planet, and
+  `INSUFFICIENT_TURNS`, all 400, and `UNAVAILABLE` 503). LLM NPCs have a new `scan_planet` tool for it (15 tools now);
+  scripted NPCs and the Xenobe are unchanged. **Needs the database update `add_planet_scans`** (Admin -> Database ->
+  Apply; it adds the table `planet_scans`, safe to run again): until it is applied nothing errors, planets just show ???
+  and a scan is refused with "Planet scans need the database update add_planet_scans". The setting is
+  `planet_scan.turns`. Logic in `src/Services/PlanetScanService.php` (wired in
+  `src/Core/Services.php`), `Database::hasTable()` in `src/Core/Database.php`, pages in `src/Controllers/GameController.php`,
+  `src/Controllers/CombatController.php`, `src/Views/planet.php`, `src/Views/combat.php` and `src/Views/scan.php`, API in
+  `src/Controllers/ApiGameController.php`, the NPC tool in `src/NpcAgent/Tools.php`, migration
+  `database/migrations/add_planet_scans.sql` (also in `database/schema.sql` and `src/Services/Migrator.php`); tests in
+  `tests/php/PlanetScanTest.php`.
+- **Admin: a planet editor (#216)**: a new page **Admin -> Planets** (`/admin/planets`, in the Universe group of the admin
+  menu) lists every planet 50 to a page, with a search box that matches the planet's name, its owner's name or a sector
+  number, and an **Edit** link per planet (the sector editor has the same link). The editor (`/admin/planets/:id/edit`)
+  changes the name (1-100 characters), the owner (a player, an NPC or nobody; destroyed ships are not offered), the sector
+  (it must exist and cannot be sector 1), colonists, fighters, torpedoes, the base and defeated boxes, the five stores (ore,
+  organics, goods, energy, credits) and the six production shares. The shares are numbers from 0 to 100 with up to two
+  decimals and must add up to exactly 100, also as the database stores them (it keeps them as single-precision numbers, and
+  some decimals that add up on paper do not add up there: those are refused with a reason, never a database error). Giving
+  a planet to a different owner works like a capture: the team share ends and the planet is no longer derelict or defeated
+  (unless the same save also changes the Defeated box). The team share, derelict, Xenobe hive, wonder tier, faction and
+  creation date are shown but not editable. Like the player editor, nothing is saved unless every value is valid, a
+  refused save says why at the top of the page and keeps what was typed, a save that changes nothing says "Planet
+  unchanged", and every saved change is written to the PHP error log (`BNT admin edit: planet ...`) with the old and new
+  values. No setting and no database update. Logic in `src/Services/PlanetEditor.php`, pages in
+  `src/Controllers/AdminController.php`, `src/Views/admin_planets.php`, `src/Views/admin_planet_edit.php` and
+  `src/Views/admin_sector_edit.php`, menu in `src/Services/PageStyle.php`, routes in `public/index.php`, styles in
+  `public/assets/css/space.css`; tests in `tests/php/PlanetEditorTest.php` and `tests/php/WebSmokeTest.php`.
+
+### Fixed
+
+- **The port trade table reads from the player's side (#279)**: on an energy port the Ore row used to show "Buy Price N/A",
+  "Sell Price 15 cr" and a Sell form, which read as "the port sells ore for 15 cr" when it meant the port buys it from
+  you, and with nothing aboard the form could not be sent (amount 0, minimum 1). The table now has the columns
+  Commodity, Port Status, Price, Port stock, In your holds and Trade. Port Status says **Selling** (you can buy; price
+  "costs N cr each") or **Buying** (you can sell; price "pays N cr each"), a line above the table names the port type and
+  what it sells and buys ("Energy port: selling energy; buying ore, organics and goods."), and a Buying row shows the Sell
+  form only when you carry some of it, otherwise a short note ("You have no ore to sell"). The Trade Formula hints and the
+  Black Market line ("you buy at", "you sell at") use the same wording. Prices, trade rules, form fields and the API are
+  unchanged. Pages in `src/Views/port.php`; tests in `tests/php/WebSmokeTest.php`.
+
+- **The port page names the port type once (#281)**: the older "Port Type: Energy" notice above the page said the same thing
+  as the new line above the trade table. It is gone; the line above the table is the only place, on ordinary ports,
+  Super-Ports, special ports, black-market sectors and starbases. A starbase with no trade port now reads "No trade port:
+  nothing is bought or sold here." instead of "None port". The starbase safe-zone words stay in the Starbase Services
+  notice. Page in `src/Views/port.php`; test in `tests/php/WebSmokeTest.php`.
+
+- **Known Ports uses the Selling and Buying wording (#282)**: the Known Ports page described each commodity in the port's
+  own words ("sells 15", "buys 12", with tooltips "The port sells: you pay"), which did not match the port page. Each
+  commodity now says **Selling** ("costs N cr each", with the port's stock under it) or **Buying** ("pays N cr each"), with
+  tooltips "The port is selling: you can buy it here" and "The port is buying: you can sell it here", and a line under the
+  introduction explains both words. Price ages ("14m ago", "never docked"), the live row, the greyed-out old prices and
+  the route ranking are unchanged, and so are the API and the NPC observation text. Page in `src/Views/known_ports.php`;
+  test in `tests/php/WebSmokeTest.php`; Player Guide updated.
+
+- **Dead-End Tycoon clusters are joined only one way (#252)**: two one-way exits between the same two sectors
+  could point at each other, which made an extra two-way passage between clusters on a rare new map (only the one or two
+  wormholes should be two-way). Each exit now avoids the reverse of one already made. Maps made before keep their links.
+
+- **Starting over works before the `add_blind_navigation` update (#246)**: after copying 3.1.0 over an older install,
+  a player whose escape pod saved them (web or API sign-in) or who started over in a Sudden Death / Ironman round got a
+  database error until the admin applied `add_blind_navigation`, because the reset also cleared the new ships column
+  `dev_surveyprobe`. The reset now leaves that column out while it does not exist, and so does the admin ship editor.
+  Buying or launching a survey probe is refused with a clear note instead of a database error: Devices and the port's
+  device list show the probe as unavailable ("Survey probes need the database update `add_blind_navigation`"), and the
+  API answers `UPDATE_NEEDED` (409) from `POST /api/v1/game/devices/buy` and `POST /api/v1/game/devices/survey`. Once the
+  update is applied everything works as before. Logic in `src/Core/Database.php` (`hasColumn`),
+  `src/Services/DeviceService.php` (`updateNeeded`), `src/Services/IronmanService.php`,
+  `src/Controllers/AuthController.php` and `src/Controllers/ApiAuthController.php`.
+
 ## [3.1.0] - 2026-12-16
 
 A feature release: Blind Navigation and survey probes, the hazard summary and explored-sector record, exploration

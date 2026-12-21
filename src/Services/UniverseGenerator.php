@@ -24,7 +24,8 @@ class UniverseGenerator
 
     /** Map tables cleared by every reset (each is referenced only by others in the list). */
     private const MAP_TABLES = ['universe', 'links', 'planets', 'sector_defence', 'traderoutes', 'ship_known_ports',
-        'movement_log', 'game_events', 'rumour_seeds', 'rumour_purchases', 'salvage', 'customs_stops', 'ship_explored_sectors'];
+        'movement_log', 'game_events', 'rumour_seeds', 'rumour_purchases', 'salvage', 'customs_stops', 'ship_explored_sectors', 'planet_scans',
+        'player_counters', 'mission_claims'];
 
     /** Player and history tables also cleared by a full wipe (ships themselves are deleted afterwards). */
     private const PLAYER_TABLES = ['alignment_log', 'api_tokens', 'api_rate_buckets', 'attack_logs', 'bounties', 'bounty',
@@ -184,7 +185,8 @@ class UniverseGenerator
             $result['message'] = ($mode === 'wipe_all' ? 'Everything was wiped and a new universe' : 'A new universe')
                 . " of {$result['sectors']} sectors and {$result['planets']} planets ({$result['game_mode_label']}, " . self::LAYOUTS[$layout]
                 . ($result['modifiers'] ? '; modifiers: ' . UniverseModifiers::describe($result['modifiers']) : '') . ') was created'
-                . ($mode === 'wipe_all' ? '' : '; all ships are in sector 1');
+                . ($mode === 'wipe_all' ? '' : '; all ships are in sector 1')
+                . ($result['npc_planets_text'] ? '; ' . $result['npc_planets_text'] : '');
             return $result;
         });
     }
@@ -257,6 +259,14 @@ class UniverseGenerator
     public function setSwarm(XenobeSwarm $swarm): void
     {
         $this->swarm = $swarm;
+    }
+
+    private ?NpcStartingPlanets $npcPlanets = null;
+
+    /** Gives a share of the new planets to the NPC factions (issue #217). */
+    public function setNpcPlanets(NpcStartingPlanets $npcPlanets): void
+    {
+        $this->npcPlanets = $npcPlanets;
     }
 
     private function build(int $numSectors, int $numPlanets, string $layout = 'random_web', array $modifiers = [], array $round = []): array
@@ -486,13 +496,24 @@ class UniverseGenerator
             $this->say('Placing the Empire and the Rebellion...');
             $this->factions->seed($roundId, $game['settings']);
         }
+        // A share of the planets goes to the NPC factions (every mode; planets a mode already gave out stay as they are).
+        $npcPlanets = ['pct' => 0, 'total' => 0, 'factions' => []];
+        $npcLine = '';
+        if ($this->npcPlanets) {
+            $npcPlanets = $this->npcPlanets->seed();
+            if ($npcPlanets['total'] > 0) {
+                $this->say('Gave ' . $npcPlanets['total'] . ' planets to the NPC factions...');
+                $npcLine = $this->npcPlanets->describe($npcPlanets);
+            }
+        }
         $modeLabel = GameRules::title($game['mode']);
 
         return ['success' => true, 'sectors' => $numSectors, 'links' => count($linkRows), 'planets' => $numPlanets,
             'starbases' => $starbases + 1, 'black_markets' => $markets, 'layout' => $layout, 'modifiers' => $modifiers,
+            'npc_planets' => $npcPlanets['factions'], 'npc_planets_text' => $npcLine,
             'round_id' => $roundId, 'game_mode' => $game['mode'], 'game_mode_label' => $modeLabel, 'round_settings' => $game['settings'],
             'message' => "Universe created: $numSectors sectors, $numPlanets planets ($modeLabel, " . self::LAYOUTS[$layout]
-                . ($modifiers ? '; modifiers: ' . UniverseModifiers::describe($modifiers) : '') . ')'];
+                . ($modifiers ? '; modifiers: ' . UniverseModifiers::describe($modifiers) : '') . ')' . ($npcLine ? '; ' . $npcLine : '')];
     }
 
     /** Sectors that can hold a mode's special planets or targets (not sector 1, a starbase or FedSpace), nearest sector 1 first (by warps). @return int[] */
@@ -716,8 +737,16 @@ class UniverseGenerator
         }
         $seen = [];
         $exit = function (int $from, int $to) use (&$oneWay, &$seen, $clusters): void {
-            $a = $clusters[$from][array_rand($clusters[$from])];
-            $b = $clusters[$to][array_rand($clusters[$to])];
+            // Not the reverse of an exit already made: two opposite one-way exits between the same two sectors would be
+            // a two-way link between clusters, which only the wormholes are (#252). Clusters so small that every pair is
+            // taken keep the last pick, since the exit itself matters more.
+            for ($try = 0; $try < 50; $try++) {
+                $a = $clusters[$from][array_rand($clusters[$from])];
+                $b = $clusters[$to][array_rand($clusters[$to])];
+                if (!isset($seen["$b-$a"])) {
+                    break;
+                }
+            }
             if (!isset($seen["$a-$b"])) {
                 $seen["$a-$b"] = true;
                 $oneWay[] = [$a, $b];

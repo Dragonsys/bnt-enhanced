@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BNT\Core;
 
 use BNT\Services\BanService;
+use BNT\Services\ForcedPasswordReset;
 use BNT\Services\MaintenanceMode;
 
 /**
@@ -19,12 +20,16 @@ class AccessGate
         private Session $session,
         private AdminAuth $adminAuth,
         private ?\BNT\Services\IronmanService $ironman = null,
-        private ?\BNT\Services\WinConditions $win = null
+        private ?\BNT\Services\WinConditions $win = null,
+        private ?Database $db = null
     ) {}
 
     /** What still works after the round is over: signing in and out, password resets and messages. */
     private const ROUND_OVER_OPEN = ['/login', '/register', '/forgot-password', '/reset-password', '/messages/send',
-        '/messages/mark-all-read', '/settings/interviews'];
+        '/messages/mark-all-read', '/settings/interviews', '/settings/password'];
+
+    /** The only pages a player who has to change their password may open. */
+    private const PASSWORD_CHANGE_PATHS = ['/settings/password', '/logout'];
 
     /** Pages an eliminated Ironman player may still open. */
     private const SPECTATOR_PATHS = ['/', '/fallen', '/fallen/restart', '/logout', '/news', '/ranking', '/ranking/teams', '/ranking/factions', '/help'];
@@ -63,6 +68,13 @@ class AccessGate
             $this->page(403, 'Access suspended', BanService::describe($ban));
         }
 
+        // Forced password change (issue #269): an admin made this player choose a new password, so until they have, the
+        // change-password page and logout are the only pages that open.
+        if ($shipId && $this->db && !in_array($path, self::PASSWORD_CHANGE_PATHS, true) && ForcedPasswordReset::required($this->db, $shipId)) {
+            header('Location: /settings/password');
+            exit;
+        }
+
         // Round lock: once the round is won, every game action is refused until the admin starts the next round.
         // Reading (GET) still works, so players can see the results, the news and the Hall of Fame.
         if ($this->win && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !self::openAfterRound($path) && $this->win->isOver()) {
@@ -84,7 +96,7 @@ class AccessGate
     private static function openAfterRound(string $path): bool
     {
         return in_array($path, self::ROUND_OVER_OPEN, true) || str_starts_with($path, '/api/v1/auth/')
-            || preg_match('#^/messages/\d+/delete$|^/teams/\d+/messages$|^/api/v1/game/messages#', $path) === 1;
+            || preg_match('#^/messages/\d+/delete$|^/messages/delete-selected$|^/teams/\d+/messages$|^/api/v1/game/messages|^/contacts(/|$)|^/api/v1/game/(contacts|blocks)#', $path) === 1;
     }
 
     /** @param array<string, string> $links path => text, shown under the message */

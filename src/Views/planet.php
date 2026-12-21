@@ -2,6 +2,13 @@
 $title = 'Planet - BlackNova Traders';
 $showHeader = true;
 ob_start();
+// Another player's planet shows only its name, owner and base until it is scanned (issue #159); "???" marks what is unknown.
+$scanView = $scanView ?? null;
+$scanOpen = $scanView === null || $scanView['open'];
+$pick = fn(string $k) => $scanOpen ? ($planet[$k] ?? null) : ($scanView['values'][$k] ?? null);
+$pickProd = fn(string $col) => $scanOpen ? ($planet[$col] ?? null) : ($scanView['values']['production'][$col] ?? null);
+$fmt = fn($v, int $dec = 0) => $v === null ? '???' : number_format($dec > 0 ? (float)$v : (int)$v, $dec);
+$fmtPct = fn($v) => $v === null ? '???' : number_format((float)$v, 1) . '%';
 ?>
 
 <section class="world-banner sector-scene <?= \BNT\Core\GameArtwork::sectorTheme((int)$planet['sector_id']) ?>">
@@ -12,21 +19,35 @@ ob_start();
 
 <div class="alert alert-info">
     Sector <?= (int)$planet['sector_id'] ?> |
-    Owner: <?= $planet['owner'] == 0 ? (!empty($planet['derelict']) ? 'Derelict: its owner was knocked out of the game; defeat its fighters to claim it' : 'Unclaimed') : ($planet['owner'] == $ship['ship_id'] ? 'You' : 'Other Player') ?>
+    Owner: <?= $planet['owner'] == 0 ? (!empty($planet['independent_since']) ? 'Independent: it broke away from its owner; defeat its fighters to claim it' : (!empty($planet['derelict']) ? 'Derelict: its owner was knocked out of the game; defeat its fighters to claim it' : 'Unclaimed')) : ($planet['owner'] == $ship['ship_id'] ? 'You' : htmlspecialchars((string)($ownerName ?? 'Other Player'))) ?>
 </div>
+
+<?php if (!$scanOpen): ?>
+<p style="color: #7f8c8d; font-size: 14px;" id="planet-scan-note">
+    <?php if ($scanView['scan']): ?>
+    Last scan: <?= htmlspecialchars($scanView['scan']['ago']) ?> (each value had a <?= (int)$scanView['scan']['chance'] ?>% chance of being found). Values it missed show ???, and the planet may have changed since.
+    <?php else: ?>
+    Not scanned yet: only the name, owner and base are known. Scan the planet to try to learn the rest.
+    <?php endif; ?>
+</p>
+<?php endif; ?>
 
 <div class="stat-grid">
     <div class="stat-card">
         <div class="stat-label">Colonists</div>
-        <div class="stat-value"><?= number_format($planet['colonists']) ?></div>
+        <div class="stat-value"><?= $fmt($pick('colonists')) ?></div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Fighters</div>
-        <div class="stat-value"><?= number_format($planet['fighters']) ?></div>
+        <div class="stat-value"><?= $fmt($pick('fighters')) ?></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Torpedoes</div>
+        <div class="stat-value"><?= $fmt($pick('torps')) ?></div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Credits</div>
-        <div class="stat-value"><?= number_format($planet['credits']) ?></div>
+        <div class="stat-value"><?= $fmt($pick('credits')) ?></div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Base</div>
@@ -42,23 +63,23 @@ ob_start();
     </tr>
     <tr>
         <td>Ore</td>
-        <td><?= number_format($planet['ore']) ?></td>
+        <td><?= $fmt($pick('ore')) ?></td>
     </tr>
     <tr>
         <td>Organics</td>
-        <td><?= number_format($planet['organics']) ?></td>
+        <td><?= $fmt($pick('organics')) ?></td>
     </tr>
     <tr>
         <td>Goods</td>
-        <td><?= number_format($planet['goods']) ?></td>
+        <td><?= $fmt($pick('goods')) ?></td>
     </tr>
     <tr>
         <td>Energy</td>
-        <td><?= number_format($planet['energy']) ?></td>
+        <td><?= $fmt($pick('energy')) ?></td>
     </tr>
 </table>
 
-<?php if ($planet['owner'] == $ship['ship_id']): ?>
+<?php if ($planet['owner'] > 0): ?>
 <h3 style="margin-top: 30px;">Production Allocation</h3>
 <table>
     <tr>
@@ -67,35 +88,37 @@ ob_start();
     </tr>
     <tr>
         <td>Ore</td>
-        <td><?= number_format($planet['prod_ore'], 1) ?>%</td>
+        <td><?= $fmtPct($pickProd('prod_ore')) ?></td>
     </tr>
     <tr>
         <td>Organics</td>
-        <td><?= number_format($planet['prod_organics'], 1) ?>%</td>
+        <td><?= $fmtPct($pickProd('prod_organics')) ?></td>
     </tr>
     <tr>
         <td>Goods</td>
-        <td><?= number_format($planet['prod_goods'], 1) ?>%</td>
+        <td><?= $fmtPct($pickProd('prod_goods')) ?></td>
     </tr>
     <tr>
         <td>Energy</td>
-        <td><?= number_format($planet['prod_energy'], 1) ?>%</td>
+        <td><?= $fmtPct($pickProd('prod_energy')) ?></td>
     </tr>
     <tr>
         <td>Fighters</td>
-        <td><?= number_format($planet['prod_fighters'], 1) ?>%</td>
+        <td><?= $fmtPct($pickProd('prod_fighters')) ?></td>
     </tr>
     <tr>
         <td>Torpedoes</td>
-        <td><?= number_format($planet['prod_torp'], 1) ?>%</td>
+        <td><?= $fmtPct($pickProd('prod_torp')) ?></td>
     </tr>
 </table>
 
+<?php if ($planet['owner'] == $ship['ship_id']): ?>
 <div style="margin-top: 20px;">
     <p style="color: #7f8c8d; font-size: 14px;">
         Total production: 100% | Managed planets produce resources each game tick
     </p>
 </div>
+<?php endif; ?>
 <?php endif; ?>
 
 <div style="margin-top: 30px;">
@@ -170,7 +193,19 @@ ob_start();
     </a>
 
     <?php else: ?>
-    <!-- Enemy Planet -->
+    <!-- Another player's planet -->
+    <?php if ($scanView !== null && !$scanView['open']): ?>
+    <?php if ($scanView['available']): ?>
+    <form action="/planet/<?= (int)$planet['planet_id'] ?>/scan" method="post" style="display: inline;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <button type="submit" class="btn" style="background: rgba(52, 152, 219, 0.3); border-color: #3498db;">
+            Scan planet (<?= (int)$scanView['cost'] ?> turn<?= (int)$scanView['cost'] === 1 ? '' : 's' ?>)
+        </button>
+    </form>
+    <?php else: ?>
+    <span style="color: #7f8c8d; font-size: 14px;">(Planet scans need a database update: ask the admin)</span>
+    <?php endif; ?>
+    <?php endif; ?>
     <a href="/combat" class="btn" style="background: rgba(231, 76, 60, 0.3); border-color: #e74c3c;">Attack Planet</a>
     <?php endif; ?>
 </div>

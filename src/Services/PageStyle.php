@@ -28,7 +28,7 @@ final class PageStyle
     /** The Deep Space sidebar: group => [path => label]. The classic menu lists the same pages in one row. */
     public const MENU = [
         'Ship' => ['/main' => 'Main', '/status' => 'Status', '/scan' => 'Scan', '/galaxy' => 'Galaxy',
-            '/devices' => 'Devices', '/upgrades' => 'Upgrades', '/skills' => 'Skills'],
+            '/devices' => 'Devices', '/upgrades' => 'Upgrades', '/skills' => 'Skills', '/missions' => 'Missions'],
         'Trade' => ['/traderoutes' => 'Routes', '/known-ports' => 'Ports', '/ibank' => 'IGB'],
         'Fight' => ['/combat' => 'Combat', '/defenses' => 'Defenses', '/bounties' => 'Bounties', '/alignment' => 'Alignment'],
         'Planets' => ['/planets' => 'Planets'],
@@ -43,10 +43,10 @@ final class PageStyle
      * button there).
      */
     public const ADMIN_MENU = [
-        'Overview' => ['/admin' => 'Dashboard', '/admin/statistics' => 'Statistics', '/admin/logs' => 'Logs'],
-        'Players' => ['/admin/players' => 'Players', '/admin/teams' => 'Teams', '/admin/bans' => 'Bans',
+        'Overview' => ['/admin' => 'Dashboard', '/admin/statistics' => 'Statistics', '/admin/logs' => 'Logs', '/admin/replays' => 'Replays'],
+        'Players' => ['/admin/players' => 'Players', '/admin/teams' => 'Teams', '/admin/bans' => 'Bans', '/admin/contact' => 'Contact',
             '/admin/protection' => 'Protection'],
-        'Universe' => ['/admin/universe' => 'Universe', '/admin/events' => 'Events', '/admin/news' => 'News',
+        'Universe' => ['/admin/universe' => 'Universe', '/admin/planets' => 'Planets', '/admin/events' => 'Events', '/admin/missions' => 'Missions', '/admin/news' => 'News',
             '/admin/rumours' => 'Rumours', '/admin/announcements' => 'Announcements'],
         'NPCs' => ['/admin/npcs' => 'NPCs', '/admin/npcs/global' => 'NPC Controls'],
         'Server' => ['/admin/maintenance' => 'Maintenance', '/admin/database' => 'Database',

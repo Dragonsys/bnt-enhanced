@@ -53,6 +53,26 @@ $typed = static fn(array $old, string $name, string $saved): string => htmlspeci
                         Use team management to change teams
                     </small>
                 </div>
+
+                <div class="pe-field">
+                    <?php $mustChange = isset($oldPlayer['must_change_password']) ? $oldPlayer['must_change_password'] === '1' : !empty($player['must_change_password']); ?>
+                    <?php if (!empty($forcedAvailable) && empty($player['is_npc'])): ?>
+                    <input type="hidden" name="must_change_password" value="0">
+                    <label for="f-must-change-password">
+                        <input id="f-must-change-password" type="checkbox" name="must_change_password" value="1"<?= $mustChange ? ' checked' : '' ?>>
+                        Must change password at next login
+                    </label>
+                    <small>
+                        Saving this switched on revokes the player's API tokens at once. After signing in, the player can open only the
+                        change-password page (and sign out) until the password is changed.
+                    </small>
+                    <?php elseif (empty($player['is_npc'])): ?>
+                    <small>
+                        The "must change password" switch needs the database update <code>add_forced_password_reset</code>
+                        (Admin -&gt; Database).
+                    </small>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <div>
@@ -237,6 +257,39 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
 
         <button type="submit" class="btn pe-save">Save Ship</button>
     </form>
+</div>
+
+<div id="damage" class="pe-box pe-gap">
+    <h3>Component damage</h3>
+    <?php if (!$damageAvailable): ?>
+        <p class="pe-note">The database update <code>add_component_damage</code> is not applied yet, so nothing can be damaged. <a href="/admin/database">Apply it in Admin &rarr; Database</a>.</p>
+    <?php elseif (!$damageRows): ?>
+        <p class="pe-note">No component is damaged. A damaged component works at its level minus the damage until the captain repairs it at a starbase or, slowly, on their own planet.</p>
+    <?php else: ?>
+        <p class="pe-note">A damaged component works at its level minus the damage. Clearing the damage repairs it at once and for free.</p>
+        <table>
+            <tr><th>Component</th><th>Level</th><th>Damage</th><th>Works at</th><th></th></tr>
+            <?php foreach ($damageRows as $component => $d): ?>
+            <tr>
+                <td><?= htmlspecialchars(\BNT\Models\Upgrade::getComponentInfo($component)['name']) ?></td>
+                <td><?= (int)$d['level'] ?></td>
+                <td><?= (int)$d['damage'] ?></td>
+                <td><?= (int)$d['effective'] ?></td>
+                <td>
+                    <form action="/admin/players/<?= (int)$player['ship_id'] ?>/damage" method="post">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                        <input type="hidden" name="component" value="<?= htmlspecialchars($component) ?>">
+                        <button type="submit" class="btn">Clear</button>
+                    </form>
+                </td>
+            </tr>
+            <?php endforeach; ?>
+        </table>
+        <form action="/admin/players/<?= (int)$player['ship_id'] ?>/damage" method="post" class="pe-reset-form">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <button type="submit" class="btn">Clear all damage</button>
+        </form>
+    <?php endif; ?>
 </div>
 
 <div class="pe-box pe-gap">

@@ -138,6 +138,41 @@ class GameController
         exit;
     }
 
+    private ?\BNT\Services\ComponentDamage $componentDamage = null;
+
+    /** Damaged components shown on the status page (issue #140). */
+    public function setComponentDamage(\BNT\Services\ComponentDamage $damage): void
+    {
+        $this->componentDamage = $damage;
+    }
+
+    private ?\BNT\Services\DumpCargoService $dumpCargo = null;
+
+    public function setDumpCargo(\BNT\Services\DumpCargoService $dumpCargo): void
+    {
+        $this->dumpCargo = $dumpCargo;
+    }
+
+    /** POST /dump: dump cargo into space (issue #264); costs dump_cargo.turns, not in Federation space, becomes debris */
+    public function dumpCargo(): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->dumpCargo) {
+            $this->session->set('error', 'Invalid request');
+        } else {
+            $amounts = [];
+            foreach (array_keys(\BNT\Services\DumpCargoService::COMMODITIES) as $key) {
+                if (isset($_POST[$key]) && is_scalar($_POST[$key])) {
+                    $amounts[$key] = $_POST[$key];
+                }
+            }
+            $r = $this->dumpCargo->dump($ship, $amounts);
+            $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
+        }
+        header('Location: /status');
+        exit;
+    }
+
     /** GET /fallen: Ironman, the page an eliminated player sees instead of the game. */
     public function fallen(): void
     {
@@ -237,7 +272,7 @@ class GameController
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'hazardBanner', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship), 'upgradeTarget' => $this->upgradeTarget?->forShip($ship)]);
+        extract(compact('ship', 'sector', 'links', 'planets', 'shipsInSector', 'maxHolds', 'usedHolds', 'isStarbaseSector', 'contestedSector', 'alignmentService', 'salvage', 'contrabandName', 'customs', 'round', 'hazardBanner', 'session', 'title', 'showHeader') + ['turnCap' => $this->turnCap?->status($ship), 'towNote' => (int)$ship['sector'] === 1 ? \BNT\Core\SchedulerTasks::towRuleText($this->config) : '', 'upgradeTarget' => $this->upgradeTarget?->forShip($ship)]);
         
         ob_start();
         include __DIR__ . '/../Views/main.php';
@@ -356,6 +391,11 @@ class GameController
         $sector = $this->universeModel->getSector((int)$ship['sector']);
         $links = $this->universeModel->getLinkedSectors((int)$ship['sector']);
         $planets = $this->planetModel->getPlanetsInSector((int)$ship['sector']);
+        foreach ($planets as &$pl) {   // colonists of another player's planet are unknown until scanned (issue #159); the defence band below stays
+            $known = $this->planetScans ? $this->planetScans->shown($ship, $pl, 'colonists') : (int)$pl['colonists'];
+            $pl['colonists_display'] = $known === null ? '???' : number_format($known);
+        }
+        unset($pl);
         $shipsInSector = $this->shipModel->getShipsInSector((int)$ship['sector'], (int)$ship['ship_id']);
 
         // Get detailed sector defense info
@@ -389,6 +429,34 @@ class GameController
         echo ob_get_clean();
     }
 
+    private ?\BNT\Services\PlanetScanService $planetScans = null;
+
+    public function setPlanetScans(\BNT\Services\PlanetScanService $planetScans): void
+    {
+        $this->planetScans = $planetScans;
+    }
+
+    /** POST /planet/:id/scan: scan another player's planet (issue #159); costs planet_scan.turns and can miss values */
+    public function scanPlanet(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+
+        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->planetScans) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /planet/' . $planetId);
+            exit;
+        }
+
+        $result = $this->planetScans->scan($ship, $planetId);
+        if ($result['success']) {
+            $this->session->set('message', $result['message']);
+        } else {
+            $this->session->set('error', $result['error']);
+        }
+        header('Location: ' . (($result['code'] ?? '') === 'NOT_FOUND' ? '/main' : '/planet/' . $planetId));
+        exit;
+    }
+
     public function planet(int $planetId): void
     {
         $ship = $this->requireAuth();
@@ -418,13 +486,14 @@ class GameController
         $planet['owner_faction'] = $this->planetModel->ownerFaction($planet);   // the banner picture follows the owner: an NPC faction or a player (issue #188)
         $isOwner = $planet['owner'] == $ship['ship_id'];
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
+        $scanView = $this->planetScans?->view($ship, $planet);   // what this ship may see of another player's planet (issue #159)
 
         $session = $this->session;
         $title = 'Planet - BlackNova Traders';
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'planet', 'ownerName', 'isOwner', 'isOnPlanet', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'planet', 'ownerName', 'isOwner', 'isOnPlanet', 'scanView', 'session', 'title', 'showHeader'));
 
         ob_start();
         include __DIR__ . '/../Views/planet.php';
@@ -461,6 +530,9 @@ class GameController
             ['planet_id' => $planetId, 'id' => (int)$ship['ship_id']]
         );
         $this->session->remove(PortController::DOCKED_KEY);   // landing undocks: leaving the planet goes to the sector
+        if ((int)$planet['owner'] === (int)$ship['ship_id']) {
+            $this->planetModel->tend($planetId);   // landing on your own planet tends it (issue #149)
+        }
 
         header('Location: /planet/' . $planetId);
         exit;
@@ -519,7 +591,9 @@ class GameController
         $rumourLog = $this->rumours && $this->rumours->enabled() ? $this->rumours->log((int)$ship['ship_id'], 20) : [];
         $session = $this->session;
         $turnCap = $this->turnCap?->status($ship);
-        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session', 'turnCap');
+        $dump = $this->dumpCargo?->view($ship);   // the Dump cargo form (issue #264)
+        $damageSummary = $this->componentDamage?->summary($ship) ?? [];   // damaged components (issue #140)
+        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session', 'turnCap', 'dump', 'damageSummary');
 
         ob_start();
         include __DIR__ . '/../Views/status.php';

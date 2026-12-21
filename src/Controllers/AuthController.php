@@ -91,50 +91,14 @@ class AuthController
         }
 
         if ($ship['ship_destroyed']) {
-            if (!$ship['dev_escapepod']) {
-                $this->session->set('error', 'Your ship has been destroyed. Please create a new account.');
+            // Escape pod, free rebuild for a small ship, or gone: Ship::restartAfterDestruction decides.
+            $restart = $this->shipModel->restartAfterDestruction($ship, $this->config);
+            if ($restart['outcome'] === 'gone') {
+                $this->session->set('error', trim($restart['message'] . ' ' . $restart['note']));
                 header('Location: /');
                 exit;
             }
-
-            // Respawn with escape pod
-            $this->shipModel->update((int)$ship['ship_id'], [
-                'hull' => 0,
-                'engines' => 0,
-                'power' => 0,
-                'computer' => 0,
-                'sensors' => 0,
-                'beams' => 0,
-                'torp_launchers' => 0,
-                'shields' => 0,
-                'armor' => 0,
-                'cloak' => 0,
-                'torps' => 0,
-                'armor_pts' => 100,
-                'ship_ore' => 0,
-                'ship_organics' => 0,
-                'ship_goods' => 0,
-                'ship_energy' => 1000,
-                'ship_colonists' => 0,
-                'ship_fighters' => 100,
-                'ship_damage' => 0,
-                'ship_destroyed' => false,
-                'dev_escapepod' => false,
-                // The other devices went down with the ship.
-                'dev_fuelscoop' => false, 'dev_lssd' => false, 'dev_warpedit' => 0, 'dev_beacon' => 0,
-                'dev_emerwarp' => 0, 'dev_minedeflector' => 0, 'dev_genesis' => 0, 'dev_surveyprobe' => 0,
-                'sector' => 1,
-            ]);
-            // Respawn shield: a short breather after being rebuilt (once per cooldown)
-            if (!empty($this->config['protection']['enabled'])) {
-                $this->shipModel->grantRespawnShield(
-                    (int)$ship['ship_id'],
-                    (int)$this->config['protection']['respawn_shield_hours'],
-                    (int)$this->config['protection']['respawn_shield_cooldown_days']
-                );
-            }
-
-            $this->session->set('message', 'Your escape pod has saved you! Starting over...');
+            $this->session->set('message', $restart['message']);
         }
 
         $this->session->setUserId((int)$ship['ship_id']);

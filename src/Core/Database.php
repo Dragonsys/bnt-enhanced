@@ -21,6 +21,57 @@ class Database
     public static function disconnect(): void
     {
         self::$connection = null;
+        self::$columnsFound = [];
+    }
+
+    /** Columns already found to exist ("table.column"): a column does not go away, so a hit is remembered for the request. */
+    private static array $columnsFound = [];
+
+    /** Forget what hasColumn() and hasTable() remembered (for tests that add or drop a column or table). */
+    public static function forgetColumns(): void
+    {
+        self::$columnsFound = [];
+    }
+
+    /**
+     * Whether the table exists, for a table a later database update adds (see database/migrations). Like hasColumn(),
+     * only a hit is remembered, so applying the update takes effect at once.
+     */
+    public function hasTable(string $table): bool
+    {
+        $key = $table . '.*';
+        if (isset(self::$columnsFound[$key])) {
+            return true;
+        }
+        $found = $this->fetchOne(
+            'SELECT 1 AS found FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = :t',
+            ['t' => $table]
+        ) !== null;
+        if ($found) {
+            self::$columnsFound[$key] = true;
+        }
+        return $found;
+    }
+
+    /**
+     * Whether $table has $column. For a column a later database update adds (see database/migrations), so code can
+     * leave it out until the admin has applied the update. Only a hit is remembered: a missing column is asked again,
+     * so applying the update takes effect at once.
+     */
+    public function hasColumn(string $table, string $column): bool
+    {
+        $key = $table . '.' . $column;
+        if (isset(self::$columnsFound[$key])) {
+            return true;
+        }
+        $found = $this->fetchOne(
+            'SELECT 1 AS found FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :t AND column_name = :c',
+            ['t' => $table, 'c' => $column]
+        ) !== null;
+        if ($found) {
+            self::$columnsFound[$key] = true;
+        }
+        return $found;
     }
 
     public function getConnection(): PDO

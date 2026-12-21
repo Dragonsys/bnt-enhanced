@@ -179,6 +179,15 @@ class TradeRouteService
         );
         return $row ?: null;
     }
+
+    /** A trade run that loads or unloads at a planet its owner owns tends it (issue #149); a teammate using a shared planet does not. */
+    private function tendOwn(int $shipId, int $planetId): void
+    {
+        if ($this->db->fetchOne('SELECT 1 AS own FROM planets WHERE planet_id = :p AND owner = :s', ['p' => $planetId, 's' => $shipId])) {
+            PlanetIndependenceService::tend($this->db, $planetId);
+        }
+    }
+
     // ------------------------------------------------------------ create / delete
 
     /**
@@ -493,6 +502,7 @@ class TradeRouteService
             if ($have > 0 && $this->usablePlanet($shipId, $planetId, true)) {
                 $this->db->execute("UPDATE planets SET $commodity = $commodity + :n WHERE planet_id = :p", ['n' => $have, 'p' => $planetId]);
                 $this->db->execute("UPDATE ships SET ship_$commodity = ship_$commodity - :n WHERE ship_id = :id", ['n' => $have, 'id' => $shipId]);
+                $this->tendOwn($shipId, $planetId);
                 $out['trades'][] = ['sector' => (int)$ship['sector'], 'action' => 'unload', 'commodity' => $commodity,
                     'amount' => $have, 'credits' => 0, 'error' => null];
             }
@@ -527,6 +537,7 @@ class TradeRouteService
                 }
                 $this->db->execute("UPDATE planets SET $c = $c - :n WHERE planet_id = :p", ['n' => $n, 'p' => $planetId]);
                 $this->db->execute("UPDATE ships SET ship_$c = ship_$c + :n WHERE ship_id = :id", ['n' => $n, 'id' => $shipId]);
+                $this->tendOwn($shipId, $planetId);
                 $out['trades'][] = ['sector' => (int)$ship['sector'], 'action' => 'load', 'commodity' => $c,
                     'amount' => $n, 'credits' => 0, 'error' => null];
                 $free -= $n;

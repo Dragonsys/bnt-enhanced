@@ -118,6 +118,6 @@ if (!$result['success']) {
 echo "\nUniverse creation complete!\n";
 echo "Created:\n";
 echo "  - {$result['sectors']} sectors ({$result['starbases']} starbases, {$result['black_markets']} black markets)\n";
-echo "  - {$result['planets']} planets\n";
+echo "  - {$result['planets']} planets" . (!empty($result['npc_planets_text']) ? " ({$result['npc_planets_text']})" : '') . "\n";
 echo "  - {$result['links']} warp links\n";
 echo "  - round {$result['round_id']}: {$result['game_mode_label']}\n";

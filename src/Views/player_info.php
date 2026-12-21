@@ -59,6 +59,27 @@
                     ✉️ Send Message
                 </a>
             <?php endif; ?>
+            <?php if (!$isOwnProfile && !$targetPlayer['ship_destroyed'] && $contactsAvailable): ?>
+                <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;" id="contact-actions">
+                    <?php if (!$isBlocked): ?>
+                    <form method="POST" action="/contacts/<?= $isContact ? 'remove' : 'add' ?>" style="margin: 0;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                        <input type="hidden" name="ship_id" value="<?= (int)$targetPlayer['ship_id'] ?>">
+                        <input type="hidden" name="return_to" value="profile">
+                        <button type="submit" class="btn"><?= $isContact ? 'Remove contact' : 'Add contact' ?></button>
+                    </form>
+                    <?php endif; ?>
+                    <form method="POST" action="/contacts/<?= $isBlocked ? 'unblock' : 'block' ?>" style="margin: 0;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                        <input type="hidden" name="ship_id" value="<?= (int)$targetPlayer['ship_id'] ?>">
+                        <input type="hidden" name="return_to" value="profile">
+                        <button type="submit" class="btn"><?= $isBlocked ? 'Unblock' : 'Block' ?></button>
+                    </form>
+                </div>
+                <?php if ($isBlocked): ?>
+                    <small style="color: #e67e22;">You have blocked this captain. Their messages do not reach you.</small>
+                <?php endif; ?>
+            <?php endif; ?>
         </div>
     </div>
 </div>

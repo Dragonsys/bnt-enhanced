@@ -7,6 +7,7 @@ namespace BNT\Controllers;
 use BNT\Core\ApiMiddleware;
 use BNT\Core\ApiResponse;
 use BNT\Core\Database;
+use BNT\Models\Message;
 use BNT\Models\Ship;
 use BNT\Services\AlignmentService;
 use BNT\Services\BountyService;
@@ -56,6 +57,37 @@ class ApiActionController extends ApiBaseController
         $ship = $this->requireAuth();
         ApiResponse::success($this->planetTriage->triage((int)$ship['ship_id'], isset($_GET['filter']) ? (string)$_GET['filter'] : null,
             (string)($_GET['sort'] ?? 'name'), (string)($_GET['dir'] ?? 'asc')));
+    }
+
+    private ?\BNT\Services\PlanetCreditTransfer $planetCredits = null;
+
+    public function setPlanetCredits(\BNT\Services\PlanetCreditTransfer $planetCredits): void
+    {
+        $this->planetCredits = $planetCredits;
+    }
+
+    /** GET /game/planets/credits: your planets with base and credits, the fee, the turn costs and what is left of the daily cap. */
+    public function planetCredits(): void
+    {
+        $ship = $this->requireAuth();
+        ApiResponse::success($this->planetCredits->overview((int)$ship['ship_id']));
+    }
+
+    /** POST /game/planets/credits/move  {from_planet, to_planet, amount}: credits from one of your planets to another, through the bank. */
+    public function planetCreditsMove(): void
+    {
+        $ship = $this->requireAuth();
+        $b = $this->body();
+        $this->respond($this->planetCredits->move((int)$ship['ship_id'], $this->intParam($b, 'from_planet'), $this->intParam($b, 'to_planet'), $this->intParam($b, 'amount')));
+    }
+
+    /** POST /game/planets/credits/sweep  {to_planet, min?, max?}: credits from all your planets with a base into one planet. */
+    public function planetCreditsSweep(): void
+    {
+        $ship = $this->requireAuth();
+        $b = $this->body();
+        $this->respond($this->planetCredits->sweep((int)$ship['ship_id'], $this->intParam($b, 'to_planet'),
+            isset($b['min']) && $b['min'] !== '' ? (int)$b['min'] : null, isset($b['max']) && $b['max'] !== '' ? (int)$b['max'] : null));
     }
 
     private ?\BNT\Services\QuickTradeService $quickTrade = null;
@@ -199,6 +231,47 @@ class ApiActionController extends ApiBaseController
         $this->respond($result);
     }
 
+    private ?\BNT\Services\RepairService $repairs = null;
+
+    /** Armour and component repairs (issue #140). */
+    public function setRepairs(\BNT\Services\RepairService $repairs): void
+    {
+        $this->repairs = $repairs;
+    }
+
+    /** GET /game/repair: armour points and damaged components with their prices, and why a repair cannot be bought now. */
+    public function repairOptions(): void
+    {
+        $ship = $this->requireAuth();
+        ApiResponse::success(['repair' => $this->repairs?->options($ship)]);
+    }
+
+    /** POST /game/repair/armour  {points}: buy armour points at a starbase, up to what the Armor level holds. */
+    public function repairArmour(): void
+    {
+        $ship = $this->requireAuth();
+        $this->repairResult($ship, $this->repairs?->buyArmour($ship, (int)($this->body()['points'] ?? 0)));
+    }
+
+    /** POST /game/repair/component  {component, levels?}: repair damaged levels of a component at a starbase (levels omitted = all). */
+    public function repairComponent(): void
+    {
+        $ship = $this->requireAuth();
+        $b = $this->body();
+        $this->repairResult($ship, $this->repairs?->repairComponent($ship, (string)($b['component'] ?? ''), (int)($b['levels'] ?? 0)));
+    }
+
+    private function repairResult(array $ship, ?array $result): void
+    {
+        $result ??= ['success' => false, 'error' => 'Repairs are not available', 'code' => 'UNAVAILABLE'];
+        if ($result['success']) {
+            $fresh = $this->shipModel->find((int)$ship['ship_id']);
+            $result['data'] = ['repair' => array_diff_key($result, ['success' => 1, 'message' => 1]), 'ship' => $this->cleanShip($fresh),
+                'component_damage' => $this->repairs->damage()->summary($fresh)];
+        }
+        $this->respond($result);
+    }
+
     /** GET /game/refit: the ship types this ship can be refitted as, with the price and why each cannot be bought now. */
     public function refitOptions(): void
     {
@@ -232,6 +305,30 @@ class ApiActionController extends ApiBaseController
         $b = $this->body();
         $result = $this->messages->send($ship, $this->intParam($b, 'ship_id'), (string)($b['text'] ?? $b['message'] ?? ''), $b['subject'] ?? null);
         $this->respond($result, 'Message sent', ['message_id' => $result['message_id'] ?? null]);
+    }
+
+    /**
+     * POST /game/messages/delete  {ids: [12, 13]}: delete messages from your own lists, whichever side you are on
+     * (inbox as recipient, sent as sender). The other side keeps its copy. Ids that are not yours are ignored;
+     * `deleted` says how many were.
+     */
+    public function messagesDelete(): void
+    {
+        $ship = $this->requireAuth();
+        $raw = $this->body()['ids'] ?? null;
+        if (!is_array($raw) || $raw === []) {
+            ApiResponse::error('Send "ids": a list of message ids to delete', 'INVALID_REQUEST', 400);
+        }
+        if (count($raw) > Message::MAX_BULK_IDS) {
+            ApiResponse::error('At most ' . Message::MAX_BULK_IDS . ' message ids per request', 'INVALID_REQUEST', 400);
+        }
+        foreach ($raw as $value) {
+            if (Message::cleanIds([$value]) === []) {
+                ApiResponse::error('"ids" must be positive whole numbers', 'INVALID_REQUEST', 400);
+            }
+        }
+        $deleted = (new Message($this->db))->deleteMany($raw, (int)$ship['ship_id'], 'any');
+        ApiResponse::success(['deleted' => $deleted], $deleted === 1 ? '1 message deleted' : "$deleted messages deleted");
     }
 
     /** GET /game/alignment */

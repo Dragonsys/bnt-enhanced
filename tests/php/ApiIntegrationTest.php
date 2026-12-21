@@ -80,6 +80,85 @@ class ApiIntegrationTest extends DbTestCase
         return ['status' => $status, 'headers' => $headerLines, 'json' => json_decode(substr($raw, $size), true)];
     }
 
+    /** Issue #274: contacts and blocks over the API, and a blocked player's message is not delivered. */
+    public function testContactsAndBlocksOverTheApi(): void
+    {
+        [$me, $tm] = $this->player('Contactor', ['sector' => 5]);
+        [$pest, $tp] = $this->player('Nuisance', ['sector' => 5]);
+        [$pal, $tl] = $this->player('Pal', ['sector' => 5]);
+
+        $this->assertSame(401, $this->http('GET', '/api/v1/game/contacts')['status']);
+        $this->assertSame(401, $this->http('POST', '/api/v1/game/blocks', null, ['ship_id' => $pest])['status']);
+        $empty = $this->http('GET', '/api/v1/game/contacts', $tm);
+        $this->assertSame(200, $empty['status']);
+        $this->assertSame([], $empty['json']['data']['contacts']);
+        $this->assertSame([], $this->http('GET', '/api/v1/game/blocks', $tm)['json']['data']['blocks']);
+
+        $add = $this->http('POST', '/api/v1/game/contacts', $tm, ['ship_id' => $pal]);
+        $this->assertSame(200, $add['status'], json_encode($add['json']));
+        $this->assertSame('Pal', $add['json']['data']['contacts'][0]['character_name']);
+        $this->assertSame($pal, $add['json']['data']['contacts'][0]['ship_id']);
+        $byName = $this->http('POST', '/api/v1/game/contacts', $tm, ['name' => 'Nuisance']);
+        $this->assertSame(2, count($byName['json']['data']['contacts']), 'a contact can be added by exact name');
+        $this->assertSame(404, $this->http('POST', '/api/v1/game/contacts', $tm, ['name' => 'Nobody Here'])['status']);
+        $this->assertSame(400, $this->http('POST', '/api/v1/game/contacts', $tm, [])['status']);
+        $this->assertSame('INVALID_REQUEST', $this->http('POST', '/api/v1/game/contacts', $tm, ['ship_id' => 'abc'])['json']['error']['code']);
+        $self = $this->http('POST', '/api/v1/game/contacts', $tm, ['ship_id' => $me]);
+        $this->assertSame(400, $self['status']);
+        $this->assertSame('INVALID_TARGET', $self['json']['error']['code']);
+        $this->assertSame(404, $this->http('POST', '/api/v1/game/contacts', $tm, ['ship_id' => 99999])['status']);
+
+        $blk = $this->http('POST', '/api/v1/game/blocks', $tm, ['ship_id' => $pest]);
+        $this->assertSame(200, $blk['status'], json_encode($blk['json']));
+        $this->assertSame([$pest], array_column($blk['json']['data']['blocks'], 'ship_id'));
+        $this->assertSame([$pal], array_column($this->http('GET', '/api/v1/game/contacts', $tm)['json']['data']['contacts'], 'ship_id'), 'blocking removed the contact');
+        $selfBlock = $this->http('POST', '/api/v1/game/blocks', $tm, ['ship_id' => $me]);
+        $this->assertSame('INVALID_TARGET', $selfBlock['json']['error']['code'], 'you cannot block yourself');
+        $again = $this->http('POST', '/api/v1/game/contacts', $tm, ['ship_id' => $pest]);
+        $this->assertSame(409, $again['status']);
+        $this->assertSame('BLOCKED', $again['json']['error']['code']);
+
+        // The blocked player's message looks sent but never reaches the inbox; other players' messages do.
+        $sent = $this->http('POST', '/api/v1/game/messages', $tp, ['ship_id' => $me, 'text' => 'Hello?', 'subject' => 'Hi']);
+        $this->assertSame(200, $sent['status'], json_encode($sent['json']));
+        $this->assertTrue((int)$sent['json']['data']['message_id'] > 0, 'the sender is told nothing');
+        $this->assertSame(200, $this->http('POST', '/api/v1/game/messages', $tl, ['ship_id' => $me, 'text' => 'Hi from Pal'])['status']);
+        $inbox = $this->http('GET', '/api/v1/game/messages', $tm)['json']['data']['messages'];
+        $this->assertSame(['Hi from Pal'], array_column($inbox, 'message'), 'only the unblocked message is in the inbox');
+
+        $un = $this->http('POST', '/api/v1/game/blocks/remove', $tm, ['ship_id' => $pest]);
+        $this->assertSame(200, $un['status']);
+        $this->assertSame([], $un['json']['data']['blocks']);
+        $this->http('POST', '/api/v1/game/messages', $tp, ['ship_id' => $me, 'text' => 'Back again']);
+        $this->assertSame(2, count($this->http('GET', '/api/v1/game/messages', $tm)['json']['data']['messages']), 'delivery resumes once unblocked');
+
+        $gone = $this->http('POST', '/api/v1/game/contacts/remove', $tm, ['ship_id' => $pal]);
+        $this->assertSame([], $gone['json']['data']['contacts']);
+        $this->assertSame([], $this->http('GET', '/api/v1/game/contacts', $tp)['json']['data']['contacts'], 'lists are per player');
+    }
+
+    /** Before the update add_contacts_blocks is applied the contact endpoints answer UPDATE_NEEDED and messages still send. */
+    public function testContactEndpointsBeforeTheUpdate(): void
+    {
+        [$me, $tm] = $this->player('Early', ['sector' => 5]);
+        [$other, $to] = $this->player('Sender', ['sector' => 5]);
+        $this->db()->execute('DROP TABLE player_contacts, player_blocks');
+        \BNT\Core\Database::forgetColumns();
+        try {
+            foreach ([['GET', '/api/v1/game/contacts'], ['GET', '/api/v1/game/blocks'], ['POST', '/api/v1/game/contacts'],
+                ['POST', '/api/v1/game/blocks'], ['POST', '/api/v1/game/contacts/remove'], ['POST', '/api/v1/game/blocks/remove']] as [$method, $path]) {
+                $r = $this->http($method, $path, $tm, $method === 'POST' ? ['ship_id' => $other] : null);
+                $this->assertSame(409, $r['status'], "$method $path");
+                $this->assertSame('UPDATE_NEEDED', $r['json']['error']['code'], "$method $path");
+            }
+            $this->assertSame(200, $this->http('POST', '/api/v1/game/messages', $to, ['ship_id' => $me, 'text' => 'Hi'])['status']);
+            $this->assertSame(1, count($this->http('GET', '/api/v1/game/messages', $tm)['json']['data']['messages']));
+        } finally {
+            $this->db()->getConnection()->exec((string)file_get_contents(dirname(__DIR__, 2) . '/database/migrations/add_contacts_blocks.sql'));
+            \BNT\Core\Database::forgetColumns();
+        }
+    }
+
     public function testIronmanSalvageCanBeClaimedOverTheApi(): void
     {
         $this->db()->execute("INSERT INTO npc_settings (key, value, updated_at) VALUES ('universe.modifiers', :v, now())",
@@ -100,6 +179,47 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(200, $r['status'], json_encode($r['json']));
         $this->assertTrue($r['json']['data']['scooped']['credits'] >= 35000);
         $this->assertSame(404, $this->http('POST', "/api/v1/salvage/$id/claim", $tk)['status'], 'scooped clean');
+    }
+
+    /** Issue #264: dump cargo over the API; the debris shows in the scan and another ship scoops it. */
+    public function testDumpCargoLeavesDebrisThatAnotherShipScoops(): void
+    {
+        [$a, $ta] = $this->player('Dumper', ['sector' => 5, 'turns' => 10, 'ship_ore' => 100, 'ship_colonists' => 10, 'alignment' => 0]);
+        [$b, $tb] = $this->player('Scav', ['sector' => 5, 'turns' => 10, 'ship_ore' => 0, 'ship_organics' => 0, 'ship_goods' => 0, 'ship_energy' => 0, 'ship_colonists' => 0]);
+        $this->assertSame(401, $this->http('POST', '/api/v1/game/dump', null, ['ore' => 1])['status']);
+
+        $r = $this->http('POST', '/api/v1/game/dump', $ta, ['ore' => 30, 'colonists' => 2]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(['ore' => 30, 'colonists' => 2], $r['json']['data']['dumped']);
+        $this->assertSame(1, $r['json']['data']['turns_spent']);
+        $this->assertSame(-10, $r['json']['data']['alignment_change']);
+        $this->assertSame(70, (int)$r['json']['data']['ship']['ship_ore']);
+
+        foreach ([[['ore' => -5], 400, 'INVALID_AMOUNT'], [['ore' => 'many'], 400, 'INVALID_AMOUNT'], [['ore' => 500], 400, 'INSUFFICIENT_CARGO'],
+            [['credits' => 5], 400, 'INVALID_COMMODITY'], [[], 400, 'NOTHING_TO_DUMP']] as [$body, $status, $code]) {
+            $bad = $this->http('POST', '/api/v1/game/dump', $ta, $body);
+            $this->assertSame($status, $bad['status'], json_encode($body));
+            $this->assertSame($code, $bad['json']['error']['code'], json_encode($body));
+        }
+        $this->assertSame(70, (int)$this->ship($a)['ship_ore'], 'refused dumps change nothing');
+
+        $scan = $this->http('GET', '/api/v1/game/scan', $tb)['json']['data'];
+        $this->assertCount(1, $scan['salvage']);
+        $this->assertTrue($scan['salvage'][0]['can_claim']);
+        $this->assertSame('Jettisoned cargo', $scan['salvage'][0]['from_name']);
+        $id = (int)$scan['salvage'][0]['salvage_id'];
+        $claim = $this->http('POST', "/api/v1/salvage/$id/claim", $tb);
+        $this->assertSame(200, $claim['status'], json_encode($claim['json']));
+        $this->assertSame(30, $claim['json']['data']['scooped']['ore']);
+        $this->assertSame(2, $claim['json']['data']['scooped']['colonists']);
+
+        // Not in Federation space, nor without turns.
+        $this->db()->execute('UPDATE ships SET sector = 2 WHERE ship_id = :id', ['id' => $a]);
+        $fed = $this->http('POST', '/api/v1/game/dump', $ta, ['ore' => 1]);
+        $this->assertSame(403, $fed['status']);
+        $this->assertSame('FEDERATION_SPACE', $fed['json']['error']['code']);
+        $this->db()->execute('UPDATE ships SET sector = 5, turns = 0 WHERE ship_id = :id', ['id' => $a]);
+        $this->assertSame('INSUFFICIENT_TURNS', $this->http('POST', '/api/v1/game/dump', $ta, ['ore' => 1])['json']['error']['code']);
     }
 
     /** Issue #89: the route ranking through the API. */
@@ -526,6 +646,50 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages WHERE from_id = :n', ['n' => $nid])['c'], 'NPC messages are stored like any other');
     }
 
+    public function testMessageDeleteApi(): void
+    {
+        [$a, $ta] = $this->player('Del Alice', ['sector' => 5]);
+        [$b, $tb] = $this->player('Del Bob', ['sector' => 5]);
+        [$c] = $this->player('Del Cara', ['sector' => 5]);
+        $add = function (int $from, int $to, string $subject): int {
+            return (int)$this->db()->fetchOne('INSERT INTO messages (from_id, to_id, subject, message) VALUES (:f, :t, :s, :m) RETURNING message_id',
+                ['f' => $from, 't' => $to, 's' => $subject, 'm' => 'x'])['message_id'];
+        };
+        $in1 = $add($b, $a, 'in 1');
+        $in2 = $add($b, $a, 'in 2');
+        $out1 = $add($a, $b, 'out 1');
+        $other = $add($b, $c, 'not Alice');
+
+        $this->assertSame(401, $this->http('POST', '/api/v1/game/messages/delete', null, ['ids' => [$in1]])['status'], 'needs a token');
+        foreach ([[], ['ids' => []], ['ids' => 'x'], ['ids' => $in1], ['ids' => [0]], ['ids' => [-3]], ['ids' => ['abc']], ['ids' => [[1]]], ['ids' => range(1, 501)]] as $bad) {
+            $r = $this->http('POST', '/api/v1/game/messages/delete', $ta, $bad);
+            $this->assertSame(400, $r['status'], json_encode($bad));
+            $this->assertSame('INVALID_REQUEST', $r['json']['error']['code']);
+        }
+        $this->assertSame(4, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages')['c'], 'bad requests delete nothing');
+
+        // One call deletes an inbox message, a sent message and ignores somebody else's, a missing id and a repeat.
+        $r = $this->http('POST', '/api/v1/game/messages/delete', $ta, ['ids' => [$in1, (string)$out1, $other, 999999, $in1]]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame(2, $r['json']['data']['deleted']);
+        $row = $this->db()->fetchOne('SELECT deleted_by_sender, deleted_by_recipient FROM messages WHERE message_id = :id', ['id' => $in1]);
+        $this->assertTrue((bool)$row['deleted_by_recipient'] && !$row['deleted_by_sender'], 'Alice deleted her side only');
+        $row = $this->db()->fetchOne('SELECT deleted_by_sender, deleted_by_recipient FROM messages WHERE message_id = :id', ['id' => $out1]);
+        $this->assertTrue((bool)$row['deleted_by_sender'] && !$row['deleted_by_recipient'], 'sent message: sender side only');
+        $row = $this->db()->fetchOne('SELECT deleted_by_sender, deleted_by_recipient FROM messages WHERE message_id = :id', ['id' => $other]);
+        $this->assertTrue(!$row['deleted_by_sender'] && !$row['deleted_by_recipient'], 'a message between others is untouched');
+        $ids = array_column($this->http('GET', '/api/v1/game/messages', $ta)['json']['data']['messages'], 'message_id');
+        $this->assertSame([$in2], array_map('intval', $ids), 'the inbox keeps the other message');
+
+        // Deleting again counts nothing; the other side keeps its copy until it deletes too.
+        $this->assertSame(0, $this->http('POST', '/api/v1/game/messages/delete', $ta, ['ids' => [$in1]])['json']['data']['deleted']);
+        $this->assertSame(1, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages WHERE message_id = :id', ['id' => $in1])['c']);
+        $r = $this->http('POST', '/api/v1/game/messages/delete', $tb, ['ids' => [$in1, $out1]]);
+        $this->assertSame(2, $r['json']['data']['deleted']);
+        $this->assertSame(0, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages WHERE message_id IN (:a, :b)', ['a' => $in1, 'b' => $out1])['c'], 'gone once both sides deleted');
+        $this->assertSame(2, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM messages')['c']);
+    }
+
     public function testNotebookLimitAndPersistence(): void
     {
         [$nid, $npc] = $this->npcToken('xenobe', ['sector' => 5]);
@@ -534,6 +698,71 @@ class ApiIntegrationTest extends DbTestCase
         $r = $this->http('POST', '/api/v1/agent/notebook', $npc, ['text' => "Grudge: Vex.\nFind him."]);
         $this->assertSame(200, $r['status']);
         $this->assertSame("Grudge: Vex.\nFind him.", $this->svc('npcService')->profile($nid)['notebook']);
+    }
+
+    /** Issue #157: moving credits between your own planets through the bank over the API. */
+    public function testPlanetCreditsEndpoints(): void
+    {
+        [$a, $ta] = $this->player('Cashier', ['sector' => 2, 'turns' => 30]);
+        [, $tb] = $this->player('Other Cashier', ['sector' => 2, 'turns' => 30]);
+        $this->db()->execute("INSERT INTO planets (planet_name, sector_id, owner, credits, base) VALUES
+            ('Keep', 3, :a, 10000, TRUE), ('Hold', 4, :b, 500, TRUE), ('Bare', 5, :c, 7000, FALSE)", ['a' => $a, 'b' => $a, 'c' => $a]);
+        $ids = array_column($this->db()->fetchAll('SELECT planet_id, planet_name FROM planets'), 'planet_id', 'planet_name');
+        $credits = fn(string $n): int => (int)$this->db()->fetchOne('SELECT credits FROM planets WHERE planet_id = :id', ['id' => $ids[$n]])['credits'];
+
+        $r = $this->http('GET', '/api/v1/game/planets/credits', $ta);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $d = $r['json']['data'];
+        $this->assertSame(['Bare', 'Hold', 'Keep'], array_column($d['planets'], 'name'));
+        $this->assertSame([false, true, true], array_column($d['planets'], 'base'));
+        $this->assertSame([5.0, 1, 1, 0, null, 30], [(float)$d['fee_pct'], $d['move_turns'], $d['sweep_turns_per_10'], $d['daily_cap'], $d['remaining_today'], $d['turns']]);
+        $this->assertSame(401, $this->http('GET', '/api/v1/game/planets/credits', '')['status']);
+        $this->assertSame(401, $this->http('POST', '/api/v1/game/planets/credits/move', '', ['from_planet' => 1, 'to_planet' => 2, 'amount' => 5])['status']);
+
+        $r = $this->http('POST', '/api/v1/game/planets/credits/move', $ta, ['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 2000]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $this->assertSame([2000, 100, 1900, 1, 8000, 2400], [$r['json']['data']['amount'], $r['json']['data']['fee'], $r['json']['data']['received'],
+            $r['json']['data']['turns_used'], $r['json']['data']['from_credits'], $r['json']['data']['to_credits']]);
+        $this->assertSame([8000, 2400, 29], [$credits('Keep'), $credits('Hold'), (int)$this->ship($a)['turns']]);
+
+        // Error codes and their statuses.
+        $move = fn(array $b, ?string $tok = null) => $this->http('POST', '/api/v1/game/planets/credits/move', $tok ?? $ta, $b);
+        $r = $move(['from_planet' => $ids['Bare'], 'to_planet' => $ids['Hold'], 'amount' => 100]);
+        $this->assertSame([409, 'NO_BASE'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Keep'], 'amount' => 100]);
+        $this->assertSame([400, 'SAME_PLANET'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 0]);
+        $this->assertSame([400, 'INVALID_AMOUNT'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 9000]);
+        $this->assertSame([400, 'INSUFFICIENT_CREDITS'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => 99999, 'amount' => 100]);
+        $this->assertSame([404, 'PLANET_NOT_FOUND'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 100], $tb);
+        $this->assertSame([403, 'NOT_OWNER'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null], 'not your planets');
+        $this->assertSame([8000, 2400], [$credits('Keep'), $credits('Hold')]);
+
+        // Sweep: Keep gives at most 3,000, Bare has no base and is skipped.
+        $r = $this->http('POST', '/api/v1/game/planets/credits/sweep', $ta, ['to_planet' => $ids['Hold'], 'min' => 1000, 'max' => 3000]);
+        $this->assertSame(200, $r['status'], json_encode($r['json']));
+        $d = $r['json']['data'];
+        $this->assertSame([3000, 150, 2850, 1, 1, 1, 0], [$d['amount'], $d['fee'], $d['received'], $d['planets_swept'], $d['turns_used'], $d['skipped']['no_base'], $d['skipped']['below_minimum']]);
+        $this->assertSame([5000, 5250, 7000, 28], [$credits('Keep'), $credits('Hold'), $credits('Bare'), (int)$this->ship($a)['turns']]);
+        $r = $this->http('POST', '/api/v1/game/planets/credits/sweep', $ta, ['to_planet' => $ids['Bare']]);
+        $this->assertSame([409, 'NO_BASE'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+        $r = $this->http('POST', '/api/v1/game/planets/credits/sweep', $tb, ['to_planet' => $ids['Hold']]);
+        $this->assertSame([403, 'NOT_OWNER'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
+
+        // The daily cap answers 429, and turns run out as INSUFFICIENT_TURNS.
+        \BNT\Services\GameSettings::set($this->db(), 'ibank.planet_daily_cap', 4000);
+        try {
+            $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 1500]);
+            $this->assertSame([429, 'DAILY_CAP'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null], json_encode($r['json']));
+        } finally {
+            \BNT\Services\GameSettings::reset($this->db(), 'ibank.planet_daily_cap');
+        }
+        $this->db()->execute('UPDATE ships SET turns = 0 WHERE ship_id = :id', ['id' => $a]);
+        $r = $move(['from_planet' => $ids['Keep'], 'to_planet' => $ids['Hold'], 'amount' => 100]);
+        $this->assertSame([400, 'INSUFFICIENT_TURNS'], [$r['status'], $r['json']['error']['code'] ?? $r['json']['code'] ?? null]);
     }
 
     public function testPlanetTriageEndpoint(): void
@@ -648,7 +877,7 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertTrue($d['enabled']);
         $this->assertNull($d['active']);
         $this->assertSame([], $d['recent']);
-        $this->assertCount(5, $d['kinds']['random']);
+        $this->assertCount(6, $d['kinds']['random']);
         $this->svc('eventService')->startGlobal('federation_amnesty', 3);
         $d = $this->http('GET', '/api/v1/game/events', $t)['json']['data'];
         $this->assertSame('federation_amnesty', $d['active']['kind']);
@@ -690,7 +919,7 @@ class ApiIntegrationTest extends DbTestCase
     }
     public function testTeamTreasuryApi(): void
     {
-        [$boss, $t] = $this->player('Api Boss', ['sector' => 5, 'credits' => 90000]);
+        [$boss, $t] = $this->player('Api Boss', ['sector' => 5, 'credits' => 90000, 'turns_used' => 1000]);   // deposits meet the transfer limits (issue #265)
         [$hand, $t2] = $this->player('Api Hand', ['sector' => 5, 'credits' => 1000]);
         $this->assertNull($this->http('GET', '/api/v1/game/team', $t)['json']['data']['team']);
         $this->assertSame(403, $this->http('POST', '/api/v1/game/team/treasury/deposit', $t, ['amount' => 100])['status']);
@@ -713,6 +942,39 @@ class ApiIntegrationTest extends DbTestCase
         $this->assertSame('withdraw', $d['treasury']['recent'][0]['action']);
         $this->assertSame(400, $this->http('POST', '/api/v1/game/team/treasury/withdraw', $t, ['amount' => 999999])['status']);
     }
+    /** Issue #265: a treasury deposit meets the transfer limits and the API says why it was refused. */
+    public function testTeamTreasuryDepositRefusalsOverTheApi(): void
+    {
+        [$boss] = $this->player('Pool Boss', ['sector' => 5, 'credits' => 0, 'turns_used' => 1000]);
+        [$mule, $t] = $this->player('Pool Mule', ['sector' => 5, 'credits' => 10000, 'turns_used' => 5]);
+        foreach ([$boss, $mule] as $id) {
+            $this->db()->execute('UPDATE ibank_accounts SET balance = 0, loan = 0 WHERE ship_id = :id', ['id' => $id]);
+        }
+        $teams = new \BNT\Models\Team($this->db());
+        $teamId = (int)$teams->create($boss, 'Pool Guild');
+        $teams->addMember($mule, $teamId);
+        $deposit = fn(int $amount) => $this->http('POST', '/api/v1/game/team/treasury/deposit', $t, ['amount' => $amount]);
+
+        $r = $deposit(100);
+        $this->assertSame(403, $r['status']);
+        $this->assertSame('TRANSFER_MIN_TURNS', $r['json']['error']['code']);
+        $this->assertContains('too new to pay into the team treasury', $r['json']['error']['message']);
+
+        $this->db()->execute('UPDATE ships SET turns_used = 1000 WHERE ship_id = :id', ['id' => $mule]);
+        $r = $deposit(5001);   // net worth 10,000, so 5,000 at most
+        $this->assertSame(422, $r['status']);
+        $this->assertSame('TRANSFER_TOO_LARGE', $r['json']['error']['code']);
+        $this->assertContains('at most 50% of your net worth', $r['json']['error']['message']);
+        $this->assertSame(10000, (int)$this->ship($mule)['credits'], 'nothing moved');
+
+        $this->assertSame(200, $deposit(5000)['status']);
+        $r = $deposit(100);
+        $this->assertSame(429, $r['status']);
+        $this->assertSame('TRANSFER_WAIT', $r['json']['error']['code']);
+        $this->assertContains('Please wait 5 more minutes', $r['json']['error']['message']);
+        $this->assertSame(5000, $this->http('GET', '/api/v1/game/team', $t)['json']['data']['team']['treasury']['balance']);
+    }
+
     /** Issue #92: the course preview carries what the captain already knows about the sectors ahead. */
     public function testHazardSummaryInTheCoursePreview(): void
     {

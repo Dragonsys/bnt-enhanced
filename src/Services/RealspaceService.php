@@ -27,6 +27,14 @@ class RealspaceService
 
     public function __construct(private Database $db, private array $config) {}
 
+    private ?ComponentDamage $damage = null;
+
+    /** Damaged engines fly at their working level (issue #140). */
+    public function setDamage(ComponentDamage $damage): void
+    {
+        $this->damage = $damage;
+    }
+
     private function cfg(string $key, float|int|bool $default): float|int|bool
     {
         return $this->config['realspace'][$key] ?? $default;
@@ -42,10 +50,13 @@ class RealspaceService
         return max(10.0, (float)$this->cfg('galaxy_radius', 1000));
     }
 
-    /** Light-years per turn for this ship. */
+    /** Light-years per turn for this ship, at its engines' working level (upgrade level less damage). */
     public function speed(array $ship): float
     {
         $engines = max(0, (int)($ship['engines'] ?? 0));
+        if ($this->damage !== null && $engines > 0 && isset($ship['ship_id'])) {
+            $engines = $this->damage->effective($ship, 'engines');
+        }
         return max(0.1, (float)$this->cfg('base_speed', 10)) * pow(max(1.0, (float)$this->cfg('engine_factor', 1.2)), $engines);
     }
 

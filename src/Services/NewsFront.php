@@ -47,7 +47,7 @@ final class NewsFront
      */
     public const SECTIONS = [
         'front' => ['title' => 'Front Page', 'note' => 'The big stories of the day',
-            'types' => ['journalist', 'retraction', 'planet_capture', 'event', 'round', 'announcement']],
+            'types' => ['journalist', 'retraction', 'planet_capture', 'planet_independence', 'event', 'round', 'announcement']],
         'obituaries' => ['title' => 'Obituaries', 'note' => 'Ships lost in the lanes',
             'types' => ['ship_destroyed']],
         'honours' => ['title' => 'Honours Board', 'note' => 'Milestones reached by captains and teams',
@@ -67,6 +67,7 @@ final class NewsFront
     private const TALLY = [
         ['ship destroyed', 'ships destroyed', ['ship_destroyed']],
         ['planet captured', 'planets captured', ['planet_capture']],
+        ['planet broke away', 'planets broke away', ['planet_independence']],
         ['wanted notice', 'wanted notices', ['wanted']],
         ['milestone', 'milestones', ['trade_milestone', 'player_milestone', 'team_milestone']],
         ['galaxy event', 'galaxy events', ['event']],

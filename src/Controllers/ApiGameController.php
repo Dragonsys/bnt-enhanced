@@ -32,6 +32,23 @@ class ApiGameController
         private ?\BNT\Services\DeviceService $devices = null
     ) {}
 
+    private ?\BNT\Services\ComponentDamage $componentDamage = null;
+
+    /** Damaged components in the ship data of GET /game/status and /game/main (issue #140). */
+    public function setComponentDamage(\BNT\Services\ComponentDamage $damage): void
+    {
+        $this->componentDamage = $damage;
+    }
+
+    /** The ship with its component damage: {component: {level, damage, effective}} for the ten components. */
+    private function withDamage(array $ship): array
+    {
+        if ($this->componentDamage !== null) {
+            $ship['component_damage'] = $this->componentDamage->summary($ship);
+        }
+        return $ship;
+    }
+
     private ?\BNT\Services\UpgradeTarget $upgradeTarget = null;
 
     public function setUpgradeTarget(\BNT\Services\UpgradeTarget $target): void
@@ -107,6 +124,44 @@ class ApiGameController
     public function setSalvage(\BNT\Services\SalvageService $salvage): void
     {
         $this->salvage = $salvage;
+    }
+
+    private ?\BNT\Services\DumpCargoService $dumpCargo = null;
+
+    public function setDumpCargo(\BNT\Services\DumpCargoService $dumpCargo): void
+    {
+        $this->dumpCargo = $dumpCargo;
+    }
+
+    /**
+     * POST /api/v1/game/dump  {ore?, organics?, goods?, energy?, colonists?}
+     * Dump cargo into space (issue #264). Costs dump_cargo.turns (1 by default); not allowed in Federation space. What is
+     * dumped becomes debris in the sector that any ship there can scoop up (POST /api/v1/salvage/:id/claim).
+     */
+    public function dumpCargo(): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->dumpCargo) {
+            ApiResponse::error('Dumping cargo is not available', 'UNAVAILABLE', 503);
+        }
+        $raw = file_get_contents('php://input');
+        $b = $raw ? (json_decode($raw, true) ?: []) : $_POST;
+        $b = is_array($b) ? $b : [];
+        $unknown = array_diff_key($b, \BNT\Services\DumpCargoService::COMMODITIES);
+        if ($unknown) {
+            ApiResponse::error('You cannot dump ' . array_key_first($unknown) . '. Choose from: ' . implode(', ', array_keys(\BNT\Services\DumpCargoService::COMMODITIES)), 'INVALID_COMMODITY', 400);
+        }
+        $r = $this->dumpCargo->dump($ship, $b);
+        if (!$r['success']) {
+            ApiResponse::error($r['error'], $r['code'], $r['code'] === 'FEDERATION_SPACE' ? 403 : 400);
+        }
+        ApiResponse::success([
+            'dumped' => $r['dumped'],
+            'turns_spent' => $r['turns_spent'],
+            'alignment_change' => $r['alignment_change'],
+            'debris_id' => $r['debris_id'],
+            'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id'])),
+        ], $r['message']);
     }
 
     private ?\BNT\Services\ContrabandService $contraband = null;
@@ -221,6 +276,7 @@ class ApiGameController
         $sector = $this->universeModel->getSector((int)$ship['sector']);
         $links = $this->universeModel->getLinkedSectors((int)$ship['sector']);
         $planets = $this->planetModel->getPlanetsInSector((int)$ship['sector']);
+        $planets = $this->planetScans ? $this->planetScans->maskRows($ship, $planets) : $planets;   // another player's planet: null until scanned (issue #159)
         $shipsInSector = $this->shipModel->getShipsInSector((int)$ship['sector'], (int)$ship['ship_id']);
         $this->trade?->recordKnownPort((int)$ship['ship_id'], (int)$ship['sector']);
         
@@ -232,7 +288,7 @@ class ApiGameController
         $isStarbaseSector = $this->universeModel->isStarbase((int)$ship['sector']) && !((int)($this->config['citadel']['sector'] ?? 0) === (int)$ship['sector']);
         
         ApiResponse::success([
-            'ship' => $this->cleanShip($ship),
+            'ship' => $this->withDamage($this->cleanShip($ship)),
             'sector' => $sector,
             'links' => $links,
             'planets' => $planets,
@@ -301,6 +357,7 @@ class ApiGameController
         $sector = $this->universeModel->getSector((int)$ship['sector']);
         $links = $this->universeModel->getLinkedSectors((int)$ship['sector']);
         $planets = $this->planetModel->getPlanetsInSector((int)$ship['sector']);
+        $planets = $this->planetScans ? $this->planetScans->maskRows($ship, $planets) : $planets;   // another player's planet: null until scanned (issue #159)
         $shipsInSector = $this->shipModel->getShipsInSector((int)$ship['sector'], (int)$ship['ship_id']);
         
         $this->trade?->recordKnownPort((int)$ship['ship_id'], (int)$ship['sector']);
@@ -320,7 +377,7 @@ class ApiGameController
         $defenses = $this->shipModel->getDb()->fetchAll($sql, ['sector_id' => $ship['sector']]);
         
         ApiResponse::success([
-            'ship' => $this->cleanShip($ship),
+            'ship' => $this->withDamage($this->cleanShip($ship)),
             'sector' => $sector,
             'links' => $links,
             'planets' => $planets,
@@ -350,7 +407,7 @@ class ApiGameController
         $maxTorps = $this->calculateTorps($ship['torp_launchers']);
         
         ApiResponse::success([
-            'ship' => $this->cleanShip($ship),
+            'ship' => $this->withDamage($this->cleanShip($ship)),
             'planets' => $planets,
             'capacities' => [
                 'holds' => $maxHolds,
@@ -392,12 +449,58 @@ class ApiGameController
         $isOwner = $planet['owner'] == $ship['ship_id'];
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
         
+        // Another player's planet: every value is null until the ship has scanned it, then what the scan found (issue #159)
+        $scan = null;
+        if ($this->planetScans) {
+            $planet = $this->planetScans->maskRows($ship, [$planet])[0];
+            $scan = $planet['scan'] ?? null;
+            unset($planet['scan']);
+        }
+
         ApiResponse::success([
             'planet' => $planet,
             'owner_name' => $ownerName,
             'is_owner' => $isOwner,
-            'is_on_planet' => $isOnPlanet
+            'is_on_planet' => $isOnPlanet,
+            'scan' => $scan,
         ]);
+    }
+
+    private ?\BNT\Services\PlanetScanService $planetScans = null;
+
+    public function setPlanetScans(\BNT\Services\PlanetScanService $planetScans): void
+    {
+        $this->planetScans = $planetScans;
+    }
+
+    /**
+     * POST /api/v1/game/planet/:id/scan
+     * Scan another player's planet in your sector (costs planet_scan.turns, 1 by default). Every value is rolled on its own;
+     * what the scan finds is saved and shown by GET /game/planet/:id. Errors: NOT_FOUND 404, WRONG_SECTOR 400,
+     * SCAN_NOT_NEEDED 400 (your own, a teammate's or an unowned planet), INSUFFICIENT_TURNS 400, UNAVAILABLE 503
+     * (the database update add_planet_scans is not applied).
+     */
+    public function scanPlanet(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->planetScans) {
+            ApiResponse::error('Planet scans are not available', 'UNAVAILABLE', 503);
+        }
+        $r = $this->planetScans->scan($ship, $planetId);
+        if (!$r['success']) {
+            ApiResponse::error($r['error'], $r['code'], match ($r['code']) {
+                'NOT_FOUND' => 404,
+                'UNAVAILABLE' => 503,
+                default => 400,
+            });
+        }
+        $planet = $this->planetModel->find($planetId);
+        $masked = $this->planetScans->maskRows($ship, [$planet])[0];
+        unset($masked['scan']);
+        ApiResponse::success($r['data'] + [
+            'planet' => $masked,
+            'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id'])),
+        ], $r['message']);
     }
     
     /**
@@ -425,6 +528,10 @@ class ApiGameController
             'UPDATE ships SET on_planet = TRUE, planet_id = :planet_id WHERE ship_id = :id',
             ['planet_id' => $planetId, 'id' => (int)$ship['ship_id']]
         );
+        
+        if ((int)$planet['owner'] === (int)$ship['ship_id']) {
+            $this->planetModel->tend($planetId);   // landing on your own planet tends it (issue #149)
+        }
         
         $ship = $this->shipModel->find((int)$ship['ship_id']);
         

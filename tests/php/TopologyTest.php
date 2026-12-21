@@ -192,6 +192,31 @@ final class TopologyTest extends DbTestCase
         $this->assertSame(37, $this->reachingOne());
     }
 
+    public function testDeadEndClustersAreJoinedOnlyOneWay(): void
+    {
+        // Two one-way exits in opposite directions between the same two sectors would be a two-way link between
+        // clusters, which only the wormholes may be (#252). Clusters of two sectors and no wormholes make such a pair
+        // likely on every map, so a few maps would show it without the fix.
+        $saved = self::$config;
+        self::$config['topology']['dead_end'] = ['cluster_size' => [2, 2], 'inner_links' => [1, 1], 'exits' => [2, 2], 'wormholes' => [0, 0]];
+        self::$svc = \BNT\Core\Services::create(self::$config, self::$db);
+        try {
+            $this->db()->execute('TRUNCATE universe, links, planets RESTART IDENTITY CASCADE');
+            $this->assertTrue($this->gen()->create(40, 0, 'dead_end_tycoon')['success']);
+            for ($map = 1; $map <= 15; $map++) {
+                $this->assertTrue($this->gen()->reset('wipe_all', 40, 0, 'dead_end_tycoon')['success']);
+                $twoWay = $this->count('SELECT COUNT(*) AS c FROM links l WHERE (l.link_start - 1) / 2 <> (l.link_dest - 1) / 2
+                    AND EXISTS (SELECT 1 FROM links b WHERE b.link_start = l.link_dest AND b.link_dest = l.link_start)');
+                $this->assertSame(0, $twoWay, "map $map: two-way links between clusters");
+                $this->assertSame(40, $this->reachableFromOne(), "map $map: every sector reachable");
+                $this->assertSame(40, $this->reachingOne(), "map $map: every sector gets back to sector 1");
+            }
+        } finally {
+            self::$config = $saved;
+            self::$svc = \BNT\Core\Services::create(self::$config, self::$db);
+        }
+    }
+
     public function testNoWarpEditorsOnTheGauntlet(): void
     {
         $this->makeUniverse(8);

@@ -12,7 +12,9 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, g:i A', strtotime($t)
 <p style="margin-bottom: 15px;">
 <?php foreach ($switches as $switchKey => $switchOn): $switchLabel = $labels[$switchKey]; include __DIR__ . '/admin_switch.php'; endforeach; ?>
     <span style="color:#95a5a6;">Each hour: <?= (int)($config['events']['random_chance_pct'] ?? 25) ?>% chance of a random event,
-        <?= (int)($config['events']['global_chance_pct'] ?? 4) ?>% chance of a server-wide one (when none is running).</span>
+        <?= (int)($config['events']['global_chance_pct'] ?? 4) ?>% chance of a server-wide one (when none is running).
+        Pirate raids only target planets holding at least <?= number_format((int)($config['events']['pirate_min_credits'] ?? 1000000000)) ?> credits
+        (change it under Admin -> Settings -> Events and combat).</span>
 </p>
 
 <h3>Server-wide event</h3>

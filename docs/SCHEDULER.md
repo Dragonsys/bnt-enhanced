@@ -104,9 +104,11 @@ Page loads never call an LLM; see `docs/ALIGNMENT_AND_NPCS.md`.
 | Task | Interval | Work |
 | --- | --- | --- |
 | `turns_full_reminder` | 2 min | Sends one inbox message to each captain who asked for it when their stored turns reach `game.max_turns` |
-| `tow_large_ships` | 2 min | Tows ships with a hull above `starbase.max_hull_level` (5) out of sector 1 (not in Citadel Control rounds), and tells each towed captain where it went by inbox message |
+| `tow_large_ships` | 2 min | Tows ships with a hull above `starbase.max_hull_level` (5), and, when `starbase.max_score` is above 0 (off by default), ships whose stored score is above it, out of sector 1 (not in Citadel Control rounds), and tells each towed captain where it went and why by inbox message |
+| `planet_repair` | 2 min | Repairs ships that are in a sector with one of their own planets: `repairs.planet_armor_pct` (0.5%) of the armour maximum, at least 1 point, per tick, and one level of each damaged component per `repairs.planet_component_hours` (6) hours; NPC and destroyed ships are skipped; off with `repairs.planet_enabled` (see [PLAYER_GUIDE.md](PLAYER_GUIDE.md)) |
 | `random_events` | 60 min | Random events (see [PLAYER_GUIDE.md](PLAYER_GUIDE.md)) |
 | `milestone_news` | 30 min | News for lifetime trade milestones |
+| `planet_independence` | 60 min | Warns the owners of neglected planets about unrest (5 days and 1 day before the earliest day, by Courier message) and, once a planet has gone 14 days untended (30 with a base), rolls its daily chance (20%) to break away, once per planet per 24 hours: ownerless, derelict, 75-100% of its defences kept, a news item. Never for NPC planets or faction capitals and relays; `planet_independence.*` settings; skipped until the database update `add_planet_independence` is applied |
 | `round_check` | 1 min | Checks the round's win condition ([ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md)) |
 
 Once a round is over, every task except `round_check`, `cleanup`, `metrics_prune`, `backup` and `update_check` is held until the next round starts.
@@ -131,6 +133,7 @@ Once a round is over, every task except `round_check`, `cleanup`, `metrics_prune
 - **Interval**: Every 24 hours
 - **Details**: Asks the game's GitHub repository for its latest release and stores it; Admin -> Dashboard shows a notice when it is newer than `src/Version.php`. Nothing is downloaded. Off with `update_check.enabled` (Admin -> Settings) or `UPDATE_CHECK=false`. The request gives up after 5 seconds. See [VERSIONING.md](VERSIONING.md#the-update-check).
 - **Method**: `UpdateCheck::run()`
+
 ## Configuration
 
 Set these in `config/local.php` (never edit `config/config.php`, which upgrades replace):

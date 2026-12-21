@@ -16,6 +16,13 @@ class IBankController
         private array $config
     ) {}
 
+    private ?\BNT\Services\PlanetCreditTransfer $planetCredits = null;
+
+    public function setPlanetCredits(\BNT\Services\PlanetCreditTransfer $planetCredits): void
+    {
+        $this->planetCredits = $planetCredits;
+    }
+
     /**
      * Display IGB main page
      */
@@ -58,6 +65,7 @@ class IBankController
             'loanLimit' => $loanLimit,
             'availableLoan' => $availableLoan,
             'bank' => $bank,
+            'planetCredits' => $this->planetCredits?->overview((int)$playerId),
             'config' => $this->config,
             'session' => $this->session,
             'title' => 'Intergalactic Bank',
@@ -268,6 +276,65 @@ class IBankController
             $this->session->set('error', $result['error']);
         }
 
+        header('Location: /ibank');
+        exit;
+    }
+
+    /**
+     * Move credits from one of your planets to another (issue #157)
+     */
+    public function planetMove(): void
+    {
+        $playerId = $this->planetCreditsGuard();
+        $result = $this->planetCredits->move(
+            $playerId,
+            (int)($_POST['from_planet'] ?? 0),
+            (int)($_POST['to_planet'] ?? 0),
+            (int)($_POST['amount'] ?? 0)
+        );
+        $this->finish($result);
+    }
+
+    /**
+     * Sweep credits from all your planets with a base into one planet (issue #157)
+     */
+    public function planetSweep(): void
+    {
+        $playerId = $this->planetCreditsGuard();
+        $min = trim((string)($_POST['min'] ?? ''));
+        $max = trim((string)($_POST['max'] ?? ''));
+        $result = $this->planetCredits->sweep(
+            $playerId,
+            (int)($_POST['to_planet'] ?? 0),
+            $min !== '' ? (int)$min : null,
+            $max !== '' ? (int)$max : null
+        );
+        $this->finish($result);
+    }
+
+    /** Sign-in and CSRF checks for the planet credit forms; returns the ship id. */
+    private function planetCreditsGuard(): int
+    {
+        $playerId = $this->session->getUserId();
+        if (!$playerId) {
+            header('Location: /');
+            exit;
+        }
+        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->planetCredits === null) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: /ibank');
+            exit;
+        }
+        return (int)$playerId;
+    }
+
+    private function finish(array $result): void
+    {
+        if ($result['success']) {
+            $this->session->set('message', $result['message']);
+        } else {
+            $this->session->set('error', $result['error']);
+        }
         header('Location: /ibank');
         exit;
     }

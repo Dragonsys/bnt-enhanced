@@ -66,6 +66,79 @@ class CombatService
         $this->factions = $factions;
     }
 
+    private ?CombatChance $chance = null;
+
+    private ?ComponentDamage $damage = null;
+
+    /** Chance in combat (issue #142): the settings, and where damaged components are written. */
+    public function setChance(CombatChance $chance, ?ComponentDamage $damage = null): void
+    {
+        $this->chance = $chance;
+        $this->damage = $damage;
+    }
+
+    /**
+     * The rolls of a fight, or none: a seeded generator and the settings when the master switch is on, nulls when it is
+     * off (the fight is then the fixed one). Without the database update that adds component damage, damage rolls are off.
+     * @return array{0: ?CombatRng, 1: ?array}
+     */
+    private function chanceFor(): array
+    {
+        if ($this->chance === null || !$this->chance->enabled()) {
+            return [null, null];
+        }
+        $settings = $this->chance->settings();
+        if ($this->damage === null || !$this->damage->available()) {
+            $settings['damage_enabled'] = false;
+            $settings['escape_damage_pct'] = 0;
+        }
+        return [new CombatRng($this->chance->newSeed()), $settings];
+    }
+
+    /** Write the components a fight damaged (the ships that survived it) and add the fight's notes to its report. */
+    private function applyChance(array $result, int $attackerId, int $defenderId, bool $attackerLives, bool $defenderLives): string
+    {
+        if (empty($result['chance'])) {
+            return '';
+        }
+        foreach (['attacker' => [$attackerId, $attackerLives], 'defender' => [$defenderId, $defenderLives]] as $side => [$id, $lives]) {
+            if ($lives && $this->damage !== null) {
+                foreach ($result['damaged'][$side] as $component => $levels) {
+                    $this->damage->add($id, $component, (int)$levels);
+                }
+            }
+        }
+        return $result['notes'] ? ' ' . implode(' ', $result['notes']) : '';
+    }
+
+    /** What a fight stores with its log: the seed and the inputs a replay needs (nothing for a fixed fight). */
+    private function replayOf(array $result, float $damageMultiplier, float $defenseMultiplier, ?array $settings): array
+    {
+        if (empty($result['chance']) || $settings === null) {
+            return [null, null];
+        }
+        return [(int)$result['seed'], ['v' => 1, 'attacker' => $result['inputs']['attacker'], 'defender' => $result['inputs']['defender'],
+            'chance' => $settings, 'multipliers' => ['damage' => $damageMultiplier, 'defense' => $defenseMultiplier]]];
+    }
+
+    /** The chance details the API returns with a fight. */
+    private function chanceData(array $result, ?int $logId): array
+    {
+        if (empty($result['chance'])) {
+            return [];
+        }
+        return ['chance' => ['seed' => $result['seed'], 'log_id' => $logId, 'missed' => $result['missed'], 'lucky' => $result['lucky'],
+            'rolls' => $result['rolls'], 'notes' => $result['notes'], 'damaged' => $result['damaged']]];
+    }
+
+    private ?PlayerCounters $counters = null;
+
+    /** Count ships destroyed and bounties collected for the goal missions (issue #268). */
+    public function setCounters(PlayerCounters $counters): void
+    {
+        $this->counters = $counters;
+    }
+
     public function attackShip(array $ship, int $targetId, bool $confirmEndProtection = false): array
     {
         $sectorId = (int)$ship['sector'];
@@ -131,7 +204,8 @@ class CombatService
         $combatSkillMultiplier = $this->skills->getCombatMultiplier($skills['combat']);
         $shipTypeCombatMultiplier = ShipType::getCombatMultiplier($ship['ship_type']);
 
-        $result = $this->combat->shipVsShip($ship, $target);
+        [$rng, $chanceSettings] = $this->chanceFor();
+        $result = $this->combat->shipVsShip($ship, $target, $rng, $chanceSettings);
         $base = [
             'target_id' => $targetId,
             'attacker_alignment_tier' => $this->alignment->rules()->label((int)$ship['alignment']),
@@ -166,28 +240,23 @@ class CombatService
             }
         }
 
-        // Skill and ship-type multipliers on damage dealt
+        // Skill and ship-type multipliers on damage dealt: destruction is decided again on the scaled damage, by the same
+        // rule as Combat::shipVsShip (remaining armour points, not the armour upgrade level).
         $total = $combatSkillMultiplier * $shipTypeCombatMultiplier;
-        if ($total != 1.0 && $result['defender_damage'] > 0) {
-            // Decide destruction again on the scaled damage, by the same rule as Combat::shipVsShip
-            // (remaining armour points, not the armour upgrade level).
-            $result['defender_damage'] = (int)($result['defender_damage'] * $total);
-            $result['defender_destroyed'] = $this->combat->destroysShip($target, $result['defender_damage']);
-        }
         $defenseMultiplier = ShipType::getDefenseMultiplier($ship['ship_type']);
-        if ($defenseMultiplier != 1.0 && $result['attacker_damage'] > 0) {
-            $result['attacker_damage'] = (int)($result['attacker_damage'] / $defenseMultiplier);
-        }
+        $result = $this->combat->scaleResult($result, $target, $total, $defenseMultiplier);
+        [$seed, $replay] = $this->replayOf($result, $total, $defenseMultiplier, $chanceSettings);
 
         $this->shipModel->useTurns((int)$ship['ship_id'], 1);
 
         if ($result['escaped']) {
-            $this->attackLog->logAttack((int)$ship['ship_id'], $ship['character_name'], $targetId,
-                $target['character_name'], 'ship', 'escaped', 0, $sectorId);
+            $logId = $this->attackLog->logAttack((int)$ship['ship_id'], $ship['character_name'], $targetId,
+                $target['character_name'], 'ship', 'escaped', 0, $sectorId, $seed, $replay);
+            $notes = $this->applyChance($result, (int)$ship['ship_id'], $targetId, true, true);
             $this->alignment->recordShipAttack($attackerProfile, $targetProfile, false, $inFed, $offence);
             $this->events->queue($targetId, 'attacked', ['by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'],
                 'hull_lost_pct' => 0, 'sector' => $sectorId]);
-            return $this->ok($result['message'], 'error', $base + ['outcome' => 'escaped']);
+            return $this->ok($result['message'] . $notes, 'error', $base + ['outcome' => 'escaped'] + $this->chanceData($result, $logId));
         }
 
         if ($result['torpedos_used'] > 0) {
@@ -208,6 +277,10 @@ class CombatService
             }
             $credits = $this->combat->awardKillCredits((int)$ship['ship_id'], $target);
             $bounty = $this->combat->collectBounty((int)$ship['ship_id'], $targetId);
+            $this->counters?->increment((int)$ship['ship_id'], PlayerCounters::SHIPS_DESTROYED);
+            if ($bounty > 0) {
+                $this->counters?->increment((int)$ship['ship_id'], PlayerCounters::BOUNTIES_COLLECTED);
+            }
             $looted = $this->contraband?->lootOnKill((int)$ship['ship_id'], $targetId) ?? 0;
             $text = "Target destroyed! You earned $credits credits";
             if ($bounty > 0) {
@@ -221,26 +294,29 @@ class CombatService
             if ($infamy > 0) {
                 $text .= " +$infamy Infamy.";
             }
-            $this->attackLog->logAttack((int)$ship['ship_id'], $ship['character_name'], $targetId,
-                $target['character_name'], 'ship', 'destroyed', $result['defender_damage'], $sectorId);
+            $logId = $this->attackLog->logAttack((int)$ship['ship_id'], $ship['character_name'], $targetId,
+                $target['character_name'], 'ship', 'destroyed', $result['defender_damage'], $sectorId, $seed, $replay);
+            $text .= $this->applyChance($result, (int)$ship['ship_id'], $targetId, true, false);
             $this->skills->awardSkillPoints((int)$ship['ship_id'], self::KILL_SKILL_POINTS);
             $this->alignment->recordShipAttack($attackerProfile, $targetProfile, true, $inFed, $offence);
             $this->events->queue($targetId, 'attacked', ['by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'],
                 'hull_lost_pct' => 100, 'sector' => $sectorId, 'destroyed' => true]);
             return $this->ok($text, 'message', $base + ['outcome' => 'destroyed', 'credits' => $credits, 'bounty' => $bounty,
-                'contraband_looted' => $looted, 'infamy' => $infamy, 'damage' => $result['defender_damage']]);
+                'contraband_looted' => $looted, 'infamy' => $infamy, 'damage' => $result['defender_damage']] + $this->chanceData($result, $logId));
         }
 
         if ($result['defender_damage'] > 0) {
             $this->combat->applyDamageToShip($targetId, $result['defender_damage'], (int)$ship['ship_id']);
         }
-        $this->attackLog->logAttack((int)$ship['ship_id'], $ship['character_name'], $targetId,
-            $target['character_name'], 'ship', 'success', $result['defender_damage'], $sectorId);
+        $missed = !empty($result['missed']) && $result['defender_damage'] === 0;
+        $logId = $this->attackLog->logAttack((int)$ship['ship_id'], $ship['character_name'], $targetId,
+            $target['character_name'], 'ship', $missed ? 'failure' : 'success', $result['defender_damage'], $sectorId, $seed, $replay);
+        $notes = $this->applyChance($result, (int)$ship['ship_id'], $targetId, true, true);
         $this->alignment->recordShipAttack($attackerProfile, $targetProfile, false, $inFed, $offence);
         $this->events->queue($targetId, 'attacked', ['by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'],
             'hull_lost_pct' => $hullPct, 'sector' => $sectorId]);
-        return $this->ok($result['message'] . " Damage dealt: {$result['defender_damage']}", 'message',
-            $base + ['outcome' => 'damaged', 'damage' => $result['defender_damage']]);
+        return $this->ok($result['message'] . " Damage dealt: {$result['defender_damage']}" . $notes, 'message',
+            $base + ['outcome' => $missed ? 'missed' : 'damaged', 'damage' => $result['defender_damage']] + $this->chanceData($result, $logId));
     }
 
     // ---------------------------------------------------------------- planets

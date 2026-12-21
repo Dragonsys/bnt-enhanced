@@ -51,6 +51,13 @@ class CombatController
     /**
      * Show combat options for current sector
      */
+    private ?\BNT\Services\PlanetScanService $planetScans = null;
+
+    public function setPlanetScans(\BNT\Services\PlanetScanService $planetScans): void
+    {
+        $this->planetScans = $planetScans;
+    }
+
     public function show(): void
     {
         $ship = $this->requireAuth();
@@ -61,6 +68,12 @@ class CombatController
             (int)$ship['ship_id']
         );
         $planets = $this->planetModel->getPlanetsInSector((int)$ship['sector']);
+        foreach ($planets as &$pl) {   // another player's planet shows the fighters its last scan found, ??? if none (issue #159)
+            $known = $this->planetScans ? $this->planetScans->shown($ship, $pl, 'fighters') : (int)$pl['fighters'];
+            $pl['fighters_display'] = $known === null ? '???' : number_format($known);
+            $pl['needs_scan'] = $this->planetScans && !$this->planetScans->isOpen($ship, $pl);
+        }
+        unset($pl);
 
         // Get sector defenses (other players, and rogue ones)
         $sql = "SELECT sd.*, s.character_name, s.team

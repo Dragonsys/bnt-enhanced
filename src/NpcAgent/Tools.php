@@ -28,7 +28,8 @@ class Tools
         $tools = [
             ['go_to', 'Travel to a sector along the shortest route. Stops early at mines, sector fighters or a threatening ship.',
                 ['sector' => $int()], ['sector']],
-            ['scan', 'Detailed scan of the current sector: ships, planets, defences, links.', [], []],
+            ['scan', 'Detailed scan of the current sector: ships, planets, defences, links. Another player\'s planet shows only its name, owner and base; its other values are null until you scan it.', [], []],
+            ['scan_planet', 'Scan another player\'s planet in this sector (costs a turn). Each value (colonists, credits, fighters, torps, resources, production) is found on its own at a chance that sensors raise and the owner\'s cloak lowers; missed values stay null.', ['planet_id' => $int()], ['planet_id']],
             ['find_trade', 'Best buy/sell pairs among ports you have docked at, within max_hops, from the prices you saw there (they may have changed since).',
                 ['max_hops' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10]], ['max_hops']],
             ['trade', 'Buy or sell a commodity at the port in this sector. "contraband" only trades at black markets and costs alignment.',
@@ -104,6 +105,8 @@ class Tools
                 return $this->api('POST', 'agent/go_to/' . $a['sector'], $token);
             case 'scan':
                 return $this->api('GET', 'game/scan', $token);
+            case 'scan_planet':
+                return $this->api('POST', 'game/planet/' . $a['planet_id'] . '/scan', $token);
             case 'find_trade':
                 return $this->api('GET', 'agent/trades', $token, null, ['max_hops' => $a['max_hops']]);
             case 'trade':

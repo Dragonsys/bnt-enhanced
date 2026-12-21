@@ -101,7 +101,7 @@ King of the hill on sector 1.
 **Sector 1 loses its protection** for the round (`citadel.sector`). It is no longer Federation space, and its starbase
 is no safe zone: ships there can be attacked, sector defences laid, and devices used. Planets are the exception: sector
 1 never holds one, so genesis torpedoes still do not work there. The starbase still trades and sells equipment, but
-large ships are not towed out.
+no ship is towed out, whether for its hull level or for its score (`starbase.max_hull_level`, `starbase.max_score`).
 
 **Who holds it.** At every check, sector 1 is held by the captain with the most sector fighters there (mines do not
 count). The time since the last
@@ -332,6 +332,9 @@ Big battles leave something behind: every destroyed ship, NPCs included, drops a
 - *Claiming* works as in Ironman: the ship that destroyed it (or the owner of the defences or planet that did) first,
   then anyone in the sector, from the Salvage list on the main page or `POST /api/v1/salvage/{id}/claim`, for 1 turn.
 - *With Ironman* also on, Ironman's salvage settings apply (its wrecks hold credits too) and one wreck drops per ship.
+- *Dumped cargo.* Cargo a player throws out with **Dump cargo** (Ship Status, or `POST /api/v1/game/dump`) drifts in the
+  sector as debris in the same Salvage list, scooped for 1 turn like a wreck, with no first claim. It lasts as long as a
+  wreck does (this round's wreck time in Ironman and Wreck Fields rounds, otherwise 48 hours).
 - *Defaults* are under `modifiers.wreck_fields.*`.
 
 ### Fuel-Starved
@@ -375,7 +378,7 @@ The galaxy is not handed to you: captains chart it as they go.
 ### Sudden Death / Ironman
 
 Losing your ship knocks you out. Escape pods and emergency warp drives are not sold or carried; ships kept from the last
-round lose them.
+round lose them. The free rebuild for small ships does not apply either.
 
 **Knocked out.** A player whose ship is destroyed only sees the **Fallen Commander** page, the news, player profiles
 and the rankings. The admin picks what happens next for the round:

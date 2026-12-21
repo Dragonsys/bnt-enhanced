@@ -73,6 +73,7 @@ class PlanetTransferService
                 $this->db->execute("UPDATE planets SET $resource = $resource - :a WHERE planet_id = :id", ['a' => $amount, 'id' => $planetId]);
                 $this->db->execute("UPDATE ships SET $shipCol = $shipCol + :a WHERE ship_id = :id", ['a' => $amount, 'id' => (int)$ship['ship_id']]);
             }
+            PlanetIndependenceService::tend($this->db, $planetId);   // tending (issue #149)
             if ($own) {
                 $pdo->commit();
             }

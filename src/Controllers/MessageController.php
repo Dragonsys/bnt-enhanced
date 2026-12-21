@@ -7,6 +7,7 @@ namespace BNT\Controllers;
 use BNT\Core\Session;
 use BNT\Models\Ship;
 use BNT\Models\Message;
+use BNT\Services\ContactService;
 use BNT\Services\MessagingService;
 
 class MessageController
@@ -16,7 +17,8 @@ class MessageController
         private Message $messageModel,
         private Session $session,
         private MessagingService $messaging,
-        private array $config
+        private array $config,
+        private ?ContactService $contacts = null
     ) {}
 
     private function requireAuth(): ?array
@@ -90,7 +92,8 @@ class MessageController
         $ship = $this->requireAuth();
 
         $replyTo = isset($_GET['reply']) ? (int)$_GET['reply'] : null;
-        $recipientName = $_GET['to'] ?? '';
+        $recipientName = $_GET['to'] ?? $_GET['recipient'] ?? '';   // the profile's Send Message link uses "recipient"
+        $recipientName = is_string($recipientName) ? $recipientName : '';
 
         $originalMessage = null;
         if ($replyTo) {
@@ -105,7 +108,12 @@ class MessageController
         $stats = $this->messageModel->getStatistics((int)$ship['ship_id']);
 
         $session = $this->session;
-        $data = compact('ship', 'stats', 'recipientName', 'originalMessage', 'session');
+        $contacts = array_values(array_filter(
+            $this->contacts ? $this->contacts->contacts((int)$ship['ship_id']) : [],
+            static fn(array $c): bool => !$c['destroyed']
+        ));
+        $contactsAvailable = $this->contacts !== null && $this->contacts->available();
+        $data = compact('ship', 'stats', 'recipientName', 'originalMessage', 'contacts', 'contactsAvailable', 'session');
 
         ob_start();
         include __DIR__ . '/../Views/messages_compose.php';
@@ -231,6 +239,48 @@ class MessageController
         $this->session->set('message', 'Message deleted');
 
         header('Location: ' . (($_POST['return_to'] ?? '') === 'sent' ? '/messages/sent' : '/messages'));
+        exit;
+    }
+
+    /**
+     * Delete the messages ticked on the Inbox or Sent page. Each side hides them for itself, like the single delete;
+     * ids that are not in the signed-in player's list are ignored.
+     */
+    public function deleteSelected(): void
+    {
+        $ship = $this->requireAuth();
+
+        $folder = ($_POST['return_to'] ?? '') === 'sent' ? 'sent' : 'inbox';
+        $back = $folder === 'sent' ? '/messages/sent' : '/messages';
+
+        // Verify CSRF
+        $token = $_POST['csrf_token'] ?? '';
+        if (!$this->session->validateCsrfToken($token)) {
+            $this->session->set('error', 'Invalid request');
+            header('Location: ' . $back);
+            exit;
+        }
+
+        $ids = Message::cleanIds($_POST['ids'] ?? null);
+        if ($ids === []) {
+            $this->session->set('error', 'No messages selected');
+            header('Location: ' . $back);
+            exit;
+        }
+        if (count($ids) > Message::MAX_BULK_IDS) {
+            $this->session->set('error', 'Too many messages selected (at most ' . Message::MAX_BULK_IDS . ' at a time)');
+            header('Location: ' . $back);
+            exit;
+        }
+
+        $deleted = $this->messageModel->deleteMany($ids, (int)$ship['ship_id'], $folder);
+        if ($deleted === 0) {
+            $this->session->set('error', 'No messages deleted');
+        } else {
+            $this->session->set('message', $deleted === 1 ? '1 message deleted' : "$deleted messages deleted");
+        }
+
+        header('Location: ' . $back);
         exit;
     }
 

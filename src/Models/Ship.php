@@ -143,6 +143,113 @@ class Ship extends Model
         );
     }
 
+    /** The ten ship components, in the order the score, the upgrades and the free rebuild count them. */
+    public const COMPONENTS = ['hull', 'engines', 'power', 'computer', 'sensors', 'beams', 'torp_launchers', 'shields', 'armor', 'cloak'];
+
+    /**
+     * The fields every restart after a destroyed ship sets, whatever kind of restart it is (escape pod or free rebuild;
+     * web and API sign-in use the same list, so they cannot drift): the ship is back in sector 1 with a basic load, no
+     * cargo and no devices, and it is no longer destroyed. Credits, bank, planets and the rest stay as they were.
+     * dev_surveyprobe exists once the database update add_blind_navigation has been applied (#246).
+     *
+     * @return array<string, mixed>
+     */
+    public function restartFields(): array
+    {
+        return [
+            'torps' => 0,
+            'armor_pts' => 100,
+            'ship_ore' => 0,
+            'ship_organics' => 0,
+            'ship_goods' => 0,
+            'ship_energy' => 1000,
+            'ship_colonists' => 0,
+            'ship_fighters' => 100,
+            'ship_damage' => 0,
+            'ship_destroyed' => false,
+            'dev_escapepod' => false,
+            // The other devices went down with the ship.
+            'dev_fuelscoop' => false, 'dev_lssd' => false, 'dev_warpedit' => 0, 'dev_beacon' => 0,
+            'dev_emerwarp' => 0, 'dev_minedeflector' => 0, 'dev_genesis' => 0,
+            ...($this->db->hasColumn('ships', 'dev_surveyprobe') ? ['dev_surveyprobe' => 0] : []),
+            'sector' => 1,
+        ];
+    }
+
+    /**
+     * Whether a destroyed ship without an escape pod gets a free rebuild (GitHub issue #160), from the config section
+     * 'rebuild': a ship whose average component level is at or below rebuild.max_average_level, at most once every
+     * rebuild.cooldown_days. Never in a Sudden Death / Ironman round (a knocked-out captain has their own rules), and
+     * not before the database update add_free_rebuild has been applied (the column ships.last_free_rebuild_at).
+     *
+     * @return array{state: string, wait: int} state: 'off' (no free rebuild here), 'too_big' (the ship is above the
+     *         limit), 'wait' (small enough, but one was used lately; wait is the seconds until the next) or 'ready'
+     */
+    public function freeRebuildState(array $ship, array $config): array
+    {
+        $cfg = $config['rebuild'] ?? [];
+        $off = ['state' => 'off', 'wait' => 0];
+        if (empty($cfg['enabled']) || !empty($ship['is_npc']) || !empty($ship['eliminated_at'])
+            || !$this->db->hasColumn('ships', 'last_free_rebuild_at')
+            || (new \BNT\Services\UniverseModifiers($this->db))->ironman() !== null) {
+            return $off;
+        }
+        $total = 0;
+        foreach (self::COMPONENTS as $component) {
+            $total += (int)($ship[$component] ?? 0);
+        }
+        if ($total > (float)($cfg['max_average_level'] ?? 8) * count(self::COMPONENTS)) {
+            return ['state' => 'too_big', 'wait' => 0];
+        }
+        $days = max(0, (int)($cfg['cooldown_days'] ?? 7));
+        $row = $this->db->fetchOne(
+            'SELECT CEIL(EXTRACT(EPOCH FROM (last_free_rebuild_at + make_interval(days => :d) - now()))) AS wait FROM ships WHERE ship_id = :id',
+            ['d' => $days, 'id' => (int)$ship['ship_id']]
+        );
+        $wait = (int)($row['wait'] ?? 0);   // NULL (never rebuilt) reads as 0
+        return $wait > 0 ? ['state' => 'wait', 'wait' => $wait] : ['state' => 'ready', 'wait' => 0];
+    }
+
+    /**
+     * What signing in does for a destroyed ship (web and API). With an escape pod the ship starts over: every component
+     * back to 0, the pod used up, and a respawn shield (protection.respawn_shield_*). Without one, a small ship gets a
+     * free rebuild (freeRebuildState): the same ship, components kept, repaired and reloaded to the pod's basic load,
+     * with no respawn shield; otherwise the ship is gone. Ironman eliminations never get here changed (see
+     * freeRebuildState); NPCs respawn through NpcService.
+     *
+     * @return array{outcome: string, message: string, note?: string} outcome: 'pod', 'rebuild' or 'gone'; the message is what to show
+     *         (for 'gone', note says when a free rebuild would be possible again, when the ship was small enough for one)
+     */
+    public function restartAfterDestruction(array $ship, array $config): array
+    {
+        $id = (int)$ship['ship_id'];
+        if (!empty($ship['dev_escapepod'])) {
+            $this->update($id, array_fill_keys(self::COMPONENTS, 0) + $this->restartFields());
+            (new \BNT\Services\ComponentDamage($this->db))->clear($id);   // the rebuilt ship is new (issue #140)
+            $protection = $config['protection'] ?? [];
+            if (!empty($protection['enabled'])) {
+                $this->grantRespawnShield($id, (int)$protection['respawn_shield_hours'], (int)$protection['respawn_shield_cooldown_days']);
+            }
+            return ['outcome' => 'pod', 'message' => 'Your escape pod has saved you! Starting over...'];
+        }
+
+        $rebuild = $this->freeRebuildState($ship, $config);
+        if ($rebuild['state'] === 'ready') {
+            $this->update($id, $this->restartFields());
+            (new \BNT\Services\ComponentDamage($this->db))->clear($id);   // the free rebuild repairs the ship (issue #140)
+            $this->db->execute("UPDATE {$this->table} SET last_free_rebuild_at = now() WHERE ship_id = :id", ['id' => $id]);
+            $days = max(0, (int)($config['rebuild']['cooldown_days'] ?? 7));
+            return ['outcome' => 'rebuild', 'message' => 'Your ship was small enough for a free rebuild. Starting over in sector 1'
+                . ($days > 0 ? ' (the next free rebuild is ' . \BNT\Services\GameRules::timeLeft($days * 86400) . ' away).' : '.')];
+        }
+        $note = '';
+        if ($rebuild['state'] === 'wait') {
+            $note = 'It was small enough for a free rebuild, but you had one lately: the next is in '
+                . \BNT\Services\GameRules::timeLeft($rebuild['wait']) . '.';
+        }
+        return ['outcome' => 'gone', 'message' => 'Your ship has been destroyed. Please create a new account.', 'note' => $note];
+    }
+
     /** Respawn shield for a ship rebuilt from an escape pod; at most once per cooldown. */
     public function grantRespawnShield(int $shipId, int $hours, int $cooldownDays): bool
     {
@@ -205,7 +312,7 @@ class Ship extends Model
         // instead overflowed the score past about 52 levels in all.
         $upgradeCost = 1000;
         $upgradeFactor = 2;
-        foreach (['hull', 'engines', 'power', 'computer', 'sensors', 'beams', 'torp_launchers', 'shields', 'armor', 'cloak'] as $component) {
+        foreach (self::COMPONENTS as $component) {
             $score += pow($upgradeFactor, (int)$ship[$component]) * $upgradeCost;
         }
 

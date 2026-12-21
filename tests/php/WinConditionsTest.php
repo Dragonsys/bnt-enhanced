@@ -170,7 +170,7 @@ final class WinConditionsTest extends DbTestCase
         $this->win()->endNow();
         $r = self::$svc['universeGenerator']->reset('wipe_all', 30, 5, 'random_web', [], ['mode' => 'blitz', 'settings' => []]);
         $this->assertTrue($r['success'], $r['error'] ?? '');
-        $this->assertSame(0, (int)self::$db->fetchOne('SELECT COUNT(*) AS c FROM ships')['c']);
+        $this->assertSame(0, (int)self::$db->fetchOne('SELECT COUNT(*) AS c FROM ships WHERE is_npc = FALSE')['c'], 'every player is gone (the NPC planet holders are new)');
         $this->assertCount(1, $this->win()->hallOfFame());
         $this->assertFalse($this->win()->isOver(), 'the new round is running');
         $this->assertSame('running', $this->round()['state']);

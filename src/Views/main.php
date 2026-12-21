@@ -136,6 +136,7 @@ ob_start();
     <strong>🛡️ Starbase Sector</strong><br>
     You are in a protected starbase sector. No combat, attacks, or defense deployment is allowed here.
     You are completely safe from enemy attacks while in this sector. Ship upgrades and equipment purchases are available.
+    <?php if (!empty($towNote)): ?><br><?= htmlspecialchars($towNote) ?><?php endif; ?>
 </div>
 <?php endif; ?>
 
@@ -216,7 +217,7 @@ ob_start();
 <table>
     <thead>
         <tr>
-            <th>Wreck of</th>
+            <th>Wreck of / debris</th>
             <th>Contents</th>
             <th>Claim</th>
         </tr>
@@ -257,7 +258,7 @@ ob_start();
         <?php foreach ($planets as $planet): ?>
         <tr>
             <td><?= htmlspecialchars($planet['planet_name']) ?></td>
-            <td><?= $planet['owner'] ? htmlspecialchars($planet['owner_name']) : (!empty($planet['derelict']) ? 'Derelict' : 'Unowned') ?></td>
+            <td><?= $planet['owner'] ? htmlspecialchars($planet['owner_name']) : (!empty($planet['independent_since']) ? 'Independent' : (!empty($planet['derelict']) ? 'Derelict' : 'Unowned')) ?></td>
             <td><?= $planet['base'] ? 'Yes' : 'No' ?></td>
             <td>
                 <a href="/planet/<?= (int)$planet['planet_id'] ?>" class="btn">View</a>

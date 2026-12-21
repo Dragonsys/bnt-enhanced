@@ -17,6 +17,12 @@ ob_start();
     </div>
 <?php endif; ?>
 
+<?php if (!empty($unreadContact)): ?>
+    <div class="alert alert-success" style="margin-bottom: 20px;">
+        <?= (int)$unreadContact ?> unread request<?= $unreadContact === 1 ? '' : 's' ?> from players. <a href="/admin/contact">Read them in Admin &rarr; Contact</a>
+    </div>
+<?php endif; ?>
+
 <?php if ($update['newer']): ?>
     <div class="alert alert-success" style="margin-bottom: 20px;">
         <strong>BlackNova Traders <?= htmlspecialchars($update['last']['latest']) ?> is available</strong> (this server runs <?= htmlspecialchars($update['current']) ?>).

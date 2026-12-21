@@ -202,6 +202,7 @@ class NpcService
                 'skill_trading' => (int)($loadout['skill_trading'] ?? 0), 'skill_combat' => (int)($loadout['skill_combat'] ?? 0), 'id' => $shipId,
             ]
         );
+        (new ComponentDamage($this->db))->clear($shipId);   // a respawned NPC ship is whole again (issue #140)
         $current = (int)$this->db->fetchOne('SELECT alignment FROM ships WHERE ship_id = :id', ['id' => $shipId])['alignment'];
         if ($current !== (int)$tpl['alignment']) {
             $this->alignment->apply($shipId, (int)$tpl['alignment'] - $current, 'npc_respawn');

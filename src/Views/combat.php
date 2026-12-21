@@ -115,13 +115,16 @@ ob_start();
             <?php foreach ($planets as $planet): ?>
             <tr>
                 <td><?= htmlspecialchars($planet['planet_name']) ?></td>
-                <td><?= $planet['owner'] ? htmlspecialchars($planet['owner_name']) : (!empty($planet['derelict']) ? 'Derelict' : 'Unowned') ?></td>
-                <td><?= number_format($planet['fighters']) ?></td>
+                <td><?= $planet['owner'] ? htmlspecialchars($planet['owner_name']) : (!empty($planet['independent_since']) ? 'Independent' : (!empty($planet['derelict']) ? 'Derelict' : 'Unowned')) ?></td>
+                <td><?= htmlspecialchars((string)($planet['fighters_display'] ?? number_format($planet['fighters']))) ?></td>
                 <td><?= $planet['base'] ? '<span style="color: #e74c3c;">Yes</span>' : 'No' ?></td>
                 <td>
                     <?php if ($isStarbaseSector): ?>
                     <span style="color: #7f8c8d;">Protected Zone</span>
                     <?php elseif ($planet['owner'] != 0 && $planet['owner'] != $ship['ship_id']): ?>
+                    <?php if (!empty($planet['needs_scan'])): ?>
+                    <a href="/planet/<?= (int)$planet['planet_id'] ?>" class="btn" style="background: rgba(52, 152, 219, 0.3); border-color: #3498db;">Scan</a>
+                    <?php endif; ?>
                     <form action="/combat/attack/planet/<?= (int)$planet['planet_id'] ?>" method="post" style="display: inline;"
                           onsubmit="return confirm('Are you sure you want to attack this planet? Costs 5 turns.<?= $protWarn ?>');">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">

@@ -14,6 +14,10 @@ $commodities = \BNT\Services\TradeService::COMMODITIES;
     through) have no prices yet.<?php if ($staleHours > 0): ?> Prices older than <?= $staleHours ?> hours are greyed out.<?php endif; ?>
     The port in your own sector shows its live prices.
 </p>
+<p style="color:#95a5a6; margin: -10px 0 20px 0;">
+    <strong>Selling</strong> means the port sells that commodity to you (you buy it, at the "costs" price).
+    <strong>Buying</strong> means the port buys it from you (you sell it, at the "pays" price).
+</p>
 
 <?php if (!$ports): ?>
     <p>You have not seen any ports yet. Fly around or run a long-range scan.</p>
@@ -42,10 +46,12 @@ $commodities = \BNT\Services\TradeService::COMMODITIES;
                     <?php if ($pr === null): ?>
                         <span style="color:#7f8c8d;">?</span>
                     <?php elseif ((int)$pr['buy'] > 0): ?>
-                        <span title="The port sells: you pay">sells <?= number_format((int)$pr['buy']) ?></span><br>
+                        <span title="The port is selling: you can buy it here">Selling</span><br>
+                        costs <?= number_format((int)$pr['buy']) ?> cr each<br>
                         <small style="color:#95a5a6;">stock <?= number_format((int)$pr['stock']) ?></small>
                     <?php elseif ((int)$pr['sell'] > 0): ?>
-                        <span title="The port buys: you receive">buys <?= number_format((int)$pr['sell']) ?></span>
+                        <span title="The port is buying: you can sell it here">Buying</span><br>
+                        pays <?= number_format((int)$pr['sell']) ?> cr each
                     <?php else: ?>
                         <span style="color:#7f8c8d;">-</span>
                     <?php endif; ?>

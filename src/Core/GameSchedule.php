@@ -51,6 +51,9 @@ final class GameSchedule
         $scheduler->registerTask('news_generation', [$tasks, 'generateNews'], $config['scheduler']['news']);
         $scheduler->registerTask('fighter_degradation', [$tasks, 'degradeFighters'], 6);
         $scheduler->registerTask('tow_large_ships', [$tasks, 'towLargeShips'], 2);
+        if (isset($services['repairService'])) {
+            $scheduler->registerTask('planet_repair', [$services['repairService'], 'planetTick'], 2);   // ships at their own planets repair (issue #140)
+        }
         $scheduler->registerTask('cleanup', [$tasks, 'cleanup'], 60);
         if (isset($services['performanceMetrics'])) {
             $scheduler->registerTask('metrics_prune', [$services['performanceMetrics'], 'prune'], 1440);
@@ -76,6 +79,9 @@ final class GameSchedule
         $scheduler->registerTask('news_candidates', [$content, 'newsCandidates'], 30);
         $scheduler->registerTask('rumour_seeds', [$content, 'rumourSeeds'], 60);
         $scheduler->registerTask('random_events', [$services['eventService'], 'tick'], 60);
+        if (isset($services['planetIndependence'])) {
+            $scheduler->registerTask('planet_independence', [$services['planetIndependence'], 'tick'], 60);   // held when the round is over (not in the list below)
+        }
         $scheduler->registerTask('milestone_news', function () use ($milestones) {
             $r = $milestones->scan();
             return $milestones->enabled() ? "Milestones reached {$r['reached']}, announced {$r['announced']}" . ($r['baseline'] ? ' (baseline)' : '') : 'milestones disabled';

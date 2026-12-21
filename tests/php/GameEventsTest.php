@@ -238,4 +238,137 @@ class GameEventsTest extends DbTestCase
         $this->assertSame(['trade_boom', 'turn_surge', 'harvest_season', 'federation_amnesty'], array_keys($cat['global']));
         $this->assertContains('1.5 times', $cat['global']['turn_surge']['about']);
     }
+
+    // ---- Pirate raids (issue #156)
+
+    private function richPlanet(int $owner, int $credits, array $over = []): int
+    {
+        $p = $this->planet($owner);
+        $over += ['credits' => $credits, 'fighters' => 0, 'torps' => 0, 'base' => false];
+        $this->db()->execute('UPDATE planets SET credits = :c, fighters = :f, torps = :t, base = :b WHERE planet_id = :id',
+            ['c' => $over['credits'], 'f' => $over['fighters'], 't' => $over['torps'], 'b' => $over['base'] ? 'true' : 'false', 'id' => $p]);
+        return $p;
+    }
+
+    private function credits(int $planet): int
+    {
+        return (int)$this->db()->fetchOne('SELECT credits FROM planets WHERE planet_id = :id', ['id' => $planet])['credits'];
+    }
+
+    public function testPirateRaidTakesPartOfARichPlanetAndTellsTheOwner(): void
+    {
+        $owner = $this->makePlayer('Owner');
+        $p = $this->richPlanet($owner, 2000000000);
+        $r = $this->ev()->triggerRandom('pirate_raid');
+        $this->assertTrue($r['success'], $r['error'] ?? '');
+        $e = $r['event'];
+        $this->assertSame('pirate_raid', $e['kind']);
+        $this->assertSame('Pirate raid', $e['label']);
+        $pct = $e['effects']['pct'];
+        $this->assertTrue($pct >= 1 && $pct <= 20, "pct $pct");
+        $this->assertFalse($e['effects']['repelled']);
+        $stolen = (int)(2000000000 * $pct / 100);
+        $this->assertSame(-$stolen, $e['effects']['change']);
+        $this->assertSame(2000000000 - $stolen, $this->credits($p));
+        $this->assertSame($p, $e['planet_id']);
+        $this->assertSame($owner, $e['ship_id']);
+        $news = $this->news();
+        $this->assertCount(1, $news);
+        $this->assertContains('Pirates raid Hope', $news[0]['headline']);
+        $msgs = $this->db()->fetchAll('SELECT subject, message FROM messages WHERE to_id = :o', ['o' => $owner]);
+        $this->assertCount(1, $msgs);
+        $this->assertContains('Pirate raid on Hope', $msgs[0]['subject']);
+        $this->assertContains(number_format($stolen) . ' credits', $msgs[0]['message']);
+    }
+
+    public function testABaseHalvesWhatThePiratesTake(): void
+    {
+        $owner = $this->makePlayer('Owner');
+        $p = $this->richPlanet($owner, 2000000000, ['base' => true]);
+        $r = $this->ev()->triggerRandom('pirate_raid');
+        $this->assertTrue($r['success']);
+        $pct = $r['event']['effects']['pct'];
+        $stolen = intdiv((int)(2000000000 * $pct / 100), 2);
+        $this->assertSame(-$stolen, $r['event']['effects']['change']);
+        $this->assertSame(2000000000 - $stolen, $this->credits($p));
+        $this->assertContains('halved by the planet', $r['event']['description']);
+    }
+
+    public function testPiratesNeedARichPlanetAndTheThresholdIsASetting(): void
+    {
+        $owner = $this->makePlayer('Owner');
+        $p = $this->richPlanet($owner, 999999999);
+        $this->assertSame('NO_TARGET', $this->ev()->triggerRandom('pirate_raid')['code'], 'just under 1,000,000,000');
+        $this->assertSame(999999999, $this->credits($p));
+        $this->assertSame(1000000000, $this->ev()->randomKind('pirate_raid')['min_credits']);
+
+        \BNT\Services\GameSettings::set($this->db(), 'events.pirate_min_credits', 500000000);
+        $this->rewire();
+        $this->assertSame(500000000, $this->ev()->randomKind('pirate_raid')['min_credits']);
+        $this->assertTrue($this->ev()->triggerRandom('pirate_raid')['success'], 'a lower threshold makes the planet a target');
+
+        \BNT\Services\GameSettings::set($this->db(), 'events.pirate_min_credits', 5000000000);
+        $this->rewire();
+        $this->richPlanet($owner, 3000000000);
+        $this->assertSame('NO_TARGET', $this->ev()->triggerRandom('pirate_raid')['code'], 'a higher threshold spares it');
+
+        $this->assertSame(['ok' => true, 'value' => 7000000000], \BNT\Services\GameSettings::validate('events.pirate_min_credits', '7,000,000,000'));
+        $this->assertFalse(\BNT\Services\GameSettings::validate('events.pirate_min_credits', '0')['ok'], 'at least 1');
+        \BNT\Services\GameSettings::reset($this->db(), 'events.pirate_min_credits');
+    }
+
+    public function testPirateRaidsIgnoreNewbieProtectionAndHitNpcs(): void
+    {
+        $rookie = $this->makePlayer('Rookie', ['protection_state' => 'protected']);
+        $p = $this->richPlanet($rookie, 3000000000);
+        $this->assertSame('NO_TARGET', $this->ev()->triggerRandom('space_plague')['code'], 'other harm still spares them');
+        $r = $this->ev()->triggerRandom('pirate_raid');
+        $this->assertTrue($r['success'], 'a protected player\'s rich planet can be raided');
+        $this->assertTrue($this->credits($p) < 3000000000);
+
+        $npc = $this->makePlayer('Trader', ['is_npc' => 'true']);
+        $q = $this->richPlanet($npc, 3000000000);
+        $this->db()->execute('UPDATE planets SET credits = 0 WHERE planet_id = :id', ['id' => $p]);
+        $r = $this->ev()->triggerRandom('pirate_raid');
+        $this->assertTrue($r['success'], 'NPC planets are targets too');
+        $this->assertSame($q, $r['event']['planet_id']);
+    }
+
+    public function testStrongDefencesRepelThePiratesAtACostInFighters(): void
+    {
+        self::$config['events']['random'] = ['pirate_raid' => ['repel_scale' => 1000, 'repel_max' => 100]];
+        $this->rewire();
+        $owner = $this->makePlayer('Owner');
+        $p = $this->richPlanet($owner, 2000000000, ['fighters' => 5000000, 'torps' => 1000000]);
+        $r = $this->ev()->triggerRandom('pirate_raid');
+        $this->assertTrue($r['success']);
+        $e = $r['event'];
+        $this->assertTrue($e['effects']['repelled']);
+        $this->assertSame(2000000000, $this->credits($p), 'nothing is stolen');
+        $lost = $e['effects']['fighters_lost'];
+        $this->assertTrue($lost >= 50000 && $lost <= 500000, "fighters lost $lost (1-10%)");
+        $this->assertSame(5000000 - $lost, (int)$this->db()->fetchOne('SELECT fighters FROM planets WHERE planet_id = :id', ['id' => $p])['fighters']);
+        $this->assertContains('Pirates repelled at Hope', $this->news()[0]['headline']);
+        $msg = $this->db()->fetchOne('SELECT subject FROM messages WHERE to_id = :o', ['o' => $owner]);
+        $this->assertContains('Pirates repelled at Hope', $msg['subject']);
+    }
+
+    public function testRepelChanceGrowsWithDefencesAndIsCapped(): void
+    {
+        $def = $this->ev()->randomKind('pirate_raid');
+        $this->assertSame(0, $this->ev()->repelChance($def, 0, 0));
+        $this->assertSame(0, $this->ev()->repelChance($def, 9999, 0));
+        $this->assertSame(1, $this->ev()->repelChance($def, 10000, 0));
+        $this->assertSame(1, $this->ev()->repelChance($def, 0, 5000), 'a torpedo counts double');
+        $this->assertSame(20, $this->ev()->repelChance($def, 100000, 50000));
+        $this->assertSame(75, $this->ev()->repelChance($def, 900000000, 900000000), 'never more than 75%');
+    }
+
+    public function testPirateRaidAppearsInTheCatalogue(): void
+    {
+        $cat = $this->ev()->catalogue();
+        $this->assertTrue(isset($cat['random']['pirate_raid']));
+        $this->assertSame('Pirate raid', $cat['random']['pirate_raid']['label']);
+        $this->assertSame(2, $cat['random']['pirate_raid']['weight']);
+    }
 }

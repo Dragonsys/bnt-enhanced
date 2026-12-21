@@ -1151,3 +1151,159 @@ ALTER TABLE ships ADD COLUMN IF NOT EXISTS hide_hazard_summary BOOLEAN NOT NULL 
 
 -- Blind Navigation and survey probes (identical to database/migrations/add_blind_navigation.sql, issue #79).
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS dev_surveyprobe INTEGER NOT NULL DEFAULT 0;
+
+-- Free rebuild for small ships (identical to database/migrations/add_free_rebuild.sql, issue #160).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS last_free_rebuild_at TIMESTAMPTZ NULL;
+
+COMMENT ON COLUMN ships.last_free_rebuild_at IS 'When the ship was last rebuilt for free after being destroyed (the cooldown for the next one)';
+
+-- Planet scans (identical to database/migrations/add_planet_scans.sql, issue #159).
+CREATE TABLE IF NOT EXISTS planet_scans (
+  ship_id    INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  planet_id  INTEGER NOT NULL REFERENCES planets(planet_id) ON DELETE CASCADE,
+  found      JSONB NOT NULL DEFAULT '{}'::jsonb,
+  chance     INTEGER NOT NULL,
+  scanned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ship_id, planet_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_planet_scans_planet ON planet_scans(planet_id);
+
+COMMENT ON TABLE planet_scans IS 'The last scan each ship made of another player''s planet: the values it found (null = missed), the chance used and when';
+
+-- Neglected planets declare independence (identical to database/migrations/add_planet_independence.sql, issue #149).
+-- Neglected planets declare independence (issue #149): a planet its owner has not tended for a while (14 days without a
+-- base, 30 with one) may break away: from then on it rolls once a day. last_tended_at is set whenever the owner lands on
+-- it, opens its page, moves cargo or credits, changes its production, builds on it, shares it or claims it.
+-- neglect_warned remembers which warning the owner has had for the current neglect (0 none, 1 first, 2 last) so each is
+-- sent once; neglect_rolled_at is when the planet last rolled its daily chance (NULL = not yet); both go back to their
+-- start when the planet is tended. independent_since is set on a planet that broke away (it is also derelict until
+-- someone claims it). unrest_enabled is the admin's per-planet switch: FALSE means the planet never grows restless.
+-- Existing planets start the clock at the time of this update, so none breaks away right away.
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS last_tended_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS neglect_warned SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS neglect_rolled_at TIMESTAMPTZ NULL;
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS independent_since TIMESTAMPTZ NULL;
+ALTER TABLE planets ADD COLUMN IF NOT EXISTS unrest_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+
+COMMENT ON COLUMN planets.last_tended_at IS 'When the owner last tended the planet (landed, opened its page, moved cargo, changed production, built, shared or claimed it)';
+COMMENT ON COLUMN planets.neglect_warned IS 'The warning sent to the owner for the current neglect: 0 none, 1 first, 2 last; reset when tended';
+COMMENT ON COLUMN planets.neglect_rolled_at IS 'When the planet last rolled its daily chance of breaking away (NULL = not yet); reset when tended';
+COMMENT ON COLUMN planets.independent_since IS 'When the planet broke away from a neglectful owner; NULL otherwise';
+COMMENT ON COLUMN planets.unrest_enabled IS 'TRUE: the planet can grow restless and declare independence when neglected; FALSE: never (set in the admin planet editor)';
+
+INSERT INTO scheduler_tasks (task_name, interval_minutes, description) VALUES
+    ('planet_independence', 60, 'Warn owners of neglected planets and let planets nobody tended break away')
+ON CONFLICT (task_name) DO NOTHING;
+
+-- Goal missions with claimable rewards (identical to database/migrations/add_missions.sql, issue #268).
+CREATE TABLE IF NOT EXISTS player_counters (
+  ship_id    INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  counter    TEXT NOT NULL,
+  value      BIGINT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ship_id, counter)
+);
+
+COMMENT ON TABLE player_counters IS 'Running totals of what a player has done this round, one row per player and counter key; NPC ships are never counted';
+
+CREATE TABLE IF NOT EXISTS mission_claims (
+  ship_id    INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  mission    TEXT NOT NULL,
+  tier       SMALLINT NOT NULL CHECK (tier >= 1),
+  reward     BIGINT NOT NULL CHECK (reward >= 0),
+  claimed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ship_id, mission, tier)
+);
+
+COMMENT ON TABLE mission_claims IS 'The mission tiers a player has claimed this round, with the credits paid';
+
+-- Admin-forced password reset (identical to database/migrations/add_forced_password_reset.sql, issue #269).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+
+COMMENT ON COLUMN ships.must_change_password IS 'TRUE: an admin made the player choose a new password; until then only the change-password page and logout work';
+-- Contacts and a block list for player messages (identical to database/migrations/add_contacts_blocks.sql, issue #274).
+-- A player's saved contacts: the captains offered in the "To" box when sending a message.
+CREATE TABLE IF NOT EXISTS player_contacts (
+  ship_id    INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  contact_id INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ship_id, contact_id),
+  CHECK (ship_id <> contact_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_player_contacts_contact ON player_contacts (contact_id);
+
+COMMENT ON TABLE player_contacts IS 'Captains a player saved as contacts (picked from when sending a message); one row per pair';
+
+-- A player's block list: messages from a blocked captain are not delivered to the blocker (the sender is not told).
+CREATE TABLE IF NOT EXISTS player_blocks (
+  blocker_id INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  blocked_id INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (blocker_id, blocked_id),
+  CHECK (blocker_id <> blocked_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_player_blocks_blocked ON player_blocks (blocked_id);
+
+COMMENT ON TABLE player_blocks IS 'Captains a player blocked; their player-to-player messages are dropped (admin and system messages never are)';
+-- Contact the admin (identical to database/migrations/add_contact_requests.sql, issue #266).
+CREATE TABLE IF NOT EXISTS contact_requests (
+  id            BIGSERIAL PRIMARY KEY,
+  ship_id       INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  category      TEXT NOT NULL CHECK (category IN ('bug', 'report', 'question', 'other')),
+  subject       VARCHAR(100) NOT NULL,
+  message       TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done')),
+  admin_read_at TIMESTAMPTZ NULL,
+  reply         TEXT NULL,
+  replied_at    TIMESTAMPTZ NULL,
+  closed_at     TIMESTAMPTZ NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_contact_requests_ship ON contact_requests (ship_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_contact_requests_status ON contact_requests (status, created_at DESC);
+
+COMMENT ON TABLE contact_requests IS 'Requests players send to the admin from the Contact the admin page; the admin answers them in Admin -> Contact';
+COMMENT ON COLUMN contact_requests.admin_read_at IS 'When the admin first opened the request; NULL = unread';
+COMMENT ON COLUMN contact_requests.reply IS 'The admin''s reply (every reply is also sent to the player as an in-game message); later replies are added below the earlier ones';
+
+-- Admin -> Missions: what the admin changed on a goal mission (identical to database/migrations/add_mission_settings.sql, issue #292).
+CREATE TABLE IF NOT EXISTS mission_settings (
+  mission     TEXT PRIMARY KEY,
+  enabled     BOOLEAN NOT NULL DEFAULT TRUE,
+  name        VARCHAR(40) NULL,
+  description VARCHAR(300) NULL,
+  goal_1      BIGINT NOT NULL CHECK (goal_1 > 0),
+  goal_2      BIGINT NOT NULL CHECK (goal_2 > goal_1),
+  goal_3      BIGINT NOT NULL CHECK (goal_3 > goal_2),
+  reward_1    BIGINT NOT NULL CHECK (reward_1 >= 0),
+  reward_2    BIGINT NOT NULL CHECK (reward_2 >= 0),
+  reward_3    BIGINT NOT NULL CHECK (reward_3 >= 0),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE mission_settings IS 'What the admin changed on a goal mission (Admin -> Missions); one row per mission line, none = the built-in defaults';
+COMMENT ON COLUMN mission_settings.name IS 'NULL = the default name';
+COMMENT ON COLUMN mission_settings.description IS 'NULL = the default text players see';
+
+-- Damaged ship components (identical to database/migrations/add_component_damage.sql, issue #140).
+CREATE TABLE IF NOT EXISTS ship_component_damage (
+  ship_id    INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  component  TEXT NOT NULL CHECK (component IN ('hull', 'engines', 'power', 'computer', 'sensors', 'beams', 'torp_launchers', 'shields', 'armor', 'cloak')),
+  levels     INTEGER NOT NULL CHECK (levels > 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ship_id, component)
+);
+
+COMMENT ON TABLE ship_component_damage IS 'Levels each damaged ship component has lost until repaired (starbase repair, or slowly on its captain''s own planet); no row = undamaged';
+COMMENT ON COLUMN ship_component_damage.updated_at IS 'When the component was last damaged or repaired: the own-planet repair takes one level back per repairs.planet_component_hours after this';
+
+-- Replayable fights (identical to database/migrations/add_combat_replay.sql, issue #142).
+ALTER TABLE attack_logs ADD COLUMN IF NOT EXISTS seed   BIGINT NULL;
+ALTER TABLE attack_logs ADD COLUMN IF NOT EXISTS replay JSONB  NULL;
+
+COMMENT ON COLUMN attack_logs.seed   IS 'Seed of the fight''s random numbers (chance in combat); NULL for a fixed fight';
+COMMENT ON COLUMN attack_logs.replay IS 'The two ships (working levels) and the chance settings the fight used, for a replay; NULL for a fixed fight';

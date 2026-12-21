@@ -15,6 +15,14 @@ ob_start();
     <?= $onSurface ? '<span style="color: #2ecc71;">✓ On Surface</span>' : '<span style="color: #e74c3c;">✗ In Orbit</span>' ?>
 </div>
 
+<?php if (!empty($config['planet_independence']['enabled'] ?? true) && array_key_exists('last_tended_at', $planet)
+    && (!array_key_exists('unrest_enabled', $planet) || (!empty($planet['unrest_enabled']) && $planet['unrest_enabled'] !== 'f'))):   // an admin can switch unrest off for one planet
+    $neglectDays = max(1, min(365, (int)($config['planet_independence'][!empty($planet['base']) ? 'days_with_base' : 'days_without_base'] ?? (!empty($planet['base']) ? 30 : 14)))); ?>
+<p style="color: #7f8c8d; font-size: 14px;" id="planet-neglect-note">
+    Tended just now. A planet nobody tends for <?= $neglectDays ?> days<?= !empty($planet['base']) ? ' (it has a base)' : '' ?> may declare independence and break away, with a chance every day after that. Landing on it, opening this page, moving cargo or credits, changing production, building and keeping your ship on it all count as tending.
+</p>
+<?php endif; ?>
+
 <div class="stat-grid">
     <div class="stat-card">
         <div class="stat-label">Colonists</div>

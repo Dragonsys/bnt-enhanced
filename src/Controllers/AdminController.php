@@ -10,6 +10,9 @@ use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Planet;
 use BNT\Models\Team;
+use BNT\Core\ApiAuth;
+use BNT\Services\ForcedPasswordReset;
+use BNT\Services\PlanetEditor;
 use BNT\Services\ShipEditor;
 
 class AdminController
@@ -21,7 +24,8 @@ class AdminController
         private Team $teamModel,
         private Session $session,
         private AdminAuth $adminAuth,
-        private array $config
+        private array $config,
+        private ?\BNT\Services\PlanetIndependenceService $independence = null
     ) {}
 
     /**
@@ -115,6 +119,13 @@ class AdminController
             $pendingMigrations = 0;
         }
 
+        // Contact requests from players the admin has not opened yet: a reminder with a link to Admin -> Contact.
+        try {
+            $unreadContact = (int)($this->shipModel->getDb()->fetchOne("SELECT COUNT(*) AS c FROM contact_requests WHERE status = 'open' AND admin_read_at IS NULL")['c'] ?? 0);
+        } catch (\Throwable) {
+            $unreadContact = 0;   // the update is not applied yet
+        }
+
         // The update check's last answer (UpdateCheck): a notice when GitHub has a newer release.
         $update = (new \BNT\Services\UpdateCheck($this->shipModel->getDb(), $this->config))->status();
 
@@ -200,6 +211,11 @@ class AdminController
         }
 
         $shipHints = (new ShipEditor($this->shipModel->getDb(), $this->config))->hints($player);
+        $damageTool = new \BNT\Services\ComponentDamage($this->shipModel->getDb());   // damaged components (issue #140)
+        $damageAvailable = $damageTool->available();
+        $damageRows = array_filter($damageTool->summary($player), static fn(array $d): bool => $d['damage'] > 0);
+        // The "must change password" switch (issue #269) needs its database update; without it the editor says so.
+        $forcedAvailable = ForcedPasswordReset::available($this->shipModel->getDb());
 
         // What the admin typed in a save that was refused, shown again instead of the saved values (issue #215).
         $oldPlayer = [];
@@ -288,11 +304,17 @@ class AdminController
         }
     }
 
+    private function forcedPasswords(): ForcedPasswordReset
+    {
+        $db = $this->shipModel->getDb();
+        return new ForcedPasswordReset($db, new ApiAuth($db, $this->shipModel), $this->config);
+    }
+
     /** Check and save the player form; ends with a redirect. A database error is left to updatePlayer(). */
     private function savePlayer(int $shipId): never
     {
         $db = $this->shipModel->getDb();
-        $before = $db->fetchOne('SELECT character_name, email, credits, turns, score FROM ships WHERE ship_id = :id', ['id' => $shipId]);
+        $before = $db->fetchOne('SELECT character_name, email, credits, turns, score, is_npc FROM ships WHERE ship_id = :id', ['id' => $shipId]);
         if (!$before) {
             $this->editTargetGone($shipId, 'Player');
         }
@@ -300,7 +322,7 @@ class AdminController
         // Checked before saving (security review, issue #125; every refusal says why, issue #215).
         $errors = [];
         foreach (array_keys($_POST) as $key) {
-            if (!in_array((string)$key, ['csrf_token', 'character_name', 'email', 'score', 'credits', 'turns'], true)) {
+            if (!in_array((string)$key, ['csrf_token', 'character_name', 'email', 'score', 'credits', 'turns', 'must_change_password'], true)) {
                 $errors[] = 'The field "' . mb_substr((string)$key, 0, 40) . '" is not one the player form saves';
             }
         }
@@ -327,6 +349,16 @@ class AdminController
             ['id' => $shipId, 'n' => $updates['character_name'], 'e' => $updates['email']])) {
             $errors[] = 'Another player already has that character name or email address';
         }
+        // "Must change password" (issue #269): a form without the field leaves it as it is.
+        $forced = $this->forcedPasswords();
+        $forceAsked = is_string($_POST['must_change_password'] ?? null) ? $_POST['must_change_password'] === '1' : null;
+        $forceWas = ForcedPasswordReset::required($db, $shipId);
+        $forceChange = $forceAsked !== null && $forceAsked !== $forceWas;
+        if ($forceChange && !empty($before['is_npc'])) {
+            $errors[] = 'Must change password: NPC ships have no password to change';
+        } elseif ($forceChange && !ForcedPasswordReset::available($db)) {
+            $errors[] = 'Must change password: the database update add_forced_password_reset has not been applied yet (Admin -> Database)';
+        }
         if ($errors) {
             $this->refuseEdit($shipId, 'player', 'Player', $errors);
         }
@@ -337,24 +369,41 @@ class AdminController
                 $changed[$k] = [$before[$k] ?? null, $v];
             }
         }
-        if (!$changed) {
+        if (!$changed && !$forceChange) {
             $this->session->remove('admin_edit_input');
             $this->session->set('message', 'Player unchanged: the values are the same as the ones already saved.');
             header("Location: /admin/players/$shipId/edit");
             exit;
         }
-        if (!$this->shipModel->update($shipId, array_map(static fn(array $c) => $c[1], $changed))) {
+        if ($changed && !$this->shipModel->update($shipId, array_map(static fn(array $c) => $c[1], $changed))) {
             $this->editTargetGone($shipId, 'Player');
+        }
+        $note = '';
+        if ($forceChange) {
+            $result = $forced->setRequired($shipId, $forceAsked);
+            if (!$result['ok']) {
+                $this->refuseEdit($shipId, 'player', 'Must change password', [rtrim((string)$result['error'], '.')]);
+            }
+            $changed['must_change_password'] = [$forceWas, $forceAsked];
+            if ($forceAsked) {
+                $changed['api_tokens'] = [$result['tokens_revoked'], 0];
+                $note = ' ' . ($updates['character_name']) . ' has to choose a new password before anything else in the game opens; '
+                    . ($result['tokens_revoked'] === 0 ? 'there were no API tokens to revoke.'
+                        : $result['tokens_revoked'] . ' API token' . ($result['tokens_revoked'] === 1 ? ' was' : 's were') . ' revoked.');
+            }
         }
         self::auditLog($shipId, 'player', $changed);
         $this->session->remove('admin_edit_input');
-        $this->session->set('message', 'Player updated successfully');
+        $this->session->set('message', 'Player updated successfully' . ($note !== '' ? '.' . $note : ''));
 
         header('Location: /admin/players');
         exit;
     }
 
-    /** Write an admin's change to a player or ship to the PHP error log, old and new values, so it can be traced later. */
+    /**
+     * Write an admin's change to a player, ship or planet to the PHP error log, old and new values, so it can be traced
+     * later. For $what 'planet' the id is a planet id.
+     */
     private static function auditLog(int $shipId, string $what, array $changed): void
     {
         if (!$changed) {
@@ -365,8 +414,11 @@ class AdminController
             // The email address itself stays out of the log.
             $parts[] = $field === 'email' ? 'email changed' : $field . ': ' . var_export($old, true) . ' -> ' . var_export($new, true);
         }
-        error_log(sprintf('BNT admin edit: %s of ship %d by admin from %s: %s', $what, $shipId,
-            $_SERVER['REMOTE_ADDR'] ?? 'unknown', implode('; ', $parts)));
+        $target = $what === 'planet' ? 'planet' : "$what of ship";
+        // Control characters (newlines included) become spaces, so a typed value cannot forge extra log lines.
+        $line = sprintf('BNT admin edit: %s %d by admin from %s: %s', $target, $shipId,
+            $_SERVER['REMOTE_ADDR'] ?? 'unknown', implode('; ', $parts));
+        error_log((string) preg_replace('/[\x00-\x1F\x7F]/', ' ', $line));
     }
 
     /**
@@ -408,6 +460,47 @@ class AdminController
     }
 
     /**
+     * Clear a ship's component damage (issue #140): one component when `component` is given, otherwise all of it. The
+     * levels come back at once, free; the change goes to the admin log.
+     */
+    public function clearDamage(int $shipId): void
+    {
+        $this->requireAuthForEdit($shipId, 'ship', 'Ship');
+
+        $token = $_POST['csrf_token'] ?? '';
+        if (!is_string($token) || !$this->session->validateCsrfToken($token)) {
+            $this->refuseEdit($shipId, 'ship', 'Ship', ['The form could not be verified: it had expired, was opened in another tab after a sign-in, or was too large. Reload the page and clear the damage again']);
+        }
+        if (!$this->shipModel->find($shipId)) {
+            $this->editTargetGone($shipId, 'Ship');
+        }
+        $damage = new \BNT\Services\ComponentDamage($this->shipModel->getDb());
+        $component = is_string($_POST['component'] ?? null) ? trim($_POST['component']) : '';
+        $before = $damage->forShip($shipId);
+        if ($component !== '' && !in_array($component, \BNT\Models\Ship::COMPONENTS, true)) {
+            $this->refuseEdit($shipId, 'ship', 'Ship', ['Component damage: unknown component']);
+        }
+        $changed = [];
+        if ($component === '') {
+            $damage->clear($shipId);
+            foreach ($before as $name => $levels) {
+                $changed["damage $name"] = [$levels, 0];
+            }
+        } elseif (isset($before[$component])) {
+            $damage->repair($shipId, $component);
+            $changed["damage $component"] = [$before[$component], 0];
+        }
+        if ($changed) {
+            self::auditLog($shipId, 'ship', $changed);
+            $this->session->set('message', sprintf('Cleared the damage on %d component%s', count($changed), count($changed) === 1 ? '' : 's'));
+        } else {
+            $this->session->set('message', 'No damage to clear.');
+        }
+        header("Location: /admin/players/$shipId/edit");
+        exit;
+    }
+
+    /**
      * Delete player
      */
     public function deletePlayer(int $shipId): void
@@ -434,6 +527,143 @@ class AdminController
 
         $this->session->set('message', "Player '{$player['character_name']}' deleted");
         header('Location: /admin/players');
+        exit;
+    }
+
+    /** Planets shown per page on Admin -> Planets. */
+    private const PLANETS_PER_PAGE = 50;
+
+    /**
+     * Admin -> Planets (issue #216): every planet, searchable by name, owner or sector number, a page at a time.
+     */
+    public function planets(): void
+    {
+        $this->adminAuth->requireAuth();
+
+        $search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : '';
+        $where = '';
+        $params = [];
+        if ($search !== '') {
+            $where = ' WHERE (p.planet_name ILIKE :q OR s.character_name ILIKE :q';
+            $params['q'] = '%' . addcslashes($search, '%_\\') . '%';
+            if (preg_match('/^\d{1,9}$/', $search)) {
+                $where .= ' OR p.sector_id = :sec';
+                $params['sec'] = (int)$search;
+            }
+            $where .= ')';
+        }
+        $db = $this->planetModel->getDb();
+        $from = ' FROM planets p LEFT JOIN ships s ON s.ship_id = p.owner' . $where;
+        $total = (int)($db->fetchOne('SELECT COUNT(*) AS c' . $from, $params)['c'] ?? 0);
+        $pages = max(1, (int)ceil($total / self::PLANETS_PER_PAGE));
+        $page = min($pages, max(1, (int)($_GET['page'] ?? 1)));
+        $planets = $db->fetchAll(
+            'SELECT p.planet_id, p.planet_name, p.sector_id, p.owner, p.colonists, p.base, s.character_name AS owner_name, s.is_npc AS owner_is_npc'
+            . $from . ' ORDER BY p.planet_id LIMIT ' . self::PLANETS_PER_PAGE . ' OFFSET ' . (($page - 1) * self::PLANETS_PER_PAGE),
+            $params
+        );
+
+        $session = $this->session;
+        $config = $this->config;
+        $title = 'Manage Planets - Admin - BlackNova Traders';
+        $showHeader = false;
+
+        ob_start();
+        include __DIR__ . '/../Views/admin_planets.php';
+        echo ob_get_clean();
+    }
+
+    /** Edit planet: the form, filled with what was typed if the last save was refused. */
+    public function editPlanet(int $planetId): void
+    {
+        $this->adminAuth->requireAuth();
+
+        $editor = new PlanetEditor($this->planetModel->getDb(), $this->config, $this->independence);
+        $planet = $editor->find($planetId);
+        if (!$planet) {
+            $this->session->set('error', 'Planet not found');
+            header('Location: /admin/planets');
+            exit;
+        }
+
+        $old = [];
+        $kept = $this->session->get('admin_planet_input');
+        $this->session->remove('admin_planet_input');
+        if (is_array($kept) && (int)($kept['planet_id'] ?? 0) === $planetId) {
+            $old = (array)$kept['values'];
+        }
+        $owners = $editor->owners(isset($planet['owner']) ? (int)$planet['owner'] : null);
+        $readOnly = $editor->readOnly($planet);
+        $restless = $editor->restless($planet);
+
+        $session = $this->session;
+        $config = $this->config;
+        $title = 'Edit Planet - Admin - BlackNova Traders';
+        $showHeader = false;
+
+        ob_start();
+        include __DIR__ . '/../Views/admin_planet_edit.php';
+        echo ob_get_clean();
+    }
+
+    /** Keep the posted text fields in the session so the edit page can fill the form with them again. */
+    private function keepPlanetInput(int $planetId): void
+    {
+        $values = [];
+        foreach ($_POST as $key => $value) {
+            if ($key !== 'csrf_token' && is_string($value)) {
+                $values[(string)$key] = mb_substr($value, 0, 200);
+            }
+        }
+        $this->session->set('admin_planet_input', ['planet_id' => $planetId, 'values' => $values]);
+    }
+
+    /** Refuse a planet save: say what was not saved and why, keep what was typed, and go back to the edit page. */
+    private function refusePlanet(int $planetId, array $reasons): never
+    {
+        $this->keepPlanetInput($planetId);
+        $this->session->set('error', 'Planet not saved. ' . implode('. ', $reasons) . '. Nothing was changed, and what you typed is still in the form.');
+        header("Location: /admin/planets/$planetId/edit");
+        exit;
+    }
+
+    /** Save the planet form (issue #216); every refusal says why and keeps what was typed. */
+    public function updatePlanet(int $planetId): void
+    {
+        if (!$this->adminAuth->isAuthenticated()) {
+            $this->keepPlanetInput($planetId);
+            $this->session->set('error', 'Planet not saved. Your admin session has ended. Sign in again and open the planet; what you typed will still be in the form.');
+        }
+        $this->adminAuth->requireAuth();
+
+        $token = $_POST['csrf_token'] ?? '';
+        if (!is_string($token) || !$this->session->validateCsrfToken($token)) {
+            $this->refusePlanet($planetId, ['The form could not be verified: it had expired, was opened in another tab after a sign-in, or was too large. Reload the page and save again']);
+        }
+
+        try {
+            $result = (new PlanetEditor($this->planetModel->getDb(), $this->config, $this->independence))->apply($planetId, $_POST);
+        } catch (\PDOException $e) {
+            error_log('BNT admin edit: planet ' . $planetId . ' not saved: ' . $e->getMessage());
+            $result = ['success' => false, 'changed' => [], 'errors' => ['The database refused the change (error ' . $e->getCode() . '; see the PHP error log)']];
+        }
+        if (!$result['success']) {
+            if ($result['errors'] === ['Planet not found']) {
+                $this->session->set('error', "Planet not saved. Planet $planetId no longer exists (it may have been deleted).");
+                header('Location: /admin/planets');
+                exit;
+            }
+            $this->refusePlanet($planetId, $result['errors']);
+        }
+        $this->session->remove('admin_planet_input');
+        $count = count($result['changed']);
+        if ($count === 0) {
+            $this->session->set('message', 'Planet unchanged: the values are the same as the ones already saved.');
+        } else {
+            self::auditLog($planetId, 'planet', $result['changed']);
+            $this->session->set('message', sprintf('Planet saved (%d field%s changed)', $count, $count === 1 ? '' : 's'));
+        }
+        header("Location: /admin/planets/$planetId/edit");
         exit;
     }
 

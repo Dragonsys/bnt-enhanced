@@ -55,8 +55,9 @@ class IronmanService
             ['h' => $hours, 'h2' => $hours, 'id' => $shipId]
         );
         $this->db->execute(
-            'UPDATE planets SET owner = NULL, corp = 0, derelict = TRUE WHERE owner = :id',
-            ['id' => $shipId]
+            "UPDATE planets SET owner = NULL, corp = 0, derelict = TRUE WHERE owner = :id
+               AND NOT EXISTS (SELECT 1 FROM npc_profiles h WHERE h.ship_id = :id2 AND (h.state ->> 'planet_holder') = 'true')",   // an NPC planet holder (issue #217) never loses its planets this way
+            ['id' => $shipId, 'id2' => $shipId]
         );
         $this->db->execute(
             'UPDATE sector_defence SET rogue_since = now()
@@ -141,16 +142,18 @@ class IronmanService
         foreach (array_keys($fresh) as $col) {
             $sets[] = "$col = :$col";
         }
+        // dev_surveyprobe exists once the database update add_blind_navigation has been applied (#246)
+        $surveyProbes = $this->db->hasColumn('ships', 'dev_surveyprobe') ? 'dev_surveyprobe = 0, ' : '';
         $this->db->beginTransaction();
         try {
             $this->db->execute(
                 'UPDATE ships SET ' . implode(', ', $sets) . ',
                     hull = 0, engines = 0, power = 0, computer = 0, sensors = 0, beams = 0, torp_launchers = 0, shields = 0,
                     armor = 0, cloak = 0, ship_colonists = 0, ship_contraband = 0, seized_contraband = 0, ship_damage = 0, score = 0,
-                    dev_warpedit = 0, dev_genesis = 0, dev_surveyprobe = 0, dev_beacon = 0, dev_emerwarp = 0, dev_minedeflector = 0,
+                    dev_warpedit = 0, dev_genesis = 0, dev_beacon = 0, dev_emerwarp = 0, dev_minedeflector = 0,
                     dev_escapepod = FALSE, dev_fuelscoop = FALSE, dev_lssd = FALSE, dev_shieldedholds = 0,
                     skill_trading = 0, skill_combat = 0, skill_engineering = 0, skill_leadership = 0, skill_points = 0,
-                    sector = 1, planet_id = 0, on_planet = FALSE, ship_destroyed = FALSE, eliminated_at = NULL, respawn_at = NULL
+                    ' . $surveyProbes . 'sector = 1, planet_id = 0, on_planet = FALSE, ship_destroyed = FALSE, eliminated_at = NULL, respawn_at = NULL
                  WHERE ship_id = :id AND ship_destroyed = TRUE AND respawn_at <= now()',
                 $fresh + ['id' => $shipId]
             );

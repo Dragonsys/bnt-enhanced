@@ -16,6 +16,9 @@ ob_start();
     <a href="/messages/compose" class="btn" style="background: rgba(52, 152, 219, 0.3); border-color: #3498db;">
         ✉️ Compose
     </a>
+    <a href="/contacts" class="btn">
+        👥 Contacts
+    </a>
 </div>
 
 <?php if ($originalMessage): ?>
@@ -38,9 +41,18 @@ ob_start();
                    value="<?= htmlspecialchars($recipientName) ?>"
                    required
                    placeholder="Enter player name"
-                   list="players">
+                   <?php if ($contactsAvailable): ?>list="contacts-list"
+                   autocomplete="off"<?php endif; ?>>
+            <?php if ($contactsAvailable): ?>
+            <datalist id="contacts-list">
+                <?php foreach ($contacts as $c): ?>
+                <option value="<?= htmlspecialchars($c['character_name']) ?>"></option>
+                <?php endforeach; ?>
+            </datalist>
+            <?php endif; ?>
             <small style="color: #7f8c8d; display: block; margin-top: 5px;">
-                Enter the exact character name of the recipient
+                Enter the exact character name of the recipient<?php if ($contactsAvailable && $contacts): ?>, or click the box to pick one of your contacts<?php endif; ?>.
+                <?php if ($contactsAvailable): ?><a href="/contacts">Manage contacts</a><?php endif; ?>
             </small>
         </div>
 

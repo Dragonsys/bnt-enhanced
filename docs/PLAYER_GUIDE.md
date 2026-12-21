@@ -7,6 +7,7 @@ in. Numbers are the defaults; an admin can change many of them (Admin -> Setting
 - [Getting started](#getting-started)
 - [Your ship](#your-ship)
 - [Skills](#skills)
+- [Missions](#missions)
 - [Getting around](#getting-around)
 - [Trading](#trading)
 - [The Intergalactic Bank](#the-intergalactic-bank)
@@ -32,6 +33,25 @@ grouped, that folds behind a **Menu** button on a phone). **Main** shows your se
 links, the round and anything happening near you. While you are docked at a port or landed on a planet, **Main** takes
 you back there instead: press **Exit Port** or **Leave Planet** to return to the sector (moving away also undocks you).
 **Status** shows your ship, cargo, devices and settings.
+
+**API tokens.** If you use an app or script that plays through the game's API, make it a token instead of giving it your
+password: **Manage API tokens** on the Status page (`/settings/api-tokens`). Name the token, copy it from the page (it is shown
+only once), and put it in the app. The page lists each token's name, when it was made and when it was last used, and revokes one
+token or all of them at once, which signs that app out straight away. You can hold a limited number of tokens at a time (10 by default).
+
+**Changing your password.** **Change password** on the Status page (`/settings/password`) asks for your current password and a
+new one (twice). Changing it signs out every app that uses one of your API tokens; make a new token afterwards. If the
+game administrator makes you change your password (for example after a leak), the next page you open is this one, and nothing
+else in the game opens until you have changed it; **Sign out** still works. If you have forgotten the current password, sign out
+and use **Forgot password** on the front page: finishing that reset also ends the requirement.
+
+**Contact the admin.** To report a bug, report a player or ask a question the guide does not answer, use **Contact the admin** on the
+Status page or the button at the top of this guide (`/contact-admin`). Choose what it is about (Bug, Report a player, Question or Other),
+write a subject (up to 100 characters) and a message (up to 2,000), and send it. For a report about a player, give the player's name and
+what happened. The same page lists your earlier requests and shows whether each is still waiting or was answered; the admin's answer
+also arrives as an in-game message from the Galactic Courier, and the admin closes the request when it is dealt with. To keep the
+admin's inbox usable you can send a limited number of requests in any 24 hours (5 by default); the page shows how many you have used.
+The admin can also switch the page off.
 
 Turns are the game's clock: moving, long-range scans and fighting cost them (trading at a port and the ordinary scan
 do not), and new ones arrive every two minutes up to a maximum you can bank, as long as you have signed in within the
@@ -121,12 +141,42 @@ say when you can afford it. You can keep one target at a time; it clears itself 
 At a starbase you can also buy fighters and torpedoes (as many as your computer and torpedo launchers hold), and
 devices.
 
+### Repairs
+
+**Armour points.** Armour points do not come back by themselves in a fight or a trade; you buy them at a starbase, in
+the **Repairs** section of the Upgrades page (the same page as the upgrades). A point costs 5 credits (the admin sets the
+price; an Outlaw pays the usual starbase surcharge and a Paragon the discount), and your ship holds as many points as its
+Armor level allows (100 at level 0, then 1.5 times as many for each level). Type how many points to buy; you cannot buy
+more than fit. **Fill up** buys every point that still fits, or as many as your credits cover. Pirates are refused at starbases, as for everything else.
+
+**Damaged components.** A component can be damaged: it then works at its level minus the damage (never below 0) until it
+is repaired, while its upgrade level stays what you paid for. A damaged ship fights, and flees, at those lower levels: beams,
+shields, armour, sensors and cloak count at their working levels, and so do the engines in the escape check and in realspace
+flight (a realspace jump takes more turns). The Status page shows each damaged component ("5 (damaged by 2, works at 3)") and
+so does the API (`ship.component_damage`). Fights damage components only when the admin has turned on
+chance in combat (see Combat), which is off by default.
+
+At a starbase the Repairs section lists each damaged component with the price of repairing one level or all of its damage.
+A damaged level costs 60% of what that upgrade level costs to buy (your Engineering bonus and the starbase's alignment
+prices count as for upgrades); the admin sets the percentage. Selling levels back trims the damage to the levels that
+are left. The hull, power, computer and torpedo launchers can be damaged and repaired too, but what they limit (cargo, energy,
+fighters, torpedoes) stays as their upgrade level allows.
+
+**On your own planet.** Ships also repair slowly, for free, while they are in a sector with one of their own planets
+(landed or not; it does not matter which planet). Every 2 minutes the ship gets back half a percent of its armour maximum
+(at least 1 point), and one level of each damaged component comes back for every 6 hours since it was last damaged or
+repaired. The admin can change the rates or switch it off. NPC ships do not use it.
+
+An escape pod or a free rebuild gives you a ship with no damage.
+
 ### Devices
 
 Bought at a starbase, used under **Devices** or automatically:
 
 - **Escape pod**: if your ship is destroyed, a basic ship is rebuilt in sector 1 at your next login (other devices are
-  lost with the ship). Without one, a destroyed ship is gone and you have to sign up again.
+  lost with the ship). The pod is used up, every ship level goes back to 0, and you get a short respawn shield.
+  Without a pod, a destroyed ship is gone and you have to sign up again, unless it was small enough for the **free
+  rebuild** below.
 - **Emergency warp drive**: fires when you are attacked and throws you to a random sector.
 - **Mine deflector**: absorbs a minefield hit (hull 8 or more).
 - **Fuel scoop**: gathers energy into free holds on every jump (not on trade-route runs), and 1 energy per light-year
@@ -143,6 +193,16 @@ Bought at a starbase, used under **Devices** or automatically:
   it charts every sector within 3 jumps of it in full (ports, links, defences, as they are at that moment) from
   anywhere. A charted sector counts as seen from a distance, not as visited. The ports it finds are added to Known
   Ports (prices come from docking). In a [Blind Navigation round](#blind-navigation-rounds) it is how you reveal the map.
+
+**Free rebuild for small ships.** A ship destroyed without an escape pod is not always the end: if the average of its ten
+component levels (hull, engines, power, computer, sensors, beams, torpedo launchers, shields, armour, cloak) is 8 or
+less, it is rebuilt for free at your next login, and you keep your account. You get the **same ship** back: every
+component keeps its level. It is repaired and reloaded as after an escape pod (100 fighters, 100 armour points, 1,000
+energy, no torpedoes), but its cargo and all its devices are lost, and it starts again in sector 1. Your credits, bank
+account and planets stay as they were. Unlike an escape pod it gives no respawn shield, and it works once every 7 days
+for the same ship: if it is destroyed again sooner, you sign up again, and the sign-in message tells you when the next
+free rebuild is possible. An escape pod always comes first when you have one. Sudden Death / Ironman rounds have no free
+rebuild. An admin can change the limit and the wait (Admin -> Settings) or switch it off.
 
 Escape pods and emergency warp drives are not sold in Sudden Death / Ironman rounds, and warp editors not on The
 Gauntlet map.
@@ -179,6 +239,30 @@ team gets nothing from Leadership.
 
 Destroying a ship always earns 3 points, whoever it was.
 
+## Missions
+
+The **Missions** page (in the menu) lists long-term goals that pay credits once. Each mission has three tiers with a
+progress bar; when you reach the goal of the open tier, a **Claim** button appears and pays the reward. The next tier opens
+once you have claimed the one before it. Your progress is a running total, so when you were already past the next goal you
+can claim it straight away, one tier at a time. A reward is paid only once, and missions start over with every new round
+(credits you were paid stay yours).
+
+| Mission | Counts | Default tier goals | Default reward (first tier; the second pays 3 times it, the third 10 times) |
+|---------|--------|------------|------|
+| **Trader** | port trades worth at least 1,000 credits each | 50 / 250 / 1,000 | 20,000 |
+| **Merchant** | credits moved through ports, buying and selling | 1 million / 10 million / 100 million | 50,000 |
+| **Explorer** | sectors you have been in this round (once each; a sector only scanned or surveyed counts when you go there) | 50 / 200 / 500 | 25,000 |
+| **Builder** | bases finished on your planets | 1 / 3 / 10 | 250,000 |
+| **Bounty Hunter** | destroyed ships that paid you a bounty | 1 / 5 / 20 | 100,000 |
+| **Warrior** | ships you destroyed in combat | 1 / 10 / 50 | 50,000 |
+
+These are the defaults. The admin can switch single missions off (they then disappear from the page), change any goal, reward, name
+or text, and set how much a trade has to move to count for the Trader mission (1,000 credits by default); the page always shows the
+goals and rewards this server uses. If the admin lowers a goal you can claim that tier at once, and raising a goal never takes back a
+tier you have already claimed. The admin can also switch missions off for the whole server (the page then says so). Computer players
+(NPCs) take no part. Progress is counted from the moment the server has the database update for missions, and keeps counting
+while missions are switched off. The same list and claiming are in the API (`GET /api/v1/game/missions`).
+
 ## Getting around
 
 **Warp.** Each sector links to a few others; a jump along a link costs 1 turn, scaled by your ship type (see Ship
@@ -210,8 +294,13 @@ within 2 jumps (one more per 10 sensor levels, up to 4) with its port, planets, 
 deployed. Ships whose cloak beats your sensors do not show up.
 
 **Sector 1 towing.** Large ships (hull over 5, or the level your server sets) are towed out of sector 1 by the
-Federation every few minutes, to a neighbouring sector. A message from the Galactic Courier in your inbox says where
-your ship went. Sector 1 never holds a planet.
+Federation every few minutes, to a neighbouring sector. Some servers add a second rule: a ship whose **score** is above
+a limit the admin sets is towed too, even with a small hull. The score is the one on the Rankings page, and it counts
+your planets, your bank balance and your credits as well as the ship, so a rich captain can pass the limit without
+building a big hull. The Starbase Sector notice on the main page states the hull level and, when the score rule is on,
+the score limit; compare your own score on **Rankings** with it to see how close you are. A message from the Galactic
+Courier in your inbox says where your ship went and which rule it broke. Sector 1 never holds a
+planet. In Citadel Control rounds nobody is towed.
 
 ## Trading
 
@@ -223,6 +312,13 @@ your ship went. Sector 1 never holds a planet.
 | Organics | organics | ore, goods, energy |
 | Goods | goods | ore, organics, energy |
 | Energy | energy | ore, organics, goods |
+
+The port page's trading table is read from your side. A line above it names the port and what it sells and buys (for
+example "Energy port: selling energy; buying ore, organics and goods."). Each commodity's **Port Status** is
+**Selling** (you can buy it here; the price reads "costs N cr each") or **Buying** (you can sell it here; the price
+reads "pays N cr each"). **Port stock** is what the port holds, **In your holds** is what you carry, and the **Trade**
+column has the Buy or Sell form. A Sell form appears only for something you carry; otherwise the row says you have none
+to sell. Buying here costs more when the port's stock is low, and selling here pays less when its stock is high.
 
 Prices follow the port's stock: a well-stocked product is cheap, a product the port is short of pays well. Ports
 restock over time. On the Concentric Rings map, sector 1 is a **Super-Port** that sells all four, always full, and
@@ -245,6 +341,15 @@ its cargo plus a share of what its upgrades and devices cost, paid as credits. T
 claim for a while; after that anyone in the sector can scoop it from the Salvage list on the main page for one turn.
 Credits always fit, cargo as far as your free holds allow, and what doesn't fit stays for the next ship. Losing your
 ship doesn't cost you your credits in these rounds, only the cargo you carried.
+
+**Dump cargo.** On the Ship Status page, the Dump cargo form throws ore, organics, goods, energy or colonists out of
+your holds: enter an amount for each (a whole number, no more than you carry) and confirm. It costs 1 turn (the admin can change
+that) and is not allowed in Federation space. What you dump does not vanish: it drifts in the sector as debris, listed under
+Salvage on the main page, and any ship there can scoop it for one turn, as with a wreck (cargo as far as free holds allow; the
+rest stays). Debris lasts as long as a wreck does (48 hours unless the round says otherwise), and later dumps in the same sector
+join the same pile. Dumped colonists can be scooped up again like any cargo, but spacing people costs a little alignment (10
+points by default, only when Alignment & Bounties is on). Use it to make room in the holds, to drop cargo before a customs scan
+or a fight, or to leave supplies for a friend.
 
 **Fuel-Starved rounds.** With the Fuel-Starved modifier, every warp jump burns energy from your hold (10 by default),
 and a realspace jump burns that much for every turn it costs. Buy energy at ports that sell it before a long trip. If
@@ -287,7 +392,9 @@ see [Smuggling](ROUNDS_AND_MODES.md#smuggling).
 docked there or traded, and shows how old they are ("14m ago"): other captains trade too, so old prices may have
 changed. Ports you have only seen from a distance (a scan, or passing through) show "never docked" until you dock.
 Prices older than a day (the admin may change this) are greyed out. The long-range scan, the galaxy map and the trade
-routes page show the same ages; the port in your own sector is always live.
+routes page show the same ages; the port in your own sector is always live. Each commodity says what the port does,
+in the same words as the port page: **Selling** (you can buy it; "costs N cr each") or **Buying** (you can sell it;
+"pays N cr each"), with the port's stock under a Selling price.
 
 **Trade routes** (Routes in the menu). Save up to 10 routes between two ports that sell different products, and run one
 up to 10 times per click. Each run buys this port's product, flies to the other port and sells it; the next run
@@ -313,15 +420,53 @@ rounds.
 
 **IGB** in the menu. Deposit credits for safe keeping (they earn interest and cannot be lost with your ship, though a Sudden Death
 restart empties the account), withdraw
-them, transfer them to another player (5% fee, paid by the sender) and take loans (a 10% fee kept back, interest
+them, transfer them to another player (5% fee, paid by the sender, within the limits below) and take loans (a 10% fee kept back, interest
 added every two minutes). Your total debt may not exceed 25% of your net worth (counted as at least 10,000 credits, so anyone can borrow
 2,500).
+
+**Transfer limits.** To stop a new account from feeding credits to a main account, the bank limits transfers to other players.
+A server can change or switch off each of these (the IGB page lists the ones in force):
+- your account must have used at least 100 turns before it can send credits (the receiver needs none);
+- one transfer may be at most 50% of your net worth (your score squared, plus your bank balance, less any loan; it counts
+  at least the credits on your ship);
+- wait 5 minutes between transfers, and 30 minutes between transfers to the same player.
+
+The same limits apply to **paying into your team's treasury** (the team is the receiver for the 30-minute wait), and bank
+transfers and treasury deposits count together for the waits. Taking credits out of the treasury is not limited this way. A
+refused transfer or deposit tells you which limit stopped it and how long to wait.
+
+**Planet credits.** The bottom of the IGB page moves credits between your own planets, which is the only way to shift them
+without flying there (nothing goes to or from your bank account). Both planets need a base.
+**Move** takes an amount from one planet to another; **Sweep** gathers credits from all your other planets that have a
+base into one you pick, optionally only from planets holding at least a minimum and taking at most a maximum from each (planets
+without a base are skipped, and the result tells you how many). The bank keeps 5% of the credits moved (rounded up to a whole
+credit; the target planet gets the rest), and a move costs 1 turn, a sweep 1 turn for every ten planets it takes from.
+The same also works from the API. An admin can set a daily limit on the credits one ship may move this way: the page shows
+what is left of it, a move over the limit is refused, and a sweep takes only what is left. Newbie protection's transfer cap does
+not apply, because the credits stay with you.
 
 ## Planets
 
 **Claiming one.** Carry at least 100 colonists (loaded at any port) to an unowned planet and **Colonize** it, or create
 your own with a genesis torpedo. **Planets** in the menu lists yours.
 
+**NPC-held planets.** A new game starts with some planets already owned by the NPC factions (by default about one planet in
+ten, a server can change it). Federation planets lie in and near Federation space, Xenobe planets in the War Zone and out
+at the far edge of the map (in a Xenobe Swarm round, beside the hives), Merchant Guild planets at ports linked to other ports, and Free Captain planets in the Free
+Trade Zone and at ports. They start well defended (Xenobe planets the most fighters and torpedoes, Guild and Free Captain
+planets the most credits) and appear on the planet pictures of their faction. Nobody sits on them to defend them: you
+attack them like another player's planet (scan first to see their defences) and can capture one. The usual law applies:
+fighting in Federation space can make you Wanted.
+
+**Scanning another player's planet.** A planet that belongs to someone else shows only its name, its owner and whether it
+has a base. Its colonists, credits, fighters, torpedoes, ore, organics, goods, energy and production split show as ???
+until you scan it. Be in its sector, open the planet's page and press **Scan planet (1 turn)** (a server can change
+the cost). Every value is a separate roll: the chance is (10 + your sensors - the owner's cloak / 2) x 5 percent, never
+below 5 or above 95, so good sensors help and a cloaked owner hides more (a Seeker's sensors and a Phantom's cloak count 5
+levels higher). A value that is missed stays ???; scan again, for another turn, to try for the rest. The result is saved with
+its age ("Last scan: 12m ago") and is not updated until you scan again, so it can be out of date. Your own planets, your
+team's planets and unowned planets show everything with no scan. The **Combat** page lists a planet's fighters from your
+last scan (??? if no scan found them) and links to the planet's page to scan it first.
 **Production.** On the planet's management page, split its colonists between ore, organics, goods, energy, fighters
 and torpedoes (percentages). Planets also collect tax and interest credits, eat organics, and grow, or starve without
 food. Move ore, organics, goods, energy, colonists, fighters and credits between your ship and the planet from the same page (cargo
@@ -334,6 +479,16 @@ much heavier return fire), and an attacker must knock it out before the planet c
 **Sharing.** "Share with your team" lets teammates use the planet as a trade-route end, and lists it under Team
 Planets on your teammates' Planets page.
 
+**Keeping your planets.** A planet nobody tends may break away. Once it has gone 14 days untended (30 days if it has a base; a
+server can change both) it can declare independence on any day: it rolls the dice once a day, 20% by default, until you tend it
+again. You tend a planet by landing on it, opening its **Manage** page, moving cargo, colonists, fighters or credits to or from it,
+changing its production, building on it, sharing it, or colonising or capturing it; a ship of yours that stays landed on it keeps
+it tended too, and tending starts the clock over. The Galactic Courier warns you by message when unrest is growing, 5 days before
+the earliest day (a server can change that), and again, "restless", 1 day before, naming the planet, its sector and the date from
+which it may break away; no more messages follow each day after that, so look at your planets. NPC planets never break away, and
+newbie protection does not stop it. A planet that breaks away belongs to nobody (the sector list calls it **Independent**), makes
+nothing, and keeps 75-100% of its fighters and torpedoes and its base; it is reported in the news ("Colony of ... breaks away"). Defeat
+its fighters and anyone, you included, can colonise or capture it again.
 **Getting there.** In the **Planets** table each planet's sector has a **Plot course** button next to it that opens the
 course plotter for that sector, with the route and its turn cost. A planet in your current sector shows "(here)"
 instead.
@@ -349,6 +504,18 @@ limit), **starving** colonists, **no fighters or torpedoes**, **no base**, and *
 shields absorb damage and armour takes the rest; the ship is destroyed when the damage that gets past its shields
 uses up its remaining armour points (or breaks through what its armour level can stop). The target may escape (above), or fire an emergency warp drive.
 Destroying a ship pays its bounty to a lawful killer and, in Ironman and Wreck Fields rounds, leaves salvage.
+
+**Chance in combat.** The admin can turn on a set of rolls for ship fights (it is off by default, and then every fight is fixed:
+the same ships always give the same result). With it on, your shots can miss: the hit chance is 85%, plus 5% for each level of your
+beams, minus 5% for each level of the target's engines (never under 10% or over 95%), and a hit does 90% to 110% of its damage. The return
+fire rolls to hit in the same way. A hit that gets through the shields and does not destroy the ship has a 30% chance to knock 1 or 2 levels
+off one of the target's components (beams, shields, armour, engines, cloak or sensors) until it is repaired (see Repairs); your own ship can
+be hurt by the return fire in the same way. The ship you fire at has a 5% chance that a return hit that lands is a
+lucky one and does double damage. Getting away is a roll too, not a fixed check: its chance is 30% plus 10% for each level your engines
+are ahead of the attacker's engines, or your cloak is ahead of the attacker's sensors (the better of the two), never under 5% or over 95%, and a
+ship that gets away has a 20% chance to lose a level of its engines, shields or armour. The fight report tells you when a roll mattered: a miss,
+a lucky hit, damaged components, the escape roll. The admin can replay any such fight from its stored seed; it comes out the same every time. The
+admin can change every number or switch single rolls off.
 
 **Planets.** Attacking a planet costs 5 turns. A planet with a base must lose its base first; a planet without one is
 captured when its defences fall. An attack that does not beat the defences ("defenses hold") leaves the base standing. A planet's beams and fighters hit back.
@@ -394,8 +561,22 @@ members'.
 
 **Messages**: private messages to any captain, with inbox and sent folders. While you have unread messages, the
 **Messages** link in the menu glows red with the number unread. Opening a message marks it read; "mark all
-read" clears the rest. Deleting removes it from your view only. A message is up to 5,000 characters, passes the
+read" clears the rest. Deleting removes it from your view only. To delete several at once, tick the boxes on the Inbox or Sent
+page (the box in the header ticks them all) and press **Delete selected**; you are asked to confirm the number first. A message is up to 5,000 characters, passes the
 profanity filter, and you can send 30 an hour (the admin can change that).
+
+**Contacts and blocking** (`/contacts`, the **Contacts** button on the Inbox, Sent and Compose pages): **Contacts** are
+captains you saved so you can pick them when you write a message. Open a captain's profile and press **Add contact** (or
+**Remove contact**), or type an exact name on the Contacts page. On **Compose**, click the "To" box to pick one of your
+contacts from the list, or start typing a name. The Contacts page lists each contact with a **Message** link. You can keep
+up to 100 contacts. A contact is private to you: the other captain is not told, and it does not mean they have saved you.
+**Block** a captain, from their profile or the Contacts page, to stop their messages: a message they send you is not
+delivered, it is in no inbox and does not count as unread, and they are not told: it looks sent to them and stays in their
+Sent folder. Messages from the game (the Galactic Courier) and from the admin are never blocked. Blocking also removes
+the captain from your contacts, and you must unblock them before you can add them again. **Unblock** on the Contacts page
+or their profile lets new messages through again; messages sent while they were blocked do not come back. You can block up
+to 200 captains, and you cannot add or block yourself. Blocking only affects messages. Apps do the same through the
+API (`/api/v1/game/contacts` and `/api/v1/game/blocks`; see the API documentation).
 
 **News** (`/news`, open to everyone, signed in or not): the Galactic News is a daily newspaper, the *Galactic Courier*, and one page is one day's paper
 (today's by default). The masthead shows how many happenings the day had (no calendar date) and the edition; under it a strip names the round and its
@@ -412,8 +593,15 @@ may ask to interview you; you can opt out on the Status page. It asks the NPCs i
 **Universe Time** (Galactic Standard Date, GSD): the game keeps its own made-up calendar. A date reads `GSD D.FF`: `D` is the number of days since the universe began, counting from 1 (the first 24 hours are day 1), and `FF` is the hundredths of the current day, each hundredth being 14.4 minutes (17:33 into a day is `.73`). So `GSD 37.73` is day 37, .73 into the day. The count starts at the beginning of the current round, so a universe reset starts again at day 1. The current date sits next to the game's name at the top of every page, and the news shows each story's GSD instead of a clock date; hover either one for the real server date and time. News from before the universe began shows as `1.00`. The newspaper's masthead shows only how many happenings the day had, not a calendar date.
 
 **Events** (`/events`): each hour may bring a local event (a space plague, a plasma storm, a meteor swarm, a colonist
-boom or a port windfall); now and then a galaxy-wide event runs for 12-48 hours (a trade boom, a turn surge, a harvest
+boom, a port windfall or a pirate raid); now and then a galaxy-wide event runs for 12-48 hours (a trade boom, a turn surge, a harvest
 season or a Federation amnesty). Active events show as a banner on every page.
+
+**Pirate raids.** A pirate raid hits a planet holding a fortune (1,000,000,000 credits or more by default), whoever owns it:
+newbie protection does not help, and NPC planets are targets too. The pirates take 1-20% of the planet's credits (half
+as much if the planet has a base). Fighters and torpedoes protect the planet: each 10,000 fighters, with every torpedo
+counting as two fighters, gives a 1% chance to drive the pirates off, up to 75%. A repelled raid takes no credits but
+costs the planet 1-10% of its fighters. The owner gets a Courier message either way, and the raid is reported in the
+news. Moving credits off a rich planet (through the bank, or by spending them) is the surest defence.
 
 **NPCs.** The galaxy is shared with NPC factions (Merchant Guild traders, Federation Police, Xenobe Raiders and Free
 Captains) who follow mostly the same rules as players (they repair at their home base, and very rich ones are taxed).
@@ -425,7 +613,23 @@ alignment, team or efficiency; the top 20 teams by total score; and the NPC fact
 A captain's score grows with their net worth.
 
 **Profiles**: click a name for a captain's team, alignment, statistics, milestones and whether they are online (active
-in the last 5 minutes). Search for captains by name.
+in the last 5 minutes). On another captain's profile, **Add contact** and **Block** save them as a contact or stop their
+messages (see Messages above).
+
+**Search**: the box in the menu (and the page it opens, `/player/search`) is one search for everything you may
+see. Type at least 2 characters (one digit finds the sector with that number); results come grouped by kind, each linking
+to its page, with up to 10 of each kind:
+
+- **Players**: captains by name, as before.
+- **Planets**: by name, only the ones you may see: your own (opens Manage), planets your teammates share with the team,
+  planets in the sector you are in, and planets you have scanned. Another captain's planet you have never seen is never
+  listed, whatever its name. A planet elsewhere opens its sector on the galaxy map.
+- **Sectors**: by number ("12" or "sector 12") or by name, with only what the galaxy map shows you. With Blind Navigation on, a
+  sector you have not charted has no searchable name and is found by its number only, as "not charted".
+- **Messages**: your own, by subject or by the other captain's name. Messages you deleted, and other captains' mail,
+  are never searched. Each opens the message.
+
+The search is on the web only: the API has no player search.
 
 ## Rounds and winning
 

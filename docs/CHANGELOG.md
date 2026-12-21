@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
+
 ## [3.2.0] - 2026-12-20
 
 A feature release: repairs for armour and damaged components, optional chance in combat with replayable fights, goal missions

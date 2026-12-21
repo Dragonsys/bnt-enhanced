@@ -749,6 +749,13 @@ and `FEDSPACE_PROTECTED` when the target is Neutral or better in FedSpace, or an
 `PROTECTED_NO_DEFENCE_WALL`, and `TARGET_GONE` when another attack destroyed the ship a moment earlier (only the first
 attack is paid for the kill).
 
+With chance in combat on (Admin -> Settings -> Chance in combat; off by default, and then nothing below appears) a ship attack also
+returns `data.chance`: `{seed, log_id, missed, lucky, rolls, notes, damaged}`. `rolls` lists every roll in order
+(`{roll: hit|spread|component_damage|lucky|escape|escape_damage, by: attacker|defender, chance, value, result}`; a `spread` roll also has
+its `factor`), `notes` is what the fight report says, and `damaged` has the components that lost levels, `{attacker: {beams: 1}, defender: {}}`.
+`outcome` can be `missed` (a hit roll that missed and did no damage; logged as `failure`) as well as `escaped`, `destroyed` and `damaged`. `log_id` is the
+attack log of the fight, which the admin can replay from `seed`.
+
 ### POST `/api/v1/game/bomb/planet/:id`
 SOFA fighter bombing. Body: `{"fighters": 300, "confirm_end_protection": true}` (both optional; no or 0 fighters launches
 them all). The planet's beams shoot down up to `combat.sofa_planet_beams` (100) fighters, or `combat.sofa_base_beams` (500)

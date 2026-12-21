@@ -156,6 +156,9 @@ class Services
         $s['infamyService'] = new \BNT\Services\InfamyService($db, $config);
         $combatService->setInfamy($s['infamyService']);
         $combatService->setCounters($counters);
+        $s['combatChance'] = $combatChance = new \BNT\Services\CombatChance($config);   // chance in combat, off by default (issue #142)
+        $combatService->setChance($combatChance, $componentDamage);
+        $s['combatReplay'] = new \BNT\Services\CombatReplay($combat, $attackLog);
         $combatService->setFactions($factions);
         $s['winConditions']->setInfamy($s['infamyService']);
         $s['deviceService'] = $devices = new DeviceService($db, $sectors, $graph, $trade, $filter, $config);

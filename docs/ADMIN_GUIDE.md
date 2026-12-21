@@ -37,8 +37,9 @@ finished round, and a signed-in admin can still play to check the game.
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
-| **Settings** | 116 game settings, including the page style and width |
+| **Settings** | 136 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
+| **Replays** | Fights that used chance in combat, each played again roll for roll ([Chance in combat](#chance-in-combat)) |
 
 ## Universe and rounds
 
@@ -79,8 +80,8 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 116 settings in 16 groups (features, look, new players, turns,
-   starbase prices, bank, planets, missions, law and bounties, newbie protection, free rebuild, repairs, travel, trade routes, events and combat,
+5. **Admin -> Settings** (`/admin/settings`): 136 settings in 17 groups (features, look, new players, turns,
+   starbase prices, bank, planets, missions, law and bounties, newbie protection, free rebuild, repairs, chance in combat, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
    round starts.
@@ -117,6 +118,8 @@ planets kept, no respawn shield. The same ship gets one free rebuild per cooldow
 pod is gone as before, and the sign-in message says when the next free rebuild would be possible. An escape pod always
 comes first and works as before. There is no free rebuild in Sudden Death / Ironman rounds, and NPCs respawn by their
 own rules. It needs the database update `add_free_rebuild` (see below).
+
+Also in 3.2.0: **chance in combat** (#142), described under [Chance in combat](#chance-in-combat) below; its 20 settings are in the **Chance in combat** group.
 
 Also in 3.2.0: **repairs** (#140): the **Repairs** group has `repairs.armor_price` (5 credits per armour point at a starbase,
 0 to 1,000,000,000; 0 makes armour free), `repairs.component_pct` (60: a damaged component level is repaired at this percentage
@@ -284,6 +287,41 @@ torpedoes 2,147,483,647), nothing is saved unless every value is valid, a refuse
 top of the page and keeps what you typed, a save that would change nothing says "Planet unchanged", a planet deleted while
 the form was open says so, and an ended admin session is reported on the sign-in page. **Every saved change is written to
 the PHP error log** (`BNT admin edit: planet ...`, with the old and new values and the admin's IP address).
+
+## Chance in combat
+
+Ship fights are fixed by default: the same two ships always give the same numbers. **Admin -> Settings -> Chance in combat**
+(`combat_chance.enabled`, **off by default**) turns on four rolls. With the master switch off, every fight gives exactly the
+results it always did, whatever the other settings say. Each roll has its own switch that counts only while the master
+switch is on, and every number is a setting:
+
+- **Hit chance and damage spread** (`hit_enabled`): the shooter hits with a chance of `hit_base_pct` (85) plus `hit_per_beam_pct` (5)
+  for each level of its beams minus `hit_per_engine_pct` (5) for each level of the target's engines, kept between `hit_min_pct`
+  (10) and `hit_max_pct` (95). A hit does its damage varied by up to `spread_pct` (10) either way; a miss does none. The
+  attacker rolls, and so does the ship fired at for its return fire (half its beams, as before). Fighters and torpedoes are used
+  up whether the shot hits or not.
+- **Component damage** (`damage_enabled`): a hit that did damage (after the shields) and did not destroy the ship has a
+  `damage_chance_pct` (30) chance to knock 1 to `damage_max_levels` (2) levels off one component of the ship it hit, chosen at random
+  among its beams, shields, armour, engines, cloak and sensors that have a level (never more than the level it has). The damage stays
+  until repaired: at a starbase or slowly on the captain's own planet, see [Repairs](#settings-and-configuration), and the admin
+  can clear it in the player editor. Without the database update `add_component_damage` this roll does nothing.
+- **Lucky hit** (`lucky_enabled`): a return hit that lands has a `lucky_chance_pct` (5) chance to do `lucky_multiplier` (2) times its
+  damage. It is the defender's chance only.
+- **Escape chance** (`escape_enabled`): getting away is a roll instead of the fixed check. The chance is `escape_base_pct` (30)
+  plus `escape_per_level_pct` (10) for each level of the defender's better advantage, its engines (with the ship type's speed
+  bonus) over the attacker's engines or its cloak over the attacker's sensors (the same factors the fixed check uses), kept between
+  `escape_min_pct` (5) and `escape_max_pct` (95). A ship that gets away has a `escape_damage_pct` (20) chance to lose a level of
+  its engines, shields or armour (one of them, at random).
+
+Attack previews and NPC targeting still use the expected values (the attack rating and the fixed escape check): only a real fight
+rolls. Every random number comes from one seedable generator (`src/Services/CombatRng.php`, a small xorshift on plain integers, so
+a seed gives the same rolls on every PHP version). A fight that used chance stores its seed and what a replay needs (the two ships
+at their working levels, the settings it used and the skill and ship type multipliers; no account data) with its attack log, and
+**Admin -> Replays** lists these fights; **Replay this fight** plays one again from its seed, showing each roll in order, the
+notes the players saw, the damaged components and whether the result is the same as the log. A replay only reads: nothing in the
+game changes. This needs the database update `add_combat_replay`; until it is applied fights still roll and report their seed,
+but nothing is stored and Admin -> Replays says so. The fight report tells the captains when a roll mattered (a miss, a lucky hit,
+damaged components, the escape roll); the API returns the same in `data.chance` (see the API documentation).
 
 ## Bans, announcements and maintenance mode
 
@@ -457,7 +495,7 @@ ships). Until the first is applied the hazard summary just stays empty; until th
 shown as unavailable (they cannot be bought or launched; the API answers `UPDATE_NEEDED`), and starting over after a
 destroyed ship or in an Ironman round works as usual.
 
-Coming from 3.1.x, 3.2.0 has nine updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
+Coming from 3.1.x, 3.2.0 has ten updates: `add_free_rebuild` (the column `ships.last_free_rebuild_at`, when each ship last
 had a free rebuild), `add_planet_scans` (the table `planet_scans`, the results of players' planet scans) and
 `add_planet_independence` (the planet columns `last_tended_at`, `neglect_warned`, `neglect_rolled_at`, `independent_since` and `unrest_enabled`, and the scheduler task
 `planet_independence`). Until the first is applied nothing breaks, but there is no free rebuild for small ships. Until the second is
@@ -474,6 +512,7 @@ the contact and block buttons are hidden.
 The seventh, `add_contact_requests`, adds the table `contact_requests` (the requests players send from Contact the admin): until it is applied nothing breaks, the player page and Admin -> Contact say that the update is needed.
 The eighth, `add_mission_settings`, adds the table `mission_settings` (what you change on Admin -> Missions): until it is applied nothing breaks, every mission plays on its defaults, and Admin -> Missions says that the update is needed and does not save missions.
 The ninth, `add_component_damage`, adds the table `ship_component_damage` (the levels each ship has lost on each component, see Repairs above): until it is applied nothing breaks, ships have no damage, armour can still be bought at a starbase, the Repairs section of the Upgrades page and the player editor say that the update is needed, and the API answers `UPDATE_NEEDED` for component repairs.
+The tenth, `add_combat_replay`, adds the columns `attack_logs.seed` and `attack_logs.replay` (the seed and the inputs of a fight that used chance in combat): until it is applied nothing breaks, fights are logged as before without a seed or a replay, and Admin -> Replays says that the update is needed.
 
 **NPC starting planets (`universe.npc_planet_pct`).** Admin -> Settings -> Planets sets the share of a new universe's
 planets that go to the NPC factions when it is created or reset (0-50 percent, default 10; 0 turns it off). The planets

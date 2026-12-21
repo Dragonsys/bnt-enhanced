@@ -11,6 +11,26 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
 
 ### Added
 
+- **Some chance in combat (#142)**: ship fights can roll. **Off by default** (Admin -> Settings -> Chance in combat,
+  `combat_chance.enabled`): with it off every fight gives exactly the results it always did. With it on, four rolls, each with its
+  own switch and numbers: **hit chance** (85% + 5% for each level of the shooter's beams - 5% for each level of the target's
+  engines, kept between 10% and 95%, a hit doing 90-110% of its damage; the return fire rolls too); **component damage** (a hit that
+  did damage has a 30% chance to knock 1-2 levels off the target's beams, shields, armour, engines, cloak or sensors, until
+  repaired as in #140); the defender's **lucky hit** (5% of the return hits that land do double damage); and **escape chance**
+  (getting away is a roll of 30% + 10% for each level of the better of the engines and cloak advantages, kept between 5% and 95%,
+  instead of the fixed check; a ship that gets away has a 20% chance to lose a level of engines, shields or armour). Every random
+  number comes from one seedable generator (`src/Services/CombatRng.php`, an integer xorshift, the same on every PHP version).
+  The fight report and the API (`data.chance`: seed, log id, rolls, notes, damaged components; new outcome `missed`) tell when a
+  roll mattered. Each such fight stores its seed and the inputs a replay needs (the two ships at their working levels, the
+  settings and the multipliers, no account data) with its attack log, and the new **Admin -> Replays** lists them and plays one
+  again roll for roll, showing whether it matches the log; a replay only reads. The attack rating NPCs use and the attack previews
+  keep the expected values. 20 new settings in a new **Chance in combat** group (Admin -> Settings now lists 136 settings in 17
+  groups). **Needs the database update `add_combat_replay`** (Admin -> Database -> Apply; it adds the columns `attack_logs.seed`
+  and `attack_logs.replay`, safe to run again; the tenth 3.2.0 update): until it is applied nothing breaks, fights are logged as
+  before and Admin -> Replays says the update is needed. Logic in `src/Models/Combat.php` (`fightWithChance()`),
+  `src/Services/CombatChance.php`, `CombatReplay.php` and `CombatRng.php`; page in `src/Controllers/CombatReplayController.php`; migration
+  `database/migrations/add_combat_replay.sql` (also in `database/schema.sql` and `src/Services/Migrator.php`); tests in
+  `tests/php/CombatChanceTest.php`. The Player Guide, Admin Guide, Install guide and API documentation describe it.
 - **Repairs (#140)**: armour points and damaged components can be bought back. At a starbase the **Repairs** section of the
   Upgrades page (classic and Deep Space styles) sells armour points (`repairs.armor_price`, 5 credits a point, with the usual
   starbase alignment prices, never past what the Armor level holds) and repairs each damaged component, one level or all of
@@ -24,8 +44,8 @@ Work toward 3.2.0 on the `dev` branch (`src/Version.php`: `3.2.0-dev`).
   but their loads stay as before. The Status page ("5 (damaged by 2, works at 3)") and the API (`ship.component_damage` in
   the main, status and scan data) show it; new API calls `GET /api/v1/game/repair`, `POST /api/v1/game/repair/armour` and
   `POST /api/v1/game/repair/component`; the player editor has a **Component damage** box with Clear and Clear all (written to
-  the admin log). An escape pod, a free rebuild and an NPC respawn clear the damage, selling levels back trims it. Nothing damages
-  components yet except the admin tools; the chance-in-combat work builds on it. Five new settings in a new **Repairs**
+  the admin log). An escape pod, a free rebuild and an NPC respawn clear the damage, selling levels back trims it. Fights damage
+  components only with chance in combat on (#142, off by default). Five new settings in a new **Repairs**
   group (Admin -> Settings now lists 116 settings in 16 groups). **Needs the database update `add_component_damage`**
   (Admin -> Database -> Apply; it adds the table `ship_component_damage`, safe to run again; the ninth 3.2.0 update): until it
   is applied nothing breaks, armour can still be bought, and the Repairs section and the player editor say the update is

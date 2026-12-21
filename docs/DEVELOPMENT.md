@@ -51,7 +51,7 @@ bnt/
 │   ├── Controllers/         # web pages (*Controller) and the API (Api*Controller)
 │   ├── Models/              # table access: Ship, Planet, Universe, ShipType, Skill, Upgrade, ...
 │   ├── Services/            # the game rules: trade, combat, movement, rounds and win conditions, NPCs,
-│   │                        #   alignment, events, backups, mail, migrations and ~70 more
+│   │                        #   alignment, events, backups, mail, migrations and ~90 more
 │   ├── NpcAgent/            # the LLM worker: the llm_worker task (LlmWorkerTask), AgentFactory, API client,
 │   │                        #   OpenRouter client, tools, prompts
 │   └── Views/               # PHP templates
@@ -192,6 +192,9 @@ and points `BNT_LOCAL_CONFIG` at a temporary file, so your own `config/local.php
 remove the folder from your git checkout. Set `BNT_SETUP_KEEP=1` for the PHP server you develop with to keep it (the
 tests do). `BNT_LOCAL_CONFIG=/path/to/file.php` makes the game read and write a different settings file than
 `config/local.php`.
+
+Randomness in ship fights (chance in combat) comes from one seedable generator, `BNT\Services\CombatRng`, so a test
+or an admin can replay a fight roll for roll (`CombatChanceTest`, Admin -> Replays).
 
 `php scripts/npc_simulate.php` runs the NPCs for seven game days on a 1,000-sector galaxy to check their behaviour.
 

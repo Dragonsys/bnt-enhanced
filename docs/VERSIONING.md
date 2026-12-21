@@ -5,11 +5,11 @@
 The game's version is set in one place, [`src/Version.php`](../src/Version.php):
 
 ```php
-public const CURRENT = '3.1.0';   // on dev: the next version with -dev, such as '3.2.0-dev'
+public const CURRENT = '3.2.0';   // on dev: the next version with -dev, such as '3.3.0-dev'
 ```
 
 Everything else reads it from there:
-- the footer on every page ("BlackNova Traders 3.1.0", next to its "Source code" link);
+- the footer on every page ("BlackNova Traders 3.2.0", next to its "Source code" link);
 - Admin -> Dashboard;
 - backups (`game_version` in a backup's header);
 - the update check;

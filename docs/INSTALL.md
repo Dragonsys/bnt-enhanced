@@ -393,7 +393,8 @@ Read [CHANGELOG.md](CHANGELOG.md) for what changed. Moving from the original PHP
 3.0.0 is the first release with breaking changes. Read this before you start. These steps also take 2.2.0 straight to
 the latest 3.0.x release (3.0.2): 3.0.1 and 3.0.2 add no database updates, so the same seven are pending. To go on to
 3.1.0, the two updates under [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310) are pending too, nine in all,
-and one **Apply** runs them together.
+and one **Apply** runs them together. To go on to 3.2.0, the ten updates under
+[Upgrading from 3.1.x to 3.2.0](#upgrading-from-31x-to-320) are pending as well, nineteen in all.
 
 **1. Check the server first.** 3.0.0 needs **PHP 8.4 or newer** and **PostgreSQL 16 or newer** (2.2.0 ran on PHP 8.1
 and PostgreSQL 12). On an older PHP the game does not start: pages fail with a server error, and the PHP error log
@@ -479,16 +480,21 @@ credits, cargo, planets, teams, trade routes and skills stay as they were.
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 
+**If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
+2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.
+
 ### Upgrading from 3.1.x to 3.2.0
 
-3.2.0 (in development) has no breaking changes and needs **ten database updates**. Copy the release over the old folder
-as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply**:
+3.2.0 has no breaking changes: PHP 8.4 and PostgreSQL 16 stay the minimums, `config/local.php` keeps working as it is, and
+every new setting has a default. It needs **ten database updates**. Copy the release over the old folder
+as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply**. Coming from 3.0.x, the two 3.1.0 updates
+([below](#upgrading-from-30x-to-310)) are pending too, and one **Apply** runs them all together:
 
 | Update | What it does |
 |---|---|
 | `add_free_rebuild` | When each ship last had a free rebuild (the column `ships.last_free_rebuild_at`) |
 | `add_planet_scans` | What each ship found when it scanned another player's planet (the table `planet_scans`) |
-| `add_planet_independence` | When each planet was last tended, the warning and roll state, and when it broke away (four `planets` columns), and the `planet_independence` scheduler task |
+| `add_planet_independence` | When each planet was last tended, the warning and roll state, when it broke away, and the planet's own unrest switch (five `planets` columns), and the `planet_independence` scheduler task |
 | `add_missions` | What each player has done this round (the table `player_counters`) and the goal missions they have claimed (the table `mission_claims`) |
 | `add_forced_password_reset` | The switch that makes a player change their password at their next login (the column `ships.must_change_password`) |
 | `add_contacts_blocks` | Each player's saved contacts and block list (the tables `player_contacts` and `player_blocks`) |
@@ -501,14 +507,14 @@ They delete nothing and can be run again safely. Until `add_free_rebuild` is app
 does not happen: a destroyed ship without an escape pod is gone, as before. The three settings are in the **Free rebuild** group on
 **Admin -> Settings** (`rebuild.enabled`, `rebuild.max_average_level`, `rebuild.cooldown_days`). Until `add_planet_scans` is applied nothing breaks
 either, but another player's planet shows ??? for everything except its name, owner and base, and planet scans are refused. The setting is
-`planet_scan.turns` in the **Planets** group. Until `add_planet_independence` is applied nothing breaks either, but no planet breaks away; its four settings
+`planet_scan.turns` in the **Planets** group. Until `add_planet_independence` is applied nothing breaks either, but no planet breaks away; its five settings
 (`planet_independence.enabled`, `days_without_base`, `days_with_base`, `warning_days`, `daily_chance_pct`) are in the **Planets** group too. Existing planets start their
 "untended" clock when it is applied. Until `add_missions` is applied nothing breaks, but nothing is counted and the Missions page asks the admin to apply it; its eight settings
-(`missions.enabled`, `missions.trader_min_value` and six `missions.reward_*`) are in the new **Missions** group. Until `add_mission_settings` is applied nothing breaks, but every mission plays on its defaults and Admin -> Missions asks for the update before it can save a mission. Until `add_contact_requests` is applied nothing breaks, but the Contact the admin page and Admin -> Contact ask for the update; its two settings (`contact.daily_limit` and `contact.email_admin`) are in the **Communication** group, and the optional email address is `contact.admin_email` in `config/local.php`. Admin -> Settings lists 111 settings.
-Until `add_component_damage` is applied nothing breaks, but ships have no damaged components, the Repairs section of the Upgrades page only sells armour points, and component repairs are refused with a message that names the update; its five settings (`repairs.armor_price`, `repairs.component_pct`, `repairs.planet_enabled`, `repairs.planet_armor_pct`, `repairs.planet_component_hours`) are in the new **Repairs** group, and the `planet_repair` scheduler task needs no setup. Until `add_combat_replay` is applied nothing breaks, but fights are logged without a seed or a replay and Admin -> Replays asks for the update; chance in combat itself is off by default, and its 20 settings (`combat_chance.*`) are in the new **Chance in combat** group. Until `add_forced_password_reset` is applied nothing breaks either, but the player editor's "must change password" switch is not offered. Until `add_contacts_blocks` is applied messages work as before (nobody is blocked), but the Contacts page asks for the update and the contact and block buttons are hidden.
+(`missions.enabled`, `missions.trader_min_value` and six `missions.reward_*`) are in the new **Missions** group. Until `add_mission_settings` is applied nothing breaks, but every mission plays on its defaults and Admin -> Missions asks for the update before it can save a mission. Until `add_contact_requests` is applied nothing breaks, but the Contact the admin page and Admin -> Contact ask for the update; its two settings (`contact.daily_limit` and `contact.email_admin`) are in the **Communication** group, and the optional email address is `contact.admin_email` in `config/local.php`. Until `add_component_damage` is applied nothing breaks, but ships have no damaged components, the Repairs section of the Upgrades page only sells armour points, and component repairs are refused with a message that names the update; its five settings (`repairs.armor_price`, `repairs.component_pct`, `repairs.planet_enabled`, `repairs.planet_armor_pct`, `repairs.planet_component_hours`) are in the new **Repairs** group, and the `planet_repair` scheduler task needs no setup. Until `add_combat_replay` is applied nothing breaks, but fights are logged without a seed or a replay and Admin -> Replays asks for the update; chance in combat itself is off by default, and its 20 settings (`combat_chance.*`) are in the new **Chance in combat** group. Until `add_forced_password_reset` is applied nothing breaks either, but the player editor's "must change password" switch is not offered. Until `add_contacts_blocks` is applied messages work as before (nobody is blocked), but the Contacts page asks for the update and the contact and block buttons are hidden.
 
-**If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
-2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.
+**Admin -> Settings now lists 136 settings** in 17 groups (3.1.0 listed 78); the new ones are in the **Free rebuild**, **Missions**,
+**Repairs** and **Chance in combat** groups and in **Planets**, **Travel**, **Starbase prices** and **Communication**. Back up first (Admin ->
+Backups); if something goes wrong, restore that backup.
 
 ### Upgrading from 3.0.x to 3.1.0
 

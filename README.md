@@ -24,6 +24,12 @@ and keeps the original's gameplay while adding a great deal of its own.
   protection, starbase prices, Wanted status, fines and whether the Federation Police come hunting. Starbases, newbie
   protection, contraband and customs, and a public bounty board with anonymous bounties.
   [Alignment and NPCs](docs/ALIGNMENT_AND_NPCS.md).
+- **Damage, repairs and a little luck.** Buy armour points and repair damaged components at a starbase, or slowly and for
+  free at one of your own planets; a small ship destroyed without an escape pod is rebuilt for free (once a week by default). Optional chance in
+  combat (off by default) adds hit rolls, component damage, lucky hits and escape rolls, and every such fight can be
+  replayed from its seed in Admin -> Replays. [Player Guide](docs/PLAYER_GUIDE.md).
+- **Planets that can slip away.** Another player's planet stays ??? until a scan (which can fail) reads it, and a planet
+  its owner neglects can declare independence.
 - **A living galaxy.** NPC factions (Merchant Guild traders, Federation Police, Xenobe Raiders and Free Captains) play by
   the same rules as players; any of them can optionally be driven by an LLM, with prompt-injection defences and spend
   budgets. A new universe starts with a share of its planets (10% by default) held by the factions. An NPC journalist, the Galactic Courier, writes the news, and ports sell rumours that may be true, stale or
@@ -31,11 +37,15 @@ and keeps the original's gameplay while adding a great deal of its own.
 - **Goal missions.** Six long-term goals (trades, credits traded, sectors explored, bases built, bounties collected, ships destroyed) in three tiers each, with a credit reward claimed on the Missions page; the admin switches each mission on or off and sets its goals, rewards, name and text on Admin -> Missions.
 - **Galactic events and milestone news.** Plagues, storms, meteor swarms, pirate raids on very rich planets and booms, galaxy-wide trade booms and turn
   surges, and news of every big trade, kill and team achievement, with filters.
+- **Talking to each other and to the admin.** Messages with a contact list, a block list and delete-many; a **Contact the
+  admin** form with an admin inbox; one search box for captains, planets, sectors and your own messages; and bank transfer
+  limits against throw-away accounts.
 - **A galaxy map**, with sectors at real positions in space, and a navigation computer with autopilot.
-- **A REST API** (`/api/v1`) for every game action, with token login and rate limits, built for a mobile app.
-  [API documentation](docs/API_DOCUMENTATION.md).
-- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, 100
-  game settings (the page style among them), bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin
+- **A REST API** (`/api/v1`) for every game action, with token login (tokens can be made and revoked on a web page) and
+  rate limits, built for a mobile app. [API documentation](docs/API_DOCUMENTATION.md).
+- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, 136
+  game settings (the page style among them), a planet editor, mission and contact-request pages, forced password
+  resets, bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin
   panel. [Admin Guide](docs/ADMIN_GUIDE.md).
 - **Modern and secure.** PHP 8.4 with strict types, PostgreSQL with foreign keys and transactions, bcrypt passwords,
   prepared statements everywhere, CSRF and XSS protection, a responsive layout, and a test suite.
@@ -77,6 +87,7 @@ php -S localhost:8000 -t public public/router.php
 | [API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | The REST API |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | Code layout, adding features, migrations, tests, contributing |
 | [CHANGELOG.md](docs/CHANGELOG.md) | What changed in each version |
+| [VERSIONING.md](docs/VERSIONING.md) | Version numbers, branches, making a release, the release package and the update check |
 | [MIGRATION.md](docs/MIGRATION.md) | Coming from the original PHP/MySQL BlackNova |
 | [BLACKNOVA_FEATURE_COMPARISON.md](docs/BLACKNOVA_FEATURE_COMPARISON.md) | This version against the original, feature by feature |
 | [GAME_MODES.md](docs/GAME_MODES.md) | The original design for game modes, map layouts and modifiers |
@@ -89,7 +100,8 @@ php tests/run.php            # the whole test suite (database tests need the Pos
 php tests/run.php Combat     # only the tests whose name contains "Combat"
 ```
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) before contributing.
+To report a bug or suggest a feature, see [CONTRIBUTING.md](CONTRIBUTING.md). See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) before
+contributing code.
 
 ## Credits
 

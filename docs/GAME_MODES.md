@@ -291,6 +291,7 @@ Computer-controlled captains who play the game as ordinary players, so a round c
 | `computer_players_disclosure` | whether the round info and sign-up page say "Some captains in this galaxy are computer-controlled", without saying which (decision 9) | on |
 
 Admins may want `computer_players_join_humans` off on a busy server, where recruiting computer players could tip who wins, and `computer_players_disclosure` off for a private single-player game.
+
 ## Phases
 
 1. **Foundation:** preset file, `rounds` table, `GameRules`, the form fields on Admin -> Universe, the win-condition handler with round lock, Hall of Fame and results page, and the Standard and Blitz modes. The Living Galaxy, Alignment & Bounties and Smuggling modifiers as switches on the existing systems.

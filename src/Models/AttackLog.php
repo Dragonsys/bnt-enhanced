@@ -30,6 +30,8 @@ class AttackLog
      * @param string $result Result of attack (success, failure, destroyed, escaped)
      * @param int $damageDealttotal Damage dealt in the attack
      * @param int $sector Sector where attack occurred
+     * @param int|null $seed Seed of a fight that used chance in combat (issue #142), with $replay what a replay needs
+     * @param array|null $replay The two ships and the settings as the fight used them
      * @return int Log ID
      */
     public function logAttack(
@@ -40,13 +42,19 @@ class AttackLog
         string $attackType,
         string $result,
         int $damageDealt = 0,
-        int $sector = 0
+        int $sector = 0,
+        ?int $seed = null,
+        ?array $replay = null
     ): int {
+        // The replay columns come with the database update add_combat_replay; before it a fight is logged without them.
+        $withReplay = $seed !== null && $replay !== null && $this->hasReplayColumns();
         $this->db->execute(
             'INSERT INTO attack_logs
-            (attacker_id, attacker_name, defender_id, defender_name, attack_type, result, damage_dealt, sector, attacker_tier, defender_tier)
-            VALUES (:attacker_id, :attacker_name, :defender_id, :defender_name, :attack_type, :result, :damage, :sector, :atier, :dtier)',
-            [
+            (attacker_id, attacker_name, defender_id, defender_name, attack_type, result, damage_dealt, sector, attacker_tier, defender_tier'
+            . ($withReplay ? ', seed, replay' : '') . ')
+            VALUES (:attacker_id, :attacker_name, :defender_id, :defender_name, :attack_type, :result, :damage, :sector, :atier, :dtier'
+            . ($withReplay ? ', :seed, :replay' : '') . ')',
+            ($withReplay ? ['seed' => $seed, 'replay' => json_encode($replay, JSON_THROW_ON_ERROR)] : []) + [
                 'attacker_id' => $attackerId,
                 'attacker_name' => $attackerName,
                 'defender_id' => $defenderId,
@@ -61,6 +69,37 @@ class AttackLog
         );
 
         return (int)$this->db->lastInsertId();
+    }
+
+    /** Whether the database update add_combat_replay (the columns seed and replay) is applied. */
+    public function hasReplayColumns(): bool
+    {
+        return $this->db->hasColumn('attack_logs', 'replay') && $this->db->hasColumn('attack_logs', 'seed');
+    }
+
+    /** One logged fight with its stored replay, decoded; null when there is none (a fixed fight, or no such log). */
+    public function replayOf(int $logId): ?array
+    {
+        if (!$this->hasReplayColumns()) {
+            return null;
+        }
+        $row = $this->db->fetchOne('SELECT log_id, attacker_id, attacker_name, defender_id, defender_name, result, damage_dealt, sector, timestamp, seed, replay
+            FROM attack_logs WHERE log_id = :id AND replay IS NOT NULL', ['id' => $logId]);
+        if ($row === null) {
+            return null;
+        }
+        $row['replay'] = json_decode((string)$row['replay'], true) ?: null;
+        return $row['replay'] === null ? null : $row;
+    }
+
+    /** The newest fights that can be replayed, for the admin's list. */
+    public function replayable(int $limit = 50): array
+    {
+        if (!$this->hasReplayColumns()) {
+            return [];
+        }
+        return $this->db->fetchAll('SELECT log_id, attacker_name, defender_name, result, damage_dealt, sector, timestamp, seed
+            FROM attack_logs WHERE replay IS NOT NULL ORDER BY log_id DESC LIMIT ' . max(1, min(500, $limit)));
     }
 
     /**

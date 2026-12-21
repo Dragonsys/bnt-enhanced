@@ -369,6 +369,36 @@ $config = [
         'cooldown_days' => 7,            // at most one free rebuild per ship in this many days
     ],
 
+    // Chance in combat (GitHub issue #142). OFF by default: with 'enabled' false every ship fight gives exactly the results it
+    // always did. On, a fight rolls (all numbers are Admin -> Settings): to hit (base + per beams level of the shooter - per engines
+    // level of the target, kept between min and max, damage varying by spread either way), for component damage (levels knocked off
+    // a component of the ship hit until it is repaired, see 'repairs'), for the target's lucky return hit, and to escape (base + per
+    // level of the better of the engines and cloak advantages; a successful escape can cost a level of engines, shields or armour).
+    // Each roll has its own switch that counts only while 'enabled' is on. Every fight stores its seed and what a replay needs with
+    // its attack log (database update add_combat_replay), and Admin -> Replays plays it again without changing anything.
+    'combat_chance' => [
+        'enabled' => false,
+        'hit_enabled' => true,
+        'hit_base_pct' => 85,
+        'hit_per_beam_pct' => 5,
+        'hit_per_engine_pct' => 5,
+        'hit_min_pct' => 10,
+        'hit_max_pct' => 95,
+        'spread_pct' => 10,
+        'damage_enabled' => true,
+        'damage_chance_pct' => 30,
+        'damage_max_levels' => 2,
+        'lucky_enabled' => true,
+        'lucky_chance_pct' => 5,
+        'lucky_multiplier' => 2.0,
+        'escape_enabled' => true,
+        'escape_base_pct' => 30,
+        'escape_per_level_pct' => 10,
+        'escape_min_pct' => 5,
+        'escape_max_pct' => 95,
+        'escape_damage_pct' => 20,
+    ],
+
     // Repairs (GitHub issue #140). At a starbase a captain buys armour points (up to what the ship's Armor level holds) and
     // repairs damaged components; on their own planet ships repair slowly and for free. Damage itself needs the database
     // update add_component_damage; nothing is damaged until then.

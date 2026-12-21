@@ -184,7 +184,7 @@ class PlanetScanTest extends DbTestCase
     {
         $specs = \BNT\Services\GameSettings::specs();
         $this->assertTrue(isset($specs['planet_scan.turns']), 'planet_scan.turns is on Admin -> Settings');
-        $this->assertSame(116, count($specs));
+        $this->assertSame(136, count($specs));
         $this->assertSame(1, \BNT\Services\GameSettings::get(self::$config, 'planet_scan.turns'));
         $this->assertSame(1, $this->scans()->turns());
         $this->assertSame(0, $this->scansWithTurns(-4)->turns());

@@ -366,7 +366,7 @@ for the sending domain so the messages are not marked as spam.
    the pictures uploaded on Admin -> Images). If you copy the files over
    by hand, you may leave out `public/setup/`.
 3. **Apply the migrations.** A patch release (3.0.1, 3.0.2) has none: copying the files is enough, and Admin ->
-   Database shows nothing pending. Otherwise (3.1.0 has two, see [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310); 3.2.0 has nine, see [Upgrading from 3.1.x to 3.2.0](#upgrading-from-31x-to-320)) open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
+   Database shows nothing pending. Otherwise (3.1.0 has two, see [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310); 3.2.0 has ten, see [Upgrading from 3.1.x to 3.2.0](#upgrading-from-31x-to-320)) open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
    lists every file in `database/migrations/` as applied or pending. **Apply** runs the pending ones in order, each in
    its own transaction. If one fails, it is rolled back, the ones after it are not run, and the error is shown. A migration that
    cannot get a table lock within 10 seconds is rolled back the same way, and one that runs for more than 120 seconds is
@@ -481,7 +481,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ### Upgrading from 3.1.x to 3.2.0
 
-3.2.0 (in development) has no breaking changes and needs **nine database updates**. Copy the release over the old folder
+3.2.0 (in development) has no breaking changes and needs **ten database updates**. Copy the release over the old folder
 as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply**:
 
 | Update | What it does |
@@ -495,6 +495,7 @@ as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply
 | `add_contact_requests` | The requests players send to the admin from Contact the admin (the table `contact_requests`) |
 | `add_mission_settings` | What the admin changes on Admin -> Missions: each mission's on/off switch, goals, rewards, name and text (the table `mission_settings`) |
 | `add_component_damage` | The levels each ship has lost on damaged components, repaired at starbases or slowly at the captain's own planets (the table `ship_component_damage`) |
+| `add_combat_replay` | The seed and the inputs of each fight that used chance in combat, so Admin -> Replays can play it again (the columns `attack_logs.seed` and `attack_logs.replay`) |
 
 They delete nothing and can be run again safely. Until `add_free_rebuild` is applied nothing breaks, but the free rebuild for small ships
 does not happen: a destroyed ship without an escape pod is gone, as before. The three settings are in the **Free rebuild** group on
@@ -504,7 +505,7 @@ either, but another player's planet shows ??? for everything except its name, ow
 (`planet_independence.enabled`, `days_without_base`, `days_with_base`, `warning_days`, `daily_chance_pct`) are in the **Planets** group too. Existing planets start their
 "untended" clock when it is applied. Until `add_missions` is applied nothing breaks, but nothing is counted and the Missions page asks the admin to apply it; its eight settings
 (`missions.enabled`, `missions.trader_min_value` and six `missions.reward_*`) are in the new **Missions** group. Until `add_mission_settings` is applied nothing breaks, but every mission plays on its defaults and Admin -> Missions asks for the update before it can save a mission. Until `add_contact_requests` is applied nothing breaks, but the Contact the admin page and Admin -> Contact ask for the update; its two settings (`contact.daily_limit` and `contact.email_admin`) are in the **Communication** group, and the optional email address is `contact.admin_email` in `config/local.php`. Admin -> Settings lists 111 settings.
-Until `add_component_damage` is applied nothing breaks, but ships have no damaged components, the Repairs section of the Upgrades page only sells armour points, and component repairs are refused with a message that names the update; its five settings (`repairs.armor_price`, `repairs.component_pct`, `repairs.planet_enabled`, `repairs.planet_armor_pct`, `repairs.planet_component_hours`) are in the new **Repairs** group, and the `planet_repair` scheduler task needs no setup. Until `add_forced_password_reset` is applied nothing breaks either, but the player editor's "must change password" switch is not offered. Until `add_contacts_blocks` is applied messages work as before (nobody is blocked), but the Contacts page asks for the update and the contact and block buttons are hidden.
+Until `add_component_damage` is applied nothing breaks, but ships have no damaged components, the Repairs section of the Upgrades page only sells armour points, and component repairs are refused with a message that names the update; its five settings (`repairs.armor_price`, `repairs.component_pct`, `repairs.planet_enabled`, `repairs.planet_armor_pct`, `repairs.planet_component_hours`) are in the new **Repairs** group, and the `planet_repair` scheduler task needs no setup. Until `add_combat_replay` is applied nothing breaks, but fights are logged without a seed or a replay and Admin -> Replays asks for the update; chance in combat itself is off by default, and its 20 settings (`combat_chance.*`) are in the new **Chance in combat** group. Until `add_forced_password_reset` is applied nothing breaks either, but the player editor's "must change password" switch is not offered. Until `add_contacts_blocks` is applied messages work as before (nobody is blocked), but the Contacts page asks for the update and the contact and block buttons are hidden.
 
 **If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
 2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.

@@ -43,7 +43,7 @@ final class PageStyle
      * button there).
      */
     public const ADMIN_MENU = [
-        'Overview' => ['/admin' => 'Dashboard', '/admin/statistics' => 'Statistics', '/admin/logs' => 'Logs'],
+        'Overview' => ['/admin' => 'Dashboard', '/admin/statistics' => 'Statistics', '/admin/logs' => 'Logs', '/admin/replays' => 'Replays'],
         'Players' => ['/admin/players' => 'Players', '/admin/teams' => 'Teams', '/admin/bans' => 'Bans', '/admin/contact' => 'Contact',
             '/admin/protection' => 'Protection'],
         'Universe' => ['/admin/universe' => 'Universe', '/admin/planets' => 'Planets', '/admin/events' => 'Events', '/admin/missions' => 'Missions', '/admin/news' => 'News',

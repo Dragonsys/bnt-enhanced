@@ -1300,3 +1300,10 @@ CREATE TABLE IF NOT EXISTS ship_component_damage (
 
 COMMENT ON TABLE ship_component_damage IS 'Levels each damaged ship component has lost until repaired (starbase repair, or slowly on its captain''s own planet); no row = undamaged';
 COMMENT ON COLUMN ship_component_damage.updated_at IS 'When the component was last damaged or repaired: the own-planet repair takes one level back per repairs.planet_component_hours after this';
+
+-- Replayable fights (identical to database/migrations/add_combat_replay.sql, issue #142).
+ALTER TABLE attack_logs ADD COLUMN IF NOT EXISTS seed   BIGINT NULL;
+ALTER TABLE attack_logs ADD COLUMN IF NOT EXISTS replay JSONB  NULL;
+
+COMMENT ON COLUMN attack_logs.seed   IS 'Seed of the fight''s random numbers (chance in combat); NULL for a fixed fight';
+COMMENT ON COLUMN attack_logs.replay IS 'The two ships (working levels) and the chance settings the fight used, for a replay; NULL for a fixed fight';

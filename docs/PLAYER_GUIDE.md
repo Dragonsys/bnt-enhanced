@@ -153,8 +153,8 @@ more than fit. **Fill up** buys every point that still fits, or as many as your 
 is repaired, while its upgrade level stays what you paid for. A damaged ship fights, and flees, at those lower levels: beams,
 shields, armour, sensors and cloak count at their working levels, and so do the engines in the escape check and in realspace
 flight (a realspace jump takes more turns). The Status page shows each damaged component ("5 (damaged by 2, works at 3)") and
-so does the API (`ship.component_damage`). Nothing damages components yet in this version except the admin; the
-chance-in-combat setting (when the admin turns it on) is what makes fights do it.
+so does the API (`ship.component_damage`). Fights damage components only when the admin has turned on
+chance in combat (see Combat), which is off by default.
 
 At a starbase the Repairs section lists each damaged component with the price of repairing one level or all of its damage.
 A damaged level costs 60% of what that upgrade level costs to buy (your Engineering bonus and the starbase's alignment
@@ -503,6 +503,17 @@ limit), **starving** colonists, **no fighters or torpedoes**, **no base**, and *
 shields absorb damage and armour takes the rest; the ship is destroyed when the damage that gets past its shields
 uses up its remaining armour points (or breaks through what its armour level can stop). The target may escape (above), or fire an emergency warp drive.
 Destroying a ship pays its bounty to a lawful killer and, in Ironman and Wreck Fields rounds, leaves salvage.
+
+**Chance in combat.** The admin can turn on a set of rolls for ship fights (it is off by default, and then every fight is fixed:
+the same ships always give the same result). With it on, your shots can miss: the hit chance is 85%, plus 5% for each level of your
+beams, minus 5% for each level of the target's engines (never under 10% or over 95%), and a hit does 90% to 110% of its damage. A hit that
+gets through the shields can knock levels off one of the target's components (beams, shields, armour, engines, cloak or sensors) until it is repaired
+(see Repairs); your own ship can be hurt by the return fire in the same way. The ship you fire at has a 5% chance that a return hit that lands is a
+lucky one and does double damage. Getting away is a roll too, not a fixed check: its chance is 30% plus 10% for each level your engines
+are ahead of the attacker's engines, or your cloak is ahead of the attacker's sensors (the better of the two), never under 5% or over 95%, and a
+ship that gets away can lose a level of its engines, shields or armour (20% of the time). The fight report tells you when a roll mattered: a miss,
+a lucky hit, damaged components, the escape roll. The admin can replay any such fight from its stored seed; it comes out the same every time. The
+admin can change every number or switch single rolls off.
 
 **Planets.** Attacking a planet costs 5 turns. A planet with a base must lose its base first; a planet without one is
 captured when its defences fall. An attack that does not beat the defences ("defenses hold") leaves the base standing. A planet's beams and fighters hit back.

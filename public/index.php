@@ -106,6 +106,13 @@ if (\BNT\Core\ArtImages::serve($_SERVER['REQUEST_URI'] ?? '/', $_SERVER['REQUEST
 
 // Initialize core components
 $db = new Database($config);
+
+// The game list's listing file (issue #164): /.well-known/game-listing.json is built from the live state and answered here, before
+// the session starts, so it sets no cookie, never waits on the admin's session and never redirects.
+if (\BNT\Services\GameListing::serve($db, $config, $_SERVER)) {
+    exit;
+}
+
 $session = new Session();
 $router = new Router();
 $adminAuth = new AdminAuth($session, $config);
@@ -221,6 +228,13 @@ $missionController = new MissionController($shipModel, $missionService, $session
 $contactRequestController = new \BNT\Controllers\ContactRequestController($shipModel, $contactRequestService, $session, $config);
 $contactAdminController = new \BNT\Controllers\ContactAdminController($contactRequestService, $session, $adminAuth, $config);
 $missionAdminController = new \BNT\Controllers\MissionAdminController($missionService, $db, $session, $adminAuth, $config);
+$gameList = new \BNT\Services\GameList($db, $config);   // Admin -> Game list (issue #164)
+$gameListAdminController = new \BNT\Controllers\GameListAdminController($gameList, new \BNT\Services\GameListing($db, $config, $gameList),
+    new \BNT\Services\GameListRegistrar($gameList), $session, $adminAuth, $config);
+try {
+    \BNT\Services\GameList::$footerLink = $gameList->footerLink();   // the page footer's "Find other games" link while the game is listed
+} catch (\Throwable) {
+}
 $combatReplayController = new \BNT\Controllers\CombatReplayController($combatReplay, $session, $adminAuth, $config);
 $deviceController = new DeviceController($shipModel, $universeModel, $deviceService, $session, $config);
 $apiTokenController = new ApiTokenController($shipModel, $apiAuth, $session, $config);
@@ -506,6 +520,9 @@ $router->get('/admin/missions', fn() => $missionAdminController->index());
 $router->post('/admin/missions/settings', fn() => $missionAdminController->saveSettings());
 $router->post('/admin/missions/:key', fn($key) => $missionAdminController->save((string)$key));
 $router->post('/admin/missions/:key/reset', fn($key) => $missionAdminController->reset((string)$key));
+$router->get('/admin/game-list', fn() => $gameListAdminController->index());
+$router->post('/admin/game-list', fn() => $gameListAdminController->save());
+$router->post('/admin/game-list/register', fn() => $gameListAdminController->registerAgain());
 $router->get('/admin/contact', fn() => $contactAdminController->index());
 $router->get('/admin/contact/:id', fn($id) => $contactAdminController->show((int)$id));
 $router->post('/admin/contact/:id/reply', fn($id) => $contactAdminController->reply((int)$id));

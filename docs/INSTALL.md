@@ -203,6 +203,19 @@ server {
 4. **Provide PostgreSQL yourself.** DSM's built-in PostgreSQL is for DSM's own use, so run your own, e.g. a
    PostgreSQL container in Container Manager, and create the database in it.
 
+**The game list's file.** If you turn on the [game list](ADMIN_GUIDE.md#game-list), the game answers
+`/.well-known/game-listing.json` itself (it is built on each request, and answers 404 while the game is not listed). Both
+`.htaccess` files send exactly that address to `index.php`, ahead of any rule that refuses dot-paths, so Apache and Synology
+need nothing more. Do not add a real file there, and leave the rest of `/.well-known/` (such as `acme-challenge`, which
+renews HTTPS certificates) alone. The nginx `try_files` above already reaches it; if your configuration refuses paths that
+start with a dot (`location ~ /\.`), put this ahead of that rule:
+
+```nginx
+location = /.well-known/game-listing.json {
+    rewrite ^ /index.php last;
+}
+```
+
 **Trying it locally:** PHP's built-in server needs no web server at all:
 
 ```bash
@@ -556,7 +569,8 @@ The full list is in [CHANGELOG.md](CHANGELOG.md). If something goes wrong, resto
 - **Settings file private:** `config/local.php` holds the database password. Let only the web server's user read it
   (the installer makes it `0640`). Keep `config/` out of the web root, as it is by default.
 - **HTTPS and email links:** serve the game over HTTPS, and set `app_url` in `config/local.php` (or `APP_URL`) to the
-  https address.
+  https address. The **game list** (Admin -> Game list, [ADMIN_GUIDE.md](ADMIN_GUIDE.md#game-list)) registers the game under
+  this address too (an `https://` address with a lower-case host, no port and no trailing slash); the same page can set it for the list when you have no shell.
 - **AGPL:** set `game.source_url` in `config/local.php` (or `SOURCE_URL`) to the code you actually run.
 - **Scheduler:** run it from cron or webcron (step 7).
 - **Backups:** keep the automatic backups on (every 24 hours, the newest 7 kept), and copy them off the server.

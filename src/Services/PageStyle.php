@@ -51,7 +51,7 @@ final class PageStyle
         'NPCs' => ['/admin/npcs' => 'NPCs', '/admin/npcs/global' => 'NPC Controls'],
         'Server' => ['/admin/maintenance' => 'Maintenance', '/admin/database' => 'Database',
             '/admin/performance' => 'Performance', '/admin/backups' => 'Backups', '/admin/settings' => 'Settings',
-            '/admin/images' => 'Images'],
+            '/admin/images' => 'Images', '/admin/game-list' => 'Game list'],
         'Leave' => ['/' => '← Game', '/admin/logout' => 'Logout'],
     ];
 

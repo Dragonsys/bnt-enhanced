@@ -43,6 +43,10 @@ and keeps the original's gameplay while adding a great deal of its own.
 - **A galaxy map**, with sectors at real positions in space, and a navigation computer with autopilot.
 - **A REST API** (`/api/v1`) for every game action, with token login (tokens can be made and revoked on a web page) and
   rate limits, built for a mobile app. [API documentation](docs/API_DOCUMENTATION.md).
+- **A public game list.** An admin can opt in (Admin -> Game list, off by default) to list the game on the shared
+  game list at games.dragonsys.org, so players can find it. The game publishes a small description of itself (game
+  mode, round dates, player counts the admin may hide), registers itself with the list and tells it when it leaves.
+  [Admin Guide](docs/ADMIN_GUIDE.md#game-list).
 - **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, 136
   game settings (the page style among them), a planet editor, mission and contact-request pages, forced password
   resets, bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin

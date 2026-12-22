@@ -16,6 +16,8 @@ use BNT\Services\MaintenanceMode;
 /** Admin pages for bans, announcements, maintenance mode and game settings. */
 class AdminToolsController
 {
+    use GuardsCsrf;
+
     public function __construct(
         private Database $db,
         private Session $session,
@@ -234,15 +236,6 @@ class AdminToolsController
         $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? ($result['message'] ?? 'Done') : ($result['error'] ?? 'Failed'));
         header("Location: $to");
         exit;
-    }
-
-    private function csrf(string $back): void
-    {
-        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'That page had expired. Reload it and try again.');
-            header("Location: $back");
-            exit;
-        }
     }
 
     private function render(string $view, array $data): void

@@ -15,6 +15,8 @@ use BNT\Services\RumourService;
 /** Admin panel: news queue, rumour pool and inspector, protection controls. */
 class ContentAdminController
 {
+    use GuardsCsrf;
+
     public function __construct(
         private Database $db,
         private NewsService $news,
@@ -224,15 +226,6 @@ class ContentAdminController
             $out[$k] = (bool)($this->config[$section][$name] ?? false);
         }
         return $out;
-    }
-
-    private function csrf(string $back): void
-    {
-        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'That page had expired. Reload it and try again.');
-            header("Location: $back");
-            exit;
-        }
     }
 
     private function render(string $view, array $data): void

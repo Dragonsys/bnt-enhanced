@@ -889,9 +889,13 @@ class AdminController
     }
 
     /**
-     * Create navigation link between sectors
+     * What creating or removing a sector link starts with: an admin, a valid CSRF token, an existing source sector and
+     * a target sector other than the source. Each failed check sends the admin back with a message.
+     *
+     * @param string $sameSectorError Shown when the target is the source sector itself
+     * @return int The target sector number
      */
-    public function createLink(int $sectorId): void
+    private function linkTarget(int $sectorId, string $sameSectorError): int
     {
         $this->adminAuth->requireAuth();
 
@@ -910,12 +914,22 @@ class AdminController
         }
 
         $targetSectorId = max(1, (int)($_POST['target_sector'] ?? 0));
-        
+
         if ($targetSectorId === $sectorId) {
-            $this->session->set('error', 'Cannot link a sector to itself');
+            $this->session->set('error', $sameSectorError);
             header('Location: /admin/universe/sector/' . $sectorId);
             exit;
         }
+
+        return $targetSectorId;
+    }
+
+    /**
+     * Create navigation link between sectors
+     */
+    public function createLink(int $sectorId): void
+    {
+        $targetSectorId = $this->linkTarget($sectorId, 'Cannot link a sector to itself');
 
         $targetSector = $this->universeModel->getSector($targetSectorId);
         if (!$targetSector) {
@@ -944,29 +958,7 @@ class AdminController
      */
     public function deleteLink(int $sectorId): void
     {
-        $this->adminAuth->requireAuth();
-
-        $token = $_POST['csrf_token'] ?? '';
-        if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'That page had expired. Reload it and try again.');
-            header('Location: /admin/universe/sector/' . $sectorId);
-            exit;
-        }
-
-        $sector = $this->universeModel->getSector($sectorId);
-        if (!$sector) {
-            $this->session->set('error', 'Source sector not found');
-            header('Location: /admin/universe');
-            exit;
-        }
-
-        $targetSectorId = max(1, (int)($_POST['target_sector'] ?? 0));
-        
-        if ($targetSectorId === $sectorId) {
-            $this->session->set('error', 'Invalid target sector');
-            header('Location: /admin/universe/sector/' . $sectorId);
-            exit;
-        }
+        $targetSectorId = $this->linkTarget($sectorId, 'Invalid target sector');
 
         // Check if link exists
         if (!$this->universeModel->isLinked($sectorId, $targetSectorId)) {

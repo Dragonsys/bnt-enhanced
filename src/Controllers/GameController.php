@@ -17,6 +17,8 @@ use BNT\Services\TradeService;
 
 class GameController
 {
+    use RequiresAuth;
+
     public function __construct(
         private Ship $shipModel,
         private Universe $universeModel,
@@ -31,25 +33,6 @@ class GameController
         private ?\BNT\Services\RumourService $rumours = null,
         private ?\BNT\Services\DeviceService $devices = null
     ) {}
-
-    private function requireAuth(): ?array
-    {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /');
-            exit;
-        }
-
-        $shipId = $this->session->getUserId();
-        $ship = $this->shipModel->find($shipId);
-
-        if (!$ship) {
-            $this->session->logout();
-            header('Location: /');
-            exit;
-        }
-
-        return $ship;
-    }
 
     private ?\BNT\Services\IronmanService $ironman = null;
 

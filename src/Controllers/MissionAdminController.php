@@ -17,6 +17,8 @@ use BNT\Services\MissionService;
  */
 class MissionAdminController
 {
+    use GuardsCsrf;
+
     private const SETTING = 'missions.trader_min_value';
 
     public function __construct(
@@ -116,15 +118,6 @@ class MissionAdminController
         $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? ($result['message'] ?? 'Done') : ($result['error'] ?? 'Failed'));
         header("Location: $to");
         exit;
-    }
-
-    private function csrf(string $back): void
-    {
-        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
-            $this->session->set('error', 'That page had expired. Reload it and try again.');
-            header("Location: $back");
-            exit;
-        }
     }
 
     private function render(string $view, array $data): void

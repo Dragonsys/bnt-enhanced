@@ -9,8 +9,8 @@
 
 <div style="margin-bottom: 20px;">
     <p style="color: #95a5a6; font-size: 14px;">
-        Rankings are based on total combined score of all team members.
-        Only teams with active members are shown.
+        Teams are ranked by the combined score of all their members.
+        Only teams with active members appear.
     </p>
 </div>
 

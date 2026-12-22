@@ -1,25 +1,18 @@
 # BlackNova Traders Scheduler
 
-The scheduler system manages automated game tasks that run periodically to keep the game running smoothly.
+The scheduler runs the game's timed tasks, such as handing out turns, producing goods at ports and planets, and paying interest, so the game keeps moving without anyone pressing a button.
 
 ## Overview
 
-The scheduler is **integrated into the web application**. Out of the box it runs on page loads: it checks which tasks are due and executes them, so a basic game needs no cron setup. On a quiet server, where nobody may visit for hours, run it every minute from cron instead, either by calling `/webcron.php?key=...` with curl (no shell or command-line PHP needed; see [cron with curl](#cron-with-curl-no-command-line-php)) or with `bin/scheduler.php` (see [Running from cron](#running-from-cron)). The optional LLM NPCs need one of the two: their `llm_worker` task never runs on a page load.
+The scheduler is built into the web application. Out of the box it runs on page loads: each visit checks which tasks are due and runs them, so a basic game needs no cron setup. On a quiet server, where nobody may visit for hours, it is better to run the scheduler every minute from cron. You can do that by calling `/webcron.php?key=...` with curl, which needs no shell or command-line PHP (see [cron with curl](#cron-with-curl-no-command-line-php)), or with `bin/scheduler.php` (see [Running from cron](#running-from-cron)). The optional LLM NPCs need one of the two, because their `llm_worker` task never runs on a page load.
 
 ### How It Works
 
-1. **Automatic Execution**: The scheduler runs on page loads via `public/index.php` (unless `scheduler.run_on_page_load` is off), and/or every minute from cron via `/webcron.php` or `bin/scheduler.php`
-2. **Smart Timing**: It tracks last run times in the database and only executes tasks when their interval has elapsed
-3. **Mostly quick**: Due tasks run before the page is drawn; most take milliseconds, but a slow one (such as an automatic backup) delays the page that runs it, which is one more reason to use cron
-4. **Error Resilient**: If one task fails, others continue to run
+The scheduler runs on page loads through `public/index.php` (unless `scheduler.run_on_page_load` is off), from cron every minute through `/webcron.php` or `bin/scheduler.php`, or both. It stores each task's last run time in the database and only runs a task once its interval has passed. Due tasks run before the page is drawn. Most take a few milliseconds, but a slow one, such as an automatic backup, delays the page that happens to run it, which is one more reason to use cron. If one task fails, the others still run.
 
 ### Architecture
 
-- **`Scheduler`** (`src/Core/Scheduler.php`): Manages task registration, timing, and execution
-- **`SchedulerTasks`** (`src/Core/SchedulerTasks.php`): Contains the actual task implementations
-- **Database Tables**: 
-  - `scheduler_tasks`: Tracks last run times for each task
-  - `scheduler_log`: Logs all task executions with status and duration
+`Scheduler` (`src/Core/Scheduler.php`) handles task registration, timing and execution, and `SchedulerTasks` (`src/Core/SchedulerTasks.php`) holds the task implementations themselves. Two tables back them: `scheduler_tasks` keeps the last run time of each task, and `scheduler_log` records every run with its status and duration.
 
 ### Execution Flow
 
@@ -33,56 +26,41 @@ Page Load → Initialize Scheduler → Check Each Task:
 
 ## Scheduled Tasks
 
-The scheduler handles the following tasks:
+These are the tasks the scheduler runs. The core economy tasks come first, followed by two tables for the alignment, NPC and other game tasks, and then the housekeeping tasks.
 
 ### Turn Generation
-- **Interval**: Every 2 minutes
-- **Function**: Adds `scheduler.turns` turns per cycle (2 by default; Admin -> Settings) to every player who signed in within the last 30 days
-- **Details**: Players receive turns up to the maximum limit (2500 by default)
-- **Method**: `SchedulerTasks::generateTurns()`
-- **Missed Cycles**: Automatically accounts for periods of inactivity
-  - Calculates how many scheduler cycles were missed since last run
-  - Adds turns for all missed cycles (e.g., if 10 minutes passed, adds 5 cycles worth of turns)
-  - Safety cap: Maximum 24 hours worth of turns (1440 turns) can be added at once
-  - Prevents players from losing turns due to server downtime or low traffic
+
+This task runs every 2 minutes (`SchedulerTasks::generateTurns()`). It adds `scheduler.turns` turns per cycle (2 by default, also on Admin -> Settings) to every player who signed in within the last 30 days, up to the maximum limit (2500 by default).
+
+It also makes up for time the server was quiet. It works out how many cycles were missed since the last run and adds turns for all of them, so 10 minutes of silence adds 5 cycles' worth. A safety cap limits a single run to 24 hours of turns (1440), so players do not lose turns to downtime or low traffic, and nothing piles up without bound.
 
 ### Port Production
-- **Interval**: Every 2 minutes
-- **Function**: Ports generate commodities
-- **Details**: Each port type refills its own product (ore, organics, goods, energy) by `regeneration_rate` of the gap to its `limit` per run, whatever it has imported. Each commodity it buys is consumed by `consumption_rate` of the stock it holds. The two rates are equal (0.5%), so a product recovers as fast as an import drains. Stock never exceeds the per-commodity `limit` (100,000; energy 200,000) and anything above it is clamped on the next run. Settings: `trading.*` in `config/config.php`. In a Scarcity round, ports restock at `modifiers.scarcity.restock_percent` (50%) of that rate.
-- **Method**: `SchedulerTasks::portProduction()`
+
+This task runs every 2 minutes (`SchedulerTasks::portProduction()`). Each port type refills its own product (ore, organics, goods or energy) by `regeneration_rate` of the gap to its `limit` on every run, whatever it has imported. Each commodity a port buys is used up at `consumption_rate` of the stock it holds. The two rates are equal (0.5%), so a product recovers as fast as an import drains it. Stock never exceeds the per-commodity `limit` (100,000, or 200,000 for energy), and anything above it is clamped on the next run. The settings are `trading.*` in `config/config.php`. In a Scarcity round, ports restock at `modifiers.scarcity.restock_percent` (50%) of that rate.
 
 ### Planet Production
-- **Interval**: Every 2 minutes
-- **Function**: Planets produce resources based on colonist allocation
-- **Details**: Production, food consumption, population growth/starvation, tax income, and capped interest share the same calculation shown in the planet management forecast.
-- **Missed cycles**: Replays up to 720 cycles in order, including compounding and food depletion; at the default two-minute interval this is 24 hours. Older excess cycles are discarded. Unowned and empty planets do not produce.
-- **Method**: `SchedulerTasks::planetProduction()`
+
+This task runs every 2 minutes (`SchedulerTasks::planetProduction()`). Planets produce resources according to how their colonists are allocated. Production, food consumption, population growth or starvation, tax income and capped interest all use the same calculation as the forecast on the planet management page.
+
+When cycles have been missed, the task replays up to 720 of them in order, compounding and food depletion included. At the default two-minute interval that is 24 hours, and older cycles beyond it are discarded. Unowned and empty planets do not produce.
 
 ### IGB Interest
-- **Interval**: Every 2 minutes
-- **Function**: Applies interest to Interplanetary Galactic Bank accounts
-- **Details**: Pays `ibank.interest` (0.03%) per cycle on positive balances and charges `ibank.loan_interest` (0.1%) on outstanding loans; missed cycles compound
-- **Method**: `SchedulerTasks::igbInterest()`
+
+This task runs every 2 minutes (`SchedulerTasks::igbInterest()`). It pays `ibank.interest` (0.03%) per cycle on positive balances in the Interplanetary Galactic Bank and charges `ibank.loan_interest` (0.1%) on outstanding loans. Missed cycles compound.
 
 ### Rankings Update
-- **Interval**: Every 30 minutes
-- **Function**: Recalculates every ship's score, so the rankings board is current for players who have not logged in
-- **Details**: Uses the same calculation as the player's status page (`Ship::calculateScore`).
-- **Method**: `SchedulerTasks::updateRankings()`
+
+This task runs every 30 minutes (`SchedulerTasks::updateRankings()`). It recalculates every ship's score with the same calculation as the player's status page (`Ship::calculateScore`), so the rankings board stays current even for players who have not logged in.
 
 ### News Generation
-- **Interval**: Every 15 minutes
-- **Function**: Creates news from recent combat events
-- **Details**: Publishes ship destructions and planet captures from structured attack logs. Processes up to 500 unpublished events per run, including events older than one interval. Keeps the latest 100 articles. Publication markers prevent replay after retention; event names and outcomes are public, but locations, cargo, and combat details remain private.
-- **Player feed**: `/news`, linked from the game navigation and the front page; open to visitors too, like the rankings.
-- **Method**: `SchedulerTasks::generateNews()`
+
+This task runs every 15 minutes (`SchedulerTasks::generateNews()`). It turns recent combat events into news by publishing ship destructions and planet captures from the structured attack logs. A run handles up to 500 unpublished events, including ones older than one interval, and the latest 100 articles are kept. Publication markers stop an event from being published again after it has aged out. Event names and outcomes are public, while locations, cargo and combat details stay private.
+
+Players read the stories at `/news`, which is linked from the game navigation and the front page and, like the rankings, is open to visitors too.
 
 ### Fighter Degradation
-- **Interval**: Every 6 minutes
-- **Function**: Deployed fighters decay over time, and the ship class limits are enforced
-- **Details**: 1% degradation per cycle to prevent indefinite fighter deployments. The same run clears rogue defences and expired wrecks (Ironman and Wreck Fields), and sells back player ship levels above their class limits at the half refund, removing what the lower levels cannot hold and telling the captain by inbox message (`ShipClassCaps::trimAll()`)
-- **Method**: `SchedulerTasks::degradeFighters()`
+
+This task runs every 6 minutes (`SchedulerTasks::degradeFighters()`). Deployed fighters lose 1% per cycle, so nobody can leave a fighter garrison in place forever. The same run clears rogue defences and expired wrecks (Ironman and Wreck Fields rounds). It also sells back any player ship levels above their class limits at the half refund, removes whatever the lower levels cannot hold, and tells the captain by inbox message (`ShipClassCaps::trimAll()`).
 
 ### Alignment and NPC tasks
 
@@ -114,25 +92,20 @@ Page loads never call an LLM; see `docs/ALIGNMENT_AND_NPCS.md`.
 Once a round is over, every task except `round_check`, `cleanup`, `metrics_prune`, `backup` and `update_check` is held until the next round starts.
 
 ### Cleanup
-- **Interval**: Every 60 minutes
-- **Function**: Maintains database hygiene
-- **Details**: Removes old password reset tokens, logs older than 30 days and team invitations older than 7 days (PHP clears its own sessions)
-- **Method**: `SchedulerTasks::cleanup()`
+
+The cleanup task runs every 60 minutes (`SchedulerTasks::cleanup()`) and keeps the database tidy. It removes old password reset tokens, logs older than 30 days and team invitations older than 7 days. PHP clears its own sessions.
 
 ### Metrics prune
-- **Interval**: Every 24 hours
-- **Details**: Deletes the hourly request totals (Admin -> Performance) and `scheduler_log` rows older than `metrics.keep_days` (14)
-- **Method**: `PerformanceMetrics::prune()`
+
+Once a day (`PerformanceMetrics::prune()`), this task deletes the hourly request totals shown on Admin -> Performance, along with `scheduler_log` rows older than `metrics.keep_days` (14).
 
 ### Backup
-- **Interval**: Every `backup.auto_hours` (24 by default, `BACKUP_AUTO_HOURS`; 0 leaves the task out)
-- **Details**: Makes an automatic backup of the whole database in `backup.dir` and deletes the oldest automatic backups beyond `backup.keep` (7). It keeps running after a round is over. On a server without cron a page load runs it, which makes that page slower by the time a backup takes.
-- **Method**: `BackupService::autoBackup()`
+
+The backup task runs every `backup.auto_hours` (24 by default, or `BACKUP_AUTO_HOURS`; 0 leaves the task out) through `BackupService::autoBackup()`. It saves the whole database to `backup.dir` and deletes the oldest automatic backups beyond `backup.keep` (7). It keeps running after a round is over. On a server without cron, a page load runs it, and that page is slower by as long as the backup takes.
 
 ### Update check
-- **Interval**: Every 24 hours
-- **Details**: Asks the game's GitHub repository for its latest release and stores it; Admin -> Dashboard shows a notice when it is newer than `src/Version.php`. Nothing is downloaded. Off with `update_check.enabled` (Admin -> Settings) or `UPDATE_CHECK=false`. The request gives up after 5 seconds. See [VERSIONING.md](VERSIONING.md#the-update-check).
-- **Method**: `UpdateCheck::run()`
+
+Once a day (`UpdateCheck::run()`), this task asks the game's GitHub repository for its latest release and stores the answer. Admin -> Dashboard shows a notice when that release is newer than `src/Version.php`. Nothing is downloaded. You can turn the check off with `update_check.enabled` (Admin -> Settings) or `UPDATE_CHECK=false`, and the request gives up after 5 seconds. See [VERSIONING.md](VERSIONING.md#the-update-check).
 
 ## Configuration
 
@@ -149,11 +122,11 @@ Set these in `config/local.php` (never edit `config/config.php`, which upgrades 
 ],
 ```
 
-The other intervals are fixed: turns, ports, IGB interest and towing every 2 minutes, fighter degradation every 6, rankings every 30. (`ticks`, `ports`, `igb`, `ranking` and `degrade` in `config/config.php` are left over from the original game and not read.)
+The other intervals are fixed: turns, ports, IGB interest and towing every 2 minutes, fighter degradation every 6, and rankings every 30. The `ticks`, `ports`, `igb`, `ranking` and `degrade` keys in `config/config.php` are left over from the original game and are not read.
 
 ## Running from cron
 
-`bin/scheduler.php` runs the same tasks as a page load, from the command line. Run it **every minute**: each task still only runs when its interval has passed, and catch-up works as before. Two runs that overlap never run the same task twice (each task's row is locked while it runs).
+`bin/scheduler.php` runs the same tasks as a page load, from the command line. Run it every minute. Each task still runs only when its interval has passed, and catch-up works as before. Two overlapping runs never run the same task twice, because each task's row is locked while it runs.
 
 ```bash
 php bin/scheduler.php                 # run every task that is due; prints what ran
@@ -162,61 +135,59 @@ php bin/scheduler.php --task=cleanup  # run one task now, due or not
 php bin/scheduler.php --quiet         # print errors only (for cron mail)
 ```
 
-Exit status: 0 ok, 1 a task failed (the error is on stderr and in `scheduler_log`), 2 cannot run (no database connection, database not installed yet, unknown task). During maintenance mode it does nothing, as page loads do.
+Exit status: 0 means ok, 1 means a task failed (the error is on stderr and in `scheduler_log`), and 2 means it could not run at all (no database connection, database not installed yet, or an unknown task). During maintenance mode it does nothing, just as page loads do.
 
-It reads `config/config.php` and `config/local.php`, like the web server. Environment variables are only needed if the web server gets its settings from them: then give the cron job the same `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS`.
+It reads `config/config.php` and `config/local.php`, like the web server. Environment variables are only needed when the web server gets its settings from them, and then the cron job needs the same `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS`.
 
 **crontab (Linux):**
 ```
 * * * * * cd /var/www/bnt && php bin/scheduler.php --quiet
 ```
 
-If the web installer saved the settings in `config/local.php`, the cron job reads them from there and needs no variables. That file is readable only by the web server's user (it holds the database password), so run the job as that user or as root.
+If the web installer saved the settings in `config/local.php`, the cron job reads them from there and needs no variables. That file is readable only by the web server's user because it holds the database password, so run the job as that user or as root.
 
-**Synology DSM:** the simplest way is [cron with curl](#cron-with-curl-no-command-line-php) below: the tasks then run in Web Station's PHP, so none of the following is needed. To run `bin/scheduler.php` itself: Control Panel -> Task Scheduler -> Create -> Scheduled Task -> User-defined script. User: **root** (another user can't read `config/local.php`: the log shows "Failed opening required .../config/local.php"); Schedule: daily, every 1 minute; Task Settings -> Run command:
+**Synology DSM:** the simplest way is [cron with curl](#cron-with-curl-no-command-line-php) below. The tasks then run in Web Station's PHP, and none of the following is needed. To run `bin/scheduler.php` itself, go to Control Panel -> Task Scheduler -> Create -> Scheduled Task -> User-defined script. Set the user to **root**, since another user can't read `config/local.php` and the log shows "Failed opening required .../config/local.php". Set the schedule to daily, every 1 minute, and under Task Settings -> Run command enter:
 ```
 cd /volume1/web/bnt && /usr/local/bin/php84 bin/scheduler.php --quiet
 ```
-- **Use the Web Station PHP package's binary** (`/usr/local/bin/php84`, `php85`, ...; the game needs PHP 8.4 or newer; `ls /usr/local/bin/php*`). Plain `php` is DSM's own PHP, which has no PostgreSQL driver ("could not find driver"). The extensions ticked in a Web Station profile don't apply to the command line; check with `/usr/local/bin/php84 -m | grep -E 'pdo_pgsql|mbstring'`, and if one is missing, add `-d extension=pdo_pgsql.so` (or the full path of the `.so` file) after the binary.
-- **PostgreSQL in a container** (Container Manager): the host name the web site uses, such as `database`, only resolves inside Docker's network, so the task fails with "could not translate host name". Publish the container's port to the NAS (in a Project's YAML, `ports: ["127.0.0.1:5432:5432"]` keeps it off the LAN; `docker ps` shows what is published) and point only the task at it: `cd /volume1/web/bnt && DB_HOST=127.0.0.1 DB_PORT=5432 /usr/local/bin/php84 bin/scheduler.php --quiet`. The other settings still come from `config/local.php`. If PostgreSQL then answers "no pg_hba.conf entry for host \"127.0.0.1\"", add `host  bnt  bnt  127.0.0.1/32  scram-sha-256` to the file `docker exec database psql -U postgres -tAc "SHOW hba_file"` names, and reload with `docker exec database psql -U postgres -c "SELECT pg_reload_conf()"`.
+- Use the Web Station PHP package's binary (`/usr/local/bin/php84`, `php85` and so on; the game needs PHP 8.4 or newer, and `ls /usr/local/bin/php*` shows what is installed). Plain `php` is DSM's own PHP, which has no PostgreSQL driver and fails with "could not find driver". The extensions ticked in a Web Station profile don't apply to the command line. Check with `/usr/local/bin/php84 -m | grep -E 'pdo_pgsql|mbstring'`, and if one is missing, add `-d extension=pdo_pgsql.so` (or the full path of the `.so` file) after the binary.
+- With PostgreSQL in a container (Container Manager), the host name the web site uses, such as `database`, only resolves inside Docker's network, so the task fails with "could not translate host name". Publish the container's port to the NAS (in a Project's YAML, `ports: ["127.0.0.1:5432:5432"]` keeps it off the LAN, and `docker ps` shows what is published) and point only the task at it: `cd /volume1/web/bnt && DB_HOST=127.0.0.1 DB_PORT=5432 /usr/local/bin/php84 bin/scheduler.php --quiet`. The other settings still come from `config/local.php`. If PostgreSQL then answers "no pg_hba.conf entry for host \"127.0.0.1\"", add `host  bnt  bnt  127.0.0.1/32  scram-sha-256` to the file that `docker exec database psql -U postgres -tAc "SHOW hba_file"` names, and reload with `docker exec database psql -U postgres -c "SELECT pg_reload_conf()"`.
 - Without `config/local.php`, put all the `DB_*` variables before the binary, as in `DB_NAME=blacknova DB_USER=bnt DB_PASS=secret /usr/local/bin/php84 bin/scheduler.php --quiet`.
-- Check it with `--list` in place of `--quiet`: it shows when cron last ran.
+- To check it, use `--list` in place of `--quiet`. It shows when cron last ran.
 
 **Once cron is running**, turn off the page-load runs so page loads stop doing the work. Either add this to `config/local.php` (inside the `return [ ... ];`, next to `'database'`), which deploys never overwrite:
 ```php
     'scheduler' => ['run_on_page_load' => false],
 ```
-or set `SCHEDULER_ON_PAGE_LOAD=false` in the web server's environment (it wins over the file). `cron_fallback_minutes` can go in the same section. As a safety net, page loads take over again whenever the cron runner has not run for `cron_fallback_minutes` (10), so a stopped cron job slows the game down instead of freezing it. Leaving page loads on as well is harmless: whichever comes first runs a due task, and the other skips it.
+or set `SCHEDULER_ON_PAGE_LOAD=false` in the web server's environment, which wins over the file. `cron_fallback_minutes` can go in the same section. As a safety net, page loads take over again whenever the cron runner has not run for `cron_fallback_minutes` (10), so a stopped cron job slows the game down instead of freezing it. Leaving page loads on as well is harmless, because whichever comes first runs a due task and the other skips it.
 
 ### Cron with curl (no command-line PHP)
 
-Where running PHP from cron is awkward (Synology, shared hosting, a database the web server reaches but the host's
-command line can't), cron can call the web site instead. `/webcron.php` (or `/cron`; they are the same) runs the due tasks in the web server's own PHP, with
-its extensions, `config/local.php` and database access, and counts as a cron run just as `bin/scheduler.php` does.
+Running PHP from cron is awkward on Synology, on shared hosting, and wherever the web server can reach the database but the host's command line can't. In those cases cron can call the web site instead. `/webcron.php` (or `/cron`, which is the same thing) runs the due tasks in the web server's own PHP, with its extensions, `config/local.php` and database access, and it counts as a cron run just as `bin/scheduler.php` does.
 
-1. **Pick a secret key** of at least 16 characters, for example from `openssl rand -hex 24` or a password manager.
+1. Pick a secret key of at least 16 characters, for example from `openssl rand -hex 24` or a password manager.
    `/cron` is off (404) until one is set.
-2. **Add it to `config/local.php`**, inside the `return [ ... ];` next to `'database'` (or set `CRON_KEY` in the web
-   server's environment):
+2. Add it to `config/local.php`, inside the `return [ ... ];` next to `'database'`, or set `CRON_KEY` in the web
+   server's environment:
    ```php
        'scheduler' => ['cron_key' => 'paste-the-key-here'],
    ```
-3. **Call it every minute** at the site's public address. Crontab, on Synology a Task Scheduler user-defined script
-   (any user, every 1 minute), or a web-cron service:
+3. Call it every minute at the site's public address, from a crontab, a web-cron service or, on Synology, a Task Scheduler
+   user-defined script (any user, every 1 minute):
    ```
    curl -fsS -o /dev/null "https://bnt.example.com/webcron.php?key=paste-the-key-here"
    ```
-   `-f` makes curl fail when a task fails (status 500), so the task's log or cron mail shows it. A key in the URL ends
-   up in web server and proxy access logs; to keep it out of them, send it as a header instead:
+   The `-f` flag makes curl fail when a task fails (status 500), so the task's log or cron mail shows it. A key in the URL ends
+   up in web server and proxy access logs. To keep it out of them, send it as a header instead:
    `curl -fsS -o /dev/null -H "X-Cron-Key: paste-the-key-here" https://bnt.example.com/webcron.php`.
-4. **Check it:** open `https://bnt.example.com/webcron.php?list&key=paste-the-key-here` in a browser: each task, when it
-   is next due and when the cron runner last ran.
-5. **Then turn off page-load runs** as below, in the same section:
+4. Check it by opening `https://bnt.example.com/webcron.php?list&key=paste-the-key-here` in a browser. It lists each task,
+   when it is next due and when the cron runner last ran.
+5. Then turn off page-load runs as described above, in the same section:
    `'scheduler' => ['cron_key' => '...', 'run_on_page_load' => false],`.
 
 The answer is plain text: what ran, `Nothing was due.`, or the failures. A wrong or missing key gets 403. The tasks
 finish even if curl or a proxy in front (such as Cloudflare, which gives up after 100 seconds) stops waiting, and two
-calls that overlap never run the same task twice.
+overlapping calls never run the same task twice.
 
 ## Database Tables
 
@@ -267,8 +238,8 @@ $scheduler->registerTask('cleanup', [$tasks, 'cleanup'], 60);
 
 ## Monitoring
 
-**Admin -> Performance** lists every task with its runs, failures and times over the last day and what its latest run
-reported, so you can follow the tasks without cron's output. For more history, query the log:
+**Admin -> Performance** lists every task with its runs, failures and times over the last day, plus what its latest run
+reported, so you can follow the tasks without cron's output. For more history, query the log directly.
 
 ### View Recent Activity
 ```sql
@@ -292,7 +263,7 @@ FROM scheduler_tasks;
 ```
 
 ### Check Task Status
-You can check which tasks are due by examining the database:
+To see which tasks are due, look at the database:
 ```sql
 SELECT 
     task_name,
@@ -309,76 +280,59 @@ FROM scheduler_tasks;
 ## Troubleshooting
 
 ### Tasks Not Running
-1. **Check what runs the scheduler**: `php bin/scheduler.php --list` shows when cron last ran and whether page loads run tasks. With `run_on_page_load` off and `cron_fallback_minutes` at 0, nothing runs unless cron does
-2. **Check database connectivity**: Ensure database connection is working
-3. **Check scheduler_log table**: Look for error entries
-4. **Verify task registration**: Ensure tasks are registered in `src/Core/GameSchedule.php`
+
+Start with `php bin/scheduler.php --list`, which shows when cron last ran and whether page loads run tasks. With `run_on_page_load` off and `cron_fallback_minutes` at 0, nothing runs unless cron does. After that, check that the database connection works, look for error entries in the `scheduler_log` table, and make sure the task is registered in `src/Core/GameSchedule.php`.
 
 ### Task Errors
-1. Check scheduler log table: `SELECT * FROM scheduler_log WHERE status = 'error'`
-2. Check PHP error logs for exceptions
-3. Verify database connectivity
-4. Check individual task methods in `SchedulerTasks.php` for issues
+
+Look for failures with `SELECT * FROM scheduler_log WHERE status = 'error'`, then read the PHP error log for exceptions and confirm the database connection is healthy. If those show nothing, the cause is probably in the task's own method in `SchedulerTasks.php`.
 
 ### Performance Issues
-- Page loads (when they run tasks) only execute the tasks that are due; with cron in place, turn page loads off (`run_on_page_load`)
-- Monitor `duration_ms` in `scheduler_log` to identify slow tasks
-- Adjust intervals to reduce frequency if needed
-- Optimize individual task queries in `SchedulerTasks.php`
+
+Page loads only run the tasks that are due, but once cron is in place you should turn page-load runs off (`run_on_page_load`). Watch `duration_ms` in `scheduler_log` to spot slow tasks. If one is a problem, you can lengthen its interval or tune its queries in `SchedulerTasks.php`.
 
 ## Handling Inactivity and Missed Cycles
 
-The scheduler intelligently handles periods of inactivity (e.g., server downtime, low traffic):
+The scheduler copes with quiet periods such as server downtime or low traffic by counting the cycles it missed and catching up.
 
 ### How It Works
 
-1. **Cycle Calculation**: When a task runs, the scheduler calculates how many cycles were missed:
-   ```php
-   $missedCycles = floor(timeSinceLastRun / interval)
-   ```
+When a task runs, the scheduler works out how many cycles went by since its last run:
 
-2. **Cycle Cap**: Missed cycles are capped at 720 (24 hours) to prevent excessive processing
+```php
+$missedCycles = floor(timeSinceLastRun / interval)
+```
 
-3. **Task Execution**: Tasks that accept a `$cycles` parameter receive the missed cycle count:
-   ```php
-   public function generateTurns(int $cycles = 1): string
-   {
-       $turnsToAdd = $turnsPerCycle * $cycles;
-       // ... apply turns
-   }
-   ```
+That number is capped at 720 (24 hours) so a long outage does not cause excessive processing. A task that accepts a `$cycles` parameter receives the missed cycle count:
 
-4. **Safety Limits**: Individual tasks can apply their own limits (e.g., turn generation caps at 24 hours worth)
+```php
+public function generateTurns(int $cycles = 1): string
+{
+    $turnsToAdd = $turnsPerCycle * $cycles;
+    // ... apply turns
+}
+```
+
+Tasks without that parameter work as they always did, and a task can set its own limits on top, as turn generation does with its cap of 24 hours' worth of turns.
 
 ### Example Scenarios
 
-- **Normal Operation**: Scheduler runs every 2 minutes → 1 cycle → adds 2 turns
-- **10 Minute Gap**: 5 cycles missed → adds 10 turns (5 × 2)
-- **1 Hour Downtime**: 30 cycles missed → adds 60 turns (30 × 2)
-- **24+ Hour Downtime**: Capped at 720 cycles → adds 1440 turns (24-hour maximum)
+- Normal operation: the scheduler runs every 2 minutes, which is 1 cycle and adds 2 turns.
+- A 10 minute gap: 5 cycles missed, so 10 turns (5 × 2).
+- 1 hour of downtime: 30 cycles missed, so 60 turns (30 × 2).
+- 24 hours or more of downtime: capped at 720 cycles, so 1440 turns, the 24-hour maximum.
 
-### Benefits
+Players therefore don't lose turns to server problems, the game catches up by itself once activity resumes, and the caps keep too much from piling up.
 
-- **Fairness**: Players don't lose turns due to server issues
-- **Automatic Recovery**: System catches up automatically when activity resumes
-- **Abuse Prevention**: Safety caps prevent excessive accumulation
-- **Backward Compatible**: Tasks without cycle parameters work normally
+## Why It Works This Way
 
-## Benefits of This Approach
-
-1. **No Cron Required** for a basic game: runs on page loads (cron or webcron is recommended, and the LLM NPCs need it)
-2. **Self-Regulating**: Only executes tasks when due
-3. **Efficient**: Minimal overhead when tasks aren't due
-4. **Resilient**: Errors in one task don't stop others
-5. **Observable**: Full logging of all executions
-6. **Simple**: No external dependencies; cron, where used, is one line
-7. **Inactivity-Aware**: Automatically accounts for missed cycles during downtime
+A basic game needs no cron, because the tasks run on page loads. Cron or webcron is still recommended, and the LLM NPCs need it. Tasks only run when they are due, so the overhead is small when nothing is, and an error in one task does not stop the others. Every run is logged, nothing outside the project is needed, and cron, where used, is a single line. Missed cycles during downtime are accounted for automatically.
 
 ## Development
 
 ### Adding New Tasks
 
-1. **Add task method to `src/Core/SchedulerTasks.php`**:
+1. Add the task method to `src/Core/SchedulerTasks.php`:
 ```php
 // Simple task (no cycle awareness)
 public function myNewTask(): string
@@ -398,14 +352,14 @@ public function myCycleAwareTask(int $cycles = 1): string
 }
 ```
 
-**Note**: Tasks that accept a `$cycles` parameter will automatically receive the missed cycle count. The scheduler uses reflection to detect if a task accepts parameters.
+A task that accepts a `$cycles` parameter automatically receives the missed cycle count, because the scheduler uses reflection to see whether a task takes parameters.
 
-2. **Register task in `GameSchedule::build()`** (`src/Core/GameSchedule.php`):
+2. Register the task in `GameSchedule::build()` (`src/Core/GameSchedule.php`):
 ```php
 $scheduler->registerTask('my_task', [$tasks, 'myNewTask'], 10); // 10 minutes
 ```
 
-3. **Add interval to config** (optional, for reference):
+3. Optionally, add the interval to the config for reference:
 ```php
 'scheduler' => [
     // ...
@@ -415,44 +369,31 @@ $scheduler->registerTask('my_task', [$tasks, 'myNewTask'], 10); // 10 minutes
 
 ### Testing Tasks
 
-Since tasks run automatically, you can test them by:
-1. Clearing the last_run time in the database:
+Tasks run on their own, so to test one, first clear its last run time in the database:
 ```sql
 UPDATE scheduler_tasks SET last_run = NOW() - INTERVAL '1 hour' WHERE task_name = 'my_task';
 ```
-2. Loading a page (when page loads run tasks), calling `/webcron.php?key=...`, or running `php bin/scheduler.php --task=my_task`
-3. Check the `scheduler_log` table for results
+Then trigger it by loading a page (when page loads run tasks), by calling `/webcron.php?key=...`, or by running `php bin/scheduler.php --task=my_task`. The `scheduler_log` table shows the result.
 
 ## Security
 
-- Scheduler runs with database credentials from config
-- Executes in the same context as the web application
-- Logs may contain sensitive data - protect database access
-- Task methods should validate inputs and handle errors gracefully
-- `/cron` is off until a key of 16+ characters is set, and compares it in constant time. Someone with the key can only run tasks that are already due (each still runs at most once per interval). Treat it like a password: in a URL it appears in access logs, so change it if those are shared
+The scheduler runs with the database credentials from the config, in the same context as the web application. Logs may contain sensitive data, so protect database access. Task methods should validate their inputs and handle errors gracefully.
+
+`/cron` is off until a key of 16 or more characters is set, and the key is compared in constant time. Someone with the key can only run tasks that are already due, and each still runs at most once per interval. Treat the key like a password. In a URL it appears in access logs, so change it if those logs are shared.
 
 ## Performance Optimization
 
-- Intervals should match game activity levels
-- Shorter intervals = more responsive but more frequent execution
-- Longer intervals = less frequent execution but less responsive
-- Monitor `duration_ms` in logs to identify slow tasks
-- Use batch operations for large updates
-- Consider database indexes on frequently queried tables
+Intervals should match how active the game is. Shorter ones make the game more responsive but run tasks more often, and longer ones do the opposite. Watch `duration_ms` in the logs to find slow tasks, use batch operations for large updates, and consider database indexes on tables that are queried often.
 
 ## Best Practices
 
-1. **Monitor regularly**: Check `scheduler_log` for errors
-2. **Keep intervals reasonable**: Balance responsiveness with server load
-3. **Test changes**: Test new tasks in development before deploying
-4. **Handle errors gracefully**: Tasks should catch exceptions and return error messages
-5. **Log meaningful results**: Return descriptive status messages from tasks
+Check `scheduler_log` for errors regularly, and keep intervals reasonable so responsiveness is balanced against server load. Test new tasks in development before deploying them. Tasks should catch exceptions and return error messages, and they should return descriptive status messages so the log is useful.
 
 ## Planet economy defaults
 
-Rates are per `scheduler.planets` interval, configured in `config/config.php` under
-`planet_economy`. These are modern balance defaults, not an exact reproduction
-of every historical BNT server's settings.
+Rates apply per `scheduler.planets` interval and are set in `config/config.php` under
+`planet_economy`. They are modern balance defaults, not an exact copy of every
+historical BNT server's settings. Each cycle works in this order:
 
 1. Produce resources using existing allocations and unit costs (0.01 production
    units per starting colonist, rounded down before allocation).
@@ -481,11 +422,11 @@ includes `add_planet_economy_news`. From a shell, if you prefer, with your own c
 psql -h localhost -U bnt -d blacknova -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/add_planet_economy_news.sql
 ```
 
-This repeatable migration installs scheduler/attack-log prerequisites if absent,
-adds durable news publication markers, and registers the news task. It preserves
-existing planets, credits, news, and task schedules. Fresh databases include these
-changes in `database/schema.sql`. The first news runs backfill qualifying attack
-history in batches. Existing manually created news is not matched to old events.
+This migration can be run again safely. It installs the scheduler and attack-log prerequisites if they are missing,
+adds durable news publication markers and registers the news task, while keeping
+existing planets, credits, news and task schedules as they are. Fresh databases get
+these changes from `database/schema.sql`. The first news runs backfill qualifying attack
+history in batches, and news that was created by hand is not matched to old events.
 
 ## Regression tests
 

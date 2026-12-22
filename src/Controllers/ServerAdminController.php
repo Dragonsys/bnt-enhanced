@@ -123,7 +123,7 @@ class ServerAdminController
     private function csrf(): void
     {
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->back(['success' => false, 'error' => 'Invalid request']);
+            $this->back(['success' => false, 'error' => 'That page had expired. Reload it and try again.']);
         }
     }
 

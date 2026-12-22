@@ -66,7 +66,7 @@ class UpgradeController
             exit;
         }
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->repairs === null) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /upgrades#repairs');
             exit;
         }
@@ -149,7 +149,7 @@ class UpgradeController
         // Validate CSRF token
         $submittedToken = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($submittedToken)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /upgrades');
             exit;
         }
@@ -206,7 +206,7 @@ class UpgradeController
             exit;
         }
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->upgradeTarget === null) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /upgrades');
             exit;
         }
@@ -247,7 +247,7 @@ class UpgradeController
         // Validate CSRF token
         $submittedToken = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($submittedToken)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /upgrades');
             exit;
         }
@@ -299,7 +299,7 @@ class UpgradeController
             exit;
         }
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /upgrades#refit');
             exit;
         }

@@ -26,7 +26,7 @@ class DeviceController
     {
         $ship = $this->requireShip();
         if (!$this->csrfValid()) {
-            $this->back(['success' => false, 'error' => 'Invalid request']);
+            $this->back(['success' => false, 'error' => 'That page had expired. Reload it and try again.']);
         }
         return $ship;
     }

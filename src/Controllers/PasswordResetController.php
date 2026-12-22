@@ -42,7 +42,7 @@ class PasswordResetController
     public function sendForgot(): void
     {
         if (!$this->csrfOk()) {
-            $this->session->set('error', 'Invalid request. Please try again.');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /forgot-password');
             exit;
         }
@@ -80,7 +80,7 @@ class PasswordResetController
         $token = (string)($_POST['token'] ?? '');
         $back = '/reset-password?token=' . rawurlencode($token);
         if (!$this->csrfOk()) {
-            $this->session->set('error', 'Invalid request. Please try again.');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header("Location: $back");
             exit;
         }
@@ -107,7 +107,7 @@ class PasswordResetController
     {
         $this->adminAuth->requireAuth();
         if (!$this->csrfOk()) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header("Location: /admin/players/$shipId/edit");
             exit;
         }

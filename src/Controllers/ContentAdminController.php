@@ -64,7 +64,8 @@ class ContentAdminController
         if (!$ok && in_array($action, ['reject', 'retract'], true) && $reason === '') {
             $this->session->set('error', 'A reason is required (it is logged to tune the prompt)');
         } else {
-            $this->session->set($ok ? 'message' : 'error', $ok ? ucfirst($action) . ' done' : 'Nothing to ' . $action);
+            $done = ['approve' => 'approved', 'edit' => 'edited and approved', 'reject' => 'rejected', 'retract' => 'retracted'][$action] ?? null;
+            $this->session->set($ok ? 'message' : 'error', $done === null ? 'Unknown action' : ($ok ? "Story $done." : "That story could not be $done."));
         }
         header('Location: /admin/news');
         exit;
@@ -228,7 +229,7 @@ class ContentAdminController
     private function csrf(string $back): void
     {
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header("Location: $back");
             exit;
         }

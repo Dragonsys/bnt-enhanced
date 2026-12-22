@@ -1,7 +1,7 @@
 # Installing BlackNova Traders
 
-This guide sets up a new server and keeps it up to date. There are two ways to install: the **web installer**, which
-needs no terminal on the server (shared hosting, a NAS), and the **command line**. Both end in the same place.
+This guide sets up a new server and keeps it up to date. You can install with the web installer, which needs no
+terminal on the server (shared hosting, a NAS), or from the command line. Both end in the same place.
 
 - [Requirements](#requirements)
 - [1. Get the code](#1-get-the-code)
@@ -19,7 +19,7 @@ needs no terminal on the server (shared hosting, a NAS), and the **command line*
 
 ## Requirements
 
-- **PHP 8.4 or newer** with these extensions:
+- PHP 8.4 or newer with these extensions:
   - `pdo_pgsql`, the PostgreSQL driver;
   - `mbstring`;
   - `zlib`, for backups;
@@ -27,8 +27,8 @@ needs no terminal on the server (shared hosting, a NAS), and the **command line*
   - `openssl`, for SMTP over TLS;
   - `curl`, only for the optional LLM NPCs (in the web server's PHP, which runs the LLM worker from webcron, and in
     the command-line PHP if you run `bin/` scripts).
-- **PostgreSQL 16 or newer.**
-- **A web server** that sends every request for a missing file to `public/index.php`. Apache with `mod_rewrite`,
+- PostgreSQL 16 or newer.
+- A web server that sends every request for a missing file to `public/index.php`. Apache with `mod_rewrite`,
   nginx, Synology Web Station (with its Apache back end; see [step 4](#4-point-the-web-server-at-public)) and PHP's
   built-in server all work.
 
@@ -46,17 +46,17 @@ Installing the PostgreSQL client alone does not give PHP the driver.
 
 ## 1. Get the code
 
-**Download a release** (recommended). On the [releases page](https://github.com/Dragonsys/bnt-enhanced/releases), download `bnt-enhanced-<version>.zip` from the latest release and unzip it. The `bnt-enhanced-<version>/` folder inside is the game. Its `INSTALL.txt` is a short version of this guide. To check the download, put the release's `.zip.sha256` file next to the zip and run `sha256sum -c bnt-enhanced-<version>.zip.sha256`.
+The easiest way is to download a release. On the [releases page](https://github.com/Dragonsys/bnt-enhanced/releases), download `bnt-enhanced-<version>.zip` from the latest release and unzip it. The `bnt-enhanced-<version>/` folder inside is the game, and its `INSTALL.txt` is a short version of this guide. To check the download, put the release's `.zip.sha256` file next to the zip and run `sha256sum -c bnt-enhanced-<version>.zip.sha256`.
 
-**Or clone the repository**, to follow `main` between releases:
+Or you can clone the repository, to follow `main` between releases:
 
 ```bash
 git clone https://github.com/Dragonsys/bnt-enhanced.git blacknova
 cd blacknova
 ```
 
-Either way, copy the folder to the server. Only the `public/` folder should be reachable from the web.
-The rest (`config/`, `src/`, `database/`, `storage/`) stays outside the web root.
+Either way, copy the folder to the server. Only the `public/` folder should be reachable from the web, and the rest
+(`config/`, `src/`, `database/`, `storage/`) stays outside the web root.
 
 ## 2. Create the database
 
@@ -72,16 +72,16 @@ CREATE DATABASE blacknova OWNER bnt;
 
 ## 3. Set the configuration
 
-The game needs two things: the **database connection** and an **admin password**.
+The game needs two things: a database connection and an admin password.
 
-**With the web installer, there is nothing to set now.** It asks for both in step 5 and saves them in
+If you use the web installer, there is nothing to set now. It asks for both in step 5 and saves them in
 `config/local.php`. That file is this server's own and is git-ignored, so new versions of the code never overwrite
-it. The web server must be able to write the `config/` folder for this. If it can't, the installer shows you the file
-to create by hand. The command-line scripts and cron read `config/local.php` too, so they need no extra settings.
+it. The web server must be able to write the `config/` folder for this, and if it can't, the installer shows you the
+file to create by hand. The command-line scripts and cron read `config/local.php` too, so they need no extra settings.
 
-**Any other setting** in `config/config.php` can go in `config/local.php` too, so nothing needs an environment
-variable or a change to `config.php` (which upgrades replace). Name only what you change; associative sections merge
-key by key, and lists are replaced whole:
+Any other setting in `config/config.php` can go in `config/local.php` too, so nothing needs an environment variable or
+a change to `config.php` (which upgrades replace). Name only what you change. Associative sections merge key by key,
+and lists are replaced whole:
 
 ```php
 return [
@@ -92,14 +92,14 @@ return [
 ];
 ```
 
-`config/local.php` can set any setting in `config/config.php`, using the same keys; never edit `config/config.php`
-itself, because upgrades replace it. Many game settings can also be changed on **Admin -> Settings**. The order, from
-weakest to strongest: `config/config.php`'s defaults, `config/local.php`, an environment variable (when set and not
-empty), Admin -> Settings.
+`config/local.php` can set any setting in `config/config.php`, using the same keys. Never edit `config/config.php`
+itself, because upgrades replace it. Many game settings can also be changed on **Admin -> Settings**. From weakest to
+strongest, the order is `config/config.php`'s defaults, `config/local.php`, an environment variable (when set and not
+empty), and then Admin -> Settings.
 
-**Environment variables** are optional: nothing needs one, but they can give the same settings, and they take
-precedence over `config/local.php`. The game does **not** read a `.env` file by itself. `.env.example` lists the
-common ones with a comment; `config/config.php` shows every one next to its setting.
+Environment variables are optional. Nothing needs one, but they can give the same settings, and they take precedence
+over `config/local.php`. The game does not read a `.env` file by itself. `.env.example` lists the common variables with
+a comment, and `config/config.php` shows every one next to its setting.
 
 | Variable | Default | What it is |
 |----------|---------|------------|
@@ -121,24 +121,19 @@ password twice:
 php scripts/set_admin_password.php
 ```
 
-**Giving variables to the web server.** Pick whichever your server allows:
+To give variables to the web server, pick whichever way your server allows:
 
-- **Apache:** add `SetEnv DB_PASS your_secure_password` lines to the virtual host.
-- **nginx with PHP-FPM:**
-  - add `fastcgi_param DB_PASS your_secure_password;` lines to the PHP `location` block, or
-    `env[DB_PASS] = your_secure_password` lines to the PHP-FPM pool file;
-  - nginx reads `$` as the start of a variable, so put `ADMIN_PASSWORD_HASH` (which contains `$` signs) in the pool
-    file, in quotes, rather than in nginx.
-- **No access to the server's configuration** (shared hosting, Synology Web Station): use the web installer, or edit
+- Apache: add `SetEnv DB_PASS your_secure_password` lines to the virtual host.
+- nginx with PHP-FPM: add `fastcgi_param DB_PASS your_secure_password;` lines to the PHP `location` block, or
+  `env[DB_PASS] = your_secure_password` lines to the PHP-FPM pool file. nginx reads `$` as the start of a variable, so
+  put `ADMIN_PASSWORD_HASH` (which contains `$` signs) in the pool file, in quotes, rather than in nginx.
+- No access to the server's configuration (shared hosting, Synology Web Station): use the web installer, or edit
   `config/local.php`.
 
-**Giving them to command-line scripts.** `scripts/init_db.sh` reads only the shell's `DB_*` variables.
+Command-line scripts work differently. `scripts/init_db.sh` reads only the shell's `DB_*` variables, while
 `scripts/create_universe.php`, `bin/scheduler.php` and `scripts/backup.php` also read `config/local.php`. To use
-variables:
-1. Copy `.env.example` to `.env` and fill it in.
-2. Load it into the shell.
-
-Keep `ADMIN_PASSWORD_HASH` in single quotes in `.env`, or the shell will mangle its `$` signs:
+variables, copy `.env.example` to `.env`, fill it in, and load it into the shell. Keep `ADMIN_PASSWORD_HASH` in single
+quotes in `.env`, or the shell will mangle its `$` signs:
 
 ```bash
 cp .env.example .env        # then edit .env; never commit it
@@ -190,20 +185,20 @@ server {
 `/home/php/src`. With `public/` as the document root, PHP can't reach `src/` or `config/`, and every page fails with
 "Failed opening required '/home/php/src/../src/autoload.php'". So:
 
-1. **Copy the whole project**, with `public/` kept as it is, into a folder under the `web` share, e.g. `web/bnt`.
-2. **Create a Web Portal** for it in Web Station:
-   - the document root is the **project folder** (`web/bnt`), not `public`;
-   - the back-end server is **Apache 2.4**, so the `.htaccess` files are read;
+1. Copy the whole project, with `public/` kept as it is, into a folder under the `web` share, e.g. `web/bnt`.
+2. Create a Web Portal for it in Web Station:
+   - the document root is the project folder (`web/bnt`), not `public`;
+   - the back-end server is Apache 2.4, so the `.htaccess` files are read;
    - the PHP 8.4+ profile has `pdo_pgsql` ticked, and `display_errors` off.
 
    The project's own `.htaccess` then serves every request from `public/`. Nothing outside it (`.git`, `config/`,
    `src/`) can be reached: those addresses get the game's 404 page.
-3. **Give the web server Read/Write** on the `web` shared folder (Control Panel -> Shared Folder -> web -> Edit ->
+3. Give the web server Read/Write on the `web` shared folder (Control Panel -> Shared Folder -> web -> Edit ->
    Permissions). The installer needs it to write `config/local.php` and to delete `public/setup/`.
-4. **Provide PostgreSQL yourself.** DSM's built-in PostgreSQL is for DSM's own use, so run your own, e.g. a
-   PostgreSQL container in Container Manager, and create the database in it.
+4. Provide PostgreSQL yourself. DSM's built-in PostgreSQL is for DSM's own use, so run your own, e.g. a PostgreSQL
+   container in Container Manager, and create the database in it.
 
-**The game list's file.** If you turn on the [game list](ADMIN_GUIDE.md#game-list), the game answers
+If you turn on the [game list](ADMIN_GUIDE.md#game-list), the game answers
 `/.well-known/game-listing.json` itself (it is built on each request, and answers 404 while the game is not listed). Both
 `.htaccess` files send exactly that address to `index.php`, ahead of any rule that refuses dot-paths, so Apache and Synology
 need nothing more. Do not add a real file there, and leave the rest of `/.well-known/` (such as `acme-challenge`, which
@@ -216,14 +211,14 @@ location = /.well-known/game-listing.json {
 }
 ```
 
-**Trying it locally:** PHP's built-in server needs no web server at all:
+To try it locally, PHP's built-in server needs no web server at all:
 
 ```bash
 php -S localhost:8000 -t public public/router.php
 ```
 
-**Permissions.** The web server's user must be able to read the whole folder. It must be able to write `storage/`
-(backups, uploaded pictures, and the LLM worker's token and lock files; created on first use) and PHP's session folder.
+The web server's user must be able to read the whole folder. It must also be able to write `storage/` (backups,
+uploaded pictures, and the LLM worker's token and lock files; created on first use) and PHP's session folder.
 
 ## 5. Install the database schema
 
@@ -231,28 +226,25 @@ php -S localhost:8000 -t public public/router.php
 
 Open the game in a browser. While nothing is installed, every page sends you to **`/setup/`**. The installer asks for:
 
-1. **The database:** host, port, name, user and password. If the server's environment already gives the `DB_*`
-   variables, it uses those and does not ask.
-2. **An admin password**, twice. Only its hash is saved.
+1. The database: host, port, name, user and password. If the server's environment already gives the `DB_*` variables,
+   it uses those and does not ask.
+2. An admin password, twice. Only its hash is saved.
 
-Then click **Install**. The installer:
-- tests the connection;
-- loads `database/schema.sql` in one transaction (if anything fails, nothing is changed) and records every migration
-  as applied;
-- saves the settings in `config/local.php` and signs you in as admin;
-- **deletes its own folder**, `public/setup/`.
+Then click **Install**. The installer tests the connection, loads `database/schema.sql` in one transaction (if
+anything fails, nothing is changed) and records every migration as applied. It then saves the settings in
+`config/local.php`, signs you in as admin and deletes its own folder, `public/setup/`. It refuses a database that
+already has tables, so it can't damage a running game.
 
-It refuses a database that already has tables, so it can't damage a running game.
+A few things can go differently:
 
-- **Can't delete its folder:** if the web server isn't allowed to delete `public/setup/`, the installer says so.
-  Delete the folder yourself.
-- **Can't write `config/`:** the installer shows the exact contents of `config/local.php` and installs nothing.
-  Create the file, then open `/setup/` again: it asks for the admin password you chose and finishes.
-- **Folder comes back:** copying a new version of the code over the server puts `public/setup/` back. It does no
-  harm: it won't run on an installed game, and deletes itself again the first time anyone opens it. You can also
-  leave it out of what you copy.
-- **Cannot reach the database:** if `/setup/` says this, the `DB_*` environment variables are wrong. Fix them, or
-  remove them and enter the details in the form instead.
+- If the web server isn't allowed to delete `public/setup/`, the installer says so, and you delete the folder yourself.
+- If it can't write `config/`, the installer shows the exact contents of `config/local.php` and installs nothing.
+  Create the file, then open `/setup/` again, and it asks for the admin password you chose and finishes.
+- Copying a new version of the code over the server puts `public/setup/` back. That does no harm, because it won't run
+  on an installed game and deletes itself again the first time anyone opens it. You can also leave it out of what you
+  copy.
+- If `/setup/` says it cannot reach the database, the `DB_*` environment variables are wrong. Fix them, or remove them
+  and enter the details in the form instead.
 
 ### From the command line
 
@@ -271,7 +263,7 @@ psql -h localhost -U bnt -d blacknova -v ON_ERROR_STOP=1 --single-transaction -f
 Loaded by hand, the migrations are not recorded. **Admin -> Database** then shows them all as pending, and applying
 them is safe ([Upgrading](#upgrading)).
 
-`database/schema.sql` is the complete schema for a **new** database. The files in `database/migrations/` are only for
+`database/schema.sql` is the complete schema for a new database, while the files in `database/migrations/` are only for
 upgrading an existing one. Never load the full schema into a database that already has the game in it.
 
 ## 6. Create the universe
@@ -281,13 +273,14 @@ upgrading an existing one. Never load the full schema into a database that alrea
 Sign in at **`/admin/login`** (the web installer has already signed you in) and open **Admin -> Universe**. With no
 universe yet it shows **Create the universe**, where you choose:
 
-- **game mode** and its settings (round length, starting turns and credits, production, the mode's target);
-- **map layout**;
-- **modifiers** (Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity, Fuel-Starved, Wreck Fields, Blind Navigation);
-- number of **sectors** and **planets** (default 1,000 and 200; up to 5,000 sectors, config `game.sector_max`). 10% of the planets go to the NPC factions (config
-  `universe.npc_planet_pct`, also on Admin -> Settings -> Planets; 0 turns it off).
+- the game mode and its settings (round length, starting turns and credits, production, the mode's target);
+- the map layout;
+- the modifiers (Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity, Fuel-Starved, Wreck Fields, Blind Navigation);
+- the number of sectors and planets (default 1,000 and 200; up to 5,000 sectors, config `game.sector_max`). 10% of the
+  planets go to the NPC factions (config `universe.npc_planet_pct`, also on Admin -> Settings -> Planets; 0 turns it
+  off).
 
-Creating it takes a few seconds and starts round 1. The admin dashboard reminds you while there is no universe.
+Creating it takes a few seconds and starts round 1, and the admin dashboard reminds you while there is no universe.
 [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md) explains every mode, layout and modifier.
 
 ### From the command line
@@ -312,10 +305,11 @@ The options match the browser form; the comment at the top of the script lists t
 | `--blind-navigation` | off | Blind Navigation: unexplored sectors are hidden; survey probes chart them |
 | `--reset=keep_players`, `--reset=wipe_all` | | Rebuild an existing universe (below) |
 
-**Starting over** is on the same page: reset the universe and either keep the players (a new map; accounts, ships,
+You can also start over from the same page. Reset the universe and either keep the players (a new map; accounts, ships,
 credits, teams and news stay and every ship moves to sector 1) or start a new game (every player and NPC account is
-deleted). It needs the admin password and `RESET` typed to confirm. **Make a backup first** (Admin -> Backups): a reset
-cannot be undone. From the command line the same is `--reset=keep_players` or `--reset=wipe_all`. See [ADMIN_GUIDE.md](ADMIN_GUIDE.md#universe-and-rounds).
+deleted). It needs the admin password and `RESET` typed to confirm. Make a backup first (Admin -> Backups), because a
+reset cannot be undone. From the command line the same is `--reset=keep_players` or `--reset=wipe_all`. See
+[ADMIN_GUIDE.md](ADMIN_GUIDE.md#universe-and-rounds).
 
 ## 7. Run the scheduler from cron
 
@@ -342,8 +336,9 @@ types) and start in sector 1. The admin panel is at `/admin`.
 
 ## Outgoing email
 
-Email is only used for **password reset** links. Each link lasts 60 minutes. An account gets at most 3 emails an hour,
-and one address may ask 5 times a minute (`password_reset.*`). Without email, an admin can make a reset link instead: Admin -> Players -> Edit -> **Create reset link**.
+Email is only used for password reset links. Each link lasts 60 minutes, an account gets at most 3 emails an hour, and
+one address may ask 5 times a minute (`password_reset.*`). Without email, an admin can make a reset link instead:
+Admin -> Players -> Edit -> **Create reset link**.
 
 Settings go in `config/local.php`:
 
@@ -373,25 +368,26 @@ for the sending domain so the messages are not marked as spam.
 
 ## Upgrading
 
-1. **Back up:** Admin -> Backups -> Make a backup, or `php scripts/backup.php --note="before upgrading"`.
+1. Back up with Admin -> Backups -> Make a backup, or `php scripts/backup.php --note="before upgrading"`.
 2. Replace the code with the new version: download the new release's zip and copy its folder over the old one, or
-   `git pull`. `config/local.php` is yours and is never in a release, so it is not replaced; neither is `storage/` (backups and
-   the pictures uploaded on Admin -> Images). If you copy the files over
-   by hand, you may leave out `public/setup/`.
-3. **Apply the migrations.** A patch release (3.0.1, 3.0.2) has none: copying the files is enough, and Admin ->
-   Database shows nothing pending. Otherwise (3.1.0 has two, see [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310); 3.2.0 has ten, see [Upgrading from 3.1.x to 3.2.0](#upgrading-from-31x-to-320)) open **Admin -> Database**; the dashboard reminds you when migrations are pending. It
-   lists every file in `database/migrations/` as applied or pending. **Apply** runs the pending ones in order, each in
-   its own transaction. If one fails, it is rolled back, the ones after it are not run, and the error is shown. A migration that
-   cannot get a table lock within 10 seconds is rolled back the same way, and one that runs for more than 120 seconds is
-   stopped (set `database.migration_lock_timeout` and `database.migration_statement_timeout`, in seconds, in
-   `config/local.php` to change them). **Open transactions** on that page then lists the database connections that
-   have held a transaction open for 5 seconds or more, each with an **End connection** button, so a stuck one can be
-   ended without a shell.
+   `git pull`. `config/local.php` is yours and is never in a release, so it is not replaced, and neither is `storage/`
+   (backups and the pictures uploaded on Admin -> Images). If you copy the files over by hand, you may leave out
+   `public/setup/`.
+3. Apply the migrations. A patch release (3.0.1, 3.0.2) has none, so copying the files is enough and Admin -> Database
+   shows nothing pending. Otherwise (3.1.0 has two, see [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310);
+   3.2.0 has ten, see [Upgrading from 3.1.x to 3.2.0](#upgrading-from-31x-to-320)) open **Admin -> Database**; the
+   dashboard reminds you when migrations are pending. It lists every file in `database/migrations/` as applied or
+   pending. **Apply** runs the pending ones in order, each in its own transaction. If one fails, it is rolled back, the
+   ones after it are not run, and the error is shown. A migration that cannot get a table lock within 10 seconds is
+   rolled back the same way, and one that runs for more than 120 seconds is stopped (set
+   `database.migration_lock_timeout` and `database.migration_statement_timeout`, in seconds, in `config/local.php` to
+   change them). **Open transactions** on that page then lists the database connections that have held a transaction
+   open for 5 seconds or more, each with an **End connection** button, so a stuck one can be ended without a shell.
 
    A server installed before migrations were recorded shows them all as pending the first time. Applying them all is
    safe, because every migration can run again without changing what is already there.
-4. **If you still used the old built-in admin password** (`secret`, from before the installer asked for one), it no
-   longer works, and the admin sign-in page says no password is set. Fix it in one of these ways:
+4. If you still used the old built-in admin password (`secret`, from before the installer asked for one), it no
+   longer works, and the admin sign-in page says no password is set. You can fix that in any of these ways:
    - open `/setup/` (copy `public/setup/` back if you deleted it), enter `secret` and choose a new password;
    - run `php scripts/set_admin_password.php`;
    - set `ADMIN_PASSWORD_HASH`.
@@ -403,24 +399,24 @@ Read [CHANGELOG.md](CHANGELOG.md) for what changed. Moving from the original PHP
 
 ### Upgrading from 2.2.0 to 3.0.0
 
-3.0.0 is the first release with breaking changes. Read this before you start. These steps also take 2.2.0 straight to
-the latest 3.0.x release (3.0.2): 3.0.1 and 3.0.2 add no database updates, so the same seven are pending. To go on to
-3.1.0, the two updates under [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310) are pending too, nine in all,
-and one **Apply** runs them together. To go on to 3.2.0, the ten updates under
+3.0.0 is the first release with breaking changes, so read this before you start. These steps also take 2.2.0 straight
+to the latest 3.0.x release (3.0.2), because 3.0.1 and 3.0.2 add no database updates and the same seven are pending. To
+go on to 3.1.0, the two updates under [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310) are pending too, nine
+in all, and one **Apply** runs them together. To go on to 3.2.0, the ten updates under
 [Upgrading from 3.1.x to 3.2.0](#upgrading-from-31x-to-320) are pending as well, nineteen in all.
 
-**1. Check the server first.** 3.0.0 needs **PHP 8.4 or newer** and **PostgreSQL 16 or newer** (2.2.0 ran on PHP 8.1
-and PostgreSQL 12). On an older PHP the game does not start: pages fail with a server error, and the PHP error log
-says "BlackNova Traders requires PHP 8.4 or newer". On an older PostgreSQL, Admin -> Database refuses to apply the updates and says why. Admin ->
-Database on 2.2.0 does not show the versions, so check them on the server (`php -v`, and `SELECT version();` in
-PostgreSQL) or ask your host. Upgrade PHP and PostgreSQL first, while 2.2.0 is still running (2.2.0 was checked on PHP 8.4
-and tested on PostgreSQL 16).
+**1. Check the server first.** 3.0.0 needs PHP 8.4 or newer and PostgreSQL 16 or newer (2.2.0 ran on PHP 8.1 and
+PostgreSQL 12). On an older PHP the game does not start: pages fail with a server error, and the PHP error log says
+"BlackNova Traders requires PHP 8.4 or newer". On an older PostgreSQL, Admin -> Database refuses to apply the updates
+and says why. Admin -> Database on 2.2.0 does not show the versions, so check them on the server (`php -v`, and
+`SELECT version();` in PostgreSQL) or ask your host. Upgrade PHP and PostgreSQL first, while 2.2.0 is still running
+(2.2.0 was checked on PHP 8.4 and tested on PostgreSQL 16).
 
-**2. Tell the players.** Post an announcement (Admin -> Announcements) a day or so ahead: the game will be down for a
+**2. Tell the players.** Post an announcement (Admin -> Announcements) a day or so ahead. The game will be down for a
 short while, and ships with levels above their class's new limit will have those levels sold back for credits. The
 list under [What changes for existing players](#what-changes-for-existing-players) below is what to tell them.
 
-**3. Back up.** Admin -> Backups -> Make a backup, and download it.
+**3. Back up.** Use Admin -> Backups -> Make a backup, and download it.
 
 **4. Turn on maintenance mode** (Admin -> Maintenance). Game pages and the API answer "under maintenance", and the
 scheduled tasks pause, while the admin pages keep working. This keeps players and the scheduler away from the database
@@ -441,15 +437,15 @@ then open **Admin -> Database** and **Apply**. Seven updates are pending, all ap
 
 None of them deletes data, and each can be run again safely.
 
-**6. Turn maintenance mode off.** Within about 6 minutes the scheduler brings every ship within its new **ship class
-limits** (if the round is over, when the next round starts: the scheduler is held between rounds): each class now stops at 35 to 50 per component instead of 50 for everyone (a Scout's hull and armour at 35,
-a Warship's cloak at 35, a Balanced ship at 45 on everything). Levels above a limit are sold back at the usual half
-refund, and the captain gets an inbox message saying what was sold and for how much. To raise a limit (up to 50), set it
-under `ship_types.caps` in `config/local.php` before you turn maintenance off; the example above `ship_types` in
-`config/config.php` shows how.
+**6. Turn maintenance mode off.** Within about 6 minutes the scheduler brings every ship within its new ship class
+limits (if the round is over, when the next round starts, because the scheduler is held between rounds). Each class now
+stops at 35 to 50 per component instead of 50 for everyone: a Scout's hull and armour at 35, a Warship's cloak at 35, a
+Balanced ship at 45 on everything. Levels above a limit are sold back at the usual half refund, and the captain gets an
+inbox message saying what was sold and for how much. To raise a limit (up to 50), set it under `ship_types.caps` in
+`config/local.php` before you turn maintenance off; the example above `ship_types` in `config/config.php` shows how.
 
-**Nothing else to do.** There is one new scheduled task (`turns_full_reminder`), which runs with the others, so cron
-and webcron stay as they are. Every new setting has a default, and `config/local.php` keeps working unchanged. The new
+There is nothing else to do. The one new scheduled task (`turns_full_reminder`) runs with the others, so cron and
+webcron stay as they are. Every new setting has a default, and `config/local.php` keeps working unchanged. The new
 settings are on Admin -> Settings, except `ship_types.caps`, `known_ports.stale_hours` and the new modifiers' defaults,
 which go in `config/local.php` ([ADMIN_GUIDE.md](ADMIN_GUIDE.md#settings-and-configuration)).
 
@@ -458,29 +454,29 @@ which go in `config/local.php` ([ADMIN_GUIDE.md](ADMIN_GUIDE.md#settings-and-con
 The upgrade changes some players' ships and planets the moment it goes live. Nothing else in their accounts changes:
 credits, cargo, planets, teams, trade routes and skills stay as they were.
 
-- **Ship levels above the new class limits are sold back.** Each class now stops at 35 to 50 per component (the
-  Upgrades page shows the limit, "12 of 35"), and every level above it is sold back at the usual half refund, within
-  about 6 minutes of maintenance being switched off (or of the next round starting, if the round is over). Energy,
-  fighters, torpedoes and armour points the lower levels cannot hold go with them. The captain gets an inbox message listing what was sold and for
-  how much. Levels within the limits are not touched.
-- **The refunds can be very large.** Each level costs half as much again as the one before, so the highest levels
-  are by far the most expensive: a ship cut from level 48 to 45 on all ten components gets back about 2 trillion
-  credits, and a Scout cut from hull 42 and armour 40 to 35 gets about 33 billion. Those credits can be spent on
-  anything else in the game, such as planets, fighters or a refit into another class. If that would upset the balance
-  of your round, raise the limits in `ship_types.caps` (step 6) before switching maintenance off, and only the levels
-  above your limits are sold back.
-- **The levels cannot be bought back** above the class limit. A captain who wants the old levels can refit at a
-  starbase into a class whose limit is higher for that component.
-- **A planet in sector 1 moves.** Any planet there moves to a random sector outside Federation space and starbases,
-  still owned by the same player, with any ship landed on it.
-- **Known ports start without prices.** Ports a ship knew before the upgrade are kept, but their prices are only saved
-  the next time it docks or trades there, so the route ranking on the Trade Routes page starts empty and fills in as
+- Ship levels above the new class limits are sold back. Each class now stops at 35 to 50 per component (the Upgrades
+  page shows the limit, "12 of 35"), and every level above it is sold back at the usual half refund, within about 6
+  minutes of maintenance being switched off (or of the next round starting, if the round is over). Energy, fighters,
+  torpedoes and armour points the lower levels cannot hold go with them. The captain gets an inbox message listing what
+  was sold and for how much. Levels within the limits are not touched.
+- The refunds can be very large. Each level costs half as much again as the one before, so the highest levels are by
+  far the most expensive: a ship cut from level 48 to 45 on all ten components gets back about 2 trillion credits, and
+  a Scout cut from hull 42 and armour 40 to 35 gets about 33 billion. Those credits can be spent on anything else in
+  the game, such as planets, fighters or a refit into another class. If that would upset the balance of your round,
+  raise the limits in `ship_types.caps` (step 6) before switching maintenance off, and only the levels above your
+  limits are sold back.
+- The levels cannot be bought back above the class limit. A captain who wants the old levels can refit at a starbase
+  into a class whose limit is higher for that component.
+- Any planet in sector 1 moves to a random sector outside Federation space and starbases, still owned by the same
+  player, with any ship landed on it.
+- Known ports start without prices. Ports a ship knew before the upgrade are kept, but their prices are only saved the
+  next time it docks or trades there, so the route ranking on the Trade Routes page starts empty and fills in as
   captains visit ports.
-- **New options start off.** The turns-full reminder and the saved upgrade target are each captain's choice, and both
-  start off.
+- The turns-full reminder and the saved upgrade target are each captain's choice, and both start off.
 
-**What players will notice:**
-- Ship class limits, shown on the Upgrades page ("12 of 35"), and two new classes: **Phantom** (stealth) and **Seeker**
+Players will notice these changes:
+
+- Ship class limits, shown on the Upgrades page ("12 of 35"), and two new classes, Phantom (stealth) and Seeker
   (detection), each with its own ship picture.
 - Ship refit at starbases, to change a ship's class.
 - Port prices are remembered with their age (Known Ports), and the Trade Routes page ranks loops by credits per turn
@@ -493,8 +489,8 @@ credits, cargo, planets, teams, trade routes and skills stay as they were.
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 
-**If something goes wrong:** keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the
-2.2.0 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.
+If something goes wrong, keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the 2.2.0
+files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.
 
 ### Upgrading from 3.1.x to 3.2.0
 
@@ -516,14 +512,34 @@ as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply
 | `add_component_damage` | The levels each ship has lost on damaged components, repaired at starbases or slowly at the captain's own planets (the table `ship_component_damage`) |
 | `add_combat_replay` | The seed and the inputs of each fight that used chance in combat, so Admin -> Replays can play it again (the columns `attack_logs.seed` and `attack_logs.replay`) |
 
-They delete nothing and can be run again safely. Until `add_free_rebuild` is applied nothing breaks, but the free rebuild for small ships
-does not happen: a destroyed ship without an escape pod is gone, as before. The three settings are in the **Free rebuild** group on
-**Admin -> Settings** (`rebuild.enabled`, `rebuild.max_average_level`, `rebuild.cooldown_days`). Until `add_planet_scans` is applied nothing breaks
-either, but another player's planet shows ??? for everything except its name, owner and base, and planet scans are refused. The setting is
-`planet_scan.turns` in the **Planets** group. Until `add_planet_independence` is applied nothing breaks either, but no planet breaks away; its five settings
-(`planet_independence.enabled`, `days_without_base`, `days_with_base`, `warning_days`, `daily_chance_pct`) are in the **Planets** group too. Existing planets start their
-"untended" clock when it is applied. Until `add_missions` is applied nothing breaks, but nothing is counted and the Missions page asks the admin to apply it; its eight settings
-(`missions.enabled`, `missions.trader_min_value` and six `missions.reward_*`) are in the new **Missions** group. Until `add_mission_settings` is applied nothing breaks, but every mission plays on its defaults and Admin -> Missions asks for the update before it can save a mission. Until `add_contact_requests` is applied nothing breaks, but the Contact the admin page and Admin -> Contact ask for the update; its two settings (`contact.daily_limit` and `contact.email_admin`) are in the **Communication** group, and the optional email address is `contact.admin_email` in `config/local.php`. Until `add_component_damage` is applied nothing breaks, but ships have no damaged components, the Repairs section of the Upgrades page only sells armour points, and component repairs are refused with a message that names the update; its five settings (`repairs.armor_price`, `repairs.component_pct`, `repairs.planet_enabled`, `repairs.planet_armor_pct`, `repairs.planet_component_hours`) are in the new **Repairs** group, and the `planet_repair` scheduler task needs no setup. Until `add_combat_replay` is applied nothing breaks, but fights are logged without a seed or a replay and Admin -> Replays asks for the update; chance in combat itself is off by default, and its 20 settings (`combat_chance.*`) are in the new **Chance in combat** group. Until `add_forced_password_reset` is applied nothing breaks either, but the player editor's "must change password" switch is not offered. Until `add_contacts_blocks` is applied messages work as before (nobody is blocked), but the Contacts page asks for the update and the contact and block buttons are hidden.
+They delete nothing and can be run again safely. Until an update is applied nothing breaks, but the feature behind it
+waits, and each update says so in its own way.
+
+Until `add_free_rebuild` is applied, the free rebuild for small ships does not happen: a destroyed ship without an
+escape pod is gone, as before. Its three settings are in the **Free rebuild** group on **Admin -> Settings**
+(`rebuild.enabled`, `rebuild.max_average_level`, `rebuild.cooldown_days`). Until `add_planet_scans` is applied, another
+player's planet shows ??? for everything except its name, owner and base, and planet scans are refused. The setting is
+`planet_scan.turns` in the **Planets** group. Until `add_planet_independence` is applied, no planet breaks away; its
+five settings (`planet_independence.enabled`, `days_without_base`, `days_with_base`, `warning_days`,
+`daily_chance_pct`) are in the **Planets** group too, and existing planets start their "untended" clock when it is
+applied.
+
+Until `add_missions` is applied, nothing is counted and the Missions page asks the admin to apply it; its eight
+settings (`missions.enabled`, `missions.trader_min_value` and six `missions.reward_*`) are in the new **Missions**
+group. Until `add_mission_settings` is applied, every mission plays on its defaults and Admin -> Missions asks for the
+update before it can save a mission. Until `add_contact_requests` is applied, the Contact the admin page and
+Admin -> Contact ask for the update. Its two settings (`contact.daily_limit` and `contact.email_admin`) are in the
+**Communication** group, and the optional email address is `contact.admin_email` in `config/local.php`.
+
+Until `add_component_damage` is applied, ships have no damaged components, the Repairs section of the Upgrades page
+only sells armour points, and component repairs are refused with a message that names the update. Its five settings
+(`repairs.armor_price`, `repairs.component_pct`, `repairs.planet_enabled`, `repairs.planet_armor_pct`,
+`repairs.planet_component_hours`) are in the new **Repairs** group, and the `planet_repair` scheduler task needs no
+setup. Until `add_combat_replay` is applied, fights are logged without a seed or a replay and Admin -> Replays asks for
+the update; chance in combat itself is off by default, and its 20 settings (`combat_chance.*`) are in the new **Chance
+in combat** group. Until `add_forced_password_reset` is applied, the player editor's "must change password" switch is
+not offered. Until `add_contacts_blocks` is applied, messages work as before (nobody is blocked), but the Contacts page
+asks for the update and the contact and block buttons are hidden.
 
 **Admin -> Settings now lists 136 settings** in 17 groups (3.1.0 listed 78); the new ones are in the **Free rebuild**, **Missions**,
 **Repairs** and **Chance in combat** groups and in **Planets**, **Travel**, **Starbase prices** and **Communication**. Back up first (Admin ->
@@ -532,7 +548,7 @@ Backups); if something goes wrong, restore that backup.
 ### Upgrading from 3.0.x to 3.1.0
 
 3.1.0 has no breaking changes: PHP 8.4 and PostgreSQL 16 stay the minimums, `config/local.php` keeps working as it is, and
-every new setting has a default. It needs **two database updates**. Copy the release over the old folder as in
+every new setting has a default. It needs two database updates. Copy the release over the old folder as in
 [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply**:
 
 | Update | What it does |
@@ -540,42 +556,44 @@ every new setting has a default. It needs **two database updates**. Copy the rel
 | `add_explored_sectors` | The table `ship_explored_sectors` (each ship's record of the sectors it has visited or scanned, with what it saw), and the switch to hide the hazard summary |
 | `add_blind_navigation` | The survey probes a ship carries (the column `ships.dev_surveyprobe`) |
 
-Neither deletes data and each can be run again safely. Until they are applied nothing breaks, but the hazard summary
-stays empty and survey probes are shown as unavailable (they cannot be bought or launched until `add_blind_navigation` is applied). The explored-sector record fills as captains travel and scan. If an update says it could not get a table lock, **Open
-transactions** on that page lists the connections in the way; the wait and the run time are the new
+Neither deletes data, and each can be run again safely. Until they are applied nothing breaks, but the hazard summary
+stays empty and survey probes are shown as unavailable (they cannot be bought or launched until `add_blind_navigation`
+is applied). The explored-sector record fills as captains travel and scan. If an update says it could not get a table
+lock, **Open transactions** on that page lists the connections in the way. The wait and the run time are the new
 `database.migration_lock_timeout` (default 10 seconds) and `database.migration_statement_timeout` (default 120) in
 `config/local.php`.
 
-What else is new in 3.1.0, all without anything to set:
-- **Page look:** every page fills the browser window, and an admin can cap the width (Admin -> Settings -> Look, `ui.max_width`,
-  0 = the whole window). Admin -> Settings -> Look also has the **Deep Space** page style (`ui.deep_space`, off by
-  default), a dark panel with a sidebar menu for the game and the admin pages.
-- **Admin -> Images:** replace the game's pictures with your own. Uploads are kept in `storage/art/` (`art.dir`, or `ART_DIR`),
-  which upgrades leave alone like `config/local.php`; the PHP `gd` extension with WebP support is needed (see Requirements).
-- **Blind Navigation:** a seventh universe modifier (Admin -> Universe, or `--blind-navigation`); survey probes are sold at
-  starbases in every round (25,000 credits each, `starbase.survey_probe_price`, and `devices.max_survey_probes`,
-  `devices.survey_probe_range`, all on Admin -> Settings).
-- **The Galactic Courier interviews NPCs** in big events. Three settings under `news` in `config/local.php`:
-  `interview_npcs` (default `true`), `npc_ai_answers` (`true`) and `npc_ai_timeout` (15 seconds).
-- **Admin -> Settings** now lists 78 settings.
+3.1.0 also brings a few changes that need nothing set. Every page now fills the browser window, and an admin can cap
+the width (Admin -> Settings -> Look, `ui.max_width`, 0 = the whole window). That group also has the Deep Space page
+style (`ui.deep_space`, off by default), a dark panel with a sidebar menu for the game and the admin pages.
+**Admin -> Images** lets you replace the game's pictures with your own. Uploads are kept in `storage/art/` (`art.dir`,
+or `ART_DIR`), which upgrades leave alone like `config/local.php`, and the PHP `gd` extension with WebP support is
+needed (see Requirements). Blind Navigation is a seventh universe modifier (Admin -> Universe, or
+`--blind-navigation`), and survey probes are sold at starbases in every round (25,000 credits each,
+`starbase.survey_probe_price`, and `devices.max_survey_probes` and `devices.survey_probe_range`, all on
+Admin -> Settings). The Galactic Courier now interviews NPCs in big events, with three settings under `news` in
+`config/local.php`: `interview_npcs` (default `true`), `npc_ai_answers` (`true`) and `npc_ai_timeout` (15 seconds).
+Admin -> Settings now lists 78 settings.
 
 The full list is in [CHANGELOG.md](CHANGELOG.md). If something goes wrong, restore the backup you made first.
 
 ## Production checklist
 
-- **Admin password:** a long one, chosen in the installer; change it on Admin -> Settings (or with `scripts/set_admin_password.php`).
-- **Installer gone:** `public/setup/` should not exist once the game is installed.
-- **Database password:** use a strong one, and give the database user only its own database.
-- **Settings file private:** `config/local.php` holds the database password. Let only the web server's user read it
-  (the installer makes it `0640`). Keep `config/` out of the web root, as it is by default.
-- **HTTPS and email links:** serve the game over HTTPS, and set `app_url` in `config/local.php` (or `APP_URL`) to the
-  https address. The **game list** (Admin -> Game list, [ADMIN_GUIDE.md](ADMIN_GUIDE.md#game-list)) registers the game under
-  this address too (an `https://` address with a lower-case host, no port and no trailing slash); the same page can set it for the list when you have no shell.
-- **AGPL:** set `game.source_url` in `config/local.php` (or `SOURCE_URL`) to the code you actually run.
-- **Scheduler:** run it from cron or webcron (step 7).
-- **Backups:** keep the automatic backups on (every 24 hours, the newest 7 kept), and copy them off the server.
-- **Speed:** turn on OPcache. Admin -> Performance shows whether it is on.
-- **Secrets:** never commit `.env`, `config/local.php`, real passwords or API keys.
+- Choose a long admin password in the installer, and change it on Admin -> Settings (or with
+  `scripts/set_admin_password.php`).
+- `public/setup/` should not exist once the game is installed.
+- Use a strong database password, and give the database user only its own database.
+- `config/local.php` holds the database password, so let only the web server's user read it (the installer makes it
+  `0640`). Keep `config/` out of the web root, as it is by default.
+- Serve the game over HTTPS, and set `app_url` in `config/local.php` (or `APP_URL`) to the https address. The game list
+  (Admin -> Game list, [ADMIN_GUIDE.md](ADMIN_GUIDE.md#game-list)) registers the game under this address too (an
+  `https://` address with a lower-case host, no port and no trailing slash); the same page can set it for the list when
+  you have no shell.
+- For the AGPL, set `game.source_url` in `config/local.php` (or `SOURCE_URL`) to the code you actually run.
+- Run the scheduler from cron or webcron (step 7).
+- Keep the automatic backups on (every 24 hours, the newest 7 kept), and copy them off the server.
+- Turn on OPcache for speed. Admin -> Performance shows whether it is on.
+- Never commit `.env`, `config/local.php`, real passwords or API keys.
 
 The optional LLM-driven NPCs need an OpenRouter API key, entered on Admin -> NPC Controls, and cron or webcron: the
 `llm_worker` task wakes them and issues their API tokens by itself, so no shell or service is needed; see

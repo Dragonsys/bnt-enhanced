@@ -130,7 +130,7 @@ class MessageController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /messages/compose');
             exit;
         }
@@ -220,7 +220,7 @@ class MessageController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /messages');
             exit;
         }
@@ -256,7 +256,7 @@ class MessageController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: ' . $back);
             exit;
         }
@@ -294,7 +294,7 @@ class MessageController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /messages');
             exit;
         }

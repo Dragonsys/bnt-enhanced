@@ -55,7 +55,7 @@ class AdminController
     {
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /admin/login');
             exit;
         }
@@ -78,7 +78,7 @@ class AdminController
     public function logout(): void
     {
         $this->adminAuth->logout();
-        $this->session->set('message', 'Logged out successfully');
+        $this->session->set('message', 'You are logged out.');
         header('Location: /admin/login');
         exit;
     }
@@ -146,7 +146,7 @@ class AdminController
     {
         $this->adminAuth->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         } else {
             $r = (new \BNT\Services\UpdateCheck($this->shipModel->getDb(), $this->config))->check();
             if (!$r['ok']) {
@@ -394,7 +394,7 @@ class AdminController
         }
         self::auditLog($shipId, 'player', $changed);
         $this->session->remove('admin_edit_input');
-        $this->session->set('message', 'Player updated successfully' . ($note !== '' ? '.' . $note : ''));
+        $this->session->set('message', 'Player saved' . ($note !== '' ? '.' . $note : ''));
 
         header('Location: /admin/players');
         exit;
@@ -509,7 +509,7 @@ class AdminController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /admin/players');
             exit;
         }
@@ -695,7 +695,7 @@ class AdminController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /admin/teams');
             exit;
         }
@@ -804,7 +804,7 @@ class AdminController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /admin/universe');
             exit;
         }
@@ -878,7 +878,7 @@ class AdminController
 
         try {
             $this->universeModel->update($sectorId, $updates);
-            $this->session->set('message', "Sector $sectorId updated successfully");
+            $this->session->set('message', "Sector $sectorId saved");
         } catch (\Exception $e) {
             $this->session->set('error', 'Failed to update sector: ' . $e->getMessage());
             error_log('Sector update error: ' . $e->getMessage());
@@ -897,7 +897,7 @@ class AdminController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /admin/universe/sector/' . $sectorId);
             exit;
         }
@@ -948,7 +948,7 @@ class AdminController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /admin/universe/sector/' . $sectorId);
             exit;
         }
@@ -992,7 +992,7 @@ class AdminController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /admin/universe/sector/' . $sectorId);
             exit;
         }
@@ -1034,7 +1034,7 @@ class AdminController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /admin/universe/sector/' . $sectorId);
             exit;
         }
@@ -1078,7 +1078,7 @@ class AdminController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /admin/universe');
             exit;
         }
@@ -1101,7 +1101,7 @@ class AdminController
     {
         $this->adminAuth->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->universeResult(['success' => false, 'error' => 'Invalid request']);
+            $this->universeResult(['success' => false, 'error' => 'That page had expired. Reload it and try again.']);
         }
         @set_time_limit(300);
         $this->universeResult($this->universeGenerator()->create((int)($_POST['sectors'] ?? 0), (int)($_POST['planets'] ?? 0),
@@ -1113,7 +1113,7 @@ class AdminController
     {
         $this->adminAuth->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->universeResult(['success' => false, 'error' => 'Invalid request']);
+            $this->universeResult(['success' => false, 'error' => 'That page had expired. Reload it and try again.']);
         }
         if (!$this->adminAuth->verifyPassword((string)($_POST['admin_password'] ?? ''))) {
             $this->universeResult(['success' => false, 'error' => 'Wrong admin password: the round was not ended']);

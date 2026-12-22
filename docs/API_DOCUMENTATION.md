@@ -2,7 +2,7 @@
 
 ## Overview
 
-The BlackNova Traders API provides a RESTful interface for accessing game data and performing game actions. The API uses token-based authentication and returns JSON responses.
+The BlackNova Traders API is a RESTful interface for reading game data and taking game actions. It authenticates with tokens and answers in JSON.
 
 **Base URL:** `https://yourdomain.com/api/v1`
 
@@ -10,41 +10,37 @@ The BlackNova Traders API provides a RESTful interface for accessing game data a
 
 ## Authentication
 
-Every API endpoint needs a token, except: `auth/login`, `auth/register`, `auth/forgot-password`,
-`auth/reset-password`, `announcements`, `game/round` and `game/hall-of-fame` (`auth/logout` answers with or without
-one).
+Every endpoint needs a token except `auth/login`, `auth/register`, `auth/forgot-password`, `auth/reset-password`,
+`announcements`, `game/round` and `game/hall-of-fame`. `auth/logout` answers with or without one.
 
-The trading, combat and agent endpoints further down exist while `api.extended_enabled` is on (the default).
+The trading, combat and agent endpoints further down exist while `api.extended_enabled` is on, which is the default.
 
 ### Getting an API Token
 
-The recommended way is the **API Tokens** page in the game (Status -> **Manage API tokens**, `/settings/api-tokens`). Signed in
-on the web, you name a token (for example the app or script that will use it), copy it from the page (it is shown once and only
-its hash is stored) and put it in your app, so your password never leaves the browser. The page also lists each token's name,
-creation date and last use (accurate to about a minute), and revokes one token or all of them. The page makes no new token once a
-player holds `api.max_tokens_per_player` (10) unexpired tokens; the tokens made by the two endpoints below count towards that
-number, but `auth/login` and `auth/register` themselves are not refused for it. The API rate limits are the same for every token.
+The recommended way is the **API Tokens** page in the game (Status -> **Manage API tokens**, `/settings/api-tokens`). While you
+are signed in on the web, you give a token a name (for example the app or script that will use it), copy it from the page and
+put it in your app, so your password never leaves the browser. The token is shown once, and only its hash is stored. The page
+also lists each token's name, creation date and last use (accurate to about a minute), and lets you revoke one token or all of
+them. It stops making new tokens once a player holds `api.max_tokens_per_player` (10) unexpired tokens. Tokens made by the two
+endpoints below count toward that number, but `auth/login` and `auth/register` themselves are never refused because of it. The
+API rate limits are the same for every token.
 
-An app can also get a token itself:
-
-1. **Login** - POST `/api/v1/auth/login`
-2. **Register** - POST `/api/v1/auth/register`
-
-Both endpoints return a token that should be included in subsequent requests.
+An app can also get a token on its own, by logging in with POST `/api/v1/auth/login` or registering with POST
+`/api/v1/auth/register`. Both return a token to send with later requests.
 
 ### Using the Token
 
-Include the token in the `Authorization` header:
+Send the token in the `Authorization` header:
 ```
 Authorization: Bearer <your_token_here>
 ```
 
-Alternatively, you can use the `X-API-Token` header:
+You can also use the `X-API-Token` header:
 ```
 X-API-Token: <your_token_here>
 ```
 
-Tokens expire after 90 days (NPC tokens: `npc.token_lifetime_days`, 30). You can make a new token on the API Tokens page or by
+Tokens expire after 90 days (NPC tokens after `npc.token_lifetime_days`, 30). You can get a new one on the API Tokens page or by
 logging in again.
 
 ---
@@ -91,11 +87,11 @@ Login and receive an API token.
   until it has been changed on the website (or with `auth/forgot-password` and `auth/reset-password`)
 - `422` - Validation error
 
-**Destroyed ships:** signing in with a destroyed ship starts it over. With an escape pod the ship restarts in sector 1
-with every component at 0 and a respawn shield. Without one, a small ship (average component level at or below
-`rebuild.max_average_level`, 8 by default) is rebuilt for free as the same ship, components kept, cargo and devices
-lost, no respawn shield, at most once per `rebuild.cooldown_days` (7) and never in a Sudden Death / Ironman round. When
-a ship restarts, the response has an extra `restart` object next to `token` and `ship`:
+Signing in with a destroyed ship starts it over. With an escape pod, the ship restarts in sector 1 with every component at 0
+and a respawn shield. Without one, a small ship (average component level at or below `rebuild.max_average_level`, 8 by
+default) is rebuilt for free as the same ship. It keeps its components, loses its cargo and devices, and gets no respawn
+shield. That can happen at most once per `rebuild.cooldown_days` (7) and never in a Sudden Death / Ironman round. When a
+ship restarts, the response has an extra `restart` object next to `token` and `ship`:
 `{"type": "pod" | "rebuild", "message": "..."}` (it is absent otherwise). A ship that is too big, or was rebuilt too
 recently, answers `403` `SHIP_DESTROYED`; in the second case the message ends with when the next free rebuild is
 possible.
@@ -652,8 +648,8 @@ No token needed. The running admin announcements, newest first (up to 10):
 
 ## Trading, combat and alignment endpoints
 
-These are available to every API client (humans and NPCs) and enforce exactly the same rules as the web UI.
-All are authenticated and rate limited. Request bodies are JSON.
+Every API client, human or NPC, can use these, and they enforce the same rules as the web UI. All of them need a token and
+are rate limited, and request bodies are JSON.
 
 ### POST `/api/v1/game/port/trade`
 Buy or sell at the port in your sector. Body: `{"commodity": "ore|organics|goods|energy", "action": "buy|sell", "amount": 100}`.
@@ -1112,17 +1108,17 @@ See `docs/ALIGNMENT_AND_NPCS.md` for the full feature guide.
 
 ## CORS
 
-The API supports CORS for cross-origin requests. Preflight OPTIONS requests are automatically handled.
+The API supports CORS for cross-origin requests, and it answers preflight OPTIONS requests on its own.
 
 ---
 
 ## Rate Limiting
 
-Every authenticated request spends one token from a bucket kept per API token (token bucket, refilled continuously).
-Defaults: **60 requests per minute for players, 30 for NPC accounts** (`api.rate_limit_player_per_min`,
-`api.rate_limit_npc_per_min`). Authenticated responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`. Rate limiting is on while
-`api.rate_limit_enabled` is (the default). When the
-bucket is empty the API returns `429` with a `Retry-After` header (seconds):
+Each API token has its own bucket that refills continuously, and every authenticated request takes one token from it. By
+default a player gets 60 requests per minute and an NPC account 30 (`api.rate_limit_player_per_min`,
+`api.rate_limit_npc_per_min`). Authenticated responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`. Rate limiting
+is on unless `api.rate_limit_enabled` is switched off (it is on by default). When the bucket is empty, the API returns `429`
+with a `Retry-After` header (in seconds):
 
 ```json
 { "success": false, "error": { "message": "Rate limit exceeded. Retry in 2 seconds.", "code": "RATE_LIMITED", "details": { "retry_after": 2 } } }
@@ -1208,13 +1204,11 @@ curl -X POST https://yourdomain.com/api/v1/game/move/2 \
 
 ## Not in the API yet
 
-These are only on the web pages so far:
-- the rankings and the IGB (bank), apart from moving credits between your planets (the bank's transfer limits against mule
-  accounts, `ibank.transfer_*`, apply to bank transfers on the web as well as to team treasury deposits here);
-- the search box (players, planets, sectors and your own messages), player profile pages and the Contact the admin form;
-- selling upgrade levels back (Downgrade), and buying fighters and torpedoes at a starbase;
-- loading and unloading colonists at a port;
-- skills (including the exploration points) and the galaxy map (including what Blind Navigation hides on it);
-- colonising planets, their production settings and base building;
-- creating a team, inviting and removing members.
+For now, a few things exist only on the web pages. The rankings and the IGB (bank) are web-only, apart from moving credits
+between your planets (the bank's transfer limits against mule accounts, `ibank.transfer_*`, apply to bank transfers on the web
+as well as to team treasury deposits here). The same goes for the search box (players, planets, sectors and your own
+messages), player profile pages and the Contact the admin form. Also web-only are selling upgrade levels back (Downgrade),
+buying fighters and torpedoes at a starbase, and loading and unloading colonists at a port. Skills (including the exploration
+points) and the galaxy map (including what Blind Navigation hides on it) are not in the API yet either, nor are colonising
+planets, their production settings and base building, or creating a team and inviting and removing members.
 

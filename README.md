@@ -7,52 +7,59 @@ and keeps the original's gameplay while adding a great deal of its own.
 
 ## What's new over the original
 
-- **Rounds you can win.** Seven [game modes](docs/ROUNDS_AND_MODES.md#game-modes), three with a second variant:
-  Standard, Blitz, Citadel Control (king of the hill), Xenobe Swarm (co-op against hive planets, or a last stand
-  against waves), Cold War (a Stellar Gate or an upgrade race under a ceasefire), Pirate Havens (Infamy or the biggest
-  bounty) and Asymmetric Factions (Empire against Rebels). Teams win, rounds end, and the winners and top 10 go to a
-  Hall of Fame.
-- **Four map layouts and seven universe modifiers.** Random Web, Concentric Rings, The Gauntlet and Dead-End Tycoon;
-  Living Galaxy, Smuggling, Sudden Death / Ironman (knock-outs, derelict planets, rogue defences and salvage),
-  Scarcity (ports with trade limits), Fuel-Starved (jumps burn energy), Wreck Fields (salvage in any round) and Blind Navigation (you chart the galaxy
-  yourself, with survey probes to help).
-  [Details](docs/ROUNDS_AND_MODES.md).
-- **Ship classes and character skills.** Scout, Merchant, Warship, Balanced, Phantom (stealth) or Seeker (detection),
-  with their own cargo, combat, escape, starting resources and upgrade limits; Trading, Combat, Engineering and Leadership skills earned through play.
-  [Player Guide](docs/PLAYER_GUIDE.md#your-ship).
-- **Alignment and Federation law.** Every captain sits between Paragon and Pirate: it decides Federation-space
-  protection, starbase prices, Wanted status, fines and whether the Federation Police come hunting. Starbases, newbie
-  protection, contraband and customs, and a public bounty board with anonymous bounties.
-  [Alignment and NPCs](docs/ALIGNMENT_AND_NPCS.md).
-- **Damage, repairs and a little luck.** Buy armour points and repair damaged components at a starbase, or slowly and for
-  free at one of your own planets; a small ship destroyed without an escape pod is rebuilt for free (once a week by default). Optional chance in
-  combat (off by default) adds hit rolls, component damage, lucky hits and escape rolls, and every such fight can be
-  replayed from its seed in Admin -> Replays. [Player Guide](docs/PLAYER_GUIDE.md).
-- **Planets that can slip away.** Another player's planet stays ??? until a scan (which can fail) reads it, and a planet
-  its owner neglects can declare independence.
-- **A living galaxy.** NPC factions (Merchant Guild traders, Federation Police, Xenobe Raiders and Free Captains) play by
-  the same rules as players; any of them can optionally be driven by an LLM, with prompt-injection defences and spend
-  budgets. A new universe starts with a share of its planets (10% by default) held by the factions. An NPC journalist, the Galactic Courier, writes the news, and ports sell rumours that may be true, stale or
-  false.
-- **Goal missions.** Six long-term goals (trades, credits traded, sectors explored, bases built, bounties collected, ships destroyed) in three tiers each, with a credit reward claimed on the Missions page; the admin switches each mission on or off and sets its goals, rewards, name and text on Admin -> Missions.
-- **Galactic events and milestone news.** Plagues, storms, meteor swarms, pirate raids on very rich planets and booms, galaxy-wide trade booms and turn
-  surges, and news of every big trade, kill and team achievement, with filters.
-- **Talking to each other and to the admin.** Messages with a contact list, a block list and delete-many; a **Contact the
-  admin** form with an admin inbox; one search box for captains, planets, sectors and your own messages; and bank transfer
-  limits against throw-away accounts.
-- **A galaxy map**, with sectors at real positions in space, and a navigation computer with autopilot.
-- **A REST API** (`/api/v1`) for every game action, with token login (tokens can be made and revoked on a web page) and
-  rate limits, built for a mobile app. [API documentation](docs/API_DOCUMENTATION.md).
-- **A public game list.** An admin can opt in (Admin -> Game list, off by default) to list the game on the shared
-  game list at games.dragonsys.org, so players can find it. The game publishes a small description of itself (game
-  mode, round dates, player counts the admin may hide), registers itself with the list and tells it when it leaves.
-  [Admin Guide](docs/ADMIN_GUIDE.md#game-list).
-- **No terminal needed to run a server.** A web installer, database migrations, universe creation and reset, 136
-  game settings (the page style among them), a planet editor, mission and contact-request pages, forced password
-  resets, bans, announcements, maintenance mode, performance metrics and backup/restore, all from the admin
-  panel. [Admin Guide](docs/ADMIN_GUIDE.md).
-- **Modern and secure.** PHP 8.4 with strict types, PostgreSQL with foreign keys and transactions, bcrypt passwords,
-  prepared statements everywhere, CSRF and XSS protection, a responsive layout, and a test suite.
+Rounds now end, and someone wins them. There are seven [game modes](docs/ROUNDS_AND_MODES.md#game-modes), and three of
+them come in a second variant: Standard, Blitz, Citadel Control (king of the hill), Xenobe Swarm (co-op against hive
+planets, or a last stand against waves), Cold War (a Stellar Gate or an upgrade race under a ceasefire), Pirate Havens
+(Infamy or the biggest bounty) and Asymmetric Factions (Empire against Rebels). Teams can win, and the winners and the
+top 10 go into a Hall of Fame. Each universe also gets one of four map layouts (Random Web, Concentric Rings, The
+Gauntlet or Dead-End Tycoon) and any of seven modifiers: Living Galaxy, Smuggling, Sudden Death / Ironman (knock-outs,
+derelict planets, rogue defences and salvage), Scarcity (ports with trade limits), Fuel-Starved (jumps burn energy),
+Wreck Fields (salvage in any round) and Blind Navigation, where you chart the galaxy yourself with the help of survey
+probes. The [details](docs/ROUNDS_AND_MODES.md) are in their own guide.
+
+Your ship and your captain are more than a set of numbers. You pick a class (Scout, Merchant, Warship, Balanced, Phantom
+for stealth or Seeker for detection), each with its own cargo, combat, escape, starting resources and upgrade limits,
+and you earn Trading, Combat, Engineering and Leadership skills through play (see the
+[Player Guide](docs/PLAYER_GUIDE.md#your-ship)). Every captain also sits somewhere between Paragon and Pirate. That
+alignment decides Federation-space protection, starbase prices, Wanted status and fines, and whether the Federation
+Police come hunting. Around it sit starbases, newbie protection, contraband and customs, and a public bounty board with
+anonymous bounties ([Alignment and NPCs](docs/ALIGNMENT_AND_NPCS.md)).
+
+Fights leave marks. You can buy armour points and repair damaged components at a starbase, or repair slowly and for free
+at one of your own planets, and a small ship destroyed without an escape pod is rebuilt for free (once a week by
+default). Optional chance in combat, off by default, adds hit rolls, component damage, lucky hits and escape rolls, and
+any such fight can be replayed from its seed in Admin -> Replays. The [Player Guide](docs/PLAYER_GUIDE.md) covers it.
+Planets can slip away too: another player's planet stays ??? until a scan (which can fail) reads it, and a planet its
+owner neglects can declare independence.
+
+The galaxy keeps moving without you. NPC factions (Merchant Guild traders, Federation Police, Xenobe Raiders and Free
+Captains) play by the same rules as players, and any of them can optionally be driven by an LLM, with prompt-injection
+defences and spend budgets. A new universe starts with a share of its planets (10% by default) held by the factions. An
+NPC journalist, the Galactic Courier, writes the news, and ports sell rumours that may be true, stale or false.
+Galactic events add plagues, storms, meteor swarms, pirate raids on very rich planets and booms, galaxy-wide trade booms
+and turn surges, and the news covers every big trade, kill and team achievement, with filters. There are also six
+long-term goal missions (trades, credits traded, sectors explored, bases built, bounties collected and ships
+destroyed), each in three tiers, with a credit reward you claim on the Missions page. The admin switches each mission
+on or off and sets its goals, rewards, name and text on Admin -> Missions.
+
+Players can reach each other and the admin. Messages come with a contact list, a block list and delete-many, a **Contact
+the admin** form feeds an admin inbox, and one search box finds captains, planets, sectors and your own messages. Bank
+transfer limits guard against throw-away accounts. A galaxy map places sectors at real positions in space, and a
+navigation computer offers autopilot. A REST API (`/api/v1`) covers every game action, with token login (tokens can be
+made and revoked on a web page) and rate limits, and was built for a mobile app; see the
+[API documentation](docs/API_DOCUMENTATION.md).
+
+An admin can opt in to a public game list (Admin -> Game list, off by default) and appear on the shared list at
+games.dragonsys.org, so players can find the server. The game publishes a small description of itself (game mode, round
+dates, and player counts the admin may hide), registers itself with the list and tells it when it leaves. The
+[Admin Guide](docs/ADMIN_GUIDE.md#game-list) has the details.
+
+Running a server needs no terminal. The admin panel has a web installer, database migrations, universe creation and
+reset, 136 game settings (the page style among them), a planet editor, mission and contact-request pages, forced
+password resets, bans, announcements, maintenance mode, performance metrics and backup/restore; see the
+[Admin Guide](docs/ADMIN_GUIDE.md). Underneath, it is PHP 8.4 with strict types and PostgreSQL with foreign keys and
+transactions, with bcrypt passwords, prepared statements everywhere, CSRF and XSS protection, a responsive layout and a
+test suite.
 
 [docs/BLACKNOVA_FEATURE_COMPARISON.md](docs/BLACKNOVA_FEATURE_COMPARISON.md) compares this version with the original,
 feature by feature. The game modes started from the design in [docs/GAME_MODES.md](docs/GAME_MODES.md).
@@ -65,12 +72,12 @@ You need PHP 8.4+ with `pdo_pgsql` and `mbstring`, PostgreSQL 16+, and a web ser
 2. Open the game in a browser: it sends you to the installer at **`/setup/`**. It asks for the database details and an
    admin password, installs the database, and then deletes itself.
 3. In **Admin -> Universe**, create the universe and pick the game mode.
-4. Run the timed tasks every minute: have cron or a task scheduler call `/webcron.php?key=...` with curl, or run
-   `bin/scheduler.php` if you have a shell (see [docs/SCHEDULER.md](docs/SCHEDULER.md)). Without either, page loads
-   run them, but the optional LLM NPCs need one of the two. Then sign up on the front page.
+4. Run the timed tasks every minute, either by having cron or a task scheduler call `/webcron.php?key=...` with curl, or
+   by running `bin/scheduler.php` if you have a shell (see [docs/SCHEDULER.md](docs/SCHEDULER.md)). Without either,
+   page loads run them, but the optional LLM NPCs need one of the two. Then sign up on the front page.
 
-The full instructions, including the command-line way, web server examples, email, upgrades and troubleshooting,
-are in **[docs/INSTALL.md](docs/INSTALL.md)**.
+[docs/INSTALL.md](docs/INSTALL.md) has the full instructions, including the command-line way, web server examples,
+email, upgrades and troubleshooting.
 
 To try it locally once the database exists:
 
@@ -104,13 +111,13 @@ php tests/run.php            # the whole test suite (database tests need the Pos
 php tests/run.php Combat     # only the tests whose name contains "Combat"
 ```
 
-To report a bug or suggest a feature, see [CONTRIBUTING.md](CONTRIBUTING.md). See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) before
-contributing code.
+If you want to report a bug or suggest a feature, [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Anyone sending code
+should read [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) first.
 
 ## Credits
 
-- **Original BlackNova Traders**: created by the BlackNova development team.
-- **This version**: rewritten from scratch with modern PHP and PostgreSQL by its contributors.
+The original BlackNova Traders was created by the BlackNova development team. This version was rewritten from scratch
+with modern PHP and PostgreSQL by its contributors.
 
 ## License
 
@@ -124,16 +131,16 @@ details.
 
 ### Credits
 
-- **BlackNova Traders**: Copyright 2000-2005 Ron Harwood and L. Patrick Smallwood, and the BNT development team.
-  The original game is on [SourceForge](https://sourceforge.net/projects/blacknova/), released under the Affero GNU
-  Public License; their later version, [bnt2](https://github.com/harwoodr/bnt2), is AGPL-3.0.
-- **Modernized edition**: David Rowlands ([upperdarkness](https://github.com/upperdarkness)). This project started
-  as a fork of his [upperdarkness/bnt](https://github.com/upperdarkness/bnt), which rewrote the game for modern PHP
-  and PostgreSQL. Much of today's code still comes from that work.
-- **This edition**: Dragonsys, from that fork onward.
+BlackNova Traders is copyright 2000-2005 Ron Harwood and L. Patrick Smallwood, and the BNT development team. The
+original game is on [SourceForge](https://sourceforge.net/projects/blacknova/), released under the Affero GNU Public
+License, and their later version, [bnt2](https://github.com/harwoodr/bnt2), is AGPL-3.0.
 
+The modernized edition is by David Rowlands ([upperdarkness](https://github.com/upperdarkness)). This project started
+as a fork of his [upperdarkness/bnt](https://github.com/upperdarkness/bnt), which rewrote the game for modern PHP and
+PostgreSQL, and much of today's code still comes from that work. This edition is by Dragonsys, from that fork onward.
 Copyright remains with each of these authors for their own work.
 
-**Running a public server:** the AGPL requires that players who use a modified version over the network can get its
-source code. Every page footer links to it: set `game.source_url` in `config/local.php` (or the `SOURCE_URL`
-environment variable) to the public repository of the code you actually run, including your changes. It defaults to https://github.com/Dragonsys/bnt-enhanced.
+If you run a public server, remember that the AGPL requires players who use a modified version over the network to be
+able to get its source code. Every page footer links to it, so set `game.source_url` in `config/local.php` (or the
+`SOURCE_URL` environment variable) to the public repository of the code you actually run, including your changes. It
+defaults to https://github.com/Dragonsys/bnt-enhanced.

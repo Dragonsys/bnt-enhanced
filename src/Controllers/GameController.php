@@ -108,7 +108,7 @@ class GameController
     {
         $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->contraband) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         } elseif ($choice === 'dropoff') {
             $amount = trim((string)($_POST['amount'] ?? ''));
             $r = $this->contraband->dropOff((int)$ship['ship_id'], $amount === '' ? null : (int)$amount);
@@ -129,7 +129,7 @@ class GameController
     {
         $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->salvage) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         } else {
             $r = $this->salvage->claim($ship, $salvageId);
             $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
@@ -158,7 +158,7 @@ class GameController
     {
         $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->dumpCargo) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         } else {
             $amounts = [];
             foreach (array_keys(\BNT\Services\DumpCargoService::COMMODITIES) as $key) {
@@ -195,7 +195,7 @@ class GameController
     {
         $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->ironman) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /fallen');
             exit;
         }
@@ -286,7 +286,7 @@ class GameController
         // Verify CSRF token
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /main');
             exit;
         }
@@ -442,7 +442,7 @@ class GameController
         $ship = $this->requireAuth();
 
         if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->planetScans) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /planet/' . $planetId);
             exit;
         }
@@ -545,7 +545,7 @@ class GameController
         // Verify CSRF token
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /main');
             exit;
         }

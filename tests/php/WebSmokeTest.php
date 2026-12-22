@@ -687,7 +687,7 @@ class WebSmokeTest extends DbTestCase
         $this->assertSame(1000, (int)$this->ship($id)['credits']);
     }
 
-    /** Issue #215: a save with nothing different says so instead of "updated successfully", and a changed one still saves. */
+    /** Issue #215: a save with nothing different says so instead of reporting a save, and a changed one still saves. */
     public function testPlayerAndShipSavesThatChangeNothingSayUnchanged(): void
     {
         $id = $this->makePlayer('Same As Before', ['sector' => 5, 'credits' => 1000, 'turns' => 50, 'score' => 7]);
@@ -695,7 +695,7 @@ class WebSmokeTest extends DbTestCase
         [$r, $page] = $this->adminEditPost($id, 'player', $this->playerForm($id));
         $this->assertSame("/admin/players/$id/edit", $r['location']);
         $this->assertPage($page, 'player unchanged', ['alert alert-success', 'Player unchanged']);
-        $this->assertNotContains('Player updated successfully', $page['body']);
+        $this->assertNotContains('Player saved', $page['body']);
         [$r, $page] = $this->adminEditPost($id, 'ship', ['ship_name' => (string)($this->ship($id)['ship_name'] ?? ''), 'hull' => (string)$this->ship($id)['hull']]);
         $this->assertSame("/admin/players/$id/edit", $r['location'], 'no #ship anchor, which would hide the message at the top');
         $this->assertPage($page, 'ship unchanged', ['Ship unchanged']);
@@ -2121,7 +2121,7 @@ class WebSmokeTest extends DbTestCase
         // Bad CSRF changes nothing.
         $r = $this->web('POST', '/messages/delete-selected', ['csrf_token' => 'nope', 'return_to' => 'inbox', 'ids' => [$in[0]]]);
         $this->assertSame('/messages', $r['location']);
-        $this->assertPage($this->web('GET', '/messages'), 'bad csrf', ['Invalid request']);
+        $this->assertPage($this->web('GET', '/messages'), 'bad csrf', ['That page had expired. Reload it and try again.']);
         $this->assertFalse((bool)$deleted($in[0])['r'], 'bad CSRF deletes nothing');
 
         // Nothing selected, or only junk ids.
@@ -2791,11 +2791,11 @@ class WebSmokeTest extends DbTestCase
         // The form needs its token.
         $r = $this->webUpload('/admin/images/ship-scout/upload', ['csrf_token' => 'wrong'], $this->artFile('png', 600, 500));
         $this->assertSame('/admin/images#slot-ship-scout', $r['location']);
-        $this->assertPage($this->web('GET', '/admin/images'), 'bad token', ['Invalid request']);
+        $this->assertPage($this->web('GET', '/admin/images'), 'bad token', ['That page had expired. Reload it and try again.']);
         $this->assertSame([], glob(self::$artDir . '/*.webp') ?: [], 'nothing stored with a bad token');
         $r = $this->web('POST', '/admin/images/ship-scout/restore', ['csrf_token' => 'wrong']);
         $this->assertSame('/admin/images#slot-ship-scout', $r['location']);
-        $this->assertPage($this->web('GET', '/admin/images'), 'bad token on restore', ['Invalid request']);
+        $this->assertPage($this->web('GET', '/admin/images'), 'bad token on restore', ['That page had expired. Reload it and try again.']);
 
         // A refused file is explained and changes nothing: a text file named .png, a wide picture in a square slot.
         $text = tempnam(sys_get_temp_dir(), 'bnttxt');
@@ -3001,7 +3001,7 @@ class WebSmokeTest extends DbTestCase
         $this->web('POST', '/ibank/planet-move', ['csrf_token' => $this->csrf('/ibank'), 'from_planet' => (string)$c, 'to_planet' => (string)$b, 'amount' => '100']);
         $this->assertPage($this->web('GET', '/ibank'), 'no base', ['Outpost has no base']);
         $this->web('POST', '/ibank/planet-move', ['csrf_token' => 'wrong', 'from_planet' => (string)$a, 'to_planet' => (string)$b, 'amount' => '100']);
-        $this->assertPage($this->web('GET', '/ibank'), 'bad token', ['Invalid request']);
+        $this->assertPage($this->web('GET', '/ibank'), 'bad token', ['That page had expired. Reload it and try again.']);
         $this->assertSame([8000, 2400], [$credits($a), $credits($b)]);
 
         // Sweep into Vault, only planets holding at least 5,000: Treasury (8,000) gives at most 6,000; Mine (4,000) is below the minimum.

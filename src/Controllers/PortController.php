@@ -87,7 +87,7 @@ class PortController
                 'buy' => isset($_POST['buy']) && $_POST['buy'] !== '' ? (string)$_POST['buy'] : null,
             ]);
         } else {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         }
         header('Location: /port#refill');
         exit;
@@ -98,7 +98,7 @@ class PortController
     {
         $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->quickTrade === null) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
@@ -227,7 +227,7 @@ class PortController
         // Verify CSRF token
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
@@ -376,7 +376,7 @@ class PortController
         // Verify CSRF token
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
@@ -489,7 +489,7 @@ class PortController
         // Verify CSRF token
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
@@ -555,7 +555,7 @@ class PortController
         $totalCost = $this->tradeService ? $this->tradeService->adjustPurchase($amount * $pricePerUnit, $ship) : $amount * $pricePerUnit;
 
         if ($ship['credits'] < $totalCost) {
-            $this->session->set('error', 'Not enough credits. Need ' . number_format($totalCost) . ' credits.');
+            $this->session->set('error', 'You need ' . number_format($totalCost) . ' credits for that.');
             return;
         }
 
@@ -600,7 +600,7 @@ class PortController
         // Verify CSRF token
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
@@ -626,7 +626,7 @@ class PortController
     {
         $this->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
@@ -644,7 +644,7 @@ class PortController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }

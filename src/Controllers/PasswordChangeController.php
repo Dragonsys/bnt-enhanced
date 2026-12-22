@@ -53,7 +53,7 @@ class PasswordChangeController
     {
         $ship = $this->requireShip();
         if (!$this->csrfValid()) {
-            $this->back('error', 'Invalid request. Please try again.');
+            $this->back('error', 'That page had expired. Reload it and try again.');
         }
         $id = (int)$ship['ship_id'];
         if (!$this->limiter->consume('pwchange:' . $id, self::ATTEMPTS_PER_MINUTE)['allowed']) {

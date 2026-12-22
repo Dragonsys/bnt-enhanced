@@ -33,13 +33,13 @@ ob_start();
 <?php if ($isStarbaseSector): ?>
 <div class="alert alert-success" style="background: rgba(46, 204, 113, 0.3); border-color: #2ecc71;">
     <strong>🛡️ Starbase Sector (Sector 1)</strong><br>
-    You are in a protected starbase sector. No combat, attacks, or defense deployment is allowed here.
-    You are safe from enemy attacks in this sector.
+    This is a protected starbase sector, where combat, attacks and defense deployment are not allowed.
+    Nobody can attack you here.
 </div>
 <?php else: ?>
 <div class="alert alert-info">
-    <strong>Combat System:</strong> Attack ships, planets, or deploy defensive mines and fighters.
-    Combat consumes turns and resources. Be strategic!
+    <strong>Combat:</strong> Attack ships and planets, or lay mines and fighters to defend a sector.
+    Fighting costs turns and resources, so choose your battles.
 </div>
 <?php endif; ?>
 

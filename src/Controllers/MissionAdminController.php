@@ -121,7 +121,7 @@ class MissionAdminController
     private function csrf(string $back): void
     {
         if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header("Location: $back");
             exit;
         }

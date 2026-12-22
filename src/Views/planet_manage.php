@@ -382,8 +382,8 @@ Deliver organics or increase organic production.</div>
 <h3>Build Planetary Base</h3>
 <div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; margin-bottom: 30px;">
     <p style="margin-bottom: 15px;">
-        A planetary base increases production and allows ownership of the sector.
-        Building a base requires significant resources and planet must have at least 100 colonists.
+        A planetary base increases production and lets you own the sector.
+        Building one takes a lot of resources, and the planet needs at least 100 colonists.
     </p>
 
     <table style="margin-bottom: 15px;">

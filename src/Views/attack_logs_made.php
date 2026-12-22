@@ -10,13 +10,13 @@
 
 <div style="margin-bottom: 20px;">
     <p style="color: #95a5a6;">
-        Showing your offensive combat history (<?= number_format($totalCount) ?> total attacks)
+        Showing the attacks you have made (<?= number_format($totalCount) ?> in total)
     </p>
 </div>
 
 <?php if (empty($attacks)): ?>
     <div class="alert alert-info">
-        No attacks made yet. Visit the Combat page to attack other players or defenses.
+        You have not attacked anyone yet. Visit the Combat page to attack other players or defenses.
     </div>
 <?php else: ?>
     <div style="overflow-x: auto;">

@@ -61,7 +61,7 @@ class NavigationController
         $ship = $this->requireAuth();
         $target = (int)($_POST['target'] ?? 0);
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->redirect('/navigation?to=' . $target, 'Invalid request');
+            $this->redirect('/navigation?to=' . $target, 'That page had expired. Reload it and try again.');
         }
         $r = $this->nav->travel($ship, $target);
         if (!$r['success']) {
@@ -88,7 +88,7 @@ class NavigationController
         $ship = $this->requireAuth();
         $target = (int)($_POST['target'] ?? 0);
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->redirect('/navigation?to=' . $target, 'Invalid request');
+            $this->redirect('/navigation?to=' . $target, 'That page had expired. Reload it and try again.');
         }
         $r = $this->nav->jump($ship, $target);
         if (!$r['success']) {
@@ -123,7 +123,7 @@ class NavigationController
     {
         $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->redirect('/scan/long-range', 'Invalid request');
+            $this->redirect('/scan/long-range', 'That page had expired. Reload it and try again.');
         }
         $r = $this->nav->longRangeScan($ship);
         if (!$r['success']) {

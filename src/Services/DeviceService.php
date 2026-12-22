@@ -207,7 +207,7 @@ class DeviceService
         }
         $price = $this->priceFor($device, $ship);
         if ((int)$ship['credits'] < $price) {
-            return $this->fail('Not enough credits. Need ' . number_format($price) . ' credits.', 'INSUFFICIENT_CREDITS');
+            return $this->fail('You need ' . number_format($price) . ' credits for that.', 'INSUFFICIENT_CREDITS');
         }
 
         // One guarded UPDATE so a double-click cannot overspend or go past the limit.

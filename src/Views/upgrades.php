@@ -21,9 +21,9 @@
 
 <div style="margin-bottom: 20px; padding: 15px; background: rgba(52, 152, 219, 0.1); border-left: 4px solid #3498db; border-radius: 5px;">
     <p style="color: #e0e0e0; margin: 0;">
-        <strong>Upgrade your ship components to improve performance!</strong><br>
-        Each upgrade increases the component level and improves its effectiveness.
-        Costs increase exponentially with each level. You can downgrade components for a 50% refund if needed.
+        <strong>Upgrades make your ship's components stronger.</strong><br>
+        Each one raises a component's level, and the cost climbs steeply with every level.
+        If you change your mind, you can sell levels back for a 50% refund.
         Enter how many levels to buy or sell in one go (up to <?= \BNT\Models\Upgrade::MAX_LEVELS_PER_ORDER ?>).
     </p>
 </div>
@@ -255,10 +255,10 @@
         <strong>💡 Tips:</strong>
     </p>
     <ul style="color: #95a5a6; font-size: 13px; margin: 10px 0 0 20px;">
-        <li>Upgrade costs increase exponentially - plan your build carefully!</li>
-        <li>Balanced upgrades are often more effective than specializing too early</li>
-        <li>Downgrading refunds 50% - useful for respeccing your ship</li>
-        <li>Higher levels provide greater benefits but become very expensive</li>
+        <li>Costs climb steeply with each level, so plan your build with care</li>
+        <li>Balanced upgrades often work better than specializing too early</li>
+        <li>Selling levels back refunds 50%, which helps if you want to rework your ship</li>
+        <li>Higher levels give bigger benefits but get very expensive</li>
     </ul>
 </div>
 

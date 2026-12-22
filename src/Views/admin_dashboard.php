@@ -159,11 +159,11 @@ ob_start();
     <div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px;">
         <h4 style="color: #f39c12;">Admin Reminders</h4>
         <ul style="margin-left: 20px; color: #e0e0e0; line-height: 1.8; margin-top: 15px;">
-            <li>Change default admin password</li>
-            <li>Monitor player activity regularly</li>
-            <li>Check logs for abuse</li>
-            <li>Backup database periodically</li>
-            <li>Review team balance</li>
+            <li>Change the default admin password</li>
+            <li>Keep an eye on player activity</li>
+            <li>Look through the logs for abuse</li>
+            <li>Back up the database now and then</li>
+            <li>Check that the teams are balanced</li>
         </ul>
     </div>
 </div>

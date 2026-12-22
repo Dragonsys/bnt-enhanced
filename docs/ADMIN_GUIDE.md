@@ -12,6 +12,7 @@ in [INSTALL.md](INSTALL.md); the timed tasks are in [SCHEDULER.md](SCHEDULER.md)
 - [Server performance](#server-performance)
 - [Backups](#backups)
 - [Images](#images)
+- [Game list](#game-list)
 - [Database upgrades](#database-upgrades)
 
 ## The admin panel
@@ -37,6 +38,7 @@ finished round, and a signed-in admin can still play to check the game.
 | **Database** | Migrations |
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
+| **Game list** | List the game on the public game list, with its description, player counts and addresses ([Game list](#game-list)) |
 | **Settings** | 136 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 | **Replays** | Fights that used chance in combat, each played again roll for roll ([Chance in combat](#chance-in-combat)) |
@@ -482,6 +484,99 @@ upload form and, once you have uploaded one, a **Restore original** button.
   server with neither shows that on the page and switches uploads off; the shipped pictures keep showing.
 - **Log.** Each upload and restore is written to the server's PHP error log, like other admin edits (`BNT admin image:
   uploaded ship-scout ...`).
+
+## Game list
+
+Added in 3.3.0 (#164). **Admin -> Game list** (`/admin/game-list`) puts the game on the **game list**, a public directory of
+running games at <https://games.dragonsys.org> where players find a game to join (the protocol is RealmForge's
+[GAME_LIST.md](https://github.com/Dragonsys/realmforge/blob/dev/docs/GAME_LIST.md), format 1; bnt-enhanced is the engine
+`bnt-enhanced`). It is **off by default**: the game is never listed unless you turn it on, and turning it off takes it off the list.
+
+The page has four settings and saves them as one form: a form with any bad value stores nothing and comes back with what you typed.
+
+| Setting | Default | Rule |
+|---------|---------|------|
+| **List this game** | off | While off, the listing file answers 404. |
+| **Description** | empty | 1 to 500 characters of plain text (line breaks are kept; no other control characters or text-direction marks). Needed while the game is listed. |
+| **Show the number of players** | on | Off hides the total number of players (`players` is `null` in the listing). |
+| **Show the number of active players (last 7 days)** | on | Off hides the number who played in the last 7 days (`active_players` is `null`). Each count is its own choice: either, both or neither can be shown. |
+| **The list's address** | `https://games.dragonsys.org` | An `https://` address (a port is fine) with no path, query, fragment or sign-in details. Plain `http://` is only for a test list on this computer (`localhost`, `*.localhost`, `*.test`, `127.x.x.x`). A closing slash is dropped. Empty means the default. |
+| **The game's public address** | the `app_url` setting of `config/local.php` | The address players use: `https://`, the host in lower case, no port and no trailing slash, at most 255 characters, such as `https://bnt.example.com` (a game served from a sub-folder adds a path of letters, digits and `. _ ~ -` only, such as `https://example.org/game`). Set here, it replaces `app_url` for the game list (so an admin without shell access can set it); `app_url` itself still decides the links in password-reset emails. |
+
+**What becomes public.** The description you write, the game's name (`game.name`, "BlackNova Traders" unless you change it in `config/local.php`)
+and address, the game mode and round dates, and (unless you hide them) the two player counts. It never names a player or an admin.
+The page says so, shows the game address it will use, and, once the game is listed, shows the listing as it is published
+(pretty-printed). The **By hand** links are `<list>/join?url=<game address>` and `<list>/leave?url=<game address>`, for a server
+that cannot make the request below.
+
+**Registering.** After a save has committed, the game sends the list one small request with its own address (the form field
+`url`, nothing else: no cookie, token or key), and the list then reads the game's listing file itself:
+
+| What you do | What the game sends |
+|-------------|---------------------|
+| Turn the listing on | `POST <list>/register` |
+| Save while it is on | The same, so the list refreshes its entry |
+| Turn it off | `POST <list>/unregister` to the list it was on (the file now answers 404) |
+| Save with it off and it was off | Nothing |
+| **Register again** (a button while the game is listed) | `POST <list>/register`; refused with a note when the game is not listed |
+
+The request is sent from the server with `User-Agent: bnt-enhanced/<version> (+<game address>)`, over `https` only (plain `http` only to a
+list on this computer), follows no redirect, gives up after 10 seconds and reads at most 16 KB of the answer. It uses curl when
+PHP has it and PHP's own http streams otherwise (which need `openssl` for `https`). **The address sent is the game's public address
+above**; without a good one (see the rule above) nothing is sent and the page says why: a guess from the admin's request
+could register the wrong address.
+
+**The result** of the last request is kept and shown on the page: "Listed on games.dragonsys.org (added 2026-12-18 05:10 UTC)" with a
+link to the game on the list (`<list>/bnt-enhanced/<game mode key>`), "Removed from ...", "... still lists the game, because its
+listing still answers", "The game was not on ...", "The list refused it: <reason>", or "Could not reach the list: <reason>". The
+list's own words are escaped, cut to one line and 300 characters. **A failed request never blocks a save**: the settings are saved
+first, and the page says what the list said; try again with **Register again**. Changing the list's address while the listing is on
+registers with the new list and leaves the old one as it was (it keeps the game while the file answers); to leave the old list,
+turn the listing off first, with the old address still saved, then change the address.
+
+**Where it is kept.** The four settings and the last result are two rows in the `npc_settings` table (`game_list.settings` and
+`game_list.result`), so **no database update is needed**. They are not on Admin -> Settings, so resetting a setting there never
+changes them. Every saved change is written to the PHP error log as a `BNT admin edit: game list ...` line.
+
+**The listing file** is `GET /.well-known/game-listing.json` (and `HEAD`), built from the game's live state on every request and
+answered before any session starts: no cookie, no redirect, no page layout. While the game is listed it answers `200` with
+`Content-Type: application/json; charset=utf-8`, `Access-Control-Allow-Origin: *` and `Cache-Control: public, max-age=300`;
+otherwise, and for any other method, a plain `404` "Not found" (and `503` while the database cannot be read, which the list counts
+as a failed read and not as you leaving). It holds:
+
+| Field | Where it comes from |
+|-------|---------------------|
+| `format`, `url` | `1`; the game's public address (when none is set, the address this request came in on, if that is an `https` address on a plain host name; `404` rather than a guess when the address is not one the list reads) |
+| `name`, `description`, `language` | `game.name` (at most 80 characters), your description, `en` |
+| `engine` | `bnt-enhanced`, `BlackNova Traders`, and the version without `-dev` or `-rc` |
+| `game` | The current round's game mode: its key (`standard`, `blitz`, `citadel-control`, `xenobe-last-stand`, ...) and name; left out when there is no round |
+| `signup_open` | `true` while the round is not over and the game is not in maintenance mode |
+| `players`, `active_players` | Player ships without NPCs, and those who played in the last 7 days. Both keys are always there, each a whole number or `null` on its own (a count you hide is `null`); when both are numbers, the active count is never more than the total |
+| `round` | `name` ("Round 3"), `starts_at` and `ends_at` in UTC |
+| `icon` | The game's `apple-touch-icon.png` (else `favicon.ico`) on its own host, with a version in the query; left out unless the address is plain `https` |
+| `updated_at` | The later of your last save and the round start |
+| `extra` | Facts only this game has: Modifiers, Sectors, Turns a day, Map layout |
+
+Before it answers, the game checks the listing against every limit of format 1 (text without control characters or text-direction marks and not blank, `language` 2 to 35 characters, `engine.version` three numbers without `-dev`, at most 8 `extra` facts with names of 1 to 32 and values of 1 to 100 characters, times in UTC with a `Z`, at most 16 KB). A listing that would break one is not published (the file answers 404, and this page says which limit). The icon is a real file the web server answers with `200` directly, never through a redirect.
+
+**Players** see a "Find other games" link in the page footer (to `<list>/bnt-enhanced`) while the game is listed.
+
+**Web server.** The shipped `.htaccess` files (the project's and `public/.htaccess`) send exactly this one address to the game,
+ahead of any rule that refuses paths starting with a dot, and leave the rest of `/.well-known/` alone (hosts use
+`/.well-known/acme-challenge/` to renew HTTPS certificates). Do not put a real `game-listing.json` file there: it would be served
+even while the game is not listed. With nginx the `try_files` line of [INSTALL.md](INSTALL.md#4-point-the-web-server-at-public)
+sends it to the game; if your configuration refuses dot-paths (`location ~ /\.`), add an exception ahead of it:
+
+```nginx
+location = /.well-known/game-listing.json {
+    rewrite ^ /index.php last;
+}
+```
+
+To check it: with the listing off, `curl -i https://<game>/.well-known/game-listing.json` should give `404` from the game (not the
+host's error page, and no `403`); turn it on and it should give `200` and the JSON; then check that `/.well-known/acme-challenge/`
+still works. PHP's built-in server (`php -S`) runs one request at a time: the list reads the listing while the admin's own
+request waits, so registering from it times out. A real web server (Apache, nginx with PHP-FPM) handles both.
 
 ## Database upgrades
 

@@ -2,6 +2,10 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # The game list's listing file (issue #164): index.php answers it (404 while the game is not listed), never a file, and ahead
+    # of any rule that refuses dot-paths. The rest of /.well-known/ (such as acme-challenge) is left alone.
+    RewriteRule ^\.well-known/game-listing\.json$ index.php [L]
+
     # Redirect all requests to index.php
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d

@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
+### Added
+
+- **Game list (#164)**: **Admin -> Game list** lets the admin list the game on the public game list at games.dragonsys.org
+  (RealmForge's game list protocol, format 1, engine `bnt-enhanced`). **Off by default.** The page sets the description
+  (1-500 characters), whether each of the two player counts (players, and players active in the last 7 days) is shown (both on by default; either, both or neither can be hidden), the list's address (default
+  `https://games.dragonsys.org`; plain http only for a test list on this computer) and the game's public address (it replaces
+  `app_url` for the game list, so an admin without a shell can set it); a form with a bad value stores nothing. While listed the
+  game answers `GET /.well-known/game-listing.json` itself, built from the live state and sent before any session starts (no
+  cookie, no redirect): the name, description, engine and version, the round's game mode, whether sign-up is open, the player
+  counts (not the NPCs; each is `null` when hidden), the round and its dates, the icon, when it last changed and a few extra facts
+  (modifiers, sectors, turns a day, map layout); while not listed it answers a plain 404. After a save has committed the game
+  registers itself with the list (or unregisters when turned off) with one small request from the server (https only, no redirect,
+  10 seconds, curl or PHP's own streams); the page shows what the list answered, a failed request never blocks a save, and a
+  **Register again** button tries once more. The footer links players to the list ("Find other games") while the game is
+  listed. The shipped `.htaccess` files send exactly `/.well-known/game-listing.json` to the game; the nginx lines and the
+  checks are in the Admin Guide. No database update: the settings and the last result are two rows of `npc_settings`, which the
+  Settings page's reset leaves alone.
+
 ## [3.2.0] - 2026-12-20
 
 A feature release: repairs for armour and damaged components, optional chance in combat with replayable fights, goal missions

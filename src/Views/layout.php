@@ -543,6 +543,9 @@ ob_start();
             <?= htmlspecialchars(\BNT\Version::display()) ?>
             | A Modernized &amp; Enhanced Edition | &copy; <?= date('Y') ?>
             | <a href="<?= htmlspecialchars((string)$sourceUrl) ?>" rel="noopener" style="color: #7f8c8d;">Source code</a> (AGPL-3.0)
+            <?php if (\BNT\Services\GameList::$footerLink !== null): ?>
+            | <a href="<?= htmlspecialchars(\BNT\Services\GameList::$footerLink) ?>" rel="noopener" class="footer-game-list" style="color: #7f8c8d;">Find other games</a>
+            <?php endif; ?>
             <?php if (isset($session)): ?>
             | <a href="/admin/login" class="footer-admin" style="color: #e74c3c; text-decoration: none;">Admin</a>
             <?php endif; ?>

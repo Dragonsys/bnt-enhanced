@@ -3,5 +3,8 @@
 # docs) can be reached. Where the document root is public/ itself (the usual setup), this file is never read.
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # The game list's listing file (issue #164): the game answers it, whatever rules for dot-paths a host adds. The rest of
+    # /.well-known/ (such as acme-challenge, which renews HTTPS certificates) is left alone.
+    RewriteRule ^\.well-known/game-listing\.json$ public/index.php [L]
     RewriteRule ^(?!public/)(.*)$ public/$1 [L]
 </IfModule>

@@ -138,7 +138,7 @@ class CombatController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /combat');
             exit;
         }
@@ -158,7 +158,7 @@ class CombatController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /combat');
             exit;
         }
@@ -178,7 +178,7 @@ class CombatController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /combat');
             exit;
         }
@@ -198,7 +198,7 @@ class CombatController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /combat');
             exit;
         }
@@ -259,7 +259,7 @@ class CombatController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /defenses');
             exit;
         }

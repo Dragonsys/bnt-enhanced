@@ -15,6 +15,8 @@ use BNT\Services\RumourService;
 /** Admin panel: news queue, rumour pool and inspector, protection controls. */
 class ContentAdminController
 {
+    use GuardsCsrf;
+
     public function __construct(
         private Database $db,
         private NewsService $news,
@@ -64,7 +66,8 @@ class ContentAdminController
         if (!$ok && in_array($action, ['reject', 'retract'], true) && $reason === '') {
             $this->session->set('error', 'A reason is required (it is logged to tune the prompt)');
         } else {
-            $this->session->set($ok ? 'message' : 'error', $ok ? ucfirst($action) . ' done' : 'Nothing to ' . $action);
+            $done = ['approve' => 'approved', 'edit' => 'edited and approved', 'reject' => 'rejected', 'retract' => 'retracted'][$action] ?? null;
+            $this->session->set($ok ? 'message' : 'error', $done === null ? 'Unknown action' : ($ok ? "Story $done." : "That story could not be $done."));
         }
         header('Location: /admin/news');
         exit;
@@ -223,15 +226,6 @@ class ContentAdminController
             $out[$k] = (bool)($this->config[$section][$name] ?? false);
         }
         return $out;
-    }
-
-    private function csrf(string $back): void
-    {
-        if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
-            header("Location: $back");
-            exit;
-        }
     }
 
     private function render(string $view, array $data): void

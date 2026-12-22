@@ -11,6 +11,8 @@ use BNT\Services\ContactRequestService;
 /** Admin -> Contact (GitHub issue #266): the inbox of player requests, to read, answer, mark done or open again. */
 class ContactAdminController
 {
+    use GuardsCsrf;
+
     public function __construct(
         private ContactRequestService $contact,
         private Session $session,
@@ -69,15 +71,6 @@ class ContactAdminController
         $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? ($result['message'] ?? 'Done') : ($result['error'] ?? 'Failed'));
         header("Location: $to");
         exit;
-    }
-
-    private function csrf(string $back): void
-    {
-        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
-            $this->session->set('error', 'Invalid request');
-            header("Location: $back");
-            exit;
-        }
     }
 
     private function render(string $view, array $data): void

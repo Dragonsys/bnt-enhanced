@@ -16,6 +16,8 @@ use BNT\Services\TradeService;
 
 class PortController
 {
+    use RequiresAuth;
+
     /** Session key: the sector whose port the player is docked at. Main brings them back here until they exit. */
     public const DOCKED_KEY = 'docked_port';
 
@@ -31,25 +33,6 @@ class PortController
         private ?\BNT\Services\RumourService $rumours = null,
         private ?\BNT\Services\DeviceService $devices = null
     ) {}
-
-    private function requireAuth(): ?array
-    {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /');
-            exit;
-        }
-
-        $shipId = $this->session->getUserId();
-        $ship = $this->shipModel->find($shipId);
-
-        if (!$ship) {
-            $this->session->logout();
-            header('Location: /');
-            exit;
-        }
-
-        return $ship;
-    }
 
     /**
      * Whether the sector has a port to deal with: a trade port, or a starbase (which always has one, even where
@@ -87,7 +70,7 @@ class PortController
                 'buy' => isset($_POST['buy']) && $_POST['buy'] !== '' ? (string)$_POST['buy'] : null,
             ]);
         } else {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         }
         header('Location: /port#refill');
         exit;
@@ -98,7 +81,7 @@ class PortController
     {
         $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->quickTrade === null) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
@@ -227,7 +210,7 @@ class PortController
         // Verify CSRF token
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
@@ -354,12 +337,15 @@ class PortController
     }
 
     /**
-     * Handle colonists loading/unloading at port
+     * What every posting port action starts with: a signed-in player whose ship still exists, a POST carrying a valid
+     * CSRF token, and a sector with a port to deal with. Anyone failing a check is sent on their way here.
+     *
+     * @return array{0: array, 1: array} The refreshed ship and the sector it is in
      */
-    public function colonists(): void
+    private function postedPortRequest(): array
     {
         $ship = $this->requireAuth();
-        
+
         // Refresh ship data
         $ship = $this->shipModel->find((int)$ship['ship_id']);
         if (!$ship) {
@@ -376,7 +362,7 @@ class PortController
         // Verify CSRF token
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
@@ -387,6 +373,16 @@ class PortController
             header('Location: /main');
             exit;
         }
+
+        return [$ship, $sector];
+    }
+
+    /**
+     * Handle colonists loading/unloading at port
+     */
+    public function colonists(): void
+    {
+        [$ship, $sector] = $this->postedPortRequest();
 
         $action = $_POST['action'] ?? '';
         $amount = max(0, (int)($_POST['amount'] ?? 0));
@@ -471,35 +467,7 @@ class PortController
      */
     public function purchase(): void
     {
-        $ship = $this->requireAuth();
-        
-        // Refresh ship data
-        $ship = $this->shipModel->find((int)$ship['ship_id']);
-        if (!$ship) {
-            $this->session->set('error', 'Ship not found');
-            header('Location: /main');
-            exit;
-        }
-
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            header('Location: /port');
-            exit;
-        }
-
-        // Verify CSRF token
-        $token = $_POST['csrf_token'] ?? '';
-        if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
-            header('Location: /port');
-            exit;
-        }
-
-        $sector = $this->universeModel->getSector((int)$ship['sector']);
-        if (!$this->hasPort($sector)) {
-            $this->session->set('error', 'No port in this sector');
-            header('Location: /main');
-            exit;
-        }
+        [$ship, $sector] = $this->postedPortRequest();
 
         // Check if this is a starbase
         if (!$this->universeModel->isStarbase((int)$ship['sector'])) {
@@ -555,7 +523,7 @@ class PortController
         $totalCost = $this->tradeService ? $this->tradeService->adjustPurchase($amount * $pricePerUnit, $ship) : $amount * $pricePerUnit;
 
         if ($ship['credits'] < $totalCost) {
-            $this->session->set('error', 'Not enough credits. Need ' . number_format($totalCost) . ' credits.');
+            $this->session->set('error', 'You need ' . number_format($totalCost) . ' credits for that.');
             return;
         }
 
@@ -582,35 +550,7 @@ class PortController
      */
     public function purchaseDevice(): void
     {
-        $ship = $this->requireAuth();
-        
-        // Refresh ship data
-        $ship = $this->shipModel->find((int)$ship['ship_id']);
-        if (!$ship) {
-            $this->session->set('error', 'Ship not found');
-            header('Location: /main');
-            exit;
-        }
-
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            header('Location: /port');
-            exit;
-        }
-
-        // Verify CSRF token
-        $token = $_POST['csrf_token'] ?? '';
-        if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
-            header('Location: /port');
-            exit;
-        }
-
-        $sector = $this->universeModel->getSector((int)$ship['sector']);
-        if (!$this->hasPort($sector)) {
-            $this->session->set('error', 'No port in this sector');
-            header('Location: /main');
-            exit;
-        }
+        [$ship, $sector] = $this->postedPortRequest();
 
         // Starbase, refusal, price, limit and credit checks live in DeviceService (shared with the API).
         $result = $this->devices
@@ -626,7 +566,7 @@ class PortController
     {
         $this->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
@@ -644,7 +584,7 @@ class PortController
 
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }

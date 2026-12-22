@@ -533,7 +533,7 @@ final class MissionAdminTest extends DbTestCase
         $this->adminLogin();
         $r = $this->web('POST', '/admin/missions/trader', ['csrf_token' => 'nope', 'enabled' => '0', 'goals' => ['1', '2', '3'], 'rewards' => ['1', '2', '3']], true);
         $this->assertSame('/admin/missions', $r['location']);
-        $this->assertContains('Invalid request', $this->web('GET', '/admin/missions', [], true)['body']);
+        $this->assertContains('That page had expired. Reload it and try again.', $this->web('GET', '/admin/missions', [], true)['body']);
         $this->web('POST', '/admin/missions/settings', ['csrf_token' => 'nope', 'trader_min_value' => '5'], true);
         $this->web('POST', '/admin/missions/trader/reset', ['csrf_token' => 'nope'], true);
         $this->assertSame(0, $this->rows(), 'no token, nothing saved');

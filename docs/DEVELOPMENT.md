@@ -86,20 +86,20 @@ written once. Controllers check the input, call a service and render a view or J
 
 ## Adding a page
 
-**A route** in `public/index.php`; `:name` parts are passed to the handler:
+Start with a route in `public/index.php`. Parts written as `:name` are passed to the handler:
 
 ```php
 $router->get('/widgets', fn() => $widgetController->index());
 $router->post('/widgets/:id/polish', fn($id) => $widgetController->polish((int)$id));
 ```
 
-**A service** for the rule, added to `Services::create()` in `src/Core/Services.php` so every caller gets the same one:
+Put the rule in a service, added to `Services::create()` in `src/Core/Services.php` so every caller gets the same one:
 
 ```php
 $s['widgetService'] = new \BNT\Services\WidgetService($db, $config);
 ```
 
-**A controller** in `src/Controllers`, built in `public/index.php` from the services:
+Then write a controller in `src/Controllers` and build it in `public/index.php` from the services:
 
 ```php
 namespace BNT\Controllers;
@@ -126,7 +126,7 @@ class WidgetController
 POST handlers check the CSRF token (`$session->validateCsrfToken($_POST['csrf_token'] ?? '')`), and game actions
 rely on `AccessGate` so a finished round stays locked (`TeamController` also checks with its own `refuseIfLocked()`).
 
-**A view** in `src/Views`. A full page sets its title, captures its HTML and includes the layout:
+The view goes in `src/Views`. A full page sets its title, captures its HTML and includes the layout:
 
 ```php
 <?php
@@ -144,25 +144,25 @@ include __DIR__ . '/layout.php';
 Some controllers instead render a fragment through their own `render()` method, which wraps it in the layout. Always
 escape output with `htmlspecialchars()`.
 
-**Models.** `src/Models/Model.php` is a small base class (`$table`, `$primaryKey`, find and update helpers) used by
-Ship, Planet, Universe and Bounty. New code usually puts its queries in a service instead.
+`src/Models/Model.php` is a small base class (`$table`, `$primaryKey`, find and update helpers) used by Ship, Planet,
+Universe and Bounty. New code usually puts its queries in a service instead.
 
 ## Database changes
 
-Every change needs both:
-
-1. a **migration** in `database/migrations/` that can run again without changing anything already there (`CREATE
-   TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, ...), added to the end of `Migrator::ORDER` in
-   `src/Services/Migrator.php`;
-2. the same change in **`database/schema.sql`**, the complete schema for new databases.
+Every change needs two parts. The first is a migration in `database/migrations/` that can run again without changing
+anything already there (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, ...), added to the end of
+`Migrator::ORDER` in `src/Services/Migrator.php`. The second is the same change in `database/schema.sql`, the complete
+schema for new databases.
 
 `SchemaTest` fails if the two disagree or a migration is missing from `Migrator::ORDER`. It also upgrades a 2.2.0
 database (`tests/fixtures/schema-2.2.0.sql`, with the migrations 2.2.0 recorded in `migrations-2.2.0.txt`) through
 `Migrator`, as Admin -> Database does, and checks that it ends up the same as a fresh install, so a change made only in
-`schema.sql` fails there. Never edit those two fixtures. Each migration runs in its own transaction, and gives up if it waits more than `database.migration_lock_timeout`
-seconds (default 10) for a table lock or runs longer than `database.migration_statement_timeout` seconds (default 120),
-so keep one short: a big data change belongs in a scheduled task. Always use prepared
-statements (`$db->fetchAll($sql, $params)` and friends), never string-built SQL with user input.
+`schema.sql` fails there. Never edit those two fixtures.
+
+Each migration runs in its own transaction. It gives up if it waits more than `database.migration_lock_timeout` seconds
+(default 10) for a table lock or runs longer than `database.migration_statement_timeout` seconds (default 120), so keep
+each one short, and put a big data change in a scheduled task. Always use prepared statements (`$db->fetchAll($sql,
+$params)` and friends), and never build SQL from user input by hand.
 
 ## Timed tasks
 
@@ -188,19 +188,19 @@ is not on the path); without them they are skipped, not failed. The suite also s
 and API tests, and mock OpenRouter and SMTP servers. The runner gives every test server the admin password `secret`
 and points `BNT_LOCAL_CONFIG` at a temporary file, so your own `config/local.php` is never read or changed.
 
-**The installer in a development checkout.** When it finishes, the installer deletes `public/setup/`, which would
-remove the folder from your git checkout. Set `BNT_SETUP_KEEP=1` for the PHP server you develop with to keep it (the
-tests do). `BNT_LOCAL_CONFIG=/path/to/file.php` makes the game read and write a different settings file than
-`config/local.php`.
+In a development checkout, the installer deletes `public/setup/` when it finishes, which would remove the folder from
+your git checkout. Set `BNT_SETUP_KEEP=1` for the PHP server you develop with to keep it (the tests do).
+`BNT_LOCAL_CONFIG=/path/to/file.php` makes the game read and write a different settings file than `config/local.php`.
 
-Randomness in ship fights (chance in combat) comes from one seedable generator, `BNT\Services\CombatRng`, so a test
-or an admin can replay a fight roll for roll (`CombatChanceTest`, Admin -> Replays).
+Randomness in ship fights (chance in combat) comes from one seedable generator, `BNT\Services\CombatRng`, so a test or
+an admin can replay a fight roll for roll (`CombatChanceTest`, Admin -> Replays).
 
 `php scripts/npc_simulate.php` runs the NPCs for seven game days on a 1,000-sector galaxy to check their behaviour.
 
 ## Continuous integration
 
-On GitHub, `.github/workflows/check.yml` runs on every push to `main` and `dev`, on every pull request, and when started by hand (Actions -> Check -> Run workflow):
+On GitHub, `.github/workflows/check.yml` runs on every push to `main` and `dev`, on every pull request, and when started
+by hand (Actions -> Check -> Run workflow). It has four jobs:
 
 | Job | What it checks |
 |-----|----------------|
@@ -209,31 +209,35 @@ On GitHub, `.github/workflows/check.yml` runs on every push to `main` and `dev`,
 | **Tests** | `php tests/run.php` on PHP 8.4, 8.5 and 8.6, each against PostgreSQL 16 (the oldest supported); fails if the database tests were skipped |
 | **SonarQube Cloud** | Bugs, security hotspots, code smells and duplication, with a quality gate on new code. Test coverage is not measured, so `sonar.coverage.exclusions` leaves every file out of the coverage condition. Runs once the `SONAR_TOKEN` repository secret is set (`sonar-project.properties`); skipped until then |
 
-To set up SonarQube Cloud for a fork: sign in at [sonarcloud.io](https://sonarcloud.io) with GitHub, import the repository,
-choose **With GitHub Actions** as the analysis method (Automatic Analysis must be off), put its organization and
-project keys in `sonar-project.properties`, and add the token it gives you as the `SONAR_TOKEN` secret (GitHub ->
-Settings -> Secrets and variables -> Actions).
+To set up SonarQube Cloud for a fork, sign in at [sonarcloud.io](https://sonarcloud.io) with GitHub and import the
+repository. Choose **With GitHub Actions** as the analysis method (Automatic Analysis must be off), put its
+organization and project keys in `sonar-project.properties`, and add the token it gives you as the `SONAR_TOKEN` secret
+(GitHub -> Settings -> Secrets and variables -> Actions).
 
-**Findings that do not apply.** Fix what SonarQube Cloud finds; where a finding is a false alarm, say why next to it:
-`// NOSONAR: <reason>` on the line (for example the game's dice rolls use `mt_rand`, which is not for security and
-can be seeded so `scripts/npc_simulate.php --seed` and the tests replay), or, for a whole folder, an entry under
-`sonar.issue.ignore.multicriteria` in `sonar-project.properties` with its reason. Never edit a migration that has
-been released to change a finding: servers record each migration's checksum.
+Fix what SonarQube Cloud finds. Where a finding is a false alarm, say why next to it, either with
+`// NOSONAR: <reason>` on the line or, for a whole folder, with an entry under `sonar.issue.ignore.multicriteria` in
+`sonar-project.properties` and its reason. The game's dice rolls are an example of the first: they use `mt_rand`, which
+is not for security and can be seeded so `scripts/npc_simulate.php --seed` and the tests replay. Never edit a migration
+that has been released to change a finding, because servers record each migration's checksum.
 
 None of these files is in the release zip.
 
 ## Contributing
 
-**Form fields** need a label a screen reader can read: a `<label for="...">` pointing at the field's `id`, the field
-inside its `<label>`, or an `aria-label` when there is no visible label. A field a loop repeats gets a page-unique id
-from `BNT\Core\Html::fieldId('name')`.
+Form fields need a label a screen reader can read: a `<label for="...">` pointing at the field's `id`, the field inside
+its `<label>`, or an `aria-label` when there is no visible label. A field a loop repeats gets a page-unique id from
+`BNT\Core\Html::fieldId('name')`.
 
-1. Fork the repository and create a branch from `dev` (not `main`, which only gets releases; see [VERSIONING.md](VERSIONING.md#branches)).
+To send a change:
+
+1. Fork the repository and create a branch from `dev`, not `main`, which only gets releases (see
+   [VERSIONING.md](VERSIONING.md#branches)).
 2. Follow PSR-12, with `declare(strict_types=1)` and type declarations on every method.
 3. Add tests for new rules, and a migration plus `schema.sql` change for database changes.
 4. Update the docs: [PLAYER_GUIDE.md](PLAYER_GUIDE.md), [ADMIN_GUIDE.md](ADMIN_GUIDE.md),
    [API_DOCUMENTATION.md](API_DOCUMENTATION.md) and [CHANGELOG.md](CHANGELOG.md) as needed. Put the CHANGELOG entry
-   under the heading that matches the change (Added, Changed, Fixed, Removed...): it decides the next version.
+   under the heading that matches the change (Added, Changed, Fixed, Removed...), because that heading decides the next
+   version.
 5. Run `php tests/run.php` and open a pull request into `dev`; the checks above must pass.
 
 The code is AGPL-3.0-or-later; contributions are accepted under the same licence.

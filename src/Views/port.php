@@ -17,7 +17,7 @@ ob_start();
 <?php if ($isStarbase): ?>
 <div class="alert alert-success" style="background: rgba(46, 204, 113, 0.2); border-color: #2ecc71; margin-bottom: 20px;">
     <strong>🛡️ Starbase Services</strong><br>
-    This is a protected starbase sector. Combat is prohibited. Ship upgrades and equipment purchases are available.
+    This is a protected starbase sector. Combat is prohibited here, and you can buy ship upgrades and equipment.
 </div>
 <?php endif; ?>
 

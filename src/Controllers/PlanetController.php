@@ -92,7 +92,7 @@ class PlanetController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /planet/' . $planetId);
             exit;
         }
@@ -155,7 +155,7 @@ class PlanetController
         ]);
         $this->planetModel->tend($planetId);   // claiming a planet starts its clock and ends independence (issue #149)
 
-        $this->session->set('message', "Planet colonized! Transferred $colonistsToTransfer colonists.");
+        $this->session->set('message', "Planet colonized. You moved $colonistsToTransfer colonists down from your ship.");
         header('Location: /planet/' . $planetId);
         exit;
     }
@@ -208,7 +208,7 @@ class PlanetController
     {
         $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         } else {
             $r = $this->planetModel->setShared($planetId, (int)$ship['ship_id'], !empty($_POST['shared']));
             $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
@@ -231,7 +231,7 @@ class PlanetController
         $ship = $this->requireAuth();
 
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         } else {
             $this->transfers ??= new PlanetTransferService($this->shipModel->getDb());
             $r = $this->transfers->transfer($ship, $planetId, (string)($_POST['resource_type'] ?? ''),
@@ -253,7 +253,7 @@ class PlanetController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /planet/manage/' . $planetId);
             exit;
         }
@@ -319,7 +319,7 @@ class PlanetController
     {
         $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         } elseif ($this->gate) {
             $r = $this->gate->start($ship, $planetId);
             $this->session->set($r['success'] ? 'message' : 'error', $r['text']);
@@ -335,7 +335,7 @@ class PlanetController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /planet/manage/' . $planetId);
             exit;
         }
@@ -365,7 +365,7 @@ class PlanetController
             $planet['ore'] < $baseOre ||
             $planet['organics'] < $baseOrganics ||
             $planet['goods'] < $baseGoods) {
-            $this->session->set('error', "Not enough resources. Need: $baseCost credits, $baseOre ore, $baseOrganics organics, $baseGoods goods");
+            $this->session->set('error', "Not enough resources. A base costs $baseCost credits, $baseOre ore, $baseOrganics organics and $baseGoods goods.");
             header('Location: /planet/manage/' . $planetId);
             exit;
         }
@@ -385,7 +385,7 @@ class PlanetController
         // Update sector ownership
         $this->updateSectorOwnership($planet['sector_id']);
 
-        $this->session->set('message', 'Base construction complete! This sector may now be under your control.');
+        $this->session->set('message', 'The base is finished. This sector may now be under your control.');
         header('Location: /planet/manage/' . $planetId);
         exit;
     }

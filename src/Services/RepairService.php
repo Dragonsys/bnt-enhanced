@@ -165,7 +165,7 @@ final class RepairService
         }
         $cost = $this->armourCost($ship, $points);
         if ((int)$ship['credits'] < $cost) {
-            return $this->fail('Not enough credits. Need ' . number_format($cost) . ' credits.', 'INSUFFICIENT_CREDITS');
+            return $this->fail('You need ' . number_format($cost) . ' credits for that.', 'INSUFFICIENT_CREDITS');
         }
         // One guarded UPDATE, so a double click cannot overspend or overfill the ship.
         $done = $this->db->execute(

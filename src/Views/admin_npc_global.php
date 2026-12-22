@@ -107,7 +107,7 @@ $checks = [
     <button class="btn" name="action" value="toggle_npcs">
         <?= $npcEnabled ? 'Disable' : 'Enable' ?> all NPC activity (scripted + LLM)
     </button>
-    <span style="margin-left:10px; color:#95a5a6;">Currently <?= $npcEnabled ? 'enabled' : 'disabled' ?>.</span>
+    <span style="margin-left:10px; color:#95a5a6;">Right now it is <?= $npcEnabled ? 'enabled' : 'disabled' ?>.</span>
 </form>
 <p style="color:#95a5a6;">Each round sets this, and LLM control, from the <a href="/admin/universe">Living Galaxy</a> modifier when the
     universe is created or reset. The buttons here are for emergencies during the round.</p>

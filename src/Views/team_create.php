@@ -49,7 +49,7 @@ ob_start();
             <ul style="margin-left: 20px; color: #e0e0e0; line-height: 1.8;">
                 <li>Team members can't attack each other</li>
                 <li>Share sector defenses with teammates</li>
-                <li>Team chat for private communication</li>
+                <li>Private team chat</li>
                 <li>Combined team statistics and rankings</li>
                 <li>Coordinate attacks and trading routes</li>
             </ul>
@@ -60,9 +60,8 @@ ob_start();
             <ul style="margin-left: 20px; color: #e0e0e0; line-height: 1.8;">
                 <li>Invite and manage team members</li>
                 <li>Update team description and settings</li>
-                <li>Can kick members if needed</li>
-                <li>Must disband team or transfer leadership before leaving</li>
-                <li>Lead your team to victory!</li>
+                <li>Remove members when you need to</li>
+                <li>Disband the team or hand over leadership before you leave</li>
             </ul>
         </div>
 

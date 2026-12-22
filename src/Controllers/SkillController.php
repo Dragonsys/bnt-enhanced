@@ -76,7 +76,7 @@ class SkillController
         // Verify CSRF token
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid security token');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /skills');
             exit;
         }

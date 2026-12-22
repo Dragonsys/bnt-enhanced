@@ -283,7 +283,7 @@
 <?php else: ?>
 <div style="background: rgba(127, 140, 141, 0.1); padding: 20px; border-radius: 8px; border: 1px solid rgba(127, 140, 141, 0.3); margin-bottom: 30px;">
     <p style="color: #95a5a6; margin: 0; text-align: center;">
-        This player is not currently in a team.
+        This player is not in a team.
     </p>
 </div>
 <?php endif; ?>

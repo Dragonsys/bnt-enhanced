@@ -28,7 +28,7 @@ class ApiTokenController
     {
         $ship = $this->requireShip();
         if (!$this->csrfValid()) {
-            $this->back('error', 'Invalid request');
+            $this->back('error', 'That page had expired. Reload it and try again.');
         }
         return $ship;
     }

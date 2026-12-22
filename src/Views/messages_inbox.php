@@ -47,7 +47,7 @@ ob_start();
 <?php if (empty($messages)): ?>
 <div style="text-align: center; padding: 40px;">
     <p style="color: #7f8c8d; font-size: 18px;">Your inbox is empty.</p>
-    <p style="color: #7f8c8d;">No messages yet!</p>
+    <p style="color: #7f8c8d;">Messages from other captains will show up here.</p>
 </div>
 <?php else: ?>
 <form id="bulk-delete" action="/messages/delete-selected" method="post" style="margin: 0 0 10px;">

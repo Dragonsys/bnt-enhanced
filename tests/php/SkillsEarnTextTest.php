@@ -47,12 +47,12 @@ final class SkillsEarnTextTest extends TestCase
         $items = $this->earnList();
         $text = implode("\n", $items);
         $this->assertSame(3, CombatService::KILL_SKILL_POINTS, 'a kill is worth 3 points');
-        $this->assertTrue(str_contains($text, 'Earn ' . CombatService::KILL_SKILL_POINTS . ' points for each ship you destroy'), $text);
-        $this->assertTrue(str_contains($text, 'Earn ' . CombatService::CAPTURE_SKILL_POINTS . ' points for capturing a planet'), $text);
+        $this->assertTrue(str_contains($text, CombatService::KILL_SKILL_POINTS . ' points for each ship you destroy'), $text);
+        $this->assertTrue(str_contains($text, CombatService::CAPTURE_SKILL_POINTS . ' points for capturing a planet'), $text);
         $this->assertTrue(str_contains($text, 'every ' . number_format(TradeService::TRADE_CREDITS_PER_SKILL_POINT) . ' credits a single trade is worth'), $text);
         $this->assertTrue(str_contains($text, 'multiple of ' . TradeService::UPGRADE_LEVELS_PER_SKILL_POINT), $text);
         $this->assertSame(100, ExploredSectors::SECTORS_PER_SKILL_POINT, 'exploration pays per 100 sectors');
-        $this->assertTrue(str_contains($text, 'Exploration: Earn 1 point for every ' . ExploredSectors::SECTORS_PER_SKILL_POINT . ' different sectors you visit'), $text);
+        $this->assertTrue(str_contains($text, 'Exploration: 1 point for every ' . ExploredSectors::SECTORS_PER_SKILL_POINT . ' different sectors you visit'), $text);
     }
 
     public function testTheListPromisesNothingTheGameDoesNotGive(): void

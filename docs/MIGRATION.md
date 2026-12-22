@@ -1,6 +1,6 @@
 # Migration Guide: From Legacy BNT to Modern Version
 
-This document explains the differences between the old BlackNova Traders and this modernized version.
+This guide walks through how the old BlackNova Traders differs from this modernized version.
 
 ## Moving a server from the old version
 
@@ -14,20 +14,18 @@ securely hashed, so they cannot be carried over.
 ## Major Changes
 
 ### PHP Version
-- **Old**: PHP 4/5 with register_globals
-- **New**: PHP 8.4+ with modern features
+The old game ran on PHP 4/5 and relied on register_globals. This version needs PHP 8.4+ and uses its modern features.
 
 ### Database
-- **Old**: MySQL with ADOdb abstraction layer
-- **New**: PostgreSQL 16+ with native PDO
+The old game used MySQL through the ADOdb abstraction layer. This version uses PostgreSQL 16+ through native PDO.
 
 ### Security
-- **Old**: SQL injection vulnerabilities, plain-text passwords, no CSRF protection
-- **New**: Prepared statements, bcrypt passwords, CSRF tokens, XSS prevention
+The old game had SQL injection holes, stored passwords in plain text and had no CSRF protection. This version uses
+prepared statements, bcrypt passwords, CSRF tokens and XSS prevention.
 
 ### Architecture
-- **Old**: Procedural code, mixed logic and presentation
-- **New**: MVC pattern, separation of concerns, namespaces
+The old code was procedural, with logic and presentation mixed together. This version follows the MVC pattern, keeps
+concerns apart and uses namespaces.
 
 ## Code Comparison
 
@@ -116,12 +114,9 @@ CREATE TABLE ships (
 )
 ```
 
-### Key Differences:
-- `AUTO_INCREMENT` → `SERIAL`
-- Plain text passwords → bcrypt hashes (255 chars)
-- Added constraints and foreign keys
-- Added indexes for performance
-- Boolean types instead of 'Y'/'N' strings
+### Key Differences
+`AUTO_INCREMENT` became `SERIAL`, and plain text passwords became bcrypt hashes (255 chars). The new schema adds
+constraints, foreign keys and indexes for performance, and uses boolean types instead of 'Y'/'N' strings.
 
 ## Configuration Changes
 
@@ -255,28 +250,31 @@ $this->db->execute(
 
 ## What's Not Migrated
 
-The original game's features have all been migrated, including trade routes, Genesis torpedoes and the special
-devices (beacons, warp editors, emergency warp). [BLACKNOVA_FEATURE_COMPARISON.md](BLACKNOVA_FEATURE_COMPARISON.md)
-lists each feature's status. News and the scheduler are implemented. Planetary economy includes food, population growth/starvation, tax income, and capped interest. See [SCHEDULER.md](SCHEDULER.md) for configuration and the upgrade migration.
+Nothing from the original game is missing: its features have all been migrated, including trade routes, Genesis
+torpedoes and the special devices (beacons, warp editors, emergency warp).
+[BLACKNOVA_FEATURE_COMPARISON.md](BLACKNOVA_FEATURE_COMPARISON.md) lists each feature's status. News and the scheduler
+are implemented, and the planetary economy covers food, population growth and starvation, tax income, and capped
+interest. See [SCHEDULER.md](SCHEDULER.md) for configuration and the upgrade migration.
 
-All other major features including combat, planets, teams, banking, messaging, and rankings have been fully implemented with modern security and architecture.
+The other major features, including combat, planets, teams, banking, messaging and rankings, have been fully
+implemented with modern security and architecture.
 
 ### Successfully Migrated Features
 
-The following features from the original game have been completely reimplemented:
+These features of the original game have been completely reimplemented:
 
-- ✅ **Combat System** - Ship attacks, planet attacks, defense deployment with full damage calculations
-- ✅ **Planet Management** - Colonization, production allocation, base construction, resource management
-- ✅ **Sector Defenses** - Mine and fighter deployment, defense vs defense combat
-- ✅ **Teams/Alliances** - Full team system with invitations, messaging, and management
-- ✅ **IGB** - Complete Intergalactic Bank with deposits, withdrawals, transfers, and loans
-- ✅ **Mail System** - Player-to-player messaging with inbox/sent folders
-- ✅ **Rankings** - Player and team rankings with multiple sort options
-- ✅ **Ship Upgrades** - 10 component upgrade system with exponential costs
-- ✅ **Player Profiles** - Comprehensive player information and search
-- ✅ **Attack Logs** - Complete combat history tracking
+- ✅ **Combat System**: ship attacks, planet attacks and defense deployment, with full damage calculations
+- ✅ **Planet Management**: colonization, production allocation, base construction and resource management
+- ✅ **Sector Defenses**: mine and fighter deployment, and defense vs defense combat
+- ✅ **Teams/Alliances**: a full team system with invitations, messaging and management
+- ✅ **IGB**: the complete Intergalactic Bank, with deposits, withdrawals, transfers and loans
+- ✅ **Mail System**: player-to-player messaging with inbox and sent folders
+- ✅ **Rankings**: player and team rankings with several sort options
+- ✅ **Ship Upgrades**: a 10 component upgrade system with exponential costs
+- ✅ **Player Profiles**: comprehensive player information and search
+- ✅ **Attack Logs**: complete combat history tracking
 
-These can be extended or enhanced using the same patterns as existing features.
+You can extend or enhance any of them with the same patterns the existing features use.
 
 ## Extending the Game
 
@@ -328,14 +326,9 @@ include __DIR__ . '/layout.php';
 
 ## Performance Comparison
 
-The new version should be significantly faster:
-
-1. **Native PDO** vs ADOdb abstraction layer
-2. **Prepared statement caching** by PostgreSQL
-3. **Efficient indexes** on foreign keys
-4. **Modern PHP 8.4 JIT** compiler
-5. **No register_globals** overhead
-6. **Proper opcache** utilization
+The new version should be significantly faster. It talks to the database through native PDO instead of the ADOdb
+abstraction layer, and PostgreSQL caches its prepared statements. Foreign keys have efficient indexes, the PHP 8.4 JIT
+compiler is available, register_globals is gone along with its overhead, and opcache is properly used.
 
 ## Security Improvements Summary
 
@@ -350,4 +343,4 @@ The new version should be significantly faster:
 
 ## Questions?
 
-If you have questions about migrating or need help with the new architecture, please open an issue in the repository.
+If you have questions about migrating or the new architecture, open an issue in the repository.

@@ -520,7 +520,7 @@ class MissionsTest extends DbTestCase
         $this->web('POST', '/missions/claim', ['csrf_token' => $this->csrf('/skills'), 'mission' => 'trader']);
         $this->assertContains('Not there yet', $this->web('GET', '/missions')['body']);
         $this->web('POST', '/missions/claim', ['csrf_token' => 'nope', 'mission' => 'trader']);
-        $this->assertContains('Invalid request', $this->web('GET', '/missions')['body']);
+        $this->assertContains('That page had expired. Reload it and try again.', $this->web('GET', '/missions')['body']);
         $this->web('POST', '/missions/claim', ['csrf_token' => $this->csrf('/skills'), 'mission' => 'nonsense']);
         $this->assertContains('Unknown mission', $this->web('GET', '/missions')['body']);
         $this->assertSame(21000, $this->credits($me));

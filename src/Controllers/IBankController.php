@@ -88,7 +88,7 @@ class IBankController
         // Validate CSRF token
         $submittedToken = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($submittedToken)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /ibank');
             exit;
         }
@@ -124,7 +124,7 @@ class IBankController
         // Validate CSRF token
         $submittedToken = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($submittedToken)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /ibank');
             exit;
         }
@@ -160,7 +160,7 @@ class IBankController
         // Validate CSRF token
         $submittedToken = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($submittedToken)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /ibank');
             exit;
         }
@@ -216,7 +216,7 @@ class IBankController
         // Validate CSRF token
         $submittedToken = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($submittedToken)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /ibank');
             exit;
         }
@@ -259,7 +259,7 @@ class IBankController
         // Validate CSRF token
         $submittedToken = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($submittedToken)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /ibank');
             exit;
         }
@@ -321,7 +321,7 @@ class IBankController
             exit;
         }
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->planetCredits === null) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /ibank');
             exit;
         }

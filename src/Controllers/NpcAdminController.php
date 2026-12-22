@@ -398,7 +398,7 @@ class NpcAdminController
     private function checkCsrf(string $redirect): void
     {
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: ' . $redirect);
             exit;
         }

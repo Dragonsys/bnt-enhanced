@@ -66,7 +66,7 @@ class UpgradeController
             exit;
         }
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->repairs === null) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /upgrades#repairs');
             exit;
         }
@@ -130,9 +130,12 @@ class UpgradeController
     }
 
     /**
-     * Process component upgrade
+     * What a posted component upgrade or downgrade starts with: a logged-in player, a valid CSRF token, a component
+     * named in the form, and the player's ship. Each failed check sends them back where they belong.
+     *
+     * @return array{0: int, 1: string, 2: array} The player id, the component and the player's ship
      */
-    public function upgrade(): void
+    private function postedComponentChange(): array
     {
         // Require authentication
         if (!$this->session->isLoggedIn()) {
@@ -149,7 +152,7 @@ class UpgradeController
         // Validate CSRF token
         $submittedToken = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($submittedToken)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /upgrades');
             exit;
         }
@@ -163,12 +166,22 @@ class UpgradeController
             exit;
         }
 
-        // Upgrades are sold at starbases, as in the API, with the starbase's alignment prices.
         $ship = $this->shipModel->find($playerId);
         if (!$ship) {
             header('Location: /');
             exit;
         }
+
+        return [$playerId, $component, $ship];
+    }
+
+    /**
+     * Process component upgrade
+     */
+    public function upgrade(): void
+    {
+        // Upgrades are sold at starbases, as in the API, with the starbase's alignment prices.
+        [, $component, $ship] = $this->postedComponentChange();
         $outcome = $this->tradeService->buyUpgrade($ship, $component, true, self::levels());
         $result = $outcome['success'] ? $outcome['result'] : ($outcome['details'] ?? ['success' => false, 'error' => $outcome['error']]);
         $result['success'] = $outcome['success'];
@@ -206,7 +219,7 @@ class UpgradeController
             exit;
         }
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '') || $this->upgradeTarget === null) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /upgrades');
             exit;
         }
@@ -232,41 +245,8 @@ class UpgradeController
      */
     public function downgrade(): void
     {
-        // Require authentication
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /');
-            exit;
-        }
-
-        $playerId = $this->session->getUserId();
-        if (!$playerId) {
-            header('Location: /');
-            exit;
-        }
-
-        // Validate CSRF token
-        $submittedToken = $_POST['csrf_token'] ?? '';
-        if (!$this->session->validateCsrfToken($submittedToken)) {
-            $this->session->set('error', 'Invalid request');
-            header('Location: /upgrades');
-            exit;
-        }
-
-        // Get component from POST
-        $component = self::postString('component');
-
-        if (empty($component)) {
-            $this->session->set('error', 'Component not specified');
-            header('Location: /upgrades');
-            exit;
-        }
-
         // Selling a level back also happens at a starbase.
-        $ship = $this->shipModel->find($playerId);
-        if (!$ship) {
-            header('Location: /');
-            exit;
-        }
+        [$playerId, $component, $ship] = $this->postedComponentChange();
         if ($ship && $this->tradeService !== null && !$this->tradeService->isAtStarbase($ship)) {
             $this->session->set('error', 'Upgrades can only be sold back at a starbase');
             header('Location: /upgrades');
@@ -299,7 +279,7 @@ class UpgradeController
             exit;
         }
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /upgrades#refit');
             exit;
         }

@@ -1,7 +1,7 @@
 <h2>Alignment</h2>
 
 <?php if (!$alignmentService->enabled()): ?>
-    <div class="alert alert-info">The alignment system is currently disabled on this server.</div>
+    <div class="alert alert-info">The alignment system is switched off on this server.</div>
 <?php else: ?>
 <?php
 $a = (int)$ship['alignment'];

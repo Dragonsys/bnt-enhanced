@@ -10,13 +10,13 @@
 
 <div style="margin-bottom: 20px;">
     <p style="color: #95a5a6;">
-        Showing attacks against you (<?= number_format($totalCount) ?> total attacks)
+        Showing the attacks made against you (<?= number_format($totalCount) ?> in total)
     </p>
 </div>
 
 <?php if (empty($attacks)): ?>
     <div class="alert alert-info">
-        No attacks received yet. You haven't been attacked by anyone.
+        Nobody has attacked you yet.
     </div>
 <?php else: ?>
     <div style="overflow-x: auto;">

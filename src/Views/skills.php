@@ -82,11 +82,11 @@ ob_start();
 <div class="skills-earn-box">
     <h3 class="skills-earn-title">How to Earn Skill Points</h3>
     <ul class="hint-list skills-earn">
-        <li><strong>Trading:</strong> Earn 1 point for every <?= number_format(\BNT\Services\TradeService::TRADE_CREDITS_PER_SKILL_POINT) ?> credits a single trade is worth</li>
-        <li><strong>Combat Victory:</strong> Earn <?= \BNT\Services\CombatService::KILL_SKILL_POINTS ?> points for each ship you destroy</li>
-        <li><strong>Planet Capture:</strong> Earn <?= \BNT\Services\CombatService::CAPTURE_SKILL_POINTS ?> points for capturing a planet</li>
-        <li><strong>Upgrades:</strong> Earn 1 point each time a ship component reaches a level that is a multiple of <?= \BNT\Services\TradeService::UPGRADE_LEVELS_PER_SKILL_POINT ?></li>
-        <li><strong>Exploration:</strong> Earn 1 point for every <?= \BNT\Services\ExploredSectors::SECTORS_PER_SKILL_POINT ?> different sectors you visit (sectors only seen on a long-range scan do not count)</li>
+        <li><strong>Trading:</strong> 1 point for every <?= number_format(\BNT\Services\TradeService::TRADE_CREDITS_PER_SKILL_POINT) ?> credits a single trade is worth</li>
+        <li><strong>Combat Victory:</strong> <?= \BNT\Services\CombatService::KILL_SKILL_POINTS ?> points for each ship you destroy</li>
+        <li><strong>Planet Capture:</strong> <?= \BNT\Services\CombatService::CAPTURE_SKILL_POINTS ?> points for capturing a planet</li>
+        <li><strong>Upgrades:</strong> 1 point each time a ship component reaches a level that is a multiple of <?= \BNT\Services\TradeService::UPGRADE_LEVELS_PER_SKILL_POINT ?></li>
+        <li><strong>Exploration:</strong> 1 point for every <?= \BNT\Services\ExploredSectors::SECTORS_PER_SKILL_POINT ?> different sectors you visit (sectors only seen on a long-range scan do not count)</li>
     </ul>
 </div>
 

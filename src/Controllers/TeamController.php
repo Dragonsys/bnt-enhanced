@@ -98,7 +98,7 @@ class TeamController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /teams/create');
             exit;
         }
@@ -135,7 +135,7 @@ class TeamController
             exit;
         }
 
-        $this->session->set('message', "Team '$name' created successfully!");
+        $this->session->set('message', "Team '$name' created.");
         header("Location: /teams/$teamId");
         exit;
     }
@@ -185,7 +185,7 @@ class TeamController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /teams');
             exit;
         }
@@ -241,7 +241,7 @@ class TeamController
         $ship = $this->requireAuth();
         $back = (int)$ship['team'] > 0 ? '/teams/' . (int)$ship['team'] . '#treasury' : '/teams';
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         } elseif (!$this->treasury) {
             $this->session->set('error', 'The team treasury is not available');
         } else {
@@ -263,7 +263,7 @@ class TeamController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /teams');
             exit;
         }
@@ -313,7 +313,7 @@ class TeamController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /teams');
             exit;
         }
@@ -383,7 +383,7 @@ class TeamController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /teams');
             exit;
         }
@@ -397,7 +397,7 @@ class TeamController
         $result = $this->teamModel->acceptInvitation($invitationId, (int)$ship['ship_id']);
 
         if ($result) {
-            $this->session->set('message', 'You have joined the team!');
+            $this->session->set('message', 'You have joined the team.');
         } else {
             $this->session->set('error', 'Invitation not found or expired, or the team already has its quota of protected members');
         }
@@ -416,7 +416,7 @@ class TeamController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /teams');
             exit;
         }
@@ -438,7 +438,7 @@ class TeamController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /teams/' . $teamId);
             exit;
         }
@@ -481,7 +481,7 @@ class TeamController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /teams/' . $teamId);
             exit;
         }
@@ -516,7 +516,7 @@ class TeamController
         // Verify CSRF
         $token = $_POST['csrf_token'] ?? '';
         if (!$this->session->validateCsrfToken($token)) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /teams/' . $teamId);
             exit;
         }

@@ -54,7 +54,7 @@ ob_start();
                         Starbase (Safe Zone)
                     </label>
                     <small style="color: #7f8c8d; display: block; margin-top: 5px;">
-                        Starbases prohibit combat and allow ship upgrades
+                        Combat is not allowed at starbases, and ships can be upgraded there
                     </small>
                 </div>
 
@@ -78,7 +78,7 @@ ob_start();
                     <label for="f-beacon" style="display: block; margin-bottom: 5px;">Beacon Message:</label>
                     <textarea id="f-beacon" name="beacon" rows="3" style="width: 100%;"><?= htmlspecialchars($sector['beacon'] ?? '') ?></textarea>
                     <small style="color: #7f8c8d; display: block; margin-top: 5px;">
-                        Beacon message displayed to players entering this sector
+                        Players see this message when they enter the sector
                     </small>
                 </div>
             </div>
@@ -115,7 +115,7 @@ ob_start();
             <?php else: ?>
             <div>
                 <h3>Port Inventory</h3>
-                <p style="color: #7f8c8d; font-style: italic;">No port inventory available - this sector has no port.</p>
+                <p style="color: #7f8c8d; font-style: italic;">There is no port inventory because this sector has no port.</p>
             </div>
             <?php endif; ?>
         </div>
@@ -184,7 +184,7 @@ ob_start();
                 </table>
             </div>
             <?php else: ?>
-            <p style="color: #7f8c8d;">No planets currently exist in this sector.</p>
+            <p style="color: #7f8c8d;">This sector has no planets.</p>
             <?php endif; ?>
 
             <?php if ((int)$sector['sector_id'] === 1): ?>
@@ -273,7 +273,7 @@ ob_start();
                 </table>
             </div>
             <?php else: ?>
-            <p style="color: #7f8c8d;">No navigation links currently exist for this sector.</p>
+            <p style="color: #7f8c8d;">This sector has no navigation links.</p>
             <?php endif; ?>
 
             <div style="background: rgba(15, 76, 117, 0.3); padding: 20px; border-radius: 8px; margin-top: 20px;">
@@ -288,7 +288,7 @@ ob_start();
                         </button>
                     </div>
                     <small style="color: #7f8c8d; display: block; margin-top: 5px;">
-                        Links are bidirectional. Creating a link from Sector <?= (int)$sector['sector_id'] ?> to Sector X will also create a link from Sector X back to Sector <?= (int)$sector['sector_id'] ?>.
+                        Links work both ways: a link from Sector <?= (int)$sector['sector_id'] ?> to Sector X also creates one from Sector X back to Sector <?= (int)$sector['sector_id'] ?>.
                     </small>
                 </form>
             </div>

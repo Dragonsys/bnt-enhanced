@@ -112,11 +112,11 @@ Subject: <?= htmlspecialchars($originalMessage['subject']) ?>
     <h3>Messaging Tips</h3>
     <ul style="margin-left: 20px; color: #e0e0e0; line-height: 1.8;">
         <li>Messages are private between you and the recipient</li>
-        <li>Use team chat for group coordination</li>
-        <li>Be respectful - harassment will not be tolerated</li>
-        <li>Subject line helps organize your messages</li>
-        <li>Messages cannot be edited once sent</li>
-        <li>Deleted messages cannot be recovered</li>
+        <li>Use team chat when you are coordinating a group</li>
+        <li>Be respectful; harassment is not tolerated</li>
+        <li>A clear subject line makes your messages easier to find later</li>
+        <li>A message cannot be edited once it is sent</li>
+        <li>A deleted message cannot be recovered</li>
     </ul>
 </div>
 

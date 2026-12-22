@@ -73,7 +73,7 @@ class ContactController
     {
         $ship = $this->requireShip();
         if (!$this->csrfValid()) {
-            $this->done('/contacts', 'error', 'Invalid request');
+            $this->done('/contacts', 'error', 'That page had expired. Reload it and try again.');
         }
         $target = $this->targetId();
         $back = $this->backTo($target);

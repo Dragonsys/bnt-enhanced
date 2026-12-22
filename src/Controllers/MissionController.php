@@ -56,7 +56,7 @@ class MissionController
     {
         $ship = $this->requireShip();
         if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? ''))) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
         } else {
             $result = $this->missions->claim((int)$ship['ship_id'], (string)($_POST['mission'] ?? ''));
             $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);

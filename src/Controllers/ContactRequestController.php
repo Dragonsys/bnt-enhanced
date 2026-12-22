@@ -37,7 +37,7 @@ class ContactRequestController
     {
         $ship = $this->requireShip();
         if (!$this->csrfValid()) {
-            $this->session->set('error', 'Invalid request');
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /contact-admin');
             exit;
         }

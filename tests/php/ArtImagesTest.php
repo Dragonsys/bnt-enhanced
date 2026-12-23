@@ -69,7 +69,7 @@ final class ArtImagesTest extends TestCase
 
     public function testTheSlotsAreTheGamesPicturesAndEveryOneHasAShippedOriginal(): void
     {
-        $expected = ['ship-balanced', 'ship-merchant', 'ship-phantom', 'ship-scout', 'ship-seeker', 'ship-warship',
+        $expected = ['logo', 'ship-balanced', 'ship-merchant', 'ship-phantom', 'ship-scout', 'ship-seeker', 'ship-warship',
             'station-orbital', 'station-base', 'planet-terran', 'planet-pirate', 'planet-federation', 'planet-npc', 'planet-player',
             'sector-nebula', 'background'];
         $this->assertSame($expected, array_keys(ArtImages::SLOTS));
@@ -89,6 +89,8 @@ final class ArtImagesTest extends TestCase
         }
         $this->assertSame('wide', ArtImages::SLOTS['sector-nebula']['shape']);
         $this->assertSame('wide', ArtImages::SLOTS['background']['shape']);
+        $this->assertSame('banner', ArtImages::SLOTS['logo']['shape'], 'the logo is wide and short, kept with its transparency');
+        $this->assertSame([1200, 400], ArtImages::target('logo'));
         $this->assertFalse(ArtImages::isSlot('../config/config'));
         $this->assertFalse(ArtImages::isSlot('nope'));
         // The shipped pictures are valid in their own slots.
@@ -99,7 +101,7 @@ final class ArtImagesTest extends TestCase
             [$min, $max] = ArtImages::rules($slot)['ratio'];
             $this->assertTrue($ratio >= $min && $ratio <= $max, "the shipped $slot fits its own slot's shape ($ratio)");
         }
-        $this->assertSame(15, count($art->describe()));
+        $this->assertSame(16, count($art->describe()));
     }
 
     public function testTheTypeComesFromTheContentNotTheNameOrTheBrowser(): void
@@ -188,6 +190,34 @@ final class ArtImagesTest extends TestCase
         // A JPEG upload is stored as WebP too.
         $this->assertTrue($art->store('station-base', $this->picture('jpeg', 640, 640, 'x.png'))['ok']);
         $this->assertSame(IMAGETYPE_WEBP, getimagesize($this->dir . '/station-base.webp')[2]);
+    }
+
+    /** Issue #309: the logo slot takes a wide, short picture (about three times wider than tall) and keeps its transparency. */
+    public function testTheLogoSlotTakesAWideShortPicture(): void
+    {
+        $art = new ArtImages($this->dir);
+        $this->assertTrue($art->inspect($this->picture('png', 1200, 403), 'logo')['ok'], 'the shipped shape is fine');
+        $this->assertTrue($art->inspect($this->picture('png', 900, 300), 'logo')['ok']);
+
+        $square = $art->inspect($this->picture('png', 1200, 1200), 'logo');
+        $this->assertFalse($square['ok'], 'a square picture is not a logo shape');
+        $this->assertContains('wide picture', (string)$square['error']);
+        $this->assertFalse($art->inspect($this->picture('png', 1600, 900), 'logo')['ok'], 'a landscape picture is too tall for the logo slot');
+        $this->assertFalse($art->inspect($this->picture('png', 2000, 300), 'logo')['ok'], 'and a thin strip is too flat');
+        $small = $art->inspect($this->picture('png', 400, 133), 'logo');
+        $this->assertFalse($small['ok']);
+        $this->assertContains('at least 600 pixels wide', (string)$small['error']);
+
+        $r = $art->store('logo', $this->picture('png', 3000, 1000));
+        $this->assertSame([2000, 667], [$r['width'], $r['height']], 'wider than 2000 px is scaled down');
+        $r = $art->store('logo', $this->picture('png', 1200, 400));
+        $this->assertSame([1200, 400], [$r['width'], $r['height']], 'a picture within the limits keeps its size');
+        $this->assertSame([1200, 400], array_slice(getimagesize($this->dir . '/logo.webp'), 0, 2));
+        $this->assertSame(1, preg_match('#^/art/logo\.webp\?v=\d+$#', (string)ArtImages::customUrl('logo')), 'the upload is linked with its version');
+        $corner = imagecreatefromwebp($this->dir . '/logo.webp');
+        $this->assertSame(127, (imagecolorat($corner, 0, 0) >> 24) & 0x7F, 'the transparent corner stays transparent');
+        $this->assertTrue($art->restore('logo'));
+        $this->assertNull(ArtImages::customUrl('logo'), 'the shipped logo shows again after a restore');
     }
 
     public function testLargePicturesAreScaledDownToTheSlotsLargestSize(): void

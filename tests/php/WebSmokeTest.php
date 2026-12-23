@@ -2778,7 +2778,8 @@ class WebSmokeTest extends DbTestCase
         $page = $this->web('GET', '/admin/images');
         $this->assertPage($page, 'images page', ['Replace any picture', 'Original', 'enctype="multipart/form-data"', 'id="slot-ship-scout"',
             'id="slot-background"', 'id="slot-planet-player"', 'Deep Space background', 'Sector nebula', 'Shipped: 1162 x 1111 px']);
-        $this->assertSame(15, substr_count($page['body'], 'class="art-card"'), 'every slot has a card');
+        $this->assertSame(16, substr_count($page['body'], 'class="art-card"'), 'every slot has a card');
+        $this->assertPage($page, 'logo card', ['id="slot-logo"', 'Game logo', 'Shipped: 1200 x 403 px']);
         $this->assertNotContains('Restore original</button>', $page['body'], 'no restore button while nothing is uploaded');
         $this->assertNotContains('Custom upload', $page['body']);
 
@@ -2884,6 +2885,65 @@ class WebSmokeTest extends DbTestCase
             $this->web('POST', "/admin/images/$slot/restore", ['csrf_token' => $csrf]);
         }
         $this->assertSame([], glob(self::$artDir . '/*.webp') ?: [], 'no test pictures are left behind');
+    }
+
+    /**
+     * Issue #309: the front page (the player login) and the admin sign-in page show the game logo in the page's h1, in both page
+     * styles, the shipped one to start with and then the admin's upload with its version, and the shipped one again after a restore.
+     */
+    public function testTheFrontPageAndAdminLoginShowTheLogo(): void
+    {
+        $shipped = '#<h1 class="front-logo"><img src="(/assets/art/logo\.webp\?v=\d+)" alt="BlackNova Traders" width="(\d+)" height="(\d+)"#';
+        $custom = '#<h1 class="front-logo"><img src="(/art/logo\.webp\?v=\d+)" alt="BlackNova Traders" width="(\d+)" height="(\d+)"#';
+        $file = dirname(__DIR__, 2) . '/public/assets/art/logo.webp';
+        $info = getimagesize($file);
+        foreach ([false, true] as $deepSpace) {
+            \BNT\Services\GameSettings::set($this->db(), 'ui.deep_space', $deepSpace);
+            try {
+                foreach (['/', '/admin/login'] as $path) {
+                    $page = $this->web('GET', $path);
+                    $label = "$path in the " . ($deepSpace ? 'Deep Space' : 'classic') . ' style';
+                    $this->assertSame(200, $page['status'], "$label status");
+                    $this->assertNotContains('Fatal error', $page['body'], "$label must not fail");
+                    $this->assertContains($deepSpace ? '<body class="ds">' : '<body>', $page['body'], "$label: the page style");
+                    $this->assertSame(1, preg_match($shipped, $page['body'], $m), "$label shows the shipped logo as the heading");
+                    $this->assertSame([$info[0], $info[1]], [(int)$m[2], (int)$m[3]], "$label: width and height match the file");
+                    $this->assertSame(1, substr_count($page['body'], '<h1'), "$label has one h1");
+                    $this->assertSame(200, $this->artRequest($m[1])['status'], "$label: the logo link works");
+                }
+            } finally {
+                \BNT\Services\GameSettings::reset($this->db(), 'ui.deep_space');
+            }
+        }
+        $this->assertContains('/assets/css/space.css', $this->web('GET', '/')['body']);
+
+        if (!\BNT\Core\ArtImages::engine()) {
+            return;   // this PHP cannot make the test pictures (ArtImagesTest covers the no-WebP case)
+        }
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $csrf = $this->csrf('/admin/images');
+        $this->webUpload('/admin/images/logo/upload', ['csrf_token' => $csrf], $this->artFile('png', 800, 800));
+        $this->assertPage($this->web('GET', '/admin/images'), 'square refused', ['Game logo: This slot needs a wide picture']);
+        $this->assertSame([], glob(self::$artDir . '/*.webp') ?: [], 'a square picture is not kept as the logo');
+        $this->webUpload('/admin/images/logo/upload', ['csrf_token' => $csrf], $this->artFile('png', 900, 300));
+        $this->assertPage($this->web('GET', '/admin/images'), 'logo uploaded', ['Game logo replaced', 'Your picture: 900 x 300 px']);
+
+        // The pages are for people who are not signed in: start a new session.
+        $signedIn = self::$jar;
+        self::$jar = (string)tempnam(sys_get_temp_dir(), 'bntjar');
+        foreach (['/', '/admin/login'] as $path) {
+            $page = $this->web('GET', $path);
+            $this->assertSame(1, preg_match($custom, $page['body'], $m), "$path shows the uploaded logo");
+            $this->assertSame([900, 300], [(int)$m[2], (int)$m[3]], "$path: the upload's own size");
+            $this->assertSame(200, $this->artRequest($m[1])['status']);
+            $this->assertNotContains('/assets/art/logo.webp', $page['body'], "$path no longer links the shipped logo");
+        }
+        @unlink(self::$jar);
+        self::$jar = $signedIn;
+        $this->web('POST', '/admin/images/logo/restore', ['csrf_token' => $csrf]);
+        $this->assertSame([], glob(self::$artDir . '/*.webp') ?: [], 'the upload is deleted');
+        self::$jar = (string)tempnam(sys_get_temp_dir(), 'bntjar');
+        $this->assertSame(1, preg_match($shipped, $this->web('GET', '/')['body']), 'the shipped logo is back');
     }
 
     /** GET or HEAD a picture without a session. @return array{status: int, body: string, type: string, cache: string, etag: string} */

@@ -11,6 +11,12 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Added
 
+- **A logo (#309).** The front page, which is also the player login, and the admin login page now open with the game's logo
+  instead of a line of text. It ships as `public/assets/art/logo.webp`, trimmed like the other transparent pictures. It is centred, shrinks to fit a phone and looks right in both the classic and the Deep Space
+  style. The logo sits inside the page's heading with the game's name as its alt text, so screen readers and search engines
+  still find the name, and the page falls back to the plain text heading if the file is ever missing. Admin -> Images has a
+  new **Game logo** card (a sixteenth picture, in a group of its own) that takes a wide, short picture from 600 to 2000 pixels
+  wide, and **Restore original** brings the shipped logo back. No database update is needed.
 - **Game list (#164).** Admin -> Game list lets the admin list the game on the public game list at games.dragonsys.org
   (RealmForge's game list protocol, format 1, engine `bnt`). It is off by default. The page sets the description
   (1-500 characters), whether each of the two player counts is shown (players, and players active in the last 7 days; both are

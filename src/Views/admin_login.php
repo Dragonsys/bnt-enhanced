@@ -32,6 +32,9 @@ ob_start();
 
 <div class="admin-login-container">
     <div class="admin-login-header">
+        <?php if ($logo = \BNT\Core\GameArtwork::logo()): ?>
+        <h1 class="front-logo"><img src="<?= htmlspecialchars($logo['src']) ?>" alt="BlackNova Traders" width="<?= $logo['width'] ?>" height="<?= $logo['height'] ?>" fetchpriority="high"></h1>
+        <?php endif; ?>
         <div class="admin-icon">🔐</div>
         <h2>Admin Access</h2>
         <p style="color: #7f8c8d;">BlackNova Traders Administration</p>

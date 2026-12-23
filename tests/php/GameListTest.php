@@ -302,7 +302,7 @@ final class GameListTest extends DbTestCase
         $this->assertSame('BlackNova Traders', $l['name']);
         $this->assertSame("Line one\nLine é two", $l['description']);
         $this->assertSame('en', $l['language']);
-        $this->assertSame('bnt-enhanced', $l['engine']['key']);
+        $this->assertSame('bnt', $l['engine']['key']);
         $this->assertSame(Version::NAME, $l['engine']['name']);
         $this->assertSame(explode('-', Version::CURRENT)[0], $l['engine']['version']);
         $this->assertSame(1, preg_match('/\A\d+\.\d+\.\d+\z/', $l['engine']['version']), 'no pre-release suffix');
@@ -693,7 +693,7 @@ final class GameListTest extends DbTestCase
         $this->assertSame(1, preg_match('/^Cache-Control: public, max-age=300\r$/mi', $on['head']));
         $l = json_decode($on['body'], true);
         $this->assertSame(self::ADDRESS, $l['url']);
-        $this->assertSame('bnt-enhanced', $l['engine']['key']);
+        $this->assertSame('bnt', $l['engine']['key']);
         $this->assertNotContains('<html', $on['body'], 'no layout');
 
         $head = $this->web('HEAD', GameListing::PATH, [], false);
@@ -767,7 +767,7 @@ final class GameListTest extends DbTestCase
         $page = $this->web('GET', '/admin/game-list');
         $this->assertContains('Saved. Listed on 127.0.0.1:' . self::$mockPort . ' (added ', $page['body'], 'the flash says what the list said');
         $this->assertSame(1, preg_match('/Listed on 127\.0\.0\.1:' . self::$mockPort . ' \(added \d{4}-\d\d-\d\d \d\d:\d\d UTC\)/', $page['body']));
-        $this->assertContains('href="' . $this->mockUrl() . '/bnt-enhanced"', $page['body'], 'See the game on the list');
+        $this->assertContains('href="' . $this->mockUrl() . '/bnt"', $page['body'], 'See the game on the list');
         $this->assertContains('See the game on the list', $page['body']);
         $this->assertContains('Register again', $page['body']);
         $this->assertContains('&quot;format&quot;: 1', $page['body'], 'the listing as published, escaped');
@@ -779,7 +779,7 @@ final class GameListTest extends DbTestCase
         // The footer's "Find other games" link, only while listed.
         $front = $this->web('GET', '/');
         $this->assertContains('Find other games', $front['body']);
-        $this->assertContains('href="' . $this->mockUrl() . '/bnt-enhanced"', $front['body']);
+        $this->assertContains('href="' . $this->mockUrl() . '/bnt"', $front['body']);
 
         // Saved again while on: the list reads the game again.
         $this->save($this->form(['description' => 'Changed text.']));

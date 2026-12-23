@@ -9,7 +9,7 @@ use BNT\Core\Database;
 /**
  * The game list (issue #164): the admin's opt-in to the public directory of games (default https://games.dragonsys.org),
  * its settings, the game's public address and the result of the last registration. The protocol is RealmForge's
- * docs/GAME_LIST.md (format 1); bnt-enhanced is the engine `bnt-enhanced`.
+ * docs/GAME_LIST.md (format 1); bnt-enhanced is the engine `bnt`.
  *
  * Both are rows of npc_settings, so no database update is needed, and neither is a setting on Admin -> Settings, so the
  * Settings page's reset never touches them:
@@ -24,8 +24,8 @@ final class GameList
     public const SETTINGS_KEY = 'game_list.settings';
     public const RESULT_KEY = 'game_list.result';
     public const DEFAULT_LIST = 'https://games.dragonsys.org';
-    /** The engine's key on the list: its page is <list>/bnt-enhanced. Never change it: the list groups games by it. */
-    public const ENGINE_KEY = 'bnt-enhanced';
+    /** The engine's key on the list: its page is <list>/bnt. Never change it: the list groups games by it. */
+    public const ENGINE_KEY = 'bnt';
     public const DESCRIPTION_MAX = 500;
     /** The list's own words are cut to this many characters before they are kept or shown. */
     public const REASON_MAX = 300;

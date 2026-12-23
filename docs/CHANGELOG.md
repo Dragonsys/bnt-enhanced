@@ -12,7 +12,7 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 ### Added
 
 - **Game list (#164).** Admin -> Game list lets the admin list the game on the public game list at games.dragonsys.org
-  (RealmForge's game list protocol, format 1, engine `bnt-enhanced`). It is off by default. The page sets the description
+  (RealmForge's game list protocol, format 1, engine `bnt`). It is off by default. The page sets the description
   (1-500 characters), whether each of the two player counts is shown (players, and players active in the last 7 days; both are
   on by default, and either, both or neither can be hidden), the list's address (default `https://games.dragonsys.org`, with
   plain http allowed only for a test list on this computer) and the game's public address, which replaces `app_url` for the

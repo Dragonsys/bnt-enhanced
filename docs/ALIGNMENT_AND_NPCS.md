@@ -105,8 +105,9 @@ trading skill of 20 and Free Captains 10, because without a skill the default pr
 
 NPCs never attack their own faction (the combat service refuses and raises an anomaly alert). Raiders pace themselves with
 `npc.raider_attack_cooldown_min` (180) and only attack ships rated below `npc.raider_target_ratio` (0.5) of their own.
-Ordinary Raiders hunt ships, not planets, and only the raiders of a Xenobe Swarm round also go after the captains' planets
-(see [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md#xenobe-swarm)).
+Ordinary Raiders hunt ships, not planets, unless the admin turns on `npc.xenobe_raid_planets` (off by default; see Planet
+claims below). The raiders of a Xenobe Swarm round always go after the captains' planets (see
+[ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md#xenobe-swarm)).
 
 **Chance in combat and repairs (issues #142 and #140).** When the admin turns chance in combat on, NPC fights roll like any
 other ship fight, but the rating NPCs use to size up a target (`CombatRating`) keeps the expected values and ignores
@@ -141,6 +142,17 @@ placed in the hive sectors, one per hive in turn (the Hive Mind and the hives ar
 no such treatment). The planet pictures follow the holder's faction (issue #188). NPC-owned planets, these included, never
 break away when neglected (issue #149), because the `planet_independence` task only looks at planets owned by players. A
 pirate raid on a very rich planet (issue #156), on the other hand, does not skip NPC-owned planets.
+
+**Planet claims (issue #218).** The factions can also gain planets while the game runs (`NpcPlanetClaims`, five
+`npc.*` settings on Admin -> Settings -> Planets, described in [ADMIN_GUIDE.md](ADMIN_GUIDE.md)). Merchant Guild and Free
+Captain traders occasionally settle an unowned planet they are in, outside FedSpace, starbase sectors and sector 1, at
+the cost of 5 turns and with a cooldown per NPC, and the planet goes to the faction's holder with a quarter of a starting
+planet's values and no base. Settling gets a system news line (type `planet_settled`, shown with the Events filter). The
+Federation police never claim. With `npc.xenobe_raid_planets` on, Xenobe raiders outside Xenobe Swarm rounds run the swarm
+raiders' planet hunt (planets with fewer fighters than the raider carries), attack through the ordinary planet attack, and
+pass a planet they capture to "Xenobe Brood". `npc.planet_share_cap_pct` (default 15) stops both once a faction holds that
+share of all planets, and `npc.planet_claims_enabled` switches the lot off. LLM NPCs get no tools for it; the scripted
+brain does it, also as an LLM NPC's fallback.
 
 **Fallback.** An LLM NPC runs scripted when `npc.llm_enabled` is off, when its daily or the global budget is spent, after
 three OpenRouter calls in a row failed, or when the worker's heartbeat is older than 15 minutes. The worker retries a
@@ -256,7 +268,7 @@ Set a spending limit on the OpenRouter key itself as the backstop.
 | `go_to` NPC-only? | Yes in v1 (`/agent/go_to`). |
 | NPC turn multipliers? | Supported per faction (`turn_multiplier`), default 1.0, shown to admins. |
 | Models / spend? | Not chosen: `npc.default_model` is empty until an admin sets it; budgets default to $1/NPC/day, $10/day global. |
-| Can Raiders capture player planets? | No - scripted Raiders only attack ships and lay mines. (Xenobe Swarm rounds are the exception: their raiders hunt and attack planets.) |
+| Can Raiders capture player planets? | Only when the admin allows it (`npc.xenobe_raid_planets`, off by default, outside Xenobe Swarm rounds), and then up to the faction's planet cap. Otherwise scripted Raiders only attack ships and lay mines; the raiders of a Xenobe Swarm round are the exception, they hunt and attack planets. |
 
 ## Contraband (Void Relics)
 

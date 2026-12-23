@@ -120,6 +120,14 @@ class NpcScriptedBrain
         $this->realspace = $realspace;
     }
 
+    private ?NpcPlanetClaims $claims = null;
+
+    /** Planet claims (issue #218): Guild and Free Captain traders settle unowned planets, Xenobe raiders may raid players' planets. */
+    public function setClaims(NpcPlanetClaims $claims): void
+    {
+        $this->claims = $claims;
+    }
+
     /**
      * Move toward a sector: one warp hop along the shortest route, or a realspace jump straight there when that
      * costs fewer turns than the whole warp route (or there is no warp route).
@@ -217,6 +225,11 @@ class NpcScriptedBrain
             }
         }
 
+        $settled = $this->settle($ship, $profile, $state);
+        if ($settled !== null) {
+            return $settled;
+        }
+
         $route = $state['trader'] ?? [];
         $phase = $route['phase'] ?? 'plan';
         if ($phase === 'flee') {
@@ -275,6 +288,26 @@ class NpcScriptedBrain
         }
         $this->npcs->replaceState($shipId, 'trader', ['phase' => 'plan']);
         return ['sell:empty', true];
+    }
+
+    /**
+     * Settle an unowned planet in this sector for the faction's holder, now and then (NpcPlanetClaims decides the chance,
+     * the cooldown, the places and the cap). Costs the turns of a settlement. Null when nothing was settled.
+     */
+    private function settle(array $ship, array $profile, array $state): ?array
+    {
+        if (!$this->claims?->settleWanted((string)$profile['faction'], $state) || (int)$ship['turns'] < NpcPlanetClaims::SETTLE_TURNS) {
+            return null;
+        }
+        $off = array_merge(array_keys($this->police->federationSectors()), $this->starbaseSectors());
+        $planet = $this->claims->settle((string)$profile['faction'], (int)$ship['sector'], $off);
+        if ($planet === null) {
+            return null;
+        }
+        $shipId = (int)$ship['ship_id'];
+        $this->shipModel->useTurns($shipId, NpcPlanetClaims::SETTLE_TURNS);
+        $this->npcs->patchState($shipId, 'settle', ['next_at' => date('c', time() + $this->claims->settleCooldown())]);
+        return ['settle:' . $planet['planet_id'], true];
     }
 
     /** Travel one hop, replanning if movement fails or a defence is hit. */
@@ -388,17 +421,21 @@ class NpcScriptedBrain
         return $r === null ? null : ['march:move', (bool)($r['success'] ?? false)];
     }
 
-    private function huntPlanets(array $ship, array $state): ?array
+    /**
+     * One step of the planet hunt. $raid is the Xenobe raid outside a swarm round (NpcPlanetClaims): only planets whose
+     * fighters the raider outnumbers, one attack per cooldown window, and a planet it takes passes to the Xenobe holder.
+     */
+    private function huntPlanets(array $ship, array $state, bool $raid = false): ?array
     {
         $shipId = (int)$ship['ship_id'];
         $skip = array_map('intval', $state['hunt']['skip'] ?? []);
         $fed = array_keys($this->police->federationSectors());
         $off = array_merge($fed, $this->starbaseSectors());
         $targets = $this->db->fetchAll(
-            'SELECT p.planet_id, p.sector_id FROM planets p JOIN ships s ON s.ship_id = p.owner WHERE s.is_npc = FALSE'
+            'SELECT p.planet_id, p.sector_id, p.fighters FROM planets p JOIN ships s ON s.ship_id = p.owner WHERE s.is_npc = FALSE'
         );
         $targets = array_values(array_filter($targets, fn($p) => !in_array((int)$p['planet_id'], $skip, true)
-            && !in_array((int)$p['sector_id'], $off, true)));
+            && !in_array((int)$p['sector_id'], $off, true) && (!$raid || (int)$p['fighters'] < (int)$ship['ship_fighters'])));
         if (!$targets) {
             return null;
         }
@@ -408,6 +445,11 @@ class NpcScriptedBrain
                 if (!$r['success']) {
                     $skip[] = (int)$p['planet_id'];
                     $this->npcs->patchState($shipId, 'hunt', ['skip' => array_slice($skip, -20), 'planet' => null]);
+                } elseif ($raid) {
+                    $this->raiderRests($shipId);
+                    if (!empty($r['data']['captured'])) {
+                        $this->claims?->handOver(NpcPlanetClaims::RAIDER, (int)$p['planet_id'], (int)$p['sector_id'], $shipId);
+                    }
                 }
                 return ['hunt:attack:' . ($r['data']['outcome'] ?? $r['code'] ?? 'done'), (bool)$r['success']];
             }
@@ -429,6 +471,13 @@ class NpcScriptedBrain
             $this->npcs->patchState($shipId, 'hunt', ['skip' => array_slice($skip, -20), 'planet' => null]);
         }
         return ['hunt:move', (bool)($r['success'] ?? false)];
+    }
+
+    /** A raider that has struck waits npc.raider_attack_cooldown_min minutes before its next attack. */
+    private function raiderRests(int $shipId): void
+    {
+        $pause = (int)($this->config['npc']['raider_attack_cooldown_min'] ?? 30);
+        $this->npcs->patchState($shipId, 'raider', ['cooldown_until' => date('c', time() + $pause * 60)]);
     }
 
     private function raider(array $ship, array $profile, array $state, array $ctx): array
@@ -463,8 +512,7 @@ class NpcScriptedBrain
                     $skip[] = (int)$t['ship_id'];
                     $this->npcs->patchState($shipId, 'raider', ['skip' => array_slice($skip, -10)]);
                 } else {
-                    $pause = (int)($this->config['npc']['raider_attack_cooldown_min'] ?? 30);
-                    $this->npcs->patchState($shipId, 'raider', ['cooldown_until' => date('c', time() + $pause * 60)]);
+                    $this->raiderRests($shipId);
                 }
                 return ['attack:' . ($r['data']['outcome'] ?? $r['code']), $r['success']];
             }
@@ -477,6 +525,15 @@ class NpcScriptedBrain
             $hunt ??= !empty($state['march']) ? $this->march($ship, (int)$state['march']) : null;
             if ($hunt !== null) {
                 return $hunt;
+            }
+        }
+
+        // Raids on players' planets outside a swarm round: the same hunt, when the admin allows it and the Xenobe are under
+        // their planet cap (NpcPlanetClaims). One planet attack per cooldown window, like a ship attack.
+        if (empty($state['swarm']) && $cooldownUntil <= time() && $this->claims?->raidsAllowed((string)$profile['faction'])) {
+            $raid = $this->huntPlanets($ship, $state, true);
+            if ($raid !== null) {
+                return $raid;
             }
         }
 

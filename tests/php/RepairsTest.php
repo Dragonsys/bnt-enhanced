@@ -186,7 +186,7 @@ final class RepairsTest extends DbTestCase
             $this->assertSame('Repairs', $specs[$key]['group']);
             $this->assertSame($default, GameSettings::get(self::$config, $key), "$key default");
         }
-        $this->assertSame(136, count($specs));
+        $this->assertSame(141, count($specs));
         $this->assertSame(17, count(GameSettings::GROUPS));
         // The table is deleted with its ship.
         $id = $this->makePlayer('Doomed', ['beams' => 4]);

@@ -182,6 +182,8 @@ class Services
             $alignment, $rating, $graph, $npcs, $police, $config, $contraband, $protRules);
         $brain->setRealspace($realspace);
         $brain->setFuel($fuel);
+        $s['npcPlanetClaims'] = new \BNT\Services\NpcPlanetClaims($db, $config, $s['npcStartingPlanets']);   // NPCs claim planets during play (issue #218)
+        $brain->setClaims($s['npcPlanetClaims']);
         $s['npcTasks'] = new NpcSchedulerTasks($db, $config, $settings, $npcs, $brain, $control, $monitor, $police, $alignment, $graph);
         $s['contactService'] = $contacts = new \BNT\Services\ContactService($db);   // contacts and blocks (issue #274)
         $s['messagingService'] = new MessagingService($db, $filter, $events, $config, $contacts);

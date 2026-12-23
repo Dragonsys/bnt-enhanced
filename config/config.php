@@ -284,6 +284,17 @@ $config = [
         'credit_cap_multiplier' => 20,
         'raider_attack_cooldown_min' => 180,  // minimum gap between a Xenobe Raider's attacks
         'raider_target_ratio' => 0.5,         // Raiders only attack ships rated below this fraction of their own rating
+        // NPC planet claims (NpcPlanetClaims, GitHub issue #218); all of them are on Admin -> Settings -> Planets.
+        // The master switch: off, NPCs neither settle planets nor capture them.
+        'planet_claims_enabled' => true,
+        // Merchant Guild and Free Captain traders settle an unowned planet they are at (never FedSpace, a starbase or sector 1):
+        // this chance per action, and this many hours before the same NPC settles another. The planet goes to the faction's holder.
+        'settle_chance_pct' => 10,
+        'settle_cooldown_hours' => 12,
+        // Xenobe raiders attack and capture players' planets outside Xenobe Swarm rounds (off by default); a planet they take goes to the Xenobe holder.
+        'xenobe_raid_planets' => false,
+        // The most one faction may hold of ALL planets (its holder's plus its NPCs'), %: both settling and raids stop there. 0 = no claims.
+        'planet_share_cap_pct' => 15,
         'scripted_tick_max_npcs' => 25,
         'scripted_tick_max_ms' => 200,
         'scripted_tick_margin_ms' => 10,   // don't start an action with less than this left in the budget

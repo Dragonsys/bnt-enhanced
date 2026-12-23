@@ -711,6 +711,36 @@ Holdings". A holder is kept out of play. It never moves, respawns or counts towa
 NPC Controls and Living Galaxy do not touch it, and it waits docked on its first planet. Players attack and capture these
 planets like any other. The setting is read when a universe is built, and changing it does not touch an existing universe.
 
+**NPC planet claims (`npc.*`, issue #218).** Once the game is running, NPCs can gain planets too. All five settings sit on
+Admin -> Settings -> Planets, take effect on the next page load and need no database update, shell or environment variable.
+
+- `npc.planet_claims_enabled` ("NPCs claim planets during play", on) is the master switch. Off, no NPC settles or captures
+  a planet, and planets they already hold stay as they are.
+- `npc.settle_chance_pct` (10, 0-100) and `npc.settle_cooldown_hours` (12, 0-720) set how often Merchant Guild and Free
+  Captain traders settle. Each time one of them acts while it is in a sector with an unowned planet, it settles that
+  planet with this chance, and the same NPC then waits this many hours before it settles another. Settling costs the NPC
+  5 turns. They never settle in Federation space, in a starbase sector or in sector 1, and never take a derelict planet.
+  The Federation police never claim anything.
+- The new planet goes to the faction's holder NPC (the same "Guild Holdings" or "Free Captains' Holdings" that owns the
+  starting planets, made on the spot if the faction has none yet), so it stays put when a trader is destroyed. It starts
+  with a quarter of a starting planet's colonists, fighters, torpedoes and credits and no base (a constant,
+  `NpcPlanetClaims::SETTLED_SHARE`), so players can take it with little trouble. The news gets a wire report, "Planet
+  settled", that names the holder and the planet and nothing else.
+- `npc.xenobe_raid_planets` ("Xenobe raiders attack and capture players' planets outside Xenobe Swarm rounds", off).
+  When it is on, a Xenobe raider that is not resting from an earlier attack hunts a player's planet with the same hunt the
+  swarm raiders use, avoiding Federation space and starbase sectors and picking only planets with fewer fighters than the
+  raider carries. It attacks through the normal planet attack, so the fight is in the attack log like any capture and the
+  "Planet captured" news item and the Courier's candidates follow by themselves. A planet it takes is passed to the
+  Xenobe holder ("Xenobe Brood"), so the raider can die without giving it back. One planet attack per
+  `npc.raider_attack_cooldown_min` (180) minutes, as for ship attacks. In a Xenobe Swarm round this setting is ignored: the
+  swarm raiders hunt as they always did, and a captured planet stays with the raider.
+- `npc.planet_share_cap_pct` ("most of all planets one NPC faction may hold", 15, 0-50) caps both ways of gaining a
+  planet. A faction holds its holder's planets plus those owned by its NPCs, and settling and raids stop once that is the
+  cap's share of every planet in the game (15% of 200 planets is 30, counting the starting planets). 0 means no claims at all.
+
+NPCs driven by a language model get no new tools for this. Only the scripted brain settles and raids, which includes an
+LLM NPC while it runs on its scripted fallback.
+
 **Planet scans (`planet_scan.turns`).** Admin -> Settings -> Planets sets the turns one planet scan costs (0-10, default
 1). The odds are fixed: (10 + the scanner's sensors - the owner's cloak / 2) x 5 percent per value, between 5 and 95.
 Players' saved results are in the table `planet_scans`, and deleting a ship or a planet deletes its rows.

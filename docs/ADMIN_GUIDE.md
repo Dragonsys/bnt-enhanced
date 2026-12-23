@@ -530,7 +530,7 @@ uploaded ship-scout ...`).
 Version 3.3.0 added this page (#164). **Admin -> Game list** (`/admin/game-list`) puts the game on the **game list**, a public
 directory of running games at <https://games.dragonsys.org> where players find a game to join. The protocol is RealmForge's
 [GAME_LIST.md](https://github.com/Dragonsys/realmforge/blob/dev/docs/GAME_LIST.md), format 1, and bnt-enhanced is the engine
-`bnt-enhanced`. It is **off by default**: the game is never listed unless you turn it on, and turning it off takes it off
+`bnt`. It is **off by default**: the game is never listed unless you turn it on, and turning it off takes it off
 the list.
 
 The page has the settings below and saves them as one form. If any value is bad, nothing is stored and the form comes back
@@ -569,7 +569,7 @@ sent is the game's public address from the table above. Without a good one (see 
 page says why, because a guess from the admin's request could register the wrong address.
 
 **The result** of the last request is kept and shown on the page. It reads "Listed on games.dragonsys.org (added 2026-12-18
-05:10 UTC)" with a link to the game on the list (`<list>/bnt-enhanced/<game mode key>`), or "Removed from ...", "... still
+05:10 UTC)" with a link to the game on the list (`<list>/bnt/<game mode key>`), or "Removed from ...", "... still
 lists the game, because its listing still answers", "The game was not on ...", "The list refused it: <reason>" or "Could not
 reach the list: <reason>". The list's own words are escaped and cut to one line and 300 characters. A failed request never
 blocks a save. The settings are saved first, the page says what the list said, and you can try again with **Register
@@ -591,7 +591,7 @@ while the database cannot be read, which the list counts as a failed read and no
 |-------|---------------------|
 | `format`, `url` | `1`; the game's public address (when none is set, the address this request came in on, if that is an `https` address on a plain host name; `404` rather than a guess when the address is not one the list reads) |
 | `name`, `description`, `language` | `game.name` (at most 80 characters), your description, `en` |
-| `engine` | `bnt-enhanced`, `BlackNova Traders`, and the version without `-dev` or `-rc` |
+| `engine` | `bnt`, `BlackNova Traders`, and the version without `-dev` or `-rc` |
 | `game` | The current round's game mode: its key (`standard`, `blitz`, `citadel-control`, `xenobe-last-stand`, ...) and name; left out when there is no round |
 | `signup_open` | `true` while the round is not over and the game is not in maintenance mode |
 | `players`, `active_players` | Player ships without NPCs, and those who played in the last 7 days. Both keys are always there, each a whole number or `null` on its own (a count you hide is `null`); when both are numbers, the active count is never more than the total |
@@ -606,7 +606,7 @@ text-direction marks and not blank, `language` 2 to 35 characters, `engine.versi
 that would break one is not published. The file answers 404 and this page says which limit was hit. The icon is a real file
 that the web server answers with `200` directly, never through a redirect.
 
-Players see a "Find other games" link in the page footer (to `<list>/bnt-enhanced`) while the game is listed.
+Players see a "Find other games" link in the page footer (to `<list>/bnt`) while the game is listed.
 
 **Web server.** The shipped `.htaccess` files (the project's and `public/.htaccess`) send exactly this one address to the
 game, ahead of any rule that refuses paths starting with a dot, and leave the rest of `/.well-known/` alone, since hosts use

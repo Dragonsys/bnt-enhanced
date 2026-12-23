@@ -5,9 +5,13 @@ ob_start();
 ?>
 
 <div style="text-align: center; margin-bottom: 40px;">
+    <?php if ($logo = \BNT\Core\GameArtwork::logo()): ?>
+    <h1 class="front-logo"><img src="<?= htmlspecialchars($logo['src']) ?>" alt="BlackNova Traders" width="<?= $logo['width'] ?>" height="<?= $logo['height'] ?>" fetchpriority="high"></h1>
+    <?php else: ?>
     <h1 style="font-size: 48px; color: #3498db; text-shadow: 0 0 20px rgba(52, 152, 219, 0.7);">
         BlackNova Traders
     </h1>
+    <?php endif; ?>
     <p style="color: #7f8c8d; font-size: 18px;">Space Trading & Combat Game</p>
 </div>
 

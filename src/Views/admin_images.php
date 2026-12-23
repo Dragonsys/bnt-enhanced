@@ -62,8 +62,8 @@ $size = fn(?array $s): string => $s ? $s[0] . ' x ' . $s[1] . ' px' : 'unknown';
         <div class="art-meta">
             <?php $r = $s['rules']; [$tw, $th] = $s['target']; ?>
             <?= htmlspecialchars($r['summary']) ?>.
-            Aim for about <?= $tw ?> x <?= $th ?> px<?= $s['shape'] === 'square' ? ' or smaller' : '' ?>; at least <?= $r['min_side'] ?> px <?= $s['shape'] === 'wide' ? 'wide' : 'on the short side' ?>,
-            scaled down past <?= $r['max_side'] ?> px<?= $s['shape'] === 'wide' ? ' wide' : '' ?>.
+            Aim for about <?= $tw ?> x <?= $th ?> px<?= $s['shape'] === 'square' ? ' or smaller' : '' ?>; at least <?= $r['min_side'] ?> px <?= $s['shape'] !== 'square' ? 'wide' : 'on the short side' ?>,
+            scaled down past <?= $r['max_side'] ?> px<?= $s['shape'] !== 'square' ? ' wide' : '' ?>.
         </div>
         <form method="POST" action="/admin/images/<?= $key ?>/upload" enctype="multipart/form-data" class="art-actions">
             <input type="hidden" name="csrf_token" value="<?= $csrf ?>">

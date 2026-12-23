@@ -216,6 +216,8 @@ body.ds {
 .ds a.news-filter[aria-current] { color: var(--ds-accent); border-bottom-color: var(--ds-accent); }
 .ds .news-lead-long .news-text p:first-child::first-letter { color: var(--ds-accent); }
 .ds a.news-daynav-link:hover { color: var(--ds-accent); }
+.ds .front-logo { margin: 0 0 6px; }
+.ds .front-logo img { filter: drop-shadow(0 0 26px rgba(70, 130, 255, .32)); }
 .ds .front-courier { background: rgba(14, 24, 48, .6); border: 1px solid var(--ds-line); }
 .ds .front-courier-title { border-bottom: 1px solid var(--ds-line); }
 

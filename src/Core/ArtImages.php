@@ -31,6 +31,10 @@ final class ArtImages
             'ratio' => [1.3, 2.4], 'min_side' => 1024, 'max_side' => 2560, 'target' => [1920, 1080], 'quality' => 85,
             'summary' => 'Wide landscape, no transparency needed',
         ],
+        'banner' => [
+            'ratio' => [2.0, 5.0], 'min_side' => 600, 'max_side' => 2000, 'target' => [1200, 400], 'quality' => 90,
+            'summary' => 'Wide and short (about three times wider than tall), with a transparent background (PNG or WebP keep it)',
+        ],
     ];
 
     /**
@@ -40,6 +44,7 @@ final class ArtImages
      * @var array<string, array{label: string, group: string, shape: string, used: string, target?: array{int, int}}>
      */
     public const SLOTS = [
+        'logo' => ['label' => 'Game logo', 'group' => 'Logo', 'shape' => 'banner', 'used' => 'Top of the front page and the admin sign-in page'],
         'ship-balanced' => ['label' => 'Balanced ship', 'group' => 'Ships', 'shape' => 'square', 'used' => 'Status page and sector scene'],
         'ship-merchant' => ['label' => 'Merchant ship', 'group' => 'Ships', 'shape' => 'square', 'used' => 'Status page and sector scene'],
         'ship-phantom' => ['label' => 'Phantom ship', 'group' => 'Ships', 'shape' => 'square', 'used' => 'Status page and sector scene'],
@@ -96,6 +101,12 @@ final class ArtImages
     public static function rules(string $slot): array
     {
         return self::SHAPES[self::SLOTS[$slot]['shape']];
+    }
+
+    /** Whether the slot's size limits count its width (the wide and banner shapes) rather than its short side (square). */
+    public static function byWidth(string $slot): bool
+    {
+        return self::SLOTS[$slot]['shape'] !== 'square';
     }
 
     /** The picture size to aim for: the slot's own, else its shape's. @return array{int, int} */
@@ -232,14 +243,14 @@ final class ArtImages
         }
         $rules = self::rules($slot);
         $short = $rules['min_side'];
-        if (self::SLOTS[$slot]['shape'] === 'wide' ? $w < $short : min($w, $h) < $short) {
+        if (self::byWidth($slot) ? $w < $short : min($w, $h) < $short) {
             return $fail(sprintf('The picture is %d x %d pixels; this slot needs at least %d pixels %s.', $w, $h, $short,
-                self::SLOTS[$slot]['shape'] === 'wide' ? 'wide' : 'on its short side'));
+                self::byWidth($slot) ? 'wide' : 'on its short side'));
         }
         [$min, $max] = $rules['ratio'];
         $ratio = $w / $h;
         if ($ratio < $min - 1e-9 || $ratio > $max + 1e-9) {
-            return $fail(self::SLOTS[$slot]['shape'] === 'wide'
+            return $fail(self::byWidth($slot)
                 ? sprintf('This slot needs a wide picture (%.1f to %.1f times wider than tall); this one is %d x %d.', $min, $max, $w, $h)
                 : sprintf('This slot needs a nearly square picture (no more than %.1f times wider than tall, or taller than wide); this one is %d x %d.', $max, $w, $h));
         }
@@ -272,7 +283,7 @@ final class ArtImages
         [$w, $h] = [$check['width'], $check['height']];
         // Scale down so the long side (the width for wide slots) fits the slot's largest size; never scale up.
         $limit = $rules['max_side'];
-        $scale = min(1.0, $limit / (self::SLOTS[$slot]['shape'] === 'wide' ? $w : max($w, $h)));
+        $scale = min(1.0, $limit / (self::byWidth($slot) ? $w : max($w, $h)));
         [$tw, $th] = [max(1, (int)round($w * $scale)), max(1, (int)round($h * $scale))];
 
         $bytes = $engine === 'imagick'

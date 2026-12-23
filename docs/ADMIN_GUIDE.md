@@ -495,7 +495,7 @@ The script's exit status is 0 when it finished, 1 when it failed and 2 when it w
 ## Images
 
 **Admin -> Images** (`/admin/images`) replaces the pictures the game shows with your own, without a shell or a file
-manager. There is one card for each of the 15 pictures: the six ship classes, the orbital station, the starbase, the
+manager. There is one card for each of the 16 pictures: the game logo, the six ship classes, the orbital station, the starbase, the
 terran, pirate, Federation, NPC and player planets, the sector nebula and the Deep Space background. A card shows the
 picture now on every page, its name, whether it is the **Original** or a **Custom upload**, the size to aim for, and an
 upload form. Once you have uploaded a picture, the card also has a **Restore original** button.
@@ -505,7 +505,10 @@ smaller, and the page shows the limit). The file's content is checked, so a rena
 PHP file is refused. Ships, stations and planets want a nearly square picture (no more than 1.4 times wider than tall, or
 the other way round) with a transparent background, so a PNG or WebP. They are scaled down to 1280 pixels on the long side
 and need at least 256 on the short side. The nebula and the background want a wide landscape (1.3 to 2.4 times wider than
-tall) that is 1024 to 2560 pixels wide, and the shipped ones are 1536 x 1024 and 1672 x 941. Nothing larger than 4096
+tall) that is 1024 to 2560 pixels wide, and the shipped ones are 1536 x 1024 and 1672 x 941. The game logo, which shows
+at the top of the front page and above the admin sign-in form, wants a wide, short picture (2 to 5 times wider than tall,
+about 3 to 1 works best) that is 600 to 2000 pixels wide; the shipped one is 1200 x 403. It is made for dark pages, so
+give yours a transparent background (PNG or WebP) and light lettering, and it scales down to fit a phone. Nothing larger than 4096
 pixels on a side or 12 megapixels is read.
 
 **What happens to it.** The server re-encodes the picture to WebP (transparency kept) and stores that, so nothing else in

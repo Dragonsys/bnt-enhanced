@@ -33,6 +33,36 @@ final class GameArtworkTest extends TestCase
         }
     }
 
+    /** Issue #309: the logo link carries the file's version and size; an upload wins, and nothing shows while both are missing. */
+    public function testTheLogoIsVersionedAndAnUploadWins(): void
+    {
+        $logo = GameArtwork::logo();
+        $this->assertNotNull($logo, 'the shipped logo exists');
+        $this->assertSame(1, preg_match('#^/assets/art/logo\.webp\?v=\d+$#', $logo['src']), 'versioned logo: ' . $logo['src']);
+        $file = dirname(__DIR__, 2) . '/public/assets/art/logo.webp';
+        $size = getimagesize($file);
+        $this->assertSame('image/webp', $size['mime']);
+        $this->assertSame([$size[0], $size[1]], [$logo['width'], $logo['height']], 'the attributes are the file size');
+        $this->assertTrue($size[0] >= 1000 && $size[0] / $size[1] > 2 && $size[0] / $size[1] < 5, "logo size {$size[0]}x{$size[1]}");
+        $this->assertNull(GameArtwork::logo(sys_get_temp_dir() . '/no-such-art-dir'), 'no logo while the file is missing');
+
+        $dir = sys_get_temp_dir() . '/bnt_logo_' . bin2hex(random_bytes(4));
+        mkdir($dir, 0777, true);
+        copy($file, $dir . '/logo.webp');
+        \BNT\Core\ArtImages::$dir = $dir;
+        try {
+            $custom = GameArtwork::logo();
+            $this->assertSame(1, preg_match('#^/art/logo\.webp\?v=\d+$#', (string)$custom['src']), 'the upload is used: ' . $custom['src']);
+            $this->assertSame([$size[0], $size[1]], [$custom['width'], $custom['height']]);
+            file_put_contents($dir . '/logo.webp', 'not a picture');
+            $this->assertSame($logo['src'], GameArtwork::logo()['src'], 'a damaged upload falls back to the shipped logo');
+        } finally {
+            \BNT\Core\ArtImages::$dir = null;
+            @unlink($dir . '/logo.webp');
+            @rmdir($dir);
+        }
+    }
+
     /** An art folder holding the named pictures (empty files: only their presence and time matter), for the faction planets. */
     private function artDir(array $files): string
     {

@@ -10,6 +10,7 @@ final class GameArtwork
     public const STARBASE = '/assets/art/station-base.webp';
     public const STATION = '/assets/art/station-orbital.webp';
     public const PLANET = '/assets/art/planet-terran.webp';
+    public const LOGO = '/assets/art/logo.webp';
 
     /**
      * The starbase picture with its version, so a replaced picture shows at once: the admin's upload (Admin -> Images, issue
@@ -110,6 +111,26 @@ final class GameArtwork
     public static function nebula(): ?string
     {
         return ArtImages::customUrl('sector-nebula');
+    }
+
+    /**
+     * The game logo for the front page and the admin sign-in page (issue #309): the link with its version and the picture's own
+     * size, which the page gives the img as width and height so nothing jumps while it loads. The admin's upload (Admin ->
+     * Images) when there is one, else the shipped file; null while both are missing, and the pages then show the game's name
+     * as text.
+     *
+     * @return array{src: string, width: int, height: int}|null
+     */
+    public static function logo(?string $publicDir = null): ?array
+    {
+        $file = ArtImages::customFile('logo');
+        $src = ArtImages::customUrl('logo');
+        if ($file === null || $src === null) {
+            $file = ($publicDir ?? dirname(__DIR__, 2) . '/public') . self::LOGO;
+            $src = self::versioned(self::LOGO, $publicDir);
+        }
+        $info = is_file($file) ? @getimagesize($file) : false;
+        return is_array($info) && $info[0] > 0 && $info[1] > 0 ? ['src' => $src, 'width' => (int)$info[0], 'height' => (int)$info[1]] : null;
     }
 
     /**

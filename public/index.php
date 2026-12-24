@@ -169,7 +169,7 @@ register_shutdown_function(static function () use ($performanceMetrics, $request
 });
 
 // The services the timed tasks use (page loads below, and /cron).
-$scheduleServices = compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'ironmanService', 'salvageService', 'winConditions', 'performanceMetrics', 'backupService',
+$scheduleServices = compact('eventService', 'npcTasks', 'contentTasks', 'milestoneService', 'lotteryService', 'ironmanService', 'salvageService', 'winConditions', 'performanceMetrics', 'backupService',
     'npcService', 'pressService', 'updateCheck');   // npcService, pressService: webcron's llm_worker task
 
 // /cron (also /webcron.php): the Task Scheduler or cron runs the due tasks over HTTP with a secret key (CronController).
@@ -193,6 +193,7 @@ if (!$maintenanceMode->enabled() && \BNT\Core\GameSchedule::runOnPageLoad($db, $
 \BNT\Services\UniverseClock::$current = new \BNT\Services\UniverseClock($db);   // Universe Time in the page header and on the news (issue #226)
 \BNT\Services\PageStyle::$deepSpace = !empty($config['ui']['deep_space']);
 \BNT\Services\PageStyle::$maxWidth = (int)($config['ui']['max_width'] ?? 0);
+\BNT\Services\PageStyle::$lottery = $session->isLoggedIn() && $lotteryService->active();   // the menu links to the lottery only while it is open (issue #137)
 
 // Keep "Online" accurate: a logged-in player counts as active on every page load (written at most once a minute).
 if ($session->isLoggedIn() && $session->getUserId()) {
@@ -225,6 +226,7 @@ $portController = new PortController($shipModel, $universeModel, $skillModel, $s
 $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService, $session, $config);
 $tradeRouteController->setRanking($routeRanking);
 $missionController = new MissionController($shipModel, $missionService, $session, $config);
+$lotteryController = new \BNT\Controllers\LotteryController($shipModel, $lotteryService, $session, $config);
 $contactRequestController = new \BNT\Controllers\ContactRequestController($shipModel, $contactRequestService, $session, $config);
 $contactAdminController = new \BNT\Controllers\ContactAdminController($contactRequestService, $session, $adminAuth, $config);
 $missionAdminController = new \BNT\Controllers\MissionAdminController($missionService, $db, $session, $adminAuth, $config);
@@ -303,6 +305,7 @@ $apiPasswordController = new ApiPasswordController($passwordResetService);
 $apiTradeRouteController = new ApiTradeRouteController($shipModel, $tradeRouteService, $apiMiddleware);
 $apiTradeRouteController->setRanking($routeRanking);
 $apiMissionController = new ApiMissionController($missionService, $playerCounters, $apiMiddleware);
+$apiLotteryController = new \BNT\Controllers\ApiLotteryController($lotteryService, $apiMiddleware);
 $apiDeviceController = new ApiDeviceController($shipModel, $deviceService, $apiMiddleware);
 $eventController = new EventController($shipModel, $eventService, $session, $adminAuth, $config);
 $apiEventController = new ApiEventController($eventService, $apiMiddleware);
@@ -471,6 +474,8 @@ $router->get('/logs/received', fn() => $attackLogController->attacksReceived());
 $router->get('/skills', fn() => $skillController->index());
 $router->get('/missions', fn() => $missionController->index());
 $router->post('/missions/claim', fn() => $missionController->claim());
+$router->get('/lottery', fn() => $lotteryController->index());
+$router->post('/lottery/buy', fn() => $lotteryController->buy());
 $router->get('/contact-admin', fn() => $contactRequestController->index());
 $router->post('/contact-admin', fn() => $contactRequestController->send());
 $router->post('/skills/allocate', fn() => $skillController->allocate());
@@ -600,6 +605,8 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/port/refill', fn() => $apiActionController->refill());
     $router->get('/api/v1/game/missions', fn() => $apiMissionController->index());
     $router->post('/api/v1/game/missions/:key/claim', fn($key) => $apiMissionController->claim((string)$key));
+    $router->get('/api/v1/game/lottery', fn() => $apiLotteryController->index());
+    $router->post('/api/v1/game/lottery/buy', fn() => $apiLotteryController->buy());
     $router->get('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->index());
     $router->get('/api/v1/game/traderoutes/ranking', fn() => $apiTradeRouteController->ranking());
     $router->post('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->create());

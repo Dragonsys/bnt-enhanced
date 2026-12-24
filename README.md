@@ -40,7 +40,7 @@ Galactic events add plagues, storms, meteor swarms, pirate raids on very rich pl
 and turn surges, and the news covers every big trade, kill and team achievement, with filters. There are also six
 long-term goal missions (trades, credits traded, sectors explored, bases built, bounties collected and ships
 destroyed), each in three tiers, with a credit reward you claim on the Missions page. The admin switches each mission
-on or off and sets its goals, rewards, name and text on Admin -> Missions.
+on or off and sets its goals, rewards, name and text on Admin -> Missions. A galaxy lottery adds a weekly and a monthly draw: captains buy tickets priced by their score, a quarter of every price leaves the economy, and one ticket takes the whole pot, unless nobody wins and it rolls over.
 
 Players can reach each other and the admin. Messages come with a contact list, a block list and delete-many, a **Contact
 the admin** form feeds an admin inbox, and one search box finds captains, planets, sectors and your own messages. Bank
@@ -55,7 +55,7 @@ dates, and player counts the admin may hide), registers itself with the list and
 [Admin Guide](docs/ADMIN_GUIDE.md#game-list) has the details.
 
 Running a server needs no terminal. The admin panel has a web installer, database migrations, universe creation and
-reset, 136 game settings (the page style among them), a planet editor, mission and contact-request pages, forced
+reset, 150 game settings (the page style among them), a planet editor, mission and contact-request pages, forced
 password resets, bans, announcements, maintenance mode, performance metrics and backup/restore; see the
 [Admin Guide](docs/ADMIN_GUIDE.md). Underneath, it is PHP 8.4 with strict types and PostgreSQL with foreign keys and
 transactions, with bcrypt passwords, prepared statements everywhere, CSRF and XSS protection, a responsive layout and a

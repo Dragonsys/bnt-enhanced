@@ -375,7 +375,8 @@ for the sending domain so the messages are not marked as spam.
    `public/setup/`.
 3. Apply the migrations. A patch release (3.0.1, 3.0.2) has none, so copying the files is enough and Admin -> Database
    shows nothing pending. Otherwise (3.1.0 has two, see [Upgrading from 3.0.x to 3.1.0](#upgrading-from-30x-to-310);
-   3.2.0 has ten, see [Upgrading from 3.1.x to 3.2.0](#upgrading-from-31x-to-320)) open **Admin -> Database**; the
+   3.2.0 has ten, see [Upgrading from 3.1.x to 3.2.0](#upgrading-from-31x-to-320); 3.3.0 has one so far, see
+   [Upgrading from 3.2.x to 3.3.0](#upgrading-from-32x-to-330)) open **Admin -> Database**; the
    dashboard reminds you when migrations are pending. It lists every file in `database/migrations/` as applied or
    pending. **Apply** runs the pending ones in order, each in its own transaction. If one fails, it is rolled back, the
    ones after it are not run, and the error is shown. A migration that cannot get a table lock within 10 seconds is
@@ -491,6 +492,22 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 If something goes wrong, keep maintenance mode on, restore the backup from step 3 (Admin -> Backups), and put the 2.2.0
 files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.
+
+### Upgrading from 3.2.x to 3.3.0
+
+3.3.0 (in development) has no breaking changes: PHP 8.4 and PostgreSQL 16 stay the minimums, `config/local.php` keeps working
+as it is, and every new setting has a default. So far it needs **one database update**. Copy the release over the old folder
+as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply**:
+
+| Update | What it does |
+|---|---|
+| `add_lottery` | The galaxy lottery's draws and tickets (the tables `lottery_draws` and `lottery_tickets`) and the `lottery_draw` scheduler task |
+
+It deletes nothing and can be run again safely. Until it is applied nothing breaks, but the Lottery page says that the update
+is needed, the menu has no Lottery link and no draw runs. Its nine settings (`lottery.*`) are in the new **Lottery** group on
+**Admin -> Settings**, which now lists 150 settings in 18 groups. The draws run from the scheduler (see
+[Run the scheduler from cron](#7-run-the-scheduler-from-cron)) and need nothing else set up; the weekly draw is on Mondays and
+the mega draw on the 1st of the month, both at 00:00 in the server's time zone.
 
 ### Upgrading from 3.1.x to 3.2.0
 

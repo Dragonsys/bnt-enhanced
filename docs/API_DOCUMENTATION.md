@@ -1017,6 +1017,33 @@ admin has switched off is left out of `missions` (and cannot be claimed).
 not reached; the message gives the progress), `ALREADY_CLAIMED` (400, every tier is claimed), `MISSIONS_OFF` (400, missions or this one mission are switched off), `FORBIDDEN`
 (403, an NPC ship) and `UPDATE_NEEDED` (409, the database update is not applied).
 
+### GET `/api/v1/game/lottery`  ·  POST `/api/v1/game/lottery/buy`
+The galaxy lottery, the same as the web **Lottery** page (the extended API, on by default). `GET` shows the two draws,
+`weekly` (every Monday at 00:00 server time) and `mega` (the 1st of each month at 00:00). `open` is false while the lottery is
+closed (switched off, an Ironman round, or the database update `add_lottery` not applied) and `closed_reason` says why;
+`draws` is then empty. `npc` is true for an NPC ship, which cannot buy. For each draw: `pot` (credits), `draws_at` (ISO 8601),
+`price` (what one ticket costs this ship now: a share of its score, at least the minimum, and a mega ticket is a multiple of
+the weekly price), `held` (this ship's tickets), `max` (most tickets per ship), `room` (how many more it can buy),
+and `tickets_sold`. `payout_pct` is the share of
+every ticket price that goes into the pot. `recent` lists the latest settled draws that sold tickets, newest first, with the
+`winner` (null when nobody won and the pot was passed on) and the `prize`.
+
+```json
+{ "success": true, "data": { "open": true, "closed_reason": null, "npc": false, "payout_pct": 75,
+  "draws": { "weekly": { "draw_id": 4, "pot": 45000, "draws_at": "2026-12-28T00:00:00+00:00", "price": 20000, "held": 3, "max": 10,
+                         "room": 7, "tickets_sold": 3 },
+             "mega":   { "draw_id": 5, "pot": 0, "draws_at": "2027-01-01T00:00:00+00:00", "price": 100000, "held": 0, "max": 5,
+                         "room": 5, "tickets_sold": 0 } },
+  "recent": [ { "kind": "weekly", "period": "2026-12-21", "drawn_at": "2026-12-21T00:00:05+00:00", "rolled_over": false,
+               "pot": 9000, "tickets_sold": 6, "winner": "Ada", "prize": 9000 } ] } }
+```
+
+`POST /api/v1/game/lottery/buy` with `{"kind": "weekly", "quantity": 3}` (`kind` is `weekly` or `mega`) takes the credits from the
+ship and answers with `quantity`, `price`, `cost`, `held`, `max`, `pot` and `draws_at`. Errors: `NOT_FOUND` (404, no such
+lottery), `INVALID` (400, no quantity), `LIMIT_REACHED` (400, more tickets than the limit allows), `INSUFFICIENT_CREDITS`
+(400), `LOTTERY_OFF` (400, switched off or an Ironman round), `FORBIDDEN` (403, an NPC ship) and `UPDATE_NEEDED` (409, the
+database update is not applied).
+
 ### Navigation computer and long-range scan
 
 | Endpoint | Purpose |
@@ -1074,7 +1101,7 @@ flagged `npc: true` with their faction; whether an LLM drives them is never expo
 | --- | --- |
 | `GET /api/v1/game/protection` | Protection state, progress text, thresholds, grace/respawn shield times, plus `can_opt_out` and `interview_opt_out` |
 | `POST /api/v1/game/protection/opt-out` | Give up protection permanently; 400 `NOT_PROTECTED` when the ship is not protected |
-| `GET /api/v1/game/news?source=journalist` | Courier stories (`source` is `journalist` or `system`, omitted = all; `limit`; `type` = `combat`, `milestones`, `events` or `federation` filters by kind; milestone items have `news_type` `trade_milestone`, `player_milestone` or `team_milestone`; an NPC settling a planet is a system item with `news_type` `planet_settled`, listed under `type=events`). `data.news` = `[{news_id, headline, newstext, date, news_type, source, byline}]`, newest first, `limit` 1-100 (30 by default). Since 3.1.0 the Courier's interview stories also quote NPCs: an NPC speaker is marked with `(NPC)` after its first mention in `newstext` (or after its quotation) |
+| `GET /api/v1/game/news?source=journalist` | Courier stories (`source` is `journalist` or `system`, omitted = all; `limit`; `type` = `combat`, `milestones`, `events` or `federation` filters by kind; milestone items have `news_type` `trade_milestone`, `player_milestone` or `team_milestone`; an NPC settling a planet is a system item with `news_type` `planet_settled`, and a lottery win is one with `news_type` `lottery`; both are listed under `type=events`). `data.news` = `[{news_id, headline, newstext, date, news_type, source, byline}]`, newest first, `limit` 1-100 (30 by default). Since 3.1.0 the Courier's interview stories also quote NPCs: an NPC speaker is marked with `(NPC)` after its first mention in `newstext` (or after its quotation) |
 | `POST /api/v1/game/settings/interviews` | `{"opt_out": true|false}` interview requests; returns `{interview_opt_out}` |
 | `POST /api/v1/game/settings/turn-reminder` | `{"on": true|false}` an inbox message when your stored turns are full |
 | `POST /api/v1/game/settings/hazard-summary` | `{"on": true|false}` show or hide the `hazards` field and the web hazard banner |

@@ -11,6 +11,27 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Added
 
+- **Lottery (#137).** A new **Lottery** page, in the menu next to IGB, with two draws that each have a pot of their own: a
+  weekly draw every Monday at 00:00 server time and a mega draw at 00:00 on the 1st of each month. A weekly ticket costs 1%
+  of the captain's score (never less than 1,000 credits, rounded to whole credits) and a mega ticket costs five times the
+  weekly price. A captain can hold up to 10 weekly and 5 mega tickets in a draw. Three quarters of every price goes into
+  the pot and the other quarter is simply gone, so the lottery is a credit sink. When a draw falls due there is a chance of no
+  winner (the admin sets it per kind of draw, and players are not told it), and then the pot rolls over to the next draw of the same kind; a draw nobody
+  bought a ticket for rolls over too. Otherwise one sold ticket is picked at random, every ticket with the same chance, and
+  its captain is paid the whole pot at once and the pot starts again from 0. Each win is a system news item ("Lottery
+  winner" or "Mega lottery winner", type `lottery`, in the Events filter and on the front page section) and a mega draw
+  that rolls over gets a line too. Only players can buy: NPCs never do. The lottery is off in Sudden Death / Ironman
+  rounds (no page, no menu link, no draws) and when the admin switches it off. Buying checks the credits, the limit and the
+  switches inside one transaction with the ship's row locked, so nobody can spend the same credits twice. The draws run
+  from the new `lottery_draw` scheduler task (every 10 minutes), settle each draw once, and make up a missed run with a
+  single draw. Tickets bought after a draw's time go into the next draw. A universe reset starts the lottery over. The page
+  also lists both pots, this captain's ticket prices and tickets, the time of the next draws and the latest winners, and
+  `GET /api/v1/game/lottery` and `POST /api/v1/game/lottery/buy` do the same over the API. Nine new settings in a new
+  **Lottery** group on Admin -> Settings: `lottery.enabled` (on), `lottery.price_pct` (1), `lottery.min_price` (1,000),
+  `lottery.mega_multiplier` (5), `lottery.weekly_max_tickets` (10), `lottery.mega_max_tickets` (5), `lottery.payout_pct`
+  (75), `lottery.weekly_no_winner_pct` (25) and `lottery.mega_no_winner_pct` (50), which brings Admin -> Settings to 150
+  settings in 18 groups. It needs one database update, `add_lottery` (the tables `lottery_draws` and `lottery_tickets` and
+  the scheduler task row); until it is applied the page says so and no draw runs.
 - **NPCs claim planets (#218).** The NPC factions no longer only start with planets: they gain some while the game runs.
   Merchant Guild and Free Captain traders now and then settle an unowned planet they come across, never in Federation
   space, at a starbase or in sector 1, and the Federation police never do. Each settling costs the trader 5 turns and

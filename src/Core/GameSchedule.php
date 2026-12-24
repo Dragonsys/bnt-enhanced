@@ -82,6 +82,9 @@ final class GameSchedule
         if (isset($services['planetIndependence'])) {
             $scheduler->registerTask('planet_independence', [$services['planetIndependence'], 'tick'], 60);   // held when the round is over (not in the list below)
         }
+        if (isset($services['lotteryService'])) {
+            $scheduler->registerTask('lottery_draw', [$services['lotteryService'], 'drawTask'], 10);   // weekly and mega lottery draws (issue #137)
+        }
         $scheduler->registerTask('milestone_news', function () use ($milestones) {
             $r = $milestones->scan();
             return $milestones->enabled() ? "Milestones reached {$r['reached']}, announced {$r['announced']}" . ($r['baseline'] ? ' (baseline)' : '') : 'milestones disabled';

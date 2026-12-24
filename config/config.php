@@ -464,6 +464,21 @@ $config = [
         'reward_warrior' => 50000,       // 1 / 10 / 50 ships destroyed
     ],
 
+    // The galaxy lottery (LotteryService, GitHub issue #137; database update add_lottery): a weekly draw (Mondays 00:00 server
+    // time) and a mega draw on the 1st of each month, each with its own pot. Players only, and never in a Sudden Death / Ironman
+    // round. All of it is on Admin -> Settings -> Lottery.
+    'lottery' => [
+        'enabled' => true,
+        'price_pct' => 1,                // a weekly ticket costs this % of the captain's score ...
+        'min_price' => 1000,             // ... but never less than this many credits
+        'mega_multiplier' => 5,          // a mega ticket costs this many times the weekly price
+        'weekly_max_tickets' => 10,      // tickets one captain may hold in one weekly draw
+        'mega_max_tickets' => 5,         // tickets one captain may hold in one mega draw
+        'payout_pct' => 75,              // % of each ticket price that goes into the pot; the rest leaves the economy
+        'weekly_no_winner_pct' => 25,    // chance a weekly draw finds no winner and rolls its pot over
+        'mega_no_winner_pct' => 50,      // the same for the mega draw
+    ],
+
     // Contact the admin (GitHub issue #266): the page where a signed-in player sends the admin a request (a bug, a report
     // about a player, a question), and Admin -> Contact where the admin reads, answers and closes them. Needs the database
     // update add_contact_requests.

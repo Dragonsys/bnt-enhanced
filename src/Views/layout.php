@@ -555,7 +555,7 @@ ob_start();
 $menuPath = \BNT\Services\PageStyle::path($_SERVER['REQUEST_URI'] ?? '/');
 // The sidebar: the admin menu on admin pages (admin_npc_nav.php sets $adminMenu, issue #171), the game menu for a captain.
 $playerMenu = !empty($showHeader) && isset($ship);
-$sideMenu = !empty($adminMenu) ? \BNT\Services\PageStyle::ADMIN_MENU : ($playerMenu ? \BNT\Services\PageStyle::MENU : null);
+$sideMenu = !empty($adminMenu) ? \BNT\Services\PageStyle::ADMIN_MENU : ($playerMenu ? \BNT\Services\PageStyle::playerMenu() : null);
 $sideHere = $sideMenu !== null ? \BNT\Services\PageStyle::current($sideMenu, $menuPath) : null;
 ?>
 <body class="ds">
@@ -651,6 +651,9 @@ $sideHere = $sideMenu !== null ? \BNT\Services\PageStyle::current($sideMenu, $me
                 <a href="/alignment">Alignment</a>
                 <a href="/bounties">Bounties</a>
                 <a href="/ibank">IGB</a>
+                <?php if (\BNT\Services\PageStyle::$lottery): ?>
+                <a href="/lottery">Lottery</a>
+                <?php endif; ?>
                 <a href="/ranking">Rankings</a>
                 <a href="/help">Help</a>
                 <a href="/logout">Logout</a>

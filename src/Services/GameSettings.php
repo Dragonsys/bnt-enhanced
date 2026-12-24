@@ -86,6 +86,17 @@ final class GameSettings
             'ibank.planet_sweep_turns' => ['int', 'Turns a sweep costs per ten planets it takes from', 0, 1000],
             'ibank.planet_daily_cap' => ['int', 'Credits a ship may move between its planets per day (0 = no limit)', 0, 1000000000000],
         ],
+        'Lottery' => [
+            'lottery.enabled' => ['bool', 'The galaxy lottery: a weekly draw and a monthly mega draw (players only; never in a Sudden Death / Ironman round)'],
+            'lottery.price_pct' => ['float', 'Weekly ticket price, as a % of the captain\'s score', 0, 100],
+            'lottery.min_price' => ['int', 'Weekly ticket price: the least it can be, in credits', 1, 1000000000],
+            'lottery.mega_multiplier' => ['int', 'A mega ticket costs this many times the weekly price', 1, 1000],
+            'lottery.weekly_max_tickets' => ['int', 'Most tickets one captain may hold in a weekly draw', 1, 1000],
+            'lottery.mega_max_tickets' => ['int', 'Most tickets one captain may hold in a mega draw', 1, 1000],
+            'lottery.payout_pct' => ['int', 'Share of every ticket price that goes into the pot, % (the rest leaves the economy)', 0, 100],
+            'lottery.weekly_no_winner_pct' => ['int', 'Chance a weekly draw finds no winner and rolls its pot over, %', 0, 100],
+            'lottery.mega_no_winner_pct' => ['int', 'Chance a mega draw finds no winner and rolls its pot over, %', 0, 100],
+        ],
         'Planets' => [
             'planet_economy.production_rate' => ['pct', 'Production per colonist, per tick', 0, 100],
             'planet_economy.growth_rate' => ['pct', 'Population growth, per tick', 0, 100],

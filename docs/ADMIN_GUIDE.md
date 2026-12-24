@@ -39,7 +39,7 @@ never block the admin pages, and a signed-in admin can still play to check the g
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
 | **Game list** | List the game on the public game list, with its description, player counts and addresses ([Game list](#game-list)) |
-| **Settings** | 136 game settings, including the page style and width |
+| **Settings** | 150 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 | **Replays** | Fights that used chance in combat, each played again roll for roll ([Chance in combat](#chance-in-combat)) |
 
@@ -83,8 +83,8 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 136 settings in 17 groups (features, look, new players, turns,
-   starbase prices, bank, planets, missions, law and bounties, newbie protection, free rebuild, repairs, chance in combat, travel, trade routes, events and combat,
+5. **Admin -> Settings** (`/admin/settings`): 150 settings in 18 groups (features, look, new players, turns,
+   starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, repairs, chance in combat, travel, trade routes, events and combat,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
    round starts.
@@ -189,6 +189,28 @@ the players or wiping them) clears the counters and the claims, though credits a
 change what later claims pay, not claims already made. The totals live in the generic table `player_counters` (one row per
 ship and counter key), which is meant to be shared with later features such as a starter checklist. It needs the database
 update `add_missions` (see below).
+
+**The galaxy lottery** (#137). The **Lottery** group has nine settings. `lottery.enabled` (on) switches the whole lottery
+on or off: off, the Lottery page and its menu link disappear, tickets cannot be bought and no draw runs. A Sudden Death /
+Ironman round has no lottery either, whatever this says. Tickets cost `lottery.price_pct` percent of the buyer's score
+(1, from 0 to 100; the stored score, the one Rankings shows) but never less than `lottery.min_price` (1,000 credits), and a
+mega ticket costs `lottery.mega_multiplier` times that (5). A captain may hold `lottery.weekly_max_tickets` (10) weekly and
+`lottery.mega_max_tickets` (5) mega tickets in one draw. `lottery.payout_pct` (75) is the share of every ticket price that
+goes into the pot, and the rest is gone from the game, which makes the lottery a credit sink. `lottery.weekly_no_winner_pct`
+(25) and `lottery.mega_no_winner_pct` (50) are the chances that a draw finds no winner and passes its whole pot to the next
+draw of the same kind. Changing a price, limit or percentage affects only later purchases and draws, and the pot is never
+recalculated.
+
+The weekly draw falls due every Monday at 00:00 and the mega draw on the 1st of each month at 00:00, in the server's time
+zone (PHP's, `date.timezone`). The `lottery_draw` scheduler task checks every 10 minutes, so a draw happens within about 10
+minutes of its time, or at the next page load or cron run after a gap. A draw is settled once: if the scheduler was down for
+weeks, the first run afterwards settles one draw of each kind and the next one is the coming Monday or 1st. Tickets bought
+after the draw time but before it has run go into the following draw. Each draw is one row in `lottery_draws`, with the
+tickets in `lottery_tickets`; a win is paid straight to the winner's ship credits and gets a "Lottery winner" or "Mega lottery
+winner" news item (type `lottery`, in the Events filter and on the front page section). A mega draw that finds no winner gets a
+news line too, a weekly rollover does not. A universe reset (keeping the players or wiping them) starts the lottery over, and
+the credits already paid out stay. Computer players (NPCs) never buy tickets. The lottery needs the database update
+`add_lottery` (see below).
 
 Some settings are only in `config/local.php`:
 - `ship_types.caps`: the [ship class limits](#ship-class-limits);
@@ -675,6 +697,10 @@ updates are pending too). They delete nothing and can be run again safely. In or
 - `add_combat_replay` adds the columns `attack_logs.seed` and `attack_logs.replay` (the seed and the inputs of a fight
   that used chance in combat). Until it is applied nothing breaks, fights are logged as before without a seed or a replay,
   and Admin -> Replays says that the update is needed.
+- `add_lottery` adds the tables `lottery_draws` (the open draw of each kind with its pot, and the settled ones) and
+  `lottery_tickets` (who holds how many tickets), and the scheduler task `lottery_draw`. Until it is applied nothing breaks:
+  the Lottery page says that the update is needed, no menu link is shown, tickets cannot be bought (the API answers
+  `UPDATE_NEEDED`) and no draw runs.
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed. It
 gives up after 10 seconds (`database.migration_lock_timeout` in `config/local.php` changes that), and a migration that

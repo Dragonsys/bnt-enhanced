@@ -86,6 +86,7 @@ Page loads never call an LLM; see `docs/ALIGNMENT_AND_NPCS.md`.
 | `planet_repair` | 2 min | Repairs ships that are in a sector with one of their own planets: `repairs.planet_armor_pct` (0.5%) of the armour maximum, at least 1 point, per tick, and one level of each damaged component per `repairs.planet_component_hours` (6) hours; NPC and destroyed ships are skipped; off with `repairs.planet_enabled` (see [PLAYER_GUIDE.md](PLAYER_GUIDE.md)) |
 | `random_events` | 60 min | Random events (see [PLAYER_GUIDE.md](PLAYER_GUIDE.md)) |
 | `milestone_news` | 30 min | News for lifetime trade milestones |
+| `lottery_draw` | 10 min | Settles the weekly lottery draw (Mondays 00:00) and the mega draw (the 1st of the month, 00:00) when they are due, pays the winner and opens the next draw; skipped while the lottery is off, in an Ironman round, or until the database update `add_lottery` is applied |
 | `planet_independence` | 60 min | Warns the owners of neglected planets about unrest (5 days and 1 day before the earliest day, by Courier message) and, once a planet has gone 14 days untended (30 with a base), rolls its daily chance (20%) to break away, once per planet per 24 hours: ownerless, derelict, 75-100% of its defences kept, a news item. Never for NPC planets or faction capitals and relays; `planet_independence.*` settings; skipped until the database update `add_planet_independence` is applied |
 | `round_check` | 1 min | Checks the round's win condition ([ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md)) |
 

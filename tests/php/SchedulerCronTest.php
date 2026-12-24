@@ -39,8 +39,8 @@ final class SchedulerCronTest extends DbTestCase
     public function testBuildRegistersEveryTask(): void
     {
         $tasks = array_keys(GameSchedule::build(self::$db, self::$config, self::$svc)->getStatus());
-        $this->assertCount(25, $tasks);
-        foreach (['turn_generation', 'turns_full_reminder', 'port_production', 'planet_production', 'igb_interest', 'npc_scripted_tick', 'random_events', 'milestone_news', 'round_check', 'metrics_prune', 'backup', 'update_check'] as $t) {
+        $this->assertCount(26, $tasks);
+        foreach (['turn_generation', 'turns_full_reminder', 'port_production', 'planet_production', 'igb_interest', 'npc_scripted_tick', 'random_events', 'milestone_news', 'lottery_draw', 'round_check', 'metrics_prune', 'backup', 'update_check'] as $t) {
             $this->assertTrue(in_array($t, $tasks, true), "$t is registered");
         }
     }

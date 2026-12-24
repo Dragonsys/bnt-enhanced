@@ -143,6 +143,7 @@ class Services
         $s['exploredSectors'] = $explored = new \BNT\Services\ExploredSectors($db, $skill);
         $s['playerCounters'] = $counters = new \BNT\Services\PlayerCounters($db);
         $s['missionService'] = new \BNT\Services\MissionService($db, $config, $counters);
+        $s['lotteryService'] = new \BNT\Services\LotteryService($db, $config, $modifiers);   // the galaxy lottery (issue #137)
         $explored->setCounters($counters);
         $trade->setCounters($counters);
         $s['hazardSummary'] = $hazards = new \BNT\Services\HazardSummary($db, $explored, $sectors);

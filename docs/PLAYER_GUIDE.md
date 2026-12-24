@@ -11,6 +11,7 @@ you are in. The numbers are the defaults. An admin can change many of them (Admi
 - [Getting around](#getting-around)
 - [Trading](#trading)
 - [The Intergalactic Bank](#the-intergalactic-bank)
+- [The galaxy lottery](#the-galaxy-lottery)
 - [Planets](#planets)
 - [Combat](#combat)
 - [The law: alignment, Wanted and bounties](#the-law-alignment-wanted-and-bounties)
@@ -461,6 +462,28 @@ credit; the target planet gets the rest), and a move costs 1 turn, while a sweep
 takes from. The same also works from the API. An admin can set a daily limit on the credits one ship may move this way.
 The page shows what is left of it, a move over the limit is refused, and a sweep takes only what is left. Newbie
 protection's transfer cap does not apply, because the credits stay with you.
+
+## The galaxy lottery
+
+The **Lottery** page (in the menu, next to IGB) is a small gamble on the side. There are two draws, each with a pot of its
+own: a weekly one every Monday at midnight, and a bigger **mega** draw at midnight on the 1st of each month. Both use the
+server's clock, and the page shows how long you have to wait for each.
+
+A ticket costs a share of your score, 1% for a weekly ticket and never less than 1,000 credits, so a richer captain pays
+more. A mega ticket costs five times the weekly price. The page shows the exact prices for you, and the price follows your
+score at the moment you buy. You can hold up to 10 weekly tickets and 5 mega tickets in a draw, and you buy them with the
+credits on your ship.
+
+Three quarters of what you pay goes into that draw's pot, and the rest is gone for good. When the draw falls due, sometimes nobody wins,
+and then the whole pot is kept for the next
+draw of the same kind, so it keeps growing. Otherwise one sold ticket is picked at random, every ticket having the same
+chance, and its captain gets the entire pot in credits on the spot. A week where nobody bought a ticket simply passes the
+pot on as well. Tickets are for one draw only; they do not carry over. Every win makes the news, and the page lists the
+latest winners.
+
+Only players can buy tickets, computer players (NPCs) cannot. There is no lottery in a Sudden Death / Ironman round, the menu
+link and page are not there, and the admin can switch it off for the server. The same page is in the API
+(`GET /api/v1/game/lottery` and `POST /api/v1/game/lottery/buy`).
 
 ## Planets
 

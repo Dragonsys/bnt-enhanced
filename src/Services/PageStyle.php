@@ -25,11 +25,24 @@ final class PageStyle
         return self::$maxWidth <= 0 ? 0 : max(self::MIN_WIDTH, self::$maxWidth);
     }
 
+    /** Whether the lottery is open on this server (switched on, no Ironman round, database update applied): the menus link to it only then. */
+    public static bool $lottery = false;
+
+    /** The game menu for the page being shown: MENU, without the Lottery link while the lottery is closed. */
+    public static function playerMenu(): array
+    {
+        $menu = self::MENU;
+        if (!self::$lottery) {
+            unset($menu['Trade']['/lottery']);
+        }
+        return $menu;
+    }
+
     /** The Deep Space sidebar: group => [path => label]. The classic menu lists the same pages in one row. */
     public const MENU = [
         'Ship' => ['/main' => 'Main', '/status' => 'Status', '/scan' => 'Scan', '/galaxy' => 'Galaxy',
             '/devices' => 'Devices', '/upgrades' => 'Upgrades', '/skills' => 'Skills', '/missions' => 'Missions'],
-        'Trade' => ['/traderoutes' => 'Routes', '/known-ports' => 'Ports', '/ibank' => 'IGB'],
+        'Trade' => ['/traderoutes' => 'Routes', '/known-ports' => 'Ports', '/ibank' => 'IGB', '/lottery' => 'Lottery'],
         'Fight' => ['/combat' => 'Combat', '/defenses' => 'Defenses', '/bounties' => 'Bounties', '/alignment' => 'Alignment'],
         'Planets' => ['/planets' => 'Planets'],
         'Talk' => ['/messages' => 'Messages', '/teams' => 'Teams', '/news' => 'News', '/logs' => 'Logs'],

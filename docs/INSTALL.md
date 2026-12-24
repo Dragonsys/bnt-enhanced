@@ -278,7 +278,7 @@ universe yet it shows **Create the universe**, where you choose:
 - the modifiers (Living Galaxy, Smuggling, Sudden Death / Ironman, Scarcity, Fuel-Starved, Wreck Fields, Blind Navigation);
 - the number of sectors and planets (default 1,000 and 200; up to 5,000 sectors, config `game.sector_max`). 10% of the
   planets go to the NPC factions (config `universe.npc_planet_pct`, also on Admin -> Settings -> Planets; 0 turns it
-  off).
+  off). During play the factions can gain more, see the `npc.planet_*` settings on the same page.
 
 Creating it takes a few seconds and starts round 1, and the admin dashboard reminds you while there is no universe.
 [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md) explains every mode, layout and modifier.

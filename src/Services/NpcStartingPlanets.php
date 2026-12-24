@@ -27,6 +27,7 @@ use BNT\Core\Database;
  *   on its first planet where nobody can shoot it. A holder left over from an earlier universe is reused. Players attack
  *   and capture the planets by the normal rules.
  * - Values: PLANETS below, per faction; the commodities stay as generated and the production shares are not touched.
+ * - During play the same holders gain planets (NpcPlanetClaims, issue #218) through holderFor().
  */
 class NpcStartingPlanets
 {
@@ -156,16 +157,44 @@ class NpcStartingPlanets
     /** The faction's holder NPC: one from an earlier universe, put back in play at $sector, else a new one. */
     private function holder(string $faction, int $sector): int
     {
+        $id = $this->findHolder($faction);
+        if ($id === null) {
+            return $this->spawnHolder($faction, $sector);
+        }
+        $this->db->execute('UPDATE ships SET ship_destroyed = FALSE, sector = :s, on_planet = FALSE, planet_id = 0, turns = 0 WHERE ship_id = :id',
+            ['s' => $sector, 'id' => $id]);
+        return $id;
+    }
+
+    /**
+     * The faction's holder for a planet it gains during play (NpcPlanetClaims): the one that already holds its planets,
+     * or a new one when there is none yet. A holder that is not docked anywhere (new, or put out of play) docks on this
+     * planet, where nobody can shoot it. $sector is the planet's sector.
+     */
+    public function holderFor(string $faction, int $sector, int $planetId): int
+    {
+        $id = $this->findHolder($faction) ?? $this->spawnHolder($faction, $sector);
+        $this->db->execute(
+            'UPDATE ships SET ship_destroyed = FALSE, sector = :s, on_planet = TRUE, planet_id = :p, turns = 0
+             WHERE ship_id = :id AND (ship_destroyed OR NOT on_planet)',
+            ['s' => $sector, 'p' => $planetId, 'id' => $id]
+        );
+        return $id;
+    }
+
+    /** The holder NPC an earlier universe or an earlier claim made for the faction, if there is one. */
+    private function findHolder(string $faction): ?int
+    {
         $old = $this->db->fetchOne(
             "SELECT ship_id FROM npc_profiles WHERE faction = :f AND (state ->> 'planet_holder') = 'true' ORDER BY ship_id LIMIT 1",
             ['f' => $faction]
         );
-        if ($old) {
-            $id = (int)$old['ship_id'];
-            $this->db->execute('UPDATE ships SET ship_destroyed = FALSE, sector = :s, on_planet = FALSE, planet_id = 0, turns = 0 WHERE ship_id = :id',
-                ['s' => $sector, 'id' => $id]);
-            return $id;
-        }
+        return $old ? (int)$old['ship_id'] : null;
+    }
+
+    /** A new holder NPC, retired at once so it stays out of play. */
+    private function spawnHolder(string $faction, int $sector): int
+    {
         $npc = $this->npcs->spawn($faction, ['name' => self::PLANETS[$faction]['holder'], 'sector' => $sector]);
         $id = (int)$npc['ship_id'];
         $this->db->execute(

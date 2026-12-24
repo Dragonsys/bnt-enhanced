@@ -476,6 +476,15 @@ appear on the planet pictures of their faction. Nobody sits on them to defend th
 player's planet (scan first to see their defences) and can capture one. The usual law applies, and fighting in
 Federation space can make you Wanted.
 
+The NPC factions also gain planets as the game goes on. Now and then a Merchant Guild or Free Captain trader settles a
+free planet it comes across, never in Federation space or at a starbase, and the news carries a short "Planet settled"
+wire report with the holder's name and the planet's. A settled planet is lightly defended compared with the starting
+ones, and it belongs to the faction's holder rather than to the trader, so destroying the trader does not free it. You
+can attack it like any other NPC planet. No faction can hold more than a fixed share of the galaxy's planets (15% by
+default). On a server where the admin allows it, Xenobe raiders also go after players' planets outside Xenobe Swarm
+rounds, one attack at a time, picking planets they outgun. A planet they capture shows up in the news as "Planet
+captured" like any other, and you can take it back from the Xenobe the same way.
+
 **Scanning another player's planet.** A planet that belongs to someone else shows only its name, its owner and whether it
 has a base. Its colonists, credits, fighters, torpedoes, ore, organics, goods, energy and production split show as ???
 until you scan it. Be in its sector, open the planet's page and press **Scan planet (1 turn)** (a server can change the
@@ -651,6 +660,7 @@ news. Moving credits off a rich planet (through the bank, or by spending them) i
 
 **NPCs.** The galaxy is shared with NPC factions (Merchant Guild traders, Federation Police, Xenobe Raiders and Free
 Captains) who follow mostly the same rules as players. They repair at their home base, and very rich ones are taxed.
+Some of them settle free planets (see NPC-held planets above).
 
 ## Rankings and profiles
 

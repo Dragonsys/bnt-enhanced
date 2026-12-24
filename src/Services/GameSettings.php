@@ -100,6 +100,11 @@ final class GameSettings
             'planet_independence.warning_days' => ['int', 'Days of warning before that (the last warning is always 1 day before)', 1, 30],
             'planet_independence.daily_chance_pct' => ['int', 'Daily chance a neglected planet breaks away, %', 1, 100],
             'universe.npc_planet_pct' => ['int', 'Share of planets given to NPCs at universe creation, %', 0, 50],
+            'npc.planet_claims_enabled' => ['bool', 'NPCs claim planets during play (off: they neither settle nor capture any)'],
+            'npc.settle_chance_pct' => ['int', 'NPC settling: chance per action that a Guild or Free Captain NPC settles an unowned planet it is at, %', 0, 100],
+            'npc.settle_cooldown_hours' => ['int', 'NPC settling: hours before the same NPC settles another planet', 0, 720],
+            'npc.xenobe_raid_planets' => ['bool', 'Xenobe raiders attack and capture players\' planets outside Xenobe Swarm rounds'],
+            'npc.planet_share_cap_pct' => ['int', 'NPC claims: most of all planets one NPC faction may hold, % (0 = none; stops settling and raids)', 0, 50],
         ],
         'Missions' => [
             'missions.enabled' => ['bool', 'Goal missions with claimable rewards'],

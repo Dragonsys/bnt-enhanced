@@ -11,6 +11,21 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Added
 
+- **NPCs claim planets (#218).** The NPC factions no longer only start with planets: they gain some while the game runs.
+  Merchant Guild and Free Captain traders now and then settle an unowned planet they come across, never in Federation
+  space, at a starbase or in sector 1, and the Federation police never do. Each settling costs the trader 5 turns and
+  then a 12-hour rest, with a 10% chance each time it acts in such a sector. The planet goes to the faction's holder
+  ("Guild Holdings", "Free Captains' Holdings"; the holder is made on the spot if there is none), so it stays put when the
+  trader is destroyed. It starts with a quarter of a starting planet's colonists, fighters, torpedoes and credits and no
+  base, and the news gets a "Planet settled" wire report (type `planet_settled`, in the Events filter and on the
+  front page section) naming only the holder and the planet. Xenobe raiders can also attack and capture players' planets
+  outside Xenobe Swarm rounds when the admin allows it (off by default): they run the swarm raiders' planet hunt, only
+  against planets with fewer fighters than they carry, through the normal planet attack, so the capture is in the attack
+  log and the usual "Planet captured" news item and Courier candidates follow, and the planet passes to "Xenobe Brood".
+  Swarm rounds behave as before. A faction may hold at most a share of all planets (its holder's plus its NPCs'; 15%
+  by default), and both ways stop there. Five new settings on Admin -> Settings -> Planets: `npc.planet_claims_enabled`
+  (the master switch, on), `npc.settle_chance_pct` (10), `npc.settle_cooldown_hours` (12), `npc.xenobe_raid_planets`
+  (off) and `npc.planet_share_cap_pct` (15, 0-50). AI-driven NPCs get no new tools. No database update is needed.
 - **A logo (#309).** The front page, which is also the player login, and the admin login page now open with the game's logo
   instead of a line of text. It ships as `public/assets/art/logo.webp`, trimmed like the other transparent pictures. It is centred, shrinks to fit a phone and looks right in both the classic and the Deep Space
   style. The logo sits inside the page's heading with the game's name as its alt text, so screen readers and search engines

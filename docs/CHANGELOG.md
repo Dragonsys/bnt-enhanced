@@ -11,6 +11,23 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Added
 
+- **Messages about attacks, bounties and scans (#276).** Players used to find out that they had been attacked, robbed of a
+  planet or put on a bounty board only by reading the Attack Logs and the bounty page. Now the Galactic Courier tells them,
+  in the inbox, with the same kind of system message that already announces raids and meteor swarms. There are five kinds: your
+  ship was attacked (also when it got away by emergency warp, and when it was destroyed, which gets a message of its own), a
+  planet of yours was attacked or bombed, a planet of yours was captured, a bounty was placed on you, and a planet of yours
+  was scanned. Each names who did it, the way the Attack Logs do. An anonymous bounty gives the amount and never the placer.
+  A scan counts whenever it ran, even if it found nothing, and a refused scan sends nothing. NPCs are never messaged, and
+  nobody is messaged about what they did to themselves. Mines and fighters left in a sector and the Federation's automatic
+  bounties send nothing. Repeats are bundled: while the earlier message of that kind is still unread and not older than the
+  window, it is rewritten ("Your ship was attacked 3 times in the last hour, by Xavier and Yolanda.") instead of a new one
+  being sent, per planet for planet messages. A read message, or one outside the window, is left alone and the next event
+  gets a new one. The lookup and the rewrite run under a lock on the player and the subject, so two events at once cannot
+  send two messages or lose a count, and a message the player has just read is never rewritten. Nothing is stored for this:
+  the count and the names are read back from the message's own text, so there is no database update. Six new settings in a
+  new **Player alerts** group on Admin -> Settings: `alerts.ship_attacked`, `alerts.planet_attacked`,
+  `alerts.planet_captured`, `alerts.bounty_placed` and `alerts.planet_scanned` (all on) and `alerts.bundle_minutes` (60, from 0
+  to 1,440; 0 turns bundling off), which brings Admin -> Settings to 156 settings in 19 groups.
 - **Lottery (#137).** A new **Lottery** page, in the menu next to IGB, with two draws that each have a pot of their own: a
   weekly draw every Monday at 00:00 server time and a mega draw at 00:00 on the 1st of each month. A weekly ticket costs 1%
   of the captain's score (never less than 1,000 credits, rounded to whole credits) and a mega ticket costs five times the

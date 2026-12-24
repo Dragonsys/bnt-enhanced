@@ -505,7 +505,7 @@ as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply
 
 It deletes nothing and can be run again safely. Until it is applied nothing breaks, but the Lottery page says that the update
 is needed, the menu has no Lottery link and no draw runs. Its nine settings (`lottery.*`) are in the new **Lottery** group on
-**Admin -> Settings**, which now lists 150 settings in 18 groups. The draws run from the scheduler (see
+**Admin -> Settings**, which now lists 156 settings in 19 groups. The draws run from the scheduler (see
 [Run the scheduler from cron](#7-run-the-scheduler-from-cron)) and need nothing else set up; the weekly draw is on Mondays and
 the mega draw on the 1st of the month, both at 00:00 in the server's time zone.
 

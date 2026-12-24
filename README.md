@@ -55,7 +55,7 @@ dates, and player counts the admin may hide), registers itself with the list and
 [Admin Guide](docs/ADMIN_GUIDE.md#game-list) has the details.
 
 Running a server needs no terminal. The admin panel has a web installer, database migrations, universe creation and
-reset, 150 game settings (the page style among them), a planet editor, mission and contact-request pages, forced
+reset, 156 game settings (the page style among them), a planet editor, mission and contact-request pages, forced
 password resets, bans, announcements, maintenance mode, performance metrics and backup/restore; see the
 [Admin Guide](docs/ADMIN_GUIDE.md). Underneath, it is PHP 8.4 with strict types and PostgreSQL with foreign keys and
 transactions, with bcrypt passwords, prepared statements everywhere, CSRF and XSS protection, a responsive layout and a

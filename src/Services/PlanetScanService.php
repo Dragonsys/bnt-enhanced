@@ -34,7 +34,15 @@ final class PlanetScanService
     /** @var null|callable(int, string): bool rolls one value at a percent chance; tests replace it */
     private $roller = null;
 
+    private ?PlayerAlerts $alerts = null;
+
     public function __construct(private Database $db, private Ship $ships, private Planet $planets, private array $config = []) {}
+
+    /** Tell the planet's owner about each scan (issue #276). */
+    public function setAlerts(PlayerAlerts $alerts): void
+    {
+        $this->alerts = $alerts;
+    }
 
     /** Replace the roll (tests). The callable gets the percent chance and the value's name and returns true on a hit. */
     public function setRoller(?callable $roller): void
@@ -255,6 +263,9 @@ final class PlanetScanService
             $this->db->rollback();
             throw $e;
         }
+
+        // The owner is told of every scan that ran, whatever it found: the sensors pick it up either way.
+        $this->alerts?->planetScanned((int)$planet['owner'], $ship, (string)$planet['planet_name'], (int)$planet['sector_id']);
 
         $hits = count(array_filter($found, fn($v) => $v !== null));
         $saved = $this->saved((int)$ship['ship_id'], $planetId);

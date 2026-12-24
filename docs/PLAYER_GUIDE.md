@@ -515,8 +515,8 @@ cost). Every value is a separate roll, with a chance of (10 + your sensors - the
 below 5 or above 95. Good sensors help and a cloaked owner hides more (a Seeker's sensors and a Phantom's cloak count 5
 levels higher). A value that is missed stays ???, and you can scan again, for another turn, to try for the rest. The
 result is saved with its age ("Last scan: 12m ago") and is not updated until you scan again, so it can be out of date.
-Your own planets, your team's planets and unowned planets show everything with no scan. The **Combat** page lists a
-planet's fighters from your last scan (??? if no scan found them) and links to the planet's page to scan it first.
+The owner gets a message that you scanned the planet, with your name. Your own planets, your team's planets and unowned
+planets show everything with no scan. The **Combat** page lists a planet's fighters from your last scan (??? if no scan found them) and links to the planet's page to scan it first.
 
 **Production.** On the planet's management page, split its colonists between ore, organics, goods, energy, fighters and
 torpedoes (as percentages). Planets also collect tax and interest credits, eat organics, and grow, or starve without
@@ -593,7 +593,8 @@ be attacked (Federation Police may attack Wanted ships), and a captain who is no
 With the alignment rules off, Federation space protects nobody. Attacks shift your alignment.
 
 **Attack logs** (Logs in the menu) list every attack you made and received, with the outcome (success, failure,
-destroyed or escaped), damage, sector and time, and totals.
+destroyed or escaped), damage, sector and time, and totals. You also get a message from the Galactic Courier when someone
+attacks you, so you do not have to look there to find out (see Messages, news and events).
 
 ## The law: alignment, Wanted and bounties
 
@@ -606,7 +607,8 @@ starbases charge you, and whether Federation Police NPCs hunt you. Breaking the 
 **Bounties** (`/bounties`, for signed-in players). The board lists every captain with an open bounty, the Federation's
 and players' shares, who placed them, and where a Wanted captain was last seen (within 48 hours). You can place a bounty
 there or from a profile, paid from your IGB balance, for at least 10,000 credits. "Anonymous" hides your name from
-everyone for a 10% fee. Player bounties expire after 30 days with half paid back, while Federation bounties last as long
+everyone for a 10% fee. The captain it is placed on gets a message with the amount and, unless it is anonymous, your name.
+Player bounties expire after 30 days with half paid back, while Federation bounties last as long
 as the target is Wanted. The killer collects them if they are lawful.
 
 ## Teams
@@ -639,6 +641,16 @@ removes the captain from your contacts, and you must unblock them before you can
 Contacts page or their profile lets new messages through again, though messages sent while they were blocked do not come
 back. You can block up to 200 captains, and you cannot add or block yourself. Blocking only affects messages. Apps do the
 same through the API (`/api/v1/game/contacts` and `/api/v1/game/blocks`; see the API documentation).
+
+**What the game tells you by message.** The Galactic Courier writes to you when something is done to you or your planets:
+when your ship is attacked (or destroyed), when one of your planets is attacked, bombed, captured or scanned, and when a
+bounty is placed on you. Each message says who did it, the same way the Attack Logs do, with one exception. A bounty
+placed anonymously tells you the amount and nothing about who placed it. If the same thing happens again before you have
+read the message, the Courier adds it to that message instead of sending another ("Your ship was attacked 3 times in the
+last hour, by Xavier and Yolanda."), as long as the message is less than an hour old. After that, or once you have read it,
+the next event gets a new message. Planets are counted one by one, so an attack on one planet and a scan of another are
+two messages, and a ship that was destroyed always gets a message of its own. The admin can turn any of these off or
+change the hour. Mines and fighters left in a sector do not send one.
 
 **News** (`/news`, open to everyone, signed in or not). The Galactic News is a daily newspaper, the *Galactic Courier*,
 and one page is one day's paper (today's by default). The masthead shows how many happenings the day had (no calendar

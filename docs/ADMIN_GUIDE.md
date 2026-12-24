@@ -39,7 +39,7 @@ never block the admin pages, and a signed-in admin can still play to check the g
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
 | **Game list** | List the game on the public game list, with its description, player counts and addresses ([Game list](#game-list)) |
-| **Settings** | 150 game settings, including the page style and width |
+| **Settings** | 156 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 | **Replays** | Fights that used chance in combat, each played again roll for roll ([Chance in combat](#chance-in-combat)) |
 
@@ -83,8 +83,8 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 150 settings in 18 groups (features, look, new players, turns,
-   starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, repairs, chance in combat, travel, trade routes, events and combat,
+5. **Admin -> Settings** (`/admin/settings`): 156 settings in 19 groups (features, look, new players, turns,
+   starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, repairs, chance in combat, travel, trade routes, events and combat, player alerts,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
    round starts.
@@ -456,6 +456,27 @@ have used. At 0 the page is closed. `contact.email_admin` (off by default) also 
 `'contact' => ['admin_email' => 'admin@example.com']`, with the `mail` section described in [INSTALL.md](INSTALL.md)).
 With mail off or no address, nothing is emailed and requests only wait in the inbox. A failed email never stops a request
 from being saved.
+
+## Player alerts
+
+Version 3.3.0 added this feature (#276). The Galactic Courier now messages a player when something is done to them:
+their ship is attacked (or destroyed), a planet of theirs is attacked, bombed, captured or scanned, or a bounty is placed on
+them. Each message names who did it, as the Attack Logs do, except for an anonymous bounty, which gives the amount and never
+the placer. NPCs are never messaged, and nobody is messaged about something they did to themselves. The messages come
+from the Courier like the other system notices, so a player cannot block them, and they need no database update.
+
+Repeats are bundled so an attack run does not flood an inbox. If the same kind of thing happens again while the earlier
+message is still unread and not older than the window, that message is rewritten ("Your ship was attacked 3 times in the
+last hour, by Xavier and Yolanda.") instead of a new one being sent. Planet messages are counted per planet, and a ship that
+was destroyed always gets a message of its own. A message that has been read, or is older than the window, is left as it
+is and the next event gets a new one. The earlier message keeps the time of its first event.
+
+**Settings** are under Admin -> Settings -> **Player alerts**. `alerts.ship_attacked`, `alerts.planet_attacked`,
+`alerts.planet_captured`, `alerts.bounty_placed` and `alerts.planet_scanned` are switches, all on by default, and turning
+one off stops that kind of message for everybody. `alerts.bundle_minutes` (default 60, from 0 to 1440) is how long a message
+stays open to repeats, and 0 turns bundling off so every event gets its own message. A scan counts whenever it ran, even if
+it found nothing, and a scan that was refused (wrong sector, no turns) sends nothing. Sector defences (mines and fighters
+left in a sector) do not send a message, and neither do the Federation's automatic bounties.
 
 ## NPCs, news and rumours
 

@@ -133,8 +133,8 @@ class LotteryTest extends DbTestCase
             $this->assertSame('Lottery', $specs[$key]['group']);
             $this->assertSame($default, GameSettings::get(self::$config, $key), "$key default");
         }
-        $this->assertSame(150, count($specs));
-        $this->assertSame(18, count(GameSettings::GROUPS));
+        $this->assertSame(156, count($specs));
+        $this->assertSame(19, count(GameSettings::GROUPS));
         $this->assertContains('/lottery', json_encode(\BNT\Services\PageStyle::MENU));
         // The admin can change them and a bad value is refused.
         $this->assertTrue(GameSettings::validate('lottery.payout_pct', '60')['ok']);

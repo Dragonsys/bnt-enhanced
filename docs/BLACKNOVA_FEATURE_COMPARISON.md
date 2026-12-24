@@ -80,7 +80,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Realspace navigation | ❌ | ✅ jump straight to any sector by distance and engine level, galaxy map drawn at real positions, realspace trade routes (PR #35) |
 | Scheduler without visitors | page loads only | ✅ `bin/scheduler.php` runs the timed tasks from cron so a quiet galaxy keeps moving; page loads can step aside and take over if cron stops (PR #36) |
 | Bank settings | missing (blank rates, no loan ceiling) | ✅ `ibank` config block; loans capped at 25% of net worth in total, loan interest charged, the bank page opens again (PR #37) |
-| Game settings editor | read-only page | ✅ `/admin/settings` edits 150 settings in 18 groups, checked against a range, with defaults and reset (PR #38) |
+| Game settings editor | read-only page | ✅ `/admin/settings` edits 156 settings in 19 groups, checked against a range, with defaults and reset (PR #38) |
 | Admin panel | basic | ✅ sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31), universe creation and reset from the browser (PR #32), database install and migrations from the browser (PR #34), a game settings editor (PR #38), server performance metrics and backup/restore (PR #62); the player list and the dashboard's player counts leave NPC ships out, which have their own page (PR #89); the dashboard says when a newer release is published on GitHub (daily check, PR #91); releases come as a downloadable zip of the game with an `INSTALL.txt` (`scripts/build_release.php`, PR #93) |
 
 New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
@@ -376,6 +376,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | Contacts and blocking | ✅ | A saved contact list to pick from when writing (up to 100), and a block list (up to 200) whose messages are dropped without telling the sender; the Courier and admin messages always arrive. On the web (`/contacts`, the profile page) and through the API (issue #274) |
 | Contact the admin | ✅ 🆕 | Issue #266: **Contact the admin** (`/contact-admin`) sends a categorised request (Bug, Report a player, Question or Other; subject up to 100 characters, message up to 2,000) and shows its answer; **Admin -> Contact** is the inbox (unread first, replies arrive as Courier messages, mark done or reopen). `contact.daily_limit` (5 a day, 0 closes the page), optional email to the admin (`contact.email_admin`). Needs the update `add_contact_requests` |
 | Message length limits | ✅ | 5000 chars max |
+| Messages about attacks, bounties and scans | ✅ 🆕 | Issue #276: the Courier messages a player when their ship is attacked (or destroyed), when a planet of theirs is attacked, bombed, captured or scanned, and when a bounty is placed on them, naming who did it (an anonymous bounty gives only the amount). Repeats of one kind (per planet for planets) are added to the earlier message while it is unread and inside `alerts.bundle_minutes` (60; 0 = never bundle), so "Your ship was attacked 3 times in the last hour, by X and Y." is one message. Five switches (`alerts.ship_attacked`, `alerts.planet_attacked`, `alerts.planet_captured`, `alerts.bounty_placed`, `alerts.planet_scanned`) on Admin -> Settings -> Player alerts; NPCs are never messaged; no database update |
 | Pagination | ✅ | 25 per page |
 
 ### Player Profiles & Search
@@ -522,7 +523,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 ### Advanced Admin Panel
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Game settings editor | ✅ 🆕 | `/admin/settings` edits 150 settings in 18 groups (features, look, new players, turns, starbase prices, bank, lottery, planets, missions, law and bounties, protection, free rebuild, repairs, chance in combat, travel, trade routes, events and combat, communication). Values are range-checked, take effect on the next page load and are stored in the database over `config/config.php`; each shows its default and can be reset. NPC settings stay on NPC Controls, start-up settings (database, mail, universe size) in the config file (PR #38) |
+| Game settings editor | ✅ 🆕 | `/admin/settings` edits 156 settings in 19 groups (features, look, new players, turns, starbase prices, bank, lottery, planets, missions, law and bounties, protection, free rebuild, repairs, chance in combat, travel, trade routes, events and combat, player alerts, communication). Values are range-checked, take effect on the next page load and are stored in the database over `config/config.php`; each shows its default and can be reset. NPC settings stay on NPC Controls, start-up settings (database, mail, universe size) in the config file (PR #38) |
 | Ban management | ✅ 🆕 | Account, IP and CIDR-range bans for 1-30 days or permanently, with a reason shown to the player; enforced on every page, at web and API login and on API tokens; lift early, history kept (PR #31). The old unused `ip_bans` table is superseded by `bans` |
 | Announcement system | ✅ 🆕 | Banner on every game page for a set time or until ended, notice or "Important", optionally in the news; show-for choices from 1 hour (2, 6 and 12 hours, 1, 3 and 7 days, or until ended; issue #187); `GET /api/v1/announcements` (PR #31) |
 | Maintenance mode | ✅ 🆕 | Game pages answer 503 with the admin's message and expected return, the API answers `MAINTENANCE`, the scheduler pauses; a signed-in admin can still play (PR #31) |
@@ -668,7 +669,7 @@ of them had little we lack. Every idea worth doing now has its own issue, or was
 | Self-destruct to start over, with guards and a cooldown | Xenobe Rage | 📋 #273 |
 | Contacts and a block list for messages | xplosivoctopus/BlackNovaTraders | ✅ #274 (`/contacts`, `/api/v1/game/contacts` and `/blocks`) |
 | Tow by score from Federation space, as well as by hull level | Xenobe Rage | ✅ #275 (`starbase.max_score`, off by default) |
-| Messages about attacks, bounties and planet scans (instead of a notification page) | upperdarkness/blacknova, xplosivoctopus/BlackNovaTraders | 📋 #276 |
+| Messages about attacks, bounties and planet scans (instead of a notification page) | upperdarkness/blacknova, xplosivoctopus/BlackNovaTraders | ✅ #276 (`alerts.*` settings, repeats bundled while unread) |
 | Fair-play report for the admin (flags only, no automatic punishment) | Xenobe Rage (data-sanity task), widened | 📋 #277 |
 | Combat hit chance from lasers against engines; replayable fights | upperdarkness/blacknova-gemini, upperdarkness/blacknova | ✅ #142 (off by default) |
 | Wormhole stability and sector anomalies | upperdarkness/blacknova | 📋 note on #172 |

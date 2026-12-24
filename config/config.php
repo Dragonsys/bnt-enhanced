@@ -488,6 +488,19 @@ $config = [
         'admin_email' => $env('CONTACT_ADMIN_EMAIL', 'contact.admin_email') ?: '',   // set in config/local.php: 'contact' => ['admin_email' => '...']
     ],
 
+    // Player alerts (GitHub issue #276): the Courier messages a player when their ship is attacked, when a planet of theirs is
+    // attacked, captured or scanned, and when a bounty is placed on them, naming who did it (an anonymous bounty never names
+    // its placer). Repeats of one kind (for planets, on one planet) are bundled into one unread message while it is no more
+    // than bundle_minutes old. All of it is on Admin -> Settings -> Player alerts.
+    'alerts' => [
+        'ship_attacked' => true,         // your ship was attacked (also when it escaped or was destroyed)
+        'planet_attacked' => true,       // a planet of yours was attacked or bombed
+        'planet_captured' => true,       // a planet of yours was captured
+        'bounty_placed' => true,         // a player bounty was placed on you
+        'planet_scanned' => true,        // a planet of yours was scanned
+        'bundle_minutes' => 60,          // minutes a message stays open to repeats (0-1440; 0 = every event gets its own message)
+    ],
+
     // NPC journalist (Galactic News stories written by an LLM around facts the game supplies)
     'news' => [
         'journalist_enabled' => filter_var($env('NEWS_JOURNALIST_ENABLED', 'news.journalist_enabled') ?: 'false', FILTER_VALIDATE_BOOLEAN),

@@ -56,6 +56,20 @@ class CombatService
 
     private ?AsymmetricFactions $factions = null;
 
+    private ?PlayerAlerts $alerts = null;
+
+    /** Messages to the player who was attacked, or whose planet was (issue #276). */
+    public function setAlerts(PlayerAlerts $alerts): void
+    {
+        $this->alerts = $alerts;
+    }
+
+    /** Tell the owner of the attacked ship (also when it got away, or was destroyed). */
+    private function alertShip(array $attacker, int $targetId, int $sector, bool $destroyed = false): void
+    {
+        $this->alerts?->shipAttacked($targetId, $attacker, $sector, $destroyed);
+    }
+
     public function setInfamy(InfamyService $infamy): void
     {
         $this->infamy = $infamy;
@@ -235,6 +249,7 @@ class CombatService
                 $this->alignment->recordShipAttack($attackerProfile, $targetProfile, false, $inFed, $offence);
                 $this->events->queue($targetId, 'attacked', ['by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'],
                     'hull_lost_pct' => 0, 'sector' => $sectorId]);
+                $this->alertShip($ship, $targetId, $sectorId);
                 return $this->ok("Target activated Emergency Warp Drive and escaped to Sector $randomSector!", 'message',
                     $base + ['outcome' => 'escaped']);
             }
@@ -256,6 +271,7 @@ class CombatService
             $this->alignment->recordShipAttack($attackerProfile, $targetProfile, false, $inFed, $offence);
             $this->events->queue($targetId, 'attacked', ['by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'],
                 'hull_lost_pct' => 0, 'sector' => $sectorId]);
+            $this->alertShip($ship, $targetId, $sectorId);
             return $this->ok($result['message'] . $notes, 'error', $base + ['outcome' => 'escaped'] + $this->chanceData($result, $logId));
         }
 
@@ -301,6 +317,7 @@ class CombatService
             $this->alignment->recordShipAttack($attackerProfile, $targetProfile, true, $inFed, $offence);
             $this->events->queue($targetId, 'attacked', ['by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'],
                 'hull_lost_pct' => 100, 'sector' => $sectorId, 'destroyed' => true]);
+            $this->alertShip($ship, $targetId, $sectorId, true);
             return $this->ok($text, 'message', $base + ['outcome' => 'destroyed', 'credits' => $credits, 'bounty' => $bounty,
                 'contraband_looted' => $looted, 'infamy' => $infamy, 'damage' => $result['defender_damage']] + $this->chanceData($result, $logId));
         }
@@ -315,6 +332,7 @@ class CombatService
         $this->alignment->recordShipAttack($attackerProfile, $targetProfile, false, $inFed, $offence);
         $this->events->queue($targetId, 'attacked', ['by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'],
             'hull_lost_pct' => $hullPct, 'sector' => $sectorId]);
+        $this->alertShip($ship, $targetId, $sectorId);
         return $this->ok($result['message'] . " Damage dealt: {$result['defender_damage']}" . $notes, 'message',
             $base + ['outcome' => $missed ? 'missed' : 'damaged', 'damage' => $result['defender_damage']] + $this->chanceData($result, $logId));
     }
@@ -397,6 +415,7 @@ class CombatService
             if ($ownerId > 0) {
                 $this->events->queue($ownerId, 'planet_lost', ['planet_id' => $planetId, 'planet_name' => $planet['planet_name'],
                     'by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'], 'sector' => $sectorId]);
+                $this->alerts?->planetCaptured($ownerId, $ship, (string)($planet['planet_name'] ?? "Planet $planetId"), $sectorId);
             }
         } elseif ($offence) {
             $this->alignment->fedspaceOffence($attackerProfile, $ownerId > 0 ? $ownerId : null);
@@ -404,6 +423,7 @@ class CombatService
         if (!$captured && $ownerId > 0) {
             $this->events->queue($ownerId, 'planet_attacked', ['planet_id' => $planetId, 'planet_name' => $planet['planet_name'],
                 'by' => (int)$ship['ship_id'], 'by_name' => $ship['character_name'], 'sector' => $sectorId]);
+            $this->alerts?->planetAttacked($ownerId, $ship, (string)($planet['planet_name'] ?? "Planet $planetId"), $sectorId);
         }
         return $this->ok($text, $flash, ['outcome' => $resultType, 'captured' => $captured, 'damage' => $damage, 'planet_id' => $planetId,
             'infamy' => $infamy]);
@@ -495,6 +515,7 @@ class CombatService
         if ($ownerId > 0) {
             $this->events->queue($ownerId, 'planet_attacked', ['planet_id' => $planetId, 'planet_name' => $name, 'sofa' => true,
                 'fighters_lost' => $destroyed, 'by' => $shipId, 'by_name' => $ship['character_name'], 'sector' => $sectorId]);
+            $this->alerts?->planetAttacked($ownerId, $ship, $name, $sectorId);
         }
 
         $text = sprintf('You launched %s fighters at %s. Planet beams shot down %s; your fighters destroyed %s planet fighters%s; %s returned to your ship.',

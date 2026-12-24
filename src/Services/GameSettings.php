@@ -199,6 +199,14 @@ final class GameSettings
             'events.pirate_min_credits' => ['int', 'Pirate raids: minimum planet credits to be a target', 1, 1000000000000000],
             'combat.sofa_turn_cost' => ['int', 'Turns per SOFA bombing run', 0, 100],
         ],
+        'Player alerts' => [
+            'alerts.ship_attacked' => ['bool', 'Message a player when their ship is attacked'],
+            'alerts.planet_attacked' => ['bool', 'Message a player when one of their planets is attacked or bombed'],
+            'alerts.planet_captured' => ['bool', 'Message a player when one of their planets is captured'],
+            'alerts.bounty_placed' => ['bool', 'Message a player when a bounty is placed on them (never names an anonymous placer)'],
+            'alerts.planet_scanned' => ['bool', 'Message a player when one of their planets is scanned'],
+            'alerts.bundle_minutes' => ['int', 'Minutes a message stays open to repeats, which are added to it while it is unread (0 = every event gets its own message)', 0, 1440],
+        ],
         'Communication' => [
             'api.player_message_limit_per_hour' => ['int', 'Messages a player can send per hour', 0, 10000],
             'api.max_tokens_per_player' => ['int', 'API tokens a player can hold at once (API Tokens page)', 1, 100],

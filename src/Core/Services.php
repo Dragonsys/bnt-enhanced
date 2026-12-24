@@ -105,6 +105,8 @@ class Services
         $s['winConditions']->setGate($s['stellarGate']);
         $npcs->setModifiers($modifiers);
         $s['pressService'] = $press = new PressService($db, $npcs, $config);
+        $s['playerAlerts'] = $alerts = new \BNT\Services\PlayerAlerts($db, $config, $press);   // messages about attacks, bounties and scans (issue #276)
+        $bounty->setAlerts($alerts);
         $s['shipClassCaps'] = new \BNT\Services\ShipClassCaps($db, $config, $press);
         $s['protectionService'] = $protection = new ProtectionService($db, $protRules, $ship, $press, $config);
         $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
@@ -125,6 +127,7 @@ class Services
         $s['quickTradeService'] = new \BNT\Services\QuickTradeService($db, $trade);
         $s['planetTriageService'] = new \BNT\Services\PlanetTriageService($db, $config);
         $s['planetScanService'] = new \BNT\Services\PlanetScanService($db, $ship, $planet, $config);
+        $s['planetScanService']->setAlerts($alerts);
         $s['ruleNotices'] = new \BNT\Services\RuleNotices($db, $config, $s['gameRules'], $sectors, $contraband);
         $s['realspaceService'] = $realspace = new \BNT\Services\RealspaceService($db, $config);
         $realspace->setDamage($componentDamage);
@@ -157,6 +160,7 @@ class Services
         $s['infamyService'] = new \BNT\Services\InfamyService($db, $config);
         $combatService->setInfamy($s['infamyService']);
         $combatService->setCounters($counters);
+        $combatService->setAlerts($alerts);
         $s['combatChance'] = $combatChance = new \BNT\Services\CombatChance($config);   // chance in combat, off by default (issue #142)
         $combatService->setChance($combatChance, $componentDamage);
         $s['combatReplay'] = new \BNT\Services\CombatReplay($combat, $attackLog);

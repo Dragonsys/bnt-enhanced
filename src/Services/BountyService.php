@@ -15,7 +15,15 @@ class BountyService
     /** SQL condition for a bounty that can still be claimed (alias b). */
     public const OPEN = 'b.claimed_by IS NULL AND b.expired_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > now())';
 
+    private ?PlayerAlerts $alerts = null;
+
     public function __construct(private Database $db, private AlignmentRules $rules) {}
+
+    /** Tell a player when a bounty is placed on them (issue #276). */
+    public function setAlerts(PlayerAlerts $alerts): void
+    {
+        $this->alerts = $alerts;
+    }
 
     /** Days a player bounty stays open (0 = never expires). */
     public function lifetimeDays(): int
@@ -129,6 +137,7 @@ class BountyService
             if ($own) {
                 $pdo->commit();
             }
+            $this->tellTarget($placerId, $targetId, $amount, $anonymous);
             return ['success' => true, 'amount' => $amount, 'fee' => $fee, 'anonymous' => $anonymous, 'expires_at' => $row['expires_at'] ?? null];
         } catch (\DomainException $e) {
             if ($own && $pdo->inTransaction()) {
@@ -140,6 +149,18 @@ class BountyService
                 $pdo->rollBack();
             }
             throw $e;
+        }
+    }
+
+    /** The message to the target. It never carries the placer's name when the bounty is anonymous. */
+    private function tellTarget(int $placerId, int $targetId, int $amount, bool $anonymous): void
+    {
+        if ($this->alerts === null) {
+            return;
+        }
+        $placer = $this->db->fetchOne('SELECT ship_id, character_name FROM ships WHERE ship_id = :id', ['id' => $placerId]);
+        if ($placer) {
+            $this->alerts->bountyPlaced($targetId, $placer, $amount, $anonymous);
         }
     }
 

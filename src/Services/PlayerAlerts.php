@@ -8,7 +8,8 @@ use BNT\Core\Database;
 
 /**
  * Messages that tell a player what others did to them (issue #276): their ship was attacked, a planet of theirs was
- * attacked, captured or scanned, or a bounty was placed on them. They go out as inbox messages from the Courier, the
+ * attacked, captured or scanned, a bounty was placed on them, or a ship bought goods at the market of one of their
+ * planets (issue #158). They go out as inbox messages from the Courier, the
  * same way as the other system notices (PressService::notify), and each kind can be switched off in Admin -> Settings.
  *
  * Every message names who did it, as the Attack Logs do. The one exception is an anonymous bounty, which gives the
@@ -35,9 +36,10 @@ final class PlayerAlerts
     public const PLANET_CAPTURED = 'planet_captured';
     public const BOUNTY_PLACED = 'bounty_placed';
     public const PLANET_SCANNED = 'planet_scanned';
+    public const MARKET_SALE = 'market_sale';
 
     /** The kinds, each with its setting under config 'alerts'. */
-    public const KINDS = [self::SHIP_ATTACKED, self::PLANET_ATTACKED, self::PLANET_CAPTURED, self::BOUNTY_PLACED, self::PLANET_SCANNED];
+    public const KINDS = [self::SHIP_ATTACKED, self::PLANET_ATTACKED, self::PLANET_CAPTURED, self::BOUNTY_PLACED, self::PLANET_SCANNED, self::MARKET_SALE];
 
     public const DEFAULT_BUNDLE_MINUTES = 60;
     public const MAX_BUNDLE_MINUTES = 1440;
@@ -47,7 +49,7 @@ final class PlayerAlerts
 
     public function __construct(private Database $db, private array $config, private ?PressService $press = null) {}
 
-    // ------------------------------------------------------------------ the five events
+    // ------------------------------------------------------------------ the events
 
     /** A ship attacked $toId's ship (also when it escaped, or was destroyed: a destroyed ship gets a message of its own). */
     public function shipAttacked(int $toId, array $attacker, int $sector, bool $destroyed = false): void
@@ -78,6 +80,12 @@ final class PlayerAlerts
     {
         $this->deliver(self::BOUNTY_PLACED, $targetId, $anonymous ? ['ship_id' => (int)$placer['ship_id'], 'character_name' => self::ANONYMOUS] : $placer,
             0, ['amount' => $amount]);
+    }
+
+    /** A ship bought $units of $commodity for $credits at the market of a planet that belongs to $toId (issue #158). */
+    public function marketSale(int $toId, array $buyer, string $planetName, int $sector, string $commodity, int $units, int $credits): void
+    {
+        $this->deliver(self::MARKET_SALE, $toId, $buyer, $sector, ['planet' => $planetName, 'commodity' => $commodity, 'units' => $units, 'amount' => $credits]);
     }
 
     // ------------------------------------------------------------------ settings
@@ -178,6 +186,7 @@ final class PlayerAlerts
             self::PLANET_ATTACKED => "Your planet $planet was attacked",
             self::PLANET_CAPTURED => "Your planet $planet was captured",
             self::PLANET_SCANNED => "Your planet $planet was scanned",
+            self::MARKET_SALE => "Sales at your planet $planet",
             default => 'A bounty was placed on you',
         };
     }
@@ -194,6 +203,8 @@ final class PlayerAlerts
             self::PLANET_ATTACKED => "$who attacked your planet {$d['planet']} in sector $sector.",
             self::PLANET_CAPTURED => "$who captured your planet {$d['planet']} in sector $sector.",
             self::PLANET_SCANNED => "$who scanned your planet {$d['planet']} in sector $sector.",
+            self::MARKET_SALE => "$who bought " . number_format((int)$d['units']) . " {$d['commodity']} at your planet {$d['planet']} for "
+                . number_format((int)$d['amount']) . ' credits.',
             default => "$who placed a bounty of " . number_format((int)$d['amount']) . ' credits on you.',
         };
     }
@@ -211,6 +222,7 @@ final class PlayerAlerts
                 self::BOUNTY_PLACED => "$n " . ($n === 1 ? 'bounty' : 'bounties') . ', ' . number_format($amount) . ' credits',
                 self::PLANET_CAPTURED => "$n " . ($n === 1 ? 'capture' : 'captures'),
                 self::PLANET_SCANNED => "$n " . ($n === 1 ? 'scan' : 'scans'),
+                self::MARKET_SALE => "$n " . ($n === 1 ? 'purchase' : 'purchases') . ', ' . number_format($amount) . ' credits',
                 default => "$n " . ($n === 1 ? 'attack' : 'attacks'),
             };
         }
@@ -219,6 +231,8 @@ final class PlayerAlerts
             self::PLANET_ATTACKED => "Your planet $planet was attacked $count times in $span, by $by.",
             self::PLANET_CAPTURED => "Your planet $planet was captured $count times in $span, by $by.",
             self::PLANET_SCANNED => "Your planet $planet was scanned $count times in $span, by $by.",
+            self::MARKET_SALE => "Your planet $planet sold goods $count times in $span, to $by, for "
+                . number_format((int)array_sum(array_column($tally, 1))) . ' credits in all.',
             default => "$count bounties totalling " . number_format((int)array_sum(array_column($tally, 1)))
                 . " credits were placed on you in $span, by $by.",
         };
@@ -237,6 +251,7 @@ final class PlayerAlerts
             $noun = match ($kind) {
                 self::PLANET_CAPTURED => 'captures?',
                 self::PLANET_SCANNED => 'scans?',
+                self::MARKET_SALE => 'purchases?, ([\d,]+) credits',
                 self::BOUNTY_PLACED => 'bount(?:y|ies), ([\d,]+) credits',
                 default => 'attacks?',
             };
@@ -256,6 +271,7 @@ final class PlayerAlerts
             self::PLANET_ATTACKED => '/^(.+) attacked your planet ' . $planet . ' in sector \d+\.$/s',
             self::PLANET_CAPTURED => '/^(.+) captured your planet ' . $planet . ' in sector \d+\.$/s',
             self::PLANET_SCANNED => '/^(.+) scanned your planet ' . $planet . ' in sector \d+\.$/s',
+            self::MARKET_SALE => '/^(.+) bought [\d,]+ \w+ at your planet ' . $planet . ' for ([\d,]+) credits\.$/s',
             default => '/^(.+) placed a bounty of ([\d,]+) credits on you\.$/s',
         };
         if (preg_match($re, $body, $m)) {

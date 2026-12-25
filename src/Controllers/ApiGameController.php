@@ -449,6 +449,14 @@ class ApiGameController
         $isOwner = $planet['owner'] == $ship['ship_id'];
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
         
+        // The planet's market (issue #158), worked out from the real row before the scan hides anything: the owner's own
+        // settings, or what this ship can buy there. Null while planet markets are off or not set up on this server.
+        $market = null;
+        if ($this->planetMarket && $this->planetMarket->active()) {
+            $market = $isOwner ? $this->planetMarket->settings($planet)
+                : ($this->planetMarket->offer($ship, $planet) ?? ['open' => false, 'goods' => []]);
+        }
+
         // Another player's planet: every value is null until the ship has scanned it, then what the scan found (issue #159)
         $scan = null;
         if ($this->planetScans) {
@@ -463,7 +471,15 @@ class ApiGameController
             'is_owner' => $isOwner,
             'is_on_planet' => $isOnPlanet,
             'scan' => $scan,
+            'market' => $market,
         ]);
+    }
+
+    private ?\BNT\Services\PlanetMarketService $planetMarket = null;
+
+    public function setPlanetMarket(\BNT\Services\PlanetMarketService $planetMarket): void
+    {
+        $this->planetMarket = $planetMarket;
     }
 
     private ?\BNT\Services\PlanetScanService $planetScans = null;

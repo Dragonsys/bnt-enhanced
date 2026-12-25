@@ -130,6 +130,51 @@ $isTrue = static fn($v): bool => !empty($v) && $v !== 'f';
             </script>
         </fieldset>
 
+        <?php $market = $market ?? ['state' => 'off', 'reason' => null, 'settings' => null]; ?>
+        <fieldset id="pl-market">
+            <legend>Market</legend>
+            <?php if ($market['state'] !== 'ready'): ?>
+            <p class="pe-note"><?= htmlspecialchars((string)$market['reason']) ?></p>
+            <?php else: ?>
+            <?php
+            $ms = $market['settings'];
+            $typedMarket = isset($old['market_present']);
+            $marketOpen = $typedMarket ? !empty($old['market_open']) : $ms['open'];
+            $marketAccess = $typedMarket ? (string)($old['market_access'] ?? 'all') : $ms['access'];
+            $marketBounty = $typedMarket ? !empty($old['market_refuse_bounty']) : $ms['refuse_bounty'];
+            ?>
+            <p class="pe-note">Ships in sector <?= (int)$planet['sector_id'] ?> can buy this planet's ore, organics, goods and energy while the market is open,
+                and the credits go into the planet. A blank or 0 price keeps that good off the shelf, and the reserve is the amount that is never sold.
+                The same rules apply as on the owner's Manage page. Prices go up to <?= number_format((int)$ms['max_price']) ?> credits a unit.
+                If you pick a different owner in this same save, the market closes and starts empty for the new owner, and anything you change in this box is ignored.</p>
+            <input type="hidden" name="market_present" value="1">
+            <div class="ship-field">
+                <label><input type="checkbox" name="market_open" value="1" <?= $marketOpen ? 'checked' : '' ?>> Market open</label>
+            </div>
+            <table>
+                <tr><th>Good</th><th>On the planet</th><th>Price per unit (credits)</th><th>Reserve (units kept back)</th></tr>
+                <?php foreach ($ms['goods'] as $good => $g): ?>
+                <tr>
+                    <td><?= htmlspecialchars(ucfirst($good)) ?></td>
+                    <td><?= number_format((int)$planet[$good]) ?></td>
+                    <td><input aria-label="<?= htmlspecialchars(ucfirst($good)) ?> price per unit" type="number" name="market_price_<?= $good ?>" min="0" max="<?= (int)$ms['max_price'] ?>" step="1"
+                               value="<?= $typed('market_price_' . $good, $g['price'] > 0 ? (string)(int)$g['price'] : '') ?>" placeholder="not for sale"></td>
+                    <td><input aria-label="<?= htmlspecialchars(ucfirst($good)) ?> reserve" type="number" name="market_reserve_<?= $good ?>" min="0" step="1"
+                               value="<?= $typed('market_reserve_' . $good, (string)(int)$g['reserve']) ?>"></td>
+                </tr>
+                <?php endforeach; ?>
+            </table>
+            <div class="ship-field">
+                <span>Who may buy</span>
+                <label><input type="radio" name="market_access" value="all" <?= $marketAccess !== 'team' ? 'checked' : '' ?>> Everyone</label>
+                <label><input type="radio" name="market_access" value="team" <?= $marketAccess === 'team' ? 'checked' : '' ?>> The owner's team only</label>
+            </div>
+            <div class="ship-field">
+                <label><input type="checkbox" name="market_refuse_bounty" value="1" <?= $marketBounty ? 'checked' : '' ?>> Refuse ships that have a bounty on them</label>
+            </div>
+            <?php endif; ?>
+        </fieldset>
+
         <button type="submit" class="btn pe-save">Save Planet</button>
     </form>
 </div>

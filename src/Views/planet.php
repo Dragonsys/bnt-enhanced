@@ -4,6 +4,7 @@ $showHeader = true;
 ob_start();
 // Another player's planet shows only its name, owner and base until it is scanned (issue #159); "???" marks what is unknown.
 $scanView = $scanView ?? null;
+$marketOffer = $marketOffer ?? null;   // what this ship can buy at the planet's market (issue #158)
 $scanOpen = $scanView === null || $scanView['open'];
 $pick = fn(string $k) => $scanOpen ? ($planet[$k] ?? null) : ($scanView['values'][$k] ?? null);
 $pickProd = fn(string $col) => $scanOpen ? ($planet[$col] ?? null) : ($scanView['values']['production'][$col] ?? null);
@@ -119,6 +120,46 @@ $fmtPct = fn($v) => $v === null ? '???' : number_format((float)$v, 1) . '%';
     </p>
 </div>
 <?php endif; ?>
+<?php endif; ?>
+
+<?php if (!empty($marketOffer) && $planet['owner'] > 0 && $planet['owner'] != $ship['ship_id']): ?>
+<h3 style="margin-top: 30px;" id="planet-market">Market</h3>
+<div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px;">
+    <?php if (!$marketOffer['allowed']): ?>
+    <p style="margin: 0;" id="planet-market-refused"><?= htmlspecialchars((string)$marketOffer['reason']) ?></p>
+    <?php elseif (!$marketOffer['goods']): ?>
+    <p style="margin: 0;">The owner has opened this planet to visitors, but has nothing priced for sale yet.</p>
+    <?php else: ?>
+    <p style="margin-top: 0;">
+        <?= htmlspecialchars((string)($ownerName ?? 'The owner')) ?> sells these goods to visitors. What you pay goes to the planet.
+        You have <?= number_format((int)$ship['credits']) ?> credits.
+    </p>
+    <table>
+        <tr><th>Good</th><th>Price per unit</th><th>For sale</th><th>You can buy</th><th></th></tr>
+        <?php foreach ($marketOffer['goods'] as $g): ?>
+        <tr>
+            <td><?= htmlspecialchars(ucfirst($g['commodity'])) ?></td>
+            <td><?= number_format($g['price']) ?> cr</td>
+            <td><?= number_format($g['available']) ?></td>
+            <td><?= number_format($g['max']) ?></td>
+            <td>
+                <?php if ($g['max'] > 0): ?>
+                <form action="/planet/<?= (int)$planet['planet_id'] ?>/buy" method="post" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+                    <input type="hidden" name="commodity" value="<?= htmlspecialchars($g['commodity']) ?>">
+                    <input aria-label="Units of <?= htmlspecialchars($g['commodity']) ?> to buy" type="number" name="amount" min="1" max="<?= (int)$g['max'] ?>" value="<?= (int)$g['max'] ?>" style="width: 110px; display: inline-block;">
+                    <button type="submit" class="btn" style="padding: 5px 10px;">Buy</button>
+                </form>
+                <?php else: ?>
+                <span style="color: #7f8c8d; font-size: 14px;"><?= $g['available'] <= 0 ? 'Sold out' : 'Not enough credits or cargo room' ?></span>
+                <?php endif; ?>
+            </td>
+        </tr>
+        <?php endforeach; ?>
+    </table>
+    <p style="color: #7f8c8d; font-size: 14px; margin-bottom: 0;">Buying costs no turns. The amount is limited by what the planet has to spare, your free cargo holds and your credits.</p>
+    <?php endif; ?>
+</div>
 <?php endif; ?>
 
 <div style="margin-top: 30px;">

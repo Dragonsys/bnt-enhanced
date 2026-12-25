@@ -219,6 +219,7 @@ $gameController->setBlind($blindNavigation);
 $gameController->setUpgradeTarget($upgradeTarget);
 $gameController->setContraband($contrabandService);
 $gameController->setPlanetScans($planetScanService);
+$gameController->setPlanetMarket($planetMarketService);
 $gameController->setGameRules($gameRules);
 $roundController = new \BNT\Controllers\RoundController($shipModel, $gameRules, $session, $config, $winConditions, $ruleNotices);
 $gameController->setRealspace($realspaceService);
@@ -290,9 +291,12 @@ $apiGameController->setComponentDamage($componentDamage);
 $apiActionController->setQuickTrade($quickTradeService);
 $portController->setQuickTrade($quickTradeService);
 $planetController->setTriage($planetTriageService);
+$planetController->setPlanetMarket($planetMarketService);
 $planetController->setCounters($playerCounters);
 $combatController->setPlanetScans($planetScanService);
 $apiGameController->setPlanetScans($planetScanService);
+$apiGameController->setPlanetMarket($planetMarketService);
+$apiActionController->setPlanetMarket($planetMarketService);
 $apiActionController->setPlanetTriage($planetTriageService);
 $apiActionController->setPlanetCredits($planetCreditTransfer);
 $planetController->setStellarGate($stellarGate);
@@ -346,6 +350,7 @@ $router->post('/navigation/realspace', fn() => $navigationController->realspace(
 $router->get('/status', fn() => $gameController->status());
 $router->get('/planet/:id', fn($id) => $gameController->planet((int)$id));
 $router->post('/planet/:id/scan', fn($id) => $gameController->scanPlanet((int)$id));
+$router->post('/planet/:id/buy', fn($id) => $gameController->buyFromPlanet((int)$id));
 $router->post('/land/:id', fn($id) => $gameController->landOnPlanet((int)$id));
 $router->post('/salvage/:id/claim', fn($id) => $gameController->claimSalvage((int)$id));
 $router->post('/dump', fn() => $gameController->dumpCargo());
@@ -410,6 +415,7 @@ $router->post('/planet/production/:id', fn($id) => $planetController->updateProd
 $router->post('/planet/base/:id', fn($id) => $planetController->buildBase((int)$id));
 $router->post('/planet/gate/:id', fn($id) => $planetController->buildGate((int)$id));
 $router->post('/planet/share/:id', fn($id) => $planetController->share((int)$id));
+$router->post('/planet/market/:id', fn($id) => $planetController->saveMarket((int)$id));
 
 $router->get('/teams', fn() => $teamController->index());
 $router->get('/teams/create', fn() => $teamController->create());
@@ -638,6 +644,8 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/planets/credits/sweep', fn() => $apiActionController->planetCreditsSweep());
     $router->post('/api/v1/game/planet/:id/transfer', fn($id) => $apiActionController->planetTransfer((int)$id));
     $router->post('/api/v1/game/planet/:id/share', fn($id) => $apiActionController->planetShare((int)$id));
+    $router->post('/api/v1/game/planet/:id/buy', fn($id) => $apiActionController->planetBuy((int)$id));
+    $router->post('/api/v1/game/planet/:id/market', fn($id) => $apiActionController->planetMarketSave((int)$id));
     $router->post('/api/v1/game/planet/:id/gate', fn($id) => $apiActionController->planetGate((int)$id));
     $router->post('/api/v1/game/upgrade/:component', fn($component) => $apiActionController->upgrade($component));
     $router->get('/api/v1/game/upgrade-target', fn() => $apiGameController->upgradeTarget());

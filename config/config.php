@@ -441,6 +441,15 @@ $config = [
         'turns' => 1,                    // turns one scan costs (0-10)
     ],
 
+    // Planet markets (GitHub issue #158; database update add_planet_markets): a planet's owner can open it as a market where
+    // ships in the same sector buy its ore, organics, goods and energy, and the credits go into the planet. The owner sets a
+    // price and a reserve for each good, who may buy (everyone or the owner's team) and whether ships with a bounty are refused.
+    // Buying costs no turns, like a port trade. Switch it on and off on Admin -> Settings -> Planets.
+    'planet_market' => [
+        'enabled' => true,
+        'max_price' => 1000,             // the most credits per unit an owner may ask (1-1,000,000)
+    ],
+
     // Dump cargo (GitHub issue #264): throw ore, organics, goods, energy or colonists out of the hold. Not in Federation space.
     // What is dumped drifts in the sector as debris (a salvage field) that any ship there can scoop up for a turn.
     'dump_cargo' => [
@@ -498,6 +507,7 @@ $config = [
         'planet_captured' => true,       // a planet of yours was captured
         'bounty_placed' => true,         // a player bounty was placed on you
         'planet_scanned' => true,        // a planet of yours was scanned
+        'market_sale' => true,           // a ship bought goods at the market of one of your planets
         'bundle_minutes' => 60,          // minutes a message stays open to repeats (0-1440; 0 = every event gets its own message)
     ],
 

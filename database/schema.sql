@@ -1346,3 +1346,31 @@ COMMENT ON TABLE lottery_tickets IS 'How many tickets each ship holds in a draw,
 INSERT INTO scheduler_tasks (task_name, interval_minutes, description) VALUES
     ('lottery_draw', 10, 'Settle the weekly and monthly lottery draws when they are due')
 ON CONFLICT (task_name) DO NOTHING;
+
+-- Planet markets (identical to database/migrations/add_planet_markets.sql, issue #158).
+CREATE TABLE IF NOT EXISTS planet_markets (
+    planet_id     INTEGER PRIMARY KEY REFERENCES planets(planet_id) ON DELETE CASCADE,
+    owner_id      INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+    is_open       BOOLEAN NOT NULL DEFAULT FALSE,
+    team_only     BOOLEAN NOT NULL DEFAULT FALSE,
+    refuse_bounty BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS planet_market_goods (
+    planet_id INTEGER NOT NULL REFERENCES planet_markets(planet_id) ON DELETE CASCADE,
+    commodity TEXT NOT NULL CHECK (commodity IN ('ore', 'organics', 'goods', 'energy')),
+    price     BIGINT NOT NULL DEFAULT 0 CHECK (price >= 0),
+    reserve   BIGINT NOT NULL DEFAULT 0 CHECK (reserve >= 0),
+    PRIMARY KEY (planet_id, commodity)
+);
+
+CREATE INDEX IF NOT EXISTS idx_planet_markets_owner ON planet_markets(owner_id);
+
+COMMENT ON TABLE planet_markets IS 'Planets opened as markets: ships in the sector can buy the planet''s goods; one row per planet that was ever set up';
+COMMENT ON COLUMN planet_markets.owner_id IS 'The owner who made these settings; the market is open only while this is still the planet''s owner';
+COMMENT ON COLUMN planet_markets.team_only IS 'TRUE: only members of the owner''s team may buy; FALSE: everyone';
+COMMENT ON COLUMN planet_markets.refuse_bounty IS 'TRUE: ships with an open bounty on them are refused';
+COMMENT ON TABLE planet_market_goods IS 'The price and the reserve of each good a planet market may sell';
+COMMENT ON COLUMN planet_market_goods.price IS 'Credits per unit; 0 = this good is not for sale';
+COMMENT ON COLUMN planet_market_goods.reserve IS 'Units the owner keeps back: the market sells only what the planet holds above this';

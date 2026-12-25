@@ -73,7 +73,14 @@ class Planet extends Model
             'derelict' => false,
         ]);
         $this->tend($planetId);   // a claimed planet starts its clock again and is no longer independent (issue #149)
+        $this->closeMarket($planetId);   // the new owner starts with a closed market and no prices (issue #158)
         return $ok;
+    }
+
+    /** The planet changed hands: its market closes and its prices are forgotten (issue #158, PlanetMarketService::close). */
+    public function closeMarket(int ...$planetIds): void
+    {
+        \BNT\Services\PlanetMarketService::close($this->db, ...$planetIds);
     }
 
     /** The owner tended the planet: its neglect clock starts again (issue #149, PlanetIndependenceService::tend). */

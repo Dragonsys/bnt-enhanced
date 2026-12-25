@@ -128,6 +128,7 @@ class Services
         $s['planetTriageService'] = new \BNT\Services\PlanetTriageService($db, $config);
         $s['planetScanService'] = new \BNT\Services\PlanetScanService($db, $ship, $planet, $config);
         $s['planetScanService']->setAlerts($alerts);
+        $s['planetMarketService'] = new \BNT\Services\PlanetMarketService($db, $config, $bounty, $alerts);   // planets that sell goods to visitors (issue #158)
         $s['ruleNotices'] = new \BNT\Services\RuleNotices($db, $config, $s['gameRules'], $sectors, $contraband);
         $s['realspaceService'] = $realspace = new \BNT\Services\RealspaceService($db, $config);
         $realspace->setDamage($componentDamage);

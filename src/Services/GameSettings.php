@@ -105,6 +105,8 @@ final class GameSettings
             'planet_economy.food_per_colonist' => ['float', 'Organics eaten per colonist, per tick', 0, 1],
             'planet_economy.tax_per_colonist' => ['float', 'Credits taxed per colonist, per tick', 0, 1000],
             'planet_scan.turns' => ['int', 'Planet scan: turns per scan', 0, 10],
+            'planet_market.enabled' => ['bool', 'Planet markets: owners may open a planet to sell its goods to ships in the sector'],
+            'planet_market.max_price' => ['int', 'Planet markets: the most credits per unit an owner may ask', 1, 1000000],
             'planet_independence.enabled' => ['bool', 'Neglected planets declare independence'],
             'planet_independence.days_without_base' => ['int', 'Days untended before a planet without a base may break away', 1, 365],
             'planet_independence.days_with_base' => ['int', 'Days untended before a planet with a base may break away', 1, 365],
@@ -205,6 +207,7 @@ final class GameSettings
             'alerts.planet_captured' => ['bool', 'Message a player when one of their planets is captured'],
             'alerts.bounty_placed' => ['bool', 'Message a player when a bounty is placed on them (never names an anonymous placer)'],
             'alerts.planet_scanned' => ['bool', 'Message a player when one of their planets is scanned'],
+            'alerts.market_sale' => ['bool', 'Message a player when a ship buys goods at the market of one of their planets'],
             'alerts.bundle_minutes' => ['int', 'Minutes a message stays open to repeats, which are added to it while it is unread (0 = every event gets its own message)', 0, 1440],
         ],
         'Communication' => [

@@ -13,6 +13,7 @@ use BNT\Services\AlignmentService;
 use BNT\Services\BountyService;
 use BNT\Services\CombatService;
 use BNT\Services\MessagingService;
+use BNT\Services\PlanetMarketService;
 use BNT\Services\PlanetTransferService;
 use BNT\Services\TradeService;
 
@@ -217,6 +218,51 @@ class ApiActionController extends ApiBaseController
     {
         $ship = $this->requireAuth();
         $this->respond((new \BNT\Models\Planet($this->db))->setShared($planetId, (int)$ship['ship_id'], $this->flag('shared')));
+    }
+
+    private ?\BNT\Services\PlanetMarketService $planetMarket = null;
+
+    /** Planet markets (issue #158). */
+    public function setPlanetMarket(\BNT\Services\PlanetMarketService $planetMarket): void
+    {
+        $this->planetMarket = $planetMarket;
+    }
+
+    /**
+     * POST /game/planet/:id/buy  {commodity, amount}: buy ore, organics, goods or energy at the market of a planet in your sector.
+     * Errors: PLANET_NOT_FOUND 404, WRONG_SECTOR, MARKET_CLOSED 409 (no market open, or an unowned planet), OWN_PLANET, TEAM_ONLY 403,
+     * BOUNTY_REFUSED 403, NOT_FOR_SALE, PLANET_STOCK (more than the planet holds above its reserve), NO_CARGO_SPACE, INSUFFICIENT_CREDITS,
+     * MARKET_OFF 403 (switched off) and UPDATE_NEEDED 409 (the database update add_planet_markets is not applied).
+     */
+    public function planetBuy(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+        $b = $this->body();
+        $result = $this->planetMarket
+            ? $this->planetMarket->buy((int)$ship['ship_id'], $planetId, (string)($b['commodity'] ?? $b['resource'] ?? ''), $this->intParam($b, 'amount'))
+            : ['success' => false, 'error' => 'Planet markets are not available', 'code' => 'MARKET_OFF'];
+        if ($result['success']) {
+            $result['data']['ship'] = $this->cleanShip($this->shipModel->find((int)$ship['ship_id']));
+        }
+        $this->respond($result);
+    }
+
+    /**
+     * POST /game/planet/:id/market  {open, access: "all"|"team", refuse_bounty, goods: {ore: {price, reserve}, ...}}: set your planet's
+     * market. A price of 0 or a blank price means the good is not for sale; a blank reserve is 0. Errors: NOT_OWNER 403, INVALID 400
+     * (a price or reserve is not allowed; nothing is saved), MARKET_OFF 403 and UPDATE_NEEDED 409.
+     */
+    public function planetMarketSave(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+        $b = $this->body();
+        $result = $this->planetMarket
+            ? $this->planetMarket->save((int)$ship['ship_id'], $planetId, [
+                'open' => $this->flag('open'), 'access' => (string)($b['access'] ?? PlanetMarketService::ACCESS_ALL),
+                'refuse_bounty' => $this->flag('refuse_bounty'), 'goods' => is_array($b['goods'] ?? null) ? $b['goods'] : [],
+            ])
+            : ['success' => false, 'error' => 'Planet markets are not available', 'code' => 'MARKET_OFF'];
+        $this->respond($result);
     }
 
     /** POST /game/upgrade/:component  {levels?} (1-100, default 1) */

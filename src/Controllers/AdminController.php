@@ -595,6 +595,7 @@ class AdminController
         $owners = $editor->owners(isset($planet['owner']) ? (int)$planet['owner'] : null);
         $readOnly = $editor->readOnly($planet);
         $restless = $editor->restless($planet);
+        $market = $editor->marketForm($planet);   // the Market box (issue #158)
 
         $session = $this->session;
         $config = $this->config;

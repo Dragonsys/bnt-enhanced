@@ -31,8 +31,38 @@ final class PlanetEditor
     /** The unrest checkbox (issue #149), a flag like the others but only when the database has the column. */
     public const UNREST = 'unrest_enabled';
 
-    /** @param array $config the game config; its npc.factions labels name the factions in the owner list */
-    public function __construct(private Database $db, private array $config = [], private ?PlanetIndependenceService $independence = null) {}
+    /** The market fields of the form (issue #158): a marker, then market_open, market_access, market_refuse_bounty and a price and reserve per good. */
+    public const MARKET_PRESENT = 'market_present';
+
+    /**
+     * @param array $config the game config; its npc.factions labels name the factions in the owner list
+     * @param ?PlanetMarketService $market the service that knows the market rules; one built from the config when not given
+     */
+    public function __construct(private Database $db, private array $config = [], private ?PlanetIndependenceService $independence = null,
+        private ?PlanetMarketService $market = null) {}
+
+    private function market(): PlanetMarketService
+    {
+        return $this->market ??= new PlanetMarketService($this->db, $this->config);
+    }
+
+    /**
+     * The Market box of the edit page (issue #158): 'unowned' (a planet needs an owner to run a market), 'off' (the feature
+     * is switched off or its database update is missing, with the reason, as the owner's Manage page says it) or 'ready',
+     * with the planet's settings.
+     * @return array{state: string, reason: ?string, settings: ?array}
+     */
+    public function marketForm(array $planet): array
+    {
+        if (empty($planet['owner'])) {
+            return ['state' => 'unowned', 'reason' => 'A planet needs an owner to run a market. Give it one above, save, and the market settings show up here.', 'settings' => null];
+        }
+        $reason = $this->market()->closedReason();
+        if ($reason !== null) {
+            return ['state' => 'off', 'reason' => $reason, 'settings' => null];
+        }
+        return ['state' => 'ready', 'reason' => null, 'settings' => $this->market()->settings($planet)];
+    }
 
     /** The service that knows the unrest rules; the one the game runs when given (it can send the owner's warning), else one without press. */
     private function independence(): PlanetIndependenceService
@@ -251,8 +281,31 @@ final class PlanetEditor
                 $errors[] = 'Production: these decimals do not add up to exactly 100 once stored (the database keeps them as single-precision numbers); use whole numbers or change the last digit';
             }
         }
+        // The market (issue #158) follows the owner's own rules. With a new owner in the same save it is ignored: the market closes and resets.
+        $marketInput = null;
+        $ownerStays = !array_key_exists('owner', $new) || $new['owner'] === (isset($planet['owner']) ? (int)$planet['owner'] : null);
+        if (array_key_exists(self::MARKET_PRESENT, $input) && isset($planet['owner']) && $ownerStays && $this->market()->active()) {
+            $marketInput = self::marketInput($input);
+            foreach ($this->market()->check($marketInput)['errors'] as $message) {
+                $errors[] = 'Market: ' . $message;
+            }
+        }
         if ($errors) {
             return ['success' => false, 'errors' => $errors, 'changed' => []];
+        }
+
+        $marketChanged = [];
+        if ($marketInput !== null) {
+            $checked = $this->market()->check($marketInput);
+            $marketChanged = self::marketChanges($this->market()->settings($planet), $checked);
+            if ($marketChanged) {
+                // Saved before the planet, so a refusal here (the planet changed hands meanwhile) leaves everything as it was.
+                // The admin saving it does not count as the owner tending the planet.
+                $saved = $this->market()->save((int)$planet['owner'], $planetId, $marketInput, false);
+                if (!$saved['success']) {
+                    return ['success' => false, 'errors' => ['Market: ' . (string)($saved['error'] ?? 'not saved')], 'changed' => []];
+                }
+            }
         }
 
         $changed = [];
@@ -317,6 +370,9 @@ final class PlanetEditor
             if (isset($changed[self::UNREST]) && $changed[self::UNREST][1] === true) {
                 PlanetIndependenceService::tend($this->db, $planetId);   // unrest switched on again: the clock and the warnings start fresh
             }
+            if (array_key_exists('owner', $changed)) {
+                PlanetMarketService::close($this->db, $planetId);   // a new owner (or none) starts without a market (issue #158)
+            }
             if (array_key_exists('owner', $changed) && $this->db->hasColumn('planets', 'independent_since')) {
                 $this->db->execute('UPDATE planets SET independent_since = NULL WHERE planet_id = :id', ['id' => $planetId]);   // a new owner (or none) ends independence (issue #149)
                 PlanetIndependenceService::tend($this->db, $planetId);   // and starts the neglect clock
@@ -329,7 +385,45 @@ final class PlanetEditor
                 }
             }
         }
-        return ['success' => true, 'errors' => [], 'changed' => $changed];
+        return ['success' => true, 'errors' => [], 'changed' => $changed + $marketChanged];
+    }
+
+    /** The market fields of the form as the market service takes them. Anything that is not plain text is passed on as junk the check refuses. */
+    private static function marketInput(array $input): array
+    {
+        $text = static fn(mixed $v, string $default = ''): string => $v === null ? $default : (is_scalar($v) ? (string)$v : 'x');
+        $goods = [];
+        foreach (PlanetMarketService::GOODS as $good) {
+            $goods[$good] = ['price' => $text($input['market_price_' . $good] ?? null), 'reserve' => $text($input['market_reserve_' . $good] ?? null)];
+        }
+        return ['open' => !empty($input['market_open']), 'access' => $text($input['market_access'] ?? null, PlanetMarketService::ACCESS_ALL),
+            'refuse_bounty' => !empty($input['market_refuse_bounty']), 'goods' => $goods];
+    }
+
+    /**
+     * What a market save changes, as field => [old, new] for the change log: market_open, market_access,
+     * market_refuse_bounty and market_price_<good> and market_reserve_<good>.
+     * @param array $before the planet's settings as PlanetMarketService::settings gives them
+     * @param array $checked the checked new values from PlanetMarketService::check
+     * @return array<string, array{0: mixed, 1: mixed}>
+     */
+    private static function marketChanges(array $before, array $checked): array
+    {
+        $out = [];
+        foreach (['market_open' => [$before['open'], $checked['open']], 'market_access' => [$before['access'], $checked['access']],
+            'market_refuse_bounty' => [$before['refuse_bounty'], $checked['refuse_bounty']]] as $field => $pair) {
+            if ($pair[0] !== $pair[1]) {
+                $out[$field] = $pair;
+            }
+        }
+        foreach (PlanetMarketService::GOODS as $good) {
+            foreach (['price', 'reserve'] as $what) {
+                if ((int)$before['goods'][$good][$what] !== $checked['goods'][$good][$what]) {
+                    $out['market_' . $what . '_' . $good] = [(int)$before['goods'][$good][$what], $checked['goods'][$good][$what]];
+                }
+            }
+        }
+        return $out;
     }
 
     /** The owner: a ship id of a ship that is not destroyed, or empty for nobody. */
@@ -421,6 +515,11 @@ final class PlanetEditor
         }
         if ($this->independence()->available()) {
             array_push($fields, 'restless_now', 'restless_now_present');
+        }
+        // The market fields are always accepted, so a form opened before the database update was undone does not make the save fail; they are ignored then.
+        array_push($fields, self::MARKET_PRESENT, 'market_open', 'market_access', 'market_refuse_bounty');
+        foreach (PlanetMarketService::GOODS as $good) {
+            array_push($fields, 'market_price_' . $good, 'market_reserve_' . $good);
         }
         return $fields;
     }

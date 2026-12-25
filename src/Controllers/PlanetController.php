@@ -9,6 +9,7 @@ use BNT\Core\Session;
 use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Planet;
+use BNT\Services\PlanetMarketService;
 use BNT\Services\PlanetTransferService;
 use BNT\Services\TradeService;
 
@@ -154,6 +155,7 @@ class PlanetController
             'ship_colonists' => $ship['ship_colonists'] - $colonistsToTransfer
         ]);
         $this->planetModel->tend($planetId);   // claiming a planet starts its clock and ends independence (issue #149)
+        $this->planetModel->closeMarket($planetId);   // a new owner starts without a market (issue #158)
 
         $this->session->set('message', "Planet colonized. You moved $colonistsToTransfer colonists down from your ship.");
         header('Location: /planet/' . $planetId);
@@ -191,7 +193,9 @@ class PlanetController
         $teamName = (int)$ship['team'] > 0 ? ($this->planetModel->getDb()->fetchOne('SELECT team_name FROM teams WHERE id = :t', ['t' => (int)$ship['team']])['team_name'] ?? null) : null;
         $isShared = Planet::isShared($planet, $ship);
         $gate = $this->gate?->enabled() ? $this->gate->status($planet) : null;
-        extract(compact('gate', 'ship', 'planet', 'isOnPlanet', 'maxHolds', 'usedHolds', 'session', 'title', 'showHeader', 'teamName', 'isShared'));
+        $market = $this->market?->active() ? $this->market->settings($planet) : null;   // the owner's market settings (issue #158)
+        $marketClosedReason = $this->market?->closedReason();
+        extract(compact('market', 'marketClosedReason', 'gate', 'ship', 'planet', 'isOnPlanet', 'maxHolds', 'usedHolds', 'session', 'title', 'showHeader', 'teamName', 'isShared'));
 
         ob_start();
         $config = $this->config;
@@ -211,6 +215,37 @@ class PlanetController
             $this->session->set('error', 'That page had expired. Reload it and try again.');
         } else {
             $r = $this->planetModel->setShared($planetId, (int)$ship['ship_id'], !empty($_POST['shared']));
+            $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
+        }
+        header('Location: /planet/manage/' . $planetId);
+        exit;
+    }
+
+    private ?PlanetMarketService $market = null;
+
+    public function setPlanetMarket(PlanetMarketService $market): void
+    {
+        $this->market = $market;
+    }
+
+    /**
+     * POST /planet/market/:id  {market_open, access, refuse_bounty, price_<good>, reserve_<good>}: save the planet's market
+     * settings (issue #158).
+     */
+    public function saveMarket(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->market) {
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
+        } else {
+            $goods = [];
+            foreach (PlanetMarketService::GOODS as $good) {
+                $goods[$good] = ['price' => $_POST["price_$good"] ?? '', 'reserve' => $_POST["reserve_$good"] ?? ''];
+            }
+            $r = $this->market->save((int)$ship['ship_id'], $planetId, [
+                'open' => !empty($_POST['market_open']), 'access' => (string)($_POST['access'] ?? PlanetMarketService::ACCESS_ALL),
+                'refuse_bounty' => !empty($_POST['refuse_bounty']), 'goods' => $goods,
+            ]);
             $this->session->set($r['success'] ? 'message' : 'error', $r['success'] ? $r['message'] : $r['error']);
         }
         header('Location: /planet/manage/' . $planetId);

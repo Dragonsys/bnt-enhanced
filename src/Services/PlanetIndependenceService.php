@@ -331,6 +331,7 @@ final class PlanetIndependenceService
         if ($r->rowCount() < 1) {
             return;
         }
+        PlanetMarketService::close($this->db, (int)$p['planet_id']);   // an independent planet sells nothing (issue #158)
         $name = (string)$p['planet_name'];
         $captain = (string)$p['character_name'];
         $this->db->execute(

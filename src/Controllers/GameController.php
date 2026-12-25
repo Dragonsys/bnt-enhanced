@@ -419,6 +419,28 @@ class GameController
         $this->planetScans = $planetScans;
     }
 
+    private ?\BNT\Services\PlanetMarketService $planetMarket = null;
+
+    public function setPlanetMarket(\BNT\Services\PlanetMarketService $planetMarket): void
+    {
+        $this->planetMarket = $planetMarket;
+    }
+
+    /** POST /planet/:id/buy  {commodity, amount}: buy goods at a planet's market in this sector (issue #158) */
+    public function buyFromPlanet(int $planetId): void
+    {
+        $ship = $this->requireAuth();
+
+        if (!$this->session->validateCsrfToken((string)($_POST['csrf_token'] ?? '')) || !$this->planetMarket) {
+            $this->session->set('error', 'That page had expired. Reload it and try again.');
+        } else {
+            $result = $this->planetMarket->buy((int)$ship['ship_id'], $planetId, (string)($_POST['commodity'] ?? ''), (int)($_POST['amount'] ?? 0));
+            $this->session->set($result['success'] ? 'message' : 'error', $result['success'] ? $result['message'] : $result['error']);
+        }
+        header('Location: /planet/' . $planetId);
+        exit;
+    }
+
     /** POST /planet/:id/scan: scan another player's planet (issue #159); costs planet_scan.turns and can miss values */
     public function scanPlanet(int $planetId): void
     {
@@ -470,13 +492,14 @@ class GameController
         $isOwner = $planet['owner'] == $ship['ship_id'];
         $isOnPlanet = $ship['on_planet'] && $ship['planet_id'] == $planetId;
         $scanView = $this->planetScans?->view($ship, $planet);   // what this ship may see of another player's planet (issue #159)
+        $marketOffer = $this->planetMarket?->offer($ship, $planet);   // what this ship can buy here, null without an open market (issue #158)
 
         $session = $this->session;
         $title = 'Planet - BlackNova Traders';
         $showHeader = true;
         
         // Extract variables to make them available to the view
-        extract(compact('ship', 'planet', 'ownerName', 'isOwner', 'isOnPlanet', 'scanView', 'session', 'title', 'showHeader'));
+        extract(compact('ship', 'planet', 'ownerName', 'isOwner', 'isOnPlanet', 'scanView', 'marketOffer', 'session', 'title', 'showHeader'));
 
         ob_start();
         include __DIR__ . '/../Views/planet.php';

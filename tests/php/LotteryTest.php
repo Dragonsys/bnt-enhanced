@@ -121,7 +121,7 @@ class LotteryTest extends DbTestCase
     {
         $root = dirname(__DIR__, 2);
         $this->assertTrue(in_array('add_lottery', Migrator::ORDER, true));
-        $this->assertSame('add_lottery', Migrator::ORDER[count(Migrator::ORDER) - 1], 'it is the newest update');
+        $this->assertSame('add_lottery', Migrator::ORDER[array_search('add_planet_markets', Migrator::ORDER, true) - 1], 'it comes right before the newest update');
         $this->assertTrue(is_file($root . '/database/migrations/add_lottery.sql'));
 
         $defaults = ['lottery.enabled' => true, 'lottery.price_pct' => 1, 'lottery.min_price' => 1000, 'lottery.mega_multiplier' => 5,
@@ -133,7 +133,7 @@ class LotteryTest extends DbTestCase
             $this->assertSame('Lottery', $specs[$key]['group']);
             $this->assertSame($default, GameSettings::get(self::$config, $key), "$key default");
         }
-        $this->assertSame(156, count($specs));
+        $this->assertSame(159, count($specs));
         $this->assertSame(19, count(GameSettings::GROUPS));
         $this->assertContains('/lottery', json_encode(\BNT\Services\PageStyle::MENU));
         // The admin can change them and a bad value is refused.

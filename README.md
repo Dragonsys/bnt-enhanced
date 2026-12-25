@@ -30,7 +30,8 @@ at one of your own planets, and a small ship destroyed without an escape pod is 
 default). Optional chance in combat, off by default, adds hit rolls, component damage, lucky hits and escape rolls, and
 any such fight can be replayed from its seed in Admin -> Replays. The [Player Guide](docs/PLAYER_GUIDE.md) covers it.
 Planets can slip away too: another player's planet stays ??? until a scan (which can fail) reads it, and a planet its
-owner neglects can declare independence.
+owner neglects can declare independence. An owner can also open a planet as a market, where ships in the sector buy its
+ore, organics, goods and energy at the owner's prices, for the owner's team only if they like.
 
 The galaxy keeps moving without you. NPC factions (Merchant Guild traders, Federation Police, Xenobe Raiders and Free
 Captains) play by the same rules as players, and any of them can optionally be driven by an LLM, with prompt-injection
@@ -55,7 +56,7 @@ dates, and player counts the admin may hide), registers itself with the list and
 [Admin Guide](docs/ADMIN_GUIDE.md#game-list) has the details.
 
 Running a server needs no terminal. The admin panel has a web installer, database migrations, universe creation and
-reset, 156 game settings (the page style among them), a planet editor, mission and contact-request pages, forced
+reset, 159 game settings (the page style among them), a planet editor, mission and contact-request pages, forced
 password resets, bans, announcements, maintenance mode, performance metrics and backup/restore; see the
 [Admin Guide](docs/ADMIN_GUIDE.md). Underneath, it is PHP 8.4 with strict types and PostgreSQL with foreign keys and
 transactions, with bcrypt passwords, prepared statements everywhere, CSRF and XSS protection, a responsive layout and a

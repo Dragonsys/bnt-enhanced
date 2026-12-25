@@ -428,6 +428,15 @@ whatever your last scan found (a value that scan missed stays `null`). `scan` is
 null. Your own, your team's and unowned planets show every value and `scan` is null. The planets listed by `GET /api/v1/game/main` and
 `GET /api/v1/game/scan` follow the same rule, and another player's planet in them carries the same `scan` key. Scan with `POST /api/v1/game/planet/:id/scan`.
 
+`market` is the planet's market (issue #158), worked out from the real planet rather than the scan, or `null` while planet markets
+are switched off or the database update `add_planet_markets` is not applied. On someone else's planet it is `{open, access, refuse_bounty,
+allowed, reason, goods}`: `open` is false (with an empty `goods`) when no market is open; `access` is `all` or `team`; `allowed` is false,
+with the `reason`, when the owner's rules turn you away (team only, a bounty on you); and `goods` lists each good that has a price as
+`{commodity, price, available, max}`, where `available` is the stock above the owner's reserve and `max` is the most you could buy now
+given your free holds and credits. The reserve itself is never shown. On your own planet `market` holds your settings:
+`{open, access, refuse_bounty, configured, max_price, goods: {ore: {price, reserve, suggested}, ...}}`, where a price of 0 means not for sale and
+`suggested` is the port's base price. Buy with `POST /api/v1/game/planet/:id/buy` and set your market with `POST /api/v1/game/planet/:id/market`.
+
 **Headers:**
 - `Authorization: Bearer <token>`
 
@@ -815,6 +824,24 @@ Cold War rounds: start the next tier of the Stellar Gate on a planet you own and
 `GATE_NOT_THIS_ROUND` (403), `NOT_OWNER` (403), `NOT_ON_PLANET` (409), `GATE_FINISHED` or `GATE_BUSY` (409), `GATE_COST` (422,
 the planet lacks the goods). See
 [ROUNDS_AND_MODES.md](ROUNDS_AND_MODES.md).
+
+### POST `/api/v1/game/planet/:id/buy`
+Buy goods at the market of a planet in your sector (issue #158; the extended API). Body: `{"commodity": "ore|organics|goods|energy", "amount": 200}`
+(`resource` is accepted as an alias of `commodity`). The planet must belong to someone else and have a market open that sells the good; the amount
+is held to what the planet has above its reserve, your free holds and your credits, and it is all or nothing. It costs no turns. The credits go into
+the planet, and its owner is messaged. Returns `{commodity, amount, unit_price, cost, credits_delta, ship}`. Errors: `PLANET_NOT_FOUND` (404),
+`WRONG_SECTOR` (400), `MARKET_CLOSED` (409; no market open, or an unowned planet), `OWN_PLANET` (400), `TEAM_ONLY` (403), `BOUNTY_REFUSED` (403),
+`NOT_FOR_SALE` (400, no price on that good), `PLANET_STOCK` (400, more than it has to spare), `NO_CARGO_SPACE` and `INSUFFICIENT_CREDITS` (400),
+`INVALID_COMMODITY` and `INVALID_AMOUNT` (400), `FORBIDDEN` (403, a destroyed ship), `MARKET_OFF` (403, switched off by the admin) and
+`UPDATE_NEEDED` (409, the database update `add_planet_markets` is not applied).
+
+### POST `/api/v1/game/planet/:id/market`
+Set the market of one of your planets: `{"open": true, "access": "all", "refuse_bounty": false, "goods": {"ore": {"price": 20, "reserve": 100},
+"goods": {"price": 40}}}`. `access` is `all` or `team` (the owner's team). A good with a price of 0, or left out, is not for sale, and a missing reserve is 0.
+Prices are whole numbers from 1 to `planet_market.max_price` (1,000 by default), reserves are whole numbers from 0, and nothing is saved when any value is
+wrong. Saving counts as tending the planet. Returns `{market}` in the same shape as `GET /api/v1/game/planet/:id` gives its owner. Errors: `PLANET_NOT_FOUND`
+(404), `NOT_OWNER` (403), `INVALID` (400, with the problems in the message), `MARKET_OFF` (403) and `UPDATE_NEEDED` (409). A market closes by itself when the
+planet changes hands.
 
 ### POST `/api/v1/game/planet/:id/share`
 Share one of your planets with your team, or stop sharing it: body `{"shared": true}` or `{"shared": false}`. Teammates can

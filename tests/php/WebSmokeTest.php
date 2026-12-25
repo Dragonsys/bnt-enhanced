@@ -2588,7 +2588,7 @@ class WebSmokeTest extends DbTestCase
     public function testUniverseCanBeCreatedAndResetFromTheAdminPages(): void
     {
         // A fresh install: no universe yet.
-        $this->db()->execute('TRUNCATE universe, links, planets, planet_scans, sector_defence, traderoutes, salvage RESTART IDENTITY');
+        $this->db()->execute('TRUNCATE universe, links, planets, planet_scans, planet_market_goods, planet_markets, sector_defence, traderoutes, salvage RESTART IDENTITY');
         $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
         $this->assertPage($this->web('GET', '/admin'), 'dashboard', ['No universe yet']);
         $this->assertPage($this->web('GET', '/admin/universe'), 'universe page empty', ['Create the universe', 'Create universe', 'Map layout',

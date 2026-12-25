@@ -11,6 +11,27 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Added
 
+- **Planets that sell goods to visitors (#158).** A planet's owner can now open it as a market. The **Market** box on the planet's
+  Manage page has an open switch and, for each of ore, organics, goods and energy, a price per unit and a reserve. A blank or 0
+  price keeps a good off the shelf, and the reserve is the amount the planet never sells, so owners can hold back what they need.
+  The prices start at what a port charges, and an owner can ask up to 1,000 credits a unit (`planet_market.max_price`). The
+  owner also chooses whether everyone or only their team may buy, and whether to refuse ships with a bounty on them. Any ship
+  in the same sector then sees a **Market** section on the planet's page with the prices and how much is for sale, and can buy
+  there. A purchase is capped by the stock above the reserve, the buyer's free cargo holds and their credits, costs no turns
+  (like a port trade), and runs in one transaction with the planet and the ship locked, so two buyers cannot sell the same
+  units twice. The credits go into the planet, and the owner gets a Courier message for each sale ("Kestrel bought 200 ore at
+  your planet Nova for 4,000 credits."), with quick repeats folded into one message like the other alerts. Nobody can buy
+  from their own planet. A market closes, and forgets its prices, whenever its planet changes hands (a capture, a colonist
+  claim, breaking away, an Ironman wipe, or a new owner in the planet editor), and a market only ever counts as open for the
+  owner who set it up. Over the API, `GET /api/v1/game/planet/:id` has a new `market` block, `POST /api/v1/game/planet/:id/buy`
+  buys, and `POST /api/v1/game/planet/:id/market` sets the owner's market. Three new settings: `planet_market.enabled` (on) and
+  `planet_market.max_price` (1,000, from 1 to 1,000,000) in the **Planets** group, and `alerts.market_sale` (on) in **Player
+  alerts**, which brings Admin -> Settings to 159 settings in 19 groups. It needs one database update, `add_planet_markets` (the
+  tables `planet_markets` and `planet_market_goods`); until it is applied no planet shows a market and the Manage page says the
+  update is needed. Trade routes that end at another player's market are not part of this. An admin can also open, close and
+  change a planet's market from **Admin -> Planets -> Edit**, with the same rules as the owner's page: a wrong value refuses the
+  whole save, an unowned planet shows a note instead, a new owner in the same save closes the market and ignores the box, and
+  the changed fields go in the admin edit log line.
 - **Messages about attacks, bounties and scans (#276).** Players used to find out that they had been attacked, robbed of a
   planet or put on a bounty board only by reading the Attack Logs and the bounty page. Now the Galactic Courier tells them,
   in the inbox, with the same kind of system message that already announces raids and meteor swarms. There are five kinds: your

@@ -39,7 +39,7 @@ never block the admin pages, and a signed-in admin can still play to check the g
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
 | **Game list** | List the game on the public game list, with its description, player counts and addresses ([Game list](#game-list)) |
-| **Settings** | 156 game settings, including the page style and width |
+| **Settings** | 159 game settings, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 | **Replays** | Fights that used chance in combat, each played again roll for roll ([Chance in combat](#chance-in-combat)) |
 
@@ -83,7 +83,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 156 settings in 19 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 159 settings in 19 groups (features, look, new players, turns,
    starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, repairs, chance in combat, travel, trade routes, events and combat, player alerts,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -324,6 +324,17 @@ The editor lets you change:
   the reason. A ship of the owner landed on the planet tends it again at the next run, which undoes the jump. The box
   counts as a changed field (and goes in the audit log) only when its state changes;
 - the stores: **ore**, **organics**, **goods**, **energy** and **credits**;
+- the planet's **Market** (issue #158), for a planet that has an owner. The box shows what the owner sees on their Manage page: whether
+  the market is open, a price per unit and a reserve for ore, organics, goods and energy (a blank or 0 price keeps a good
+  off the shelf), who may buy (everyone, or only the owner's team) and whether ships with a bounty are refused. It follows the
+  same rules as the owner's own save, including the price cap (`planet_market.max_price`), and a wrong value refuses the
+  whole save, planet fields included. Saving it does not count as the owner tending the planet, so it never resets the
+  neglect clock. A planet with nobody on it shows a short note instead, because a planet needs an owner to run a market. If
+  you pick a different owner in the same save, the market closes and starts empty for the new owner, as it does on any change of
+  hands, and whatever the box held is ignored. Until the database update `add_planet_markets` is applied, or while
+  `planet_market.enabled` is off, the box only says so, and the rest of the planet still saves. Each market field that changes
+  is listed in the `BNT admin edit` log line (`market_open`, `market_access`, `market_refuse_bounty`, `market_price_<good>`,
+  `market_reserve_<good>`) and counts toward the "fields changed" message;
 - the six **production** shares (ore, organics, goods, energy, fighters, torpedoes), which are numbers from 0 to 100 with
   up to two decimals and must add up to exactly 100. The page shows the running total. The database keeps the shares as
   single-precision numbers, so a few decimal splits that add up to 100 on paper (for example 6.30, 0.01, 0.01, 0.01, 0.01
@@ -460,8 +471,8 @@ from being saved.
 ## Player alerts
 
 Version 3.3.0 added this feature (#276). The Galactic Courier now messages a player when something is done to them:
-their ship is attacked (or destroyed), a planet of theirs is attacked, bombed, captured or scanned, or a bounty is placed on
-them. Each message names who did it, as the Attack Logs do, except for an anonymous bounty, which gives the amount and never
+their ship is attacked (or destroyed), a planet of theirs is attacked, bombed, captured or scanned, a bounty is placed on
+them, or a ship buys goods at the market of one of their planets (#158). Each message names who did it, as the Attack Logs do, except for an anonymous bounty, which gives the amount and never
 the placer. NPCs are never messaged, and nobody is messaged about something they did to themselves. The messages come
 from the Courier like the other system notices, so a player cannot block them, and they need no database update.
 
@@ -472,8 +483,8 @@ was destroyed always gets a message of its own. A message that has been read, or
 is and the next event gets a new one. The earlier message keeps the time of its first event.
 
 **Settings** are under Admin -> Settings -> **Player alerts**. `alerts.ship_attacked`, `alerts.planet_attacked`,
-`alerts.planet_captured`, `alerts.bounty_placed` and `alerts.planet_scanned` are switches, all on by default, and turning
-one off stops that kind of message for everybody. `alerts.bundle_minutes` (default 60, from 0 to 1440) is how long a message
+`alerts.planet_captured`, `alerts.bounty_placed`, `alerts.planet_scanned` and `alerts.market_sale` (a ship bought goods
+at one of their planet markets) are switches, all on by default, and turning one off stops that kind of message for everybody. `alerts.bundle_minutes` (default 60, from 0 to 1440) is how long a message
 stays open to repeats, and 0 turns bundling off so every event gets its own message. A scan counts whenever it ran, even if
 it found nothing, and a scan that was refused (wrong sector, no turns) sends nothing. Sector defences (mines and fighters
 left in a sector) do not send a message, and neither do the Federation's automatic bounties.
@@ -722,6 +733,10 @@ updates are pending too). They delete nothing and can be run again safely. In or
   `lottery_tickets` (who holds how many tickets), and the scheduler task `lottery_draw`. Until it is applied nothing breaks:
   the Lottery page says that the update is needed, no menu link is shown, tickets cannot be bought (the API answers
   `UPDATE_NEEDED`) and no draw runs.
+- `add_planet_markets` adds the tables `planet_markets` (which planets are open as markets, and who may buy) and
+  `planet_market_goods` (the price and reserve of each good). Until it is applied nothing breaks: the Market box on a planet's
+  Manage page says that the update is needed, no planet shows a market and nothing can be bought (the API answers
+  `UPDATE_NEEDED`).
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed. It
 gives up after 10 seconds (`database.migration_lock_timeout` in `config/local.php` changes that), and a migration that
@@ -791,6 +806,19 @@ LLM NPC while it runs on its scripted fallback.
 **Planet scans (`planet_scan.turns`).** Admin -> Settings -> Planets sets the turns one planet scan costs (0-10, default
 1). The odds are fixed: (10 + the scanner's sensors - the owner's cloak / 2) x 5 percent per value, between 5 and 95.
 Players' saved results are in the table `planet_scans`, and deleting a ship or a planet deletes its rows.
+
+**Planet markets (`planet_market.*`).** A player can open a planet as a market (the **Market** box on the planet's Manage
+page, or `POST /api/v1/game/planet/:id/market`) so that ships in the same sector can buy its ore, organics, goods and energy.
+The owner sets a price per unit and a reserve for each good, who may buy (everyone, or only the owner's team) and whether
+ships with an open bounty on them are refused. What the buyer pays goes into the planet, and the owner gets a message for each
+sale (the `alerts.market_sale` switch, and repeats are bundled like the other alerts). Buying costs no turns, like a port trade, and
+the buyer's free holds and credits and the stock above the reserve cap each purchase. Two settings sit in **Admin -> Settings ->
+Planets**: `planet_market.enabled` (on) switches the whole feature on or off, so owners cannot open a market and nothing can be
+bought, and `planet_market.max_price` (1,000; from 1 to 1,000,000) is the most credits per unit an owner may ask. The prices an
+owner sees at the start are the ports' base prices. A market closes and forgets its prices whenever its planet changes hands:
+captured, claimed, broken away, an Ironman wipe, or a new owner set in the planet editor. The settings are in the tables
+`planet_markets` (one row per planet that was set up) and `planet_market_goods` (price and reserve per good), and deleting a
+planet or a ship deletes its rows. A universe reset clears them. It needs the database update `add_planet_markets` (see below).
 
 **Dump cargo (`dump_cargo.*`).** Admin -> Settings -> Travel has two settings. `dump_cargo.turns` (0-10, default 1) is what
 one dump costs, and a ship with fewer turns is refused. `dump_cargo.colonist_penalty` (0-1000, default 10; 0 = none) is the

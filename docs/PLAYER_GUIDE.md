@@ -530,6 +530,20 @@ heavier return fire), and an attacker must knock it out before the planet can be
 **Sharing.** "Share with your team" lets teammates use the planet as a trade-route end, and lists it under Team Planets on
 your teammates' Planets page.
 
+**Selling from a planet.** On a planet's Manage page, the **Market** box turns it into a shop. Tick **Market open** and give
+each good you want to sell a price per unit; leave a price blank (or 0) and that good stays off the shelf. The **reserve** is
+an amount you keep back: the planet never sells below it, so you can always count on that much for production or a base. The
+prices start at what a port charges for the good, and you can ask up to 1,000 credits a unit (a server can change that). You
+also choose who may buy, everyone or your team only, and whether to turn away ships that have a bounty on them.
+
+Once the market is open, any ship in the planet's sector sees a **Market** section on the planet's page with the prices and
+how much is for sale, and can buy there. Buying costs no turns. A buyer can take no more than the planet has above its
+reserve, no more than their free cargo holds will carry, and no more than their credits pay for. What they pay goes into
+the planet, and the Courier messages you about each sale ("Kestrel bought 200 ore at your planet Nova for 4,000
+credits."), folding quick repeats into one message. You cannot buy from your own planet. A market closes, and forgets its
+prices, if the planet changes hands, for example when it is captured. Over the API, `GET /api/v1/game/planet/:id` lists
+the market, `POST /api/v1/game/planet/:id/buy` buys from it and `POST /api/v1/game/planet/:id/market` sets your own.
+
 **Keeping your planets.** A planet nobody tends may break away. Once it has gone 14 days untended (30 days if it has a
 base, and a server can change both), it can declare independence on any day. It rolls the dice once a day, with a 20%
 chance by default, until you tend it again. You tend a planet by landing on it, opening its **Manage** page, moving

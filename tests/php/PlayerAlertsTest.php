@@ -455,6 +455,7 @@ class PlayerAlertsTest extends DbTestCase
             'planet_captured' => fn(PlayerAlerts $a) => $a->planetCaptured($me, $this->who($x), 'Hope', 6),
             'bounty_placed' => fn(PlayerAlerts $a) => $a->bountyPlaced($me, $this->who($x), 20000, false),
             'planet_scanned' => fn(PlayerAlerts $a) => $a->planetScanned($me, $this->who($x), 'Hope', 6),
+            'market_sale' => fn(PlayerAlerts $a) => $a->marketSale($me, $this->who($x), 'Hope', 6, 'ore', 100, 1500),
         ];
         $this->assertSame(PlayerAlerts::KINDS, array_keys($calls));
         foreach ($calls as $kind => $call) {
@@ -500,7 +501,7 @@ class PlayerAlertsTest extends DbTestCase
         $this->assertSame(['ok' => true, 'value' => 0], GameSettings::validate('alerts.bundle_minutes', '0'));
         $this->assertFalse(GameSettings::validate('alerts.bundle_minutes', '1441')['ok']);
         $this->assertFalse(GameSettings::validate('alerts.bundle_minutes', '-1')['ok']);
-        $this->assertSame(156, count($specs));
+        $this->assertSame(159, count($specs));
     }
 
     public function testTheBundleWindowIsKeptInRange(): void

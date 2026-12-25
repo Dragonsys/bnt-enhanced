@@ -59,6 +59,7 @@ class IronmanService
                AND NOT EXISTS (SELECT 1 FROM npc_profiles h WHERE h.ship_id = :id2 AND (h.state ->> 'planet_holder') = 'true')",   // an NPC planet holder (issue #217) never loses its planets this way
             ['id' => $shipId, 'id2' => $shipId]
         );
+        PlanetMarketService::closeOwnedBy($this->db, $shipId);   // the planets it lost sell nothing any more (issue #158)
         $this->db->execute(
             'UPDATE sector_defence SET rogue_since = now()
              WHERE ship_id = :id AND rogue_since IS NULL

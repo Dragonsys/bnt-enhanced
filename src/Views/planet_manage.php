@@ -377,6 +377,49 @@ Deliver organics or increase organic production.</div>
     <?php endif; ?>
 </div>
 
+<!-- Planet market (issue #158) -->
+<h3>Market</h3>
+<div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; margin-bottom: 30px;" id="planet-market-settings">
+    <?php if ($market === null): ?>
+        <p style="margin: 0; color: #95a5a6;"><?= htmlspecialchars((string)($marketClosedReason ?? 'Planet markets are not available.')) ?></p>
+    <?php else: ?>
+        <p style="margin-top: 0;">
+            Open this planet as a market and ships in sector <?= (int)$planet['sector_id'] ?> can buy its ore, organics, goods and energy from you.
+            The credits go into the planet. You are told about each sale. A price of 0, or none, keeps that good off the shelf, and the
+            reserve is the amount you keep back, which is never sold. The market closes by itself if the planet changes hands.
+        </p>
+        <form action="/planet/market/<?= (int)$planet['planet_id'] ?>" method="post">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+            <p><label><input type="checkbox" name="market_open" value="1" <?= $market['open'] ? 'checked' : '' ?>> Market open</label></p>
+            <table>
+                <tr><th>Good</th><th>On the planet</th><th>Price per unit (credits)</th><th>Reserve (units kept back)</th></tr>
+                <?php foreach ($market['goods'] as $good => $g): ?>
+                <tr>
+                    <td><?= htmlspecialchars(ucfirst($good)) ?></td>
+                    <td><?= number_format((int)$planet[$good]) ?></td>
+                    <td><input aria-label="<?= htmlspecialchars(ucfirst($good)) ?> price per unit" type="number" name="price_<?= $good ?>" min="0" max="<?= (int)$market['max_price'] ?>" step="1"
+                               value="<?= $g['price'] > 0 ? (int)$g['price'] : '' ?>" placeholder="not for sale" style="width: 130px;"></td>
+                    <td><input aria-label="<?= htmlspecialchars(ucfirst($good)) ?> reserve" type="number" name="reserve_<?= $good ?>" min="0" step="1"
+                               value="<?= (int)$g['reserve'] ?>" style="width: 130px;"></td>
+                </tr>
+                <?php endforeach; ?>
+            </table>
+            <p style="color: #7f8c8d; font-size: 14px;">
+                The prices start at what a port charges a unit (<?= implode(', ', array_map(fn($good, $g) => $good . ' ' . (int)$g['suggested'], array_keys($market['goods']), $market['goods'])) ?>). You can ask up to <?= number_format((int)$market['max_price']) ?> credits a unit.
+            </p>
+            <p style="margin-bottom: 5px;"><strong>Who may buy</strong></p>
+            <p style="margin-top: 0;">
+                <label><input type="radio" name="access" value="all" <?= $market['access'] === 'all' ? 'checked' : '' ?>> Everyone</label>
+                &nbsp;
+                <label><input type="radio" name="access" value="team" <?= $market['access'] === 'team' ? 'checked' : '' ?>> My team only<?= $teamName ? ' (' . htmlspecialchars($teamName) . ')' : '' ?></label>
+                <?php if (!$teamName): ?><span style="color: #7f8c8d; font-size: 14px;"> You are not in a team, so nobody else could buy.</span><?php endif; ?>
+            </p>
+            <p><label><input type="checkbox" name="refuse_bounty" value="1" <?= $market['refuse_bounty'] ? 'checked' : '' ?>> Refuse ships that have a bounty on them</label></p>
+            <button type="submit" class="btn">Save market</button>
+        </form>
+    <?php endif; ?>
+</div>
+
 <!-- Base Construction -->
 <?php if (!$planet['base']): ?>
 <h3>Build Planetary Base</h3>

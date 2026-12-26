@@ -312,6 +312,12 @@ $levelCell = static function (string $component) use ($ship, $damageSummary): st
     <a href="/contact-admin" class="btn">Contact the admin</a>
 </div>
 
+<div style="margin-top: 30px;" id="self-destruct">
+    <h3>Self-destruct</h3>
+    <p>Wrecked your game? Scuttle your ship and start over with a new one. Your planets break away and your debts go with it.</p>
+    <a href="/settings/self-destruct" class="btn">Self-destruct...</a>
+</div>
+
 <div class="hazard-setting" id="hazard-setting">
     <h3>Hazard summary</h3>
     <form method="POST" action="/settings/hazard-summary">

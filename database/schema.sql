@@ -1374,3 +1374,8 @@ COMMENT ON COLUMN planet_markets.refuse_bounty IS 'TRUE: ships with an open boun
 COMMENT ON TABLE planet_market_goods IS 'The price and the reserve of each good a planet market may sell';
 COMMENT ON COLUMN planet_market_goods.price IS 'Credits per unit; 0 = this good is not for sale';
 COMMENT ON COLUMN planet_market_goods.reserve IS 'Units the owner keeps back: the market sells only what the planet holds above this';
+
+-- Self-destruct (identical to database/migrations/add_self_destruct.sql, issue #273).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS last_self_destruct_at TIMESTAMPTZ NULL;
+
+COMMENT ON COLUMN ships.last_self_destruct_at IS 'When the captain last scuttled this ship to start over (the cooldown for the next self-destruct)';

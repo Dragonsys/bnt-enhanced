@@ -11,6 +11,25 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Added
 
+- **Self-destruct: start over (#273).** A captain whose game has gone badly wrong, with debt they cannot pay off, a Wanted status
+  or a ship stuck where it is, used to have no clean way back except getting killed or making a new account. **Status ->
+  Self-destruct** (and `POST /api/v1/game/self-destruct`, with `GET` to ask first) now scuttles the ship and starts the captain over
+  on the same account. The ship becomes a brand-new ship of the same type, just as a signup starts: the starting credits and
+  turns, every component at level 0, no cargo, devices or skills, in sector 1. The IGB balance and any loan are cleared,
+  and alignment, Wanted status and infamy start again. Every bounty on the ship is cancelled and nobody collects it (a player
+  bounty closes the way an expired one does, so whoever placed it gets the usual share back in the bank). Every planet the captain
+  owns breaks away, as in planet independence, with no news line or message of its own. Their sector fighters and mines and their
+  trade routes are deleted. No respawn shield follows, and the ship counts as having just had its free rebuild, so dying soon
+  afterwards ends it as usual. The news prints one line ("Kestrel scuttled their ship and started over."), and team, messages,
+  contacts, mission progress and Hall of Fame records stay. The captain has to type the ship's name (the captain's name when the
+  ship has none), in any case. It is refused for 24 hours after the ship attacked or was attacked, for 7 days after the last
+  time, in Sudden Death / Ironman rounds, for NPCs and for a destroyed ship, and the page says why and for how long. All of it
+  runs in one transaction with the ship and its bank account locked. Three new settings in a new **Self-destruct** group on
+  Admin -> Settings: `self_destruct.enabled` (on), `self_destruct.combat_lockout_hours` (24, from 0 to 720) and
+  `self_destruct.cooldown_days` (7, from 0 to 365), which brings Admin -> Settings to 162 settings in 20 groups. It needs one
+  database update, `add_self_destruct` (the column `ships.last_self_destruct_at`); until it is applied the page and the API say
+  the update is needed. The Ironman restart now builds its new ship from the same shared list of starting values
+  (`Ship::startOverFields`), so a new player's start lives in one place.
 - **Planets that sell goods to visitors (#158).** A planet's owner can now open it as a market. The **Market** box on the planet's
   Manage page has an open switch and, for each of ore, organics, goods and energy, a price per unit and a reserve. A blank or 0
   price keeps a good off the shelf, and the reserve is the amount the planet never sells, so owners can hold back what they need.

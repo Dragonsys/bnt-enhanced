@@ -83,8 +83,8 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 159 settings in 19 groups (features, look, new players, turns,
-   starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, repairs, chance in combat, travel, trade routes, events and combat, player alerts,
+5. **Admin -> Settings** (`/admin/settings`): 162 settings in 20 groups (features, look, new players, turns,
+   starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, self-destruct, repairs, chance in combat, travel, trade routes, events and combat, player alerts,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
    round starts.
@@ -272,6 +272,24 @@ damage** for the whole ship. Clearing is written to the admin log (`BNT admin ed
 no other change on the form. Components are only damaged by the chance-in-combat rolls (a damaging hit, or an escape that
 costs a level; both off by default, see [Chance in combat](#chance-in-combat)), so the box is where you undo that damage,
 or damage from a test. It needs the database update `add_component_damage`, and until it is applied the box says so.
+
+**Self-destruct (#273).** A captain can scuttle their own ship and start over (Status -> Self-destruct on the web, `POST
+/api/v1/game/self-destruct` over the API; the player's side is in the Player Guide). Three settings in their own **Self-destruct**
+group on Admin -> Settings control it: `self_destruct.enabled` (on) switches it off for everyone,
+`self_destruct.combat_lockout_hours` (24, from 0 to 720; 0 = no lockout) refuses it for that long after the ship attacked or was
+attacked (read from the attack logs, so it also covers fights a captain did not start), and `self_destruct.cooldown_days` (7,
+from 0 to 365; 0 = none) is how long the same account waits before doing it again. The captain types the ship's name to confirm.
+It is never available in a Sudden Death / Ironman round, to NPCs, or to a destroyed ship. In one transaction, with the ship and
+the bank account locked, the ship is reset to a brand-new ship of the same type (the same starting values as a new signup; the
+Ironman restart shares the list), the IGB balance and loan are cleared, Wanted status, alignment and infamy go back to a new
+captain's, every bounty on the ship is cancelled (a player bounty closes as an expired one does, so its placer gets the usual
+`alignment.player_bounty_expiry_refund_pct` back in the IGB, and Federation and Pirate Havens bounties are deleted), the planets
+break away as in planet independence (derelict, with 75-100 percent of their defences, markets closed, no news item for each
+planet and no message), the captain's sector fighters and mines and trade routes are deleted, and a system news line (type
+`self_destruct`) says so. The ship drops no salvage, gets no respawn shield, and `ships.last_free_rebuild_at` is set so that a
+death soon afterwards gets no free rebuild. Team, messages, contacts, mission progress and Hall of Fame records stay. The
+time of the last one is kept in `ships.last_self_destruct_at`, which needs the database update `add_self_destruct`; until it is
+applied the Self-destruct page and the API say that the update is needed, and nothing else changes.
 
 An edit that is not saved always says so. A red message at the top of the Edit page names what was not saved and why: a
 value that is not a whole number or is outside its range, a name or email address that is not valid or is taken, a load
@@ -737,6 +755,9 @@ updates are pending too). They delete nothing and can be run again safely. In or
   `planet_market_goods` (the price and reserve of each good). Until it is applied nothing breaks: the Market box on a planet's
   Manage page says that the update is needed, no planet shows a market and nothing can be bought (the API answers
   `UPDATE_NEEDED`).
+- `add_self_destruct` adds the column `ships.last_self_destruct_at` (when a captain last scuttled their ship, for the cooldown).
+  Until it is applied nothing breaks: the Self-destruct page says that the update is needed, nothing can be scuttled and the
+  API answers `UPDATE_NEEDED`.
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed. It
 gives up after 10 seconds (`database.migration_lock_timeout` in `config/local.php` changes that), and a migration that

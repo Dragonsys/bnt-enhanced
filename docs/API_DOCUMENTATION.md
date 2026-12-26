@@ -1071,6 +1071,25 @@ lottery), `INVALID` (400, no quantity), `LIMIT_REACHED` (400, more tickets than 
 (400), `LOTTERY_OFF` (400, switched off or an Ironman round), `FORBIDDEN` (403, an NPC ship) and `UPDATE_NEEDED` (409, the
 database update is not applied).
 
+### GET `/api/v1/game/self-destruct`  ·  POST `/api/v1/game/self-destruct`
+Scuttle your ship and start over (issue #273; the extended API), the same as **Status -> Self-destruct** on the web. `GET` tells
+whether it is possible now: `enabled`, `allowed`, and when it is not allowed a `code` and a `reason` (the codes below) with
+`retry_after`, the seconds until waiting alone would allow it (0 when it would not). `confirm_name` is what `POST` needs, the ship's
+name, or the captain's name when the ship has none. `combat_lockout_hours` and `cooldown_days` are the two waits, and `planets`,
+`open_bounties`, `bank_balance` and `loan` say what it would take away right now.
+
+`POST` with `{"confirm": "Kestrel"}` (the name in any case, trimmed) does it, in one transaction. The ship becomes a brand-new ship of
+the same type in sector 1, exactly as a new signup starts; the IGB balance and loan are cleared; alignment, Wanted status and infamy
+start again; bounties on the ship are cancelled and nobody is paid (a player bounty refunds its placer the share an expired one
+does); every planet you own breaks away as in planet independence; your sector fighters, mines and trade routes are deleted; there is
+no respawn shield and no free rebuild after it; and the news prints a line. Your account, team, messages and contacts stay. It
+answers `{"sector": 1, "planets_released": 2, "bounties_cancelled": 1, "loan_cleared": 90000, "bank_balance_cleared": 700,
+"cooldown_days": 7}`. Errors: `CONFIRMATION_REQUIRED` (400, no name or the wrong one), `SELF_DESTRUCT_OFF` (403, switched off),
+`IRONMAN_ROUND` (403, a Sudden Death / Ironman round), `FORBIDDEN` (403, an NPC ship), `SHIP_DESTROYED` (400),
+`COMBAT_LOCKOUT` (409, the ship was in a fight within the last `combat_lockout_hours`), `SELF_DESTRUCT_COOLDOWN` (429, done
+within the last `cooldown_days`) and `UPDATE_NEEDED` (409, the database update `add_self_destruct` is not applied). The two refusals
+about time have `details.retry_after` in seconds.
+
 ### Navigation computer and long-range scan
 
 | Endpoint | Purpose |

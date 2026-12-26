@@ -143,6 +143,41 @@ class Ship extends Model
         );
     }
 
+    /**
+     * Every ship column a brand-new ship starts with, for a ship of $shipType: the round's starting credits, turns, energy,
+     * fighters, armour and the type's bonus cargo, every component at level 0, no devices, no skills, the score at 0 and the
+     * ship in sector 1 and not destroyed. It is the one list the Ironman restart and the self-destruct share, so what a new
+     * player starts with stays in one place (register() is the same start). Columns an older database does not have yet
+     * (contraband, shielded holds, survey probes) are left out. The rest of the account (bank, planets, team, alignment) is
+     * for the caller to deal with.
+     *
+     * @param array $game the config's 'game' section
+     * @return array<string, mixed>
+     */
+    public function startOverFields(string $shipType, array $game): array
+    {
+        $bonus = self::startingBonuses($shipType, $game);
+        $fields = [
+            'credits' => $bonus['credits'] ?? $game['start_credits'], 'turns' => $bonus['turns'] ?? $game['start_turns'],
+            'ship_energy' => $bonus['ship_energy'] ?? $game['start_energy'], 'ship_fighters' => $bonus['ship_fighters'] ?? $game['start_fighters'],
+            'ship_ore' => $bonus['ship_ore'] ?? 0, 'ship_organics' => $bonus['ship_organics'] ?? 0, 'ship_goods' => $bonus['ship_goods'] ?? 0,
+            'torps' => $bonus['torps'] ?? 0, 'armor_pts' => $game['start_armor'],
+        ] + array_fill_keys(self::COMPONENTS, 0) + [
+            'ship_colonists' => 0, 'ship_contraband' => 0, 'seized_contraband' => 0, 'ship_damage' => 0, 'score' => 0,
+            'dev_warpedit' => 0, 'dev_genesis' => 0, 'dev_beacon' => 0, 'dev_emerwarp' => 0, 'dev_minedeflector' => 0,
+            'dev_escapepod' => false, 'dev_fuelscoop' => false, 'dev_lssd' => false, 'dev_shieldedholds' => 0, 'dev_surveyprobe' => 0,
+            'skill_trading' => 0, 'skill_combat' => 0, 'skill_engineering' => 0, 'skill_leadership' => 0, 'skill_points' => 0,
+            'sector' => 1, 'planet_id' => 0, 'on_planet' => false, 'ship_destroyed' => false,
+        ];
+        // These columns come with later database updates (#246 for the survey probes).
+        foreach (['ship_contraband', 'seized_contraband', 'dev_shieldedholds', 'dev_surveyprobe'] as $optional) {
+            if (!$this->db->hasColumn('ships', $optional)) {
+                unset($fields[$optional]);
+            }
+        }
+        return $fields;
+    }
+
     /** The ten ship components, in the order the score, the upgrades and the free rebuild count them. */
     public const COMPONENTS = ['hull', 'engines', 'power', 'computer', 'sensors', 'beams', 'torp_launchers', 'shields', 'armor', 'cloak'];
 

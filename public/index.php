@@ -228,6 +228,7 @@ $tradeRouteController = new TradeRouteController($shipModel, $tradeRouteService,
 $tradeRouteController->setRanking($routeRanking);
 $missionController = new MissionController($shipModel, $missionService, $session, $config);
 $lotteryController = new \BNT\Controllers\LotteryController($shipModel, $lotteryService, $session, $config);
+$selfDestructController = new \BNT\Controllers\SelfDestructController($shipModel, $selfDestructService, $session, $config);
 $contactRequestController = new \BNT\Controllers\ContactRequestController($shipModel, $contactRequestService, $session, $config);
 $contactAdminController = new \BNT\Controllers\ContactAdminController($contactRequestService, $session, $adminAuth, $config);
 $missionAdminController = new \BNT\Controllers\MissionAdminController($missionService, $db, $session, $adminAuth, $config);
@@ -310,6 +311,7 @@ $apiTradeRouteController = new ApiTradeRouteController($shipModel, $tradeRouteSe
 $apiTradeRouteController->setRanking($routeRanking);
 $apiMissionController = new ApiMissionController($missionService, $playerCounters, $apiMiddleware);
 $apiLotteryController = new \BNT\Controllers\ApiLotteryController($lotteryService, $apiMiddleware);
+$apiSelfDestructController = new \BNT\Controllers\ApiSelfDestructController($selfDestructService, $apiMiddleware);
 $apiDeviceController = new ApiDeviceController($shipModel, $deviceService, $apiMiddleware);
 $eventController = new EventController($shipModel, $eventService, $session, $adminAuth, $config);
 $apiEventController = new ApiEventController($eventService, $apiMiddleware);
@@ -383,6 +385,8 @@ $router->post('/devices/survey', fn() => $deviceController->survey());
 
 $router->post('/protection/opt-out', fn() => $contentWebController->optOut());
 $router->post('/settings/interviews', fn() => $contentWebController->interviews());
+$router->get('/settings/self-destruct', fn() => $selfDestructController->index());
+$router->post('/settings/self-destruct', fn() => $selfDestructController->scuttle());
 $router->post('/settings/turn-reminder', fn() => $contentWebController->turnReminder($turnCap));
 $router->post('/settings/hazard-summary', fn() => $contentWebController->hazardSummary($hazardSummary));
 $router->get('/settings/api-tokens', fn() => $apiTokenController->index());
@@ -613,6 +617,8 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/missions/:key/claim', fn($key) => $apiMissionController->claim((string)$key));
     $router->get('/api/v1/game/lottery', fn() => $apiLotteryController->index());
     $router->post('/api/v1/game/lottery/buy', fn() => $apiLotteryController->buy());
+    $router->get('/api/v1/game/self-destruct', fn() => $apiSelfDestructController->show());
+    $router->post('/api/v1/game/self-destruct', fn() => $apiSelfDestructController->scuttle());
     $router->get('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->index());
     $router->get('/api/v1/game/traderoutes/ranking', fn() => $apiTradeRouteController->ranking());
     $router->post('/api/v1/game/traderoutes', fn() => $apiTradeRouteController->create());

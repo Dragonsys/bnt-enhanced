@@ -451,7 +451,7 @@ final class FreeRebuildTest extends DbTestCase
         foreach (['rebuild.enabled', 'rebuild.max_average_level', 'rebuild.cooldown_days'] as $key) {
             $this->assertTrue(isset($specs[$key]), "$key is on Admin -> Settings");
         }
-        $this->assertSame(159, count($specs));
+        $this->assertSame(162, count($specs));
         $this->assertSame(8, GameSettings::get(self::$config, 'rebuild.max_average_level'));
         $this->assertSame(7, GameSettings::get(self::$config, 'rebuild.cooldown_days'));
         $this->assertTrue(GameSettings::get(self::$config, 'rebuild.enabled'));

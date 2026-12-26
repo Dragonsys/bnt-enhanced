@@ -214,6 +214,37 @@ final class PlanetIndependenceService
         $this->warn($p, 2, time());
     }
 
+    // ------------------------------------------------------------------ a captain who starts over
+
+    /**
+     * Every planet a player owns breaks away at once, as in breakAway(): no owner, no team, derelict, 75-100 percent of its
+     * fighters and torpedoes (a random share for each planet), its base left standing and its market closed. Used when a
+     * captain scuttles their ship to start over (issue #273): there is no daily roll, and the planets get no news item of
+     * their own (the self-destruct has one) and send no message. On a database without the update add_planet_independence
+     * the planets simply turn derelict, as an Ironman wipe does. Runs in the caller's transaction.
+     *
+     * @return int how many planets broke away
+     */
+    public function breakAwayAllOf(int $ownerId): int
+    {
+        if (!$this->available()) {
+            $n = $this->db->query('UPDATE planets SET owner = NULL, corp = 0, derelict = TRUE WHERE owner = :id', ['id' => $ownerId])->rowCount();
+            PlanetMarketService::closeOwnedBy($this->db, $ownerId);
+            return $n;
+        }
+        $rows = $this->db->fetchAll(
+            'SELECT p.planet_id, p.planet_name, p.sector_id, p.owner, p.fighters, p.torps, s.character_name
+             FROM planets p JOIN ships s ON s.ship_id = p.owner
+             WHERE p.owner = :id ORDER BY p.planet_id FOR UPDATE OF p',
+            ['id' => $ownerId]
+        );
+        foreach ($rows as $p) {
+            $this->breakAway($p, 0, false);
+        }
+        PlanetMarketService::closeOwnedBy($this->db, $ownerId);
+        return count($rows);
+    }
+
     // ------------------------------------------------------------------ the scheduler task
 
     /** The scheduler task: a one-line summary. */
@@ -316,8 +347,12 @@ final class PlanetIndependenceService
             . ", it may declare independence and break away from you.\n\n$calm");
     }
 
-    /** The planet breaks away: no owner, no team, derelict, 75-100 percent of its fighters and torpedoes, a news item and a message. */
-    private function breakAway(array $p, int $daysUntended): void
+    /**
+     * The planet breaks away: no owner, no team, derelict, 75-100 percent of its fighters and torpedoes, a news item and a
+     * message. With $announce off (a captain who scuttled their ship, see breakAwayAllOf) the planet changes the same way
+     * and the news and the message are left out.
+     */
+    private function breakAway(array $p, int $daysUntended, bool $announce = true): void
     {
         $keep = random_int(self::KEEP_MIN, self::KEEP_MAX);
         $fighters = intdiv((int)$p['fighters'] * $keep, 100);
@@ -332,6 +367,9 @@ final class PlanetIndependenceService
             return;
         }
         PlanetMarketService::close($this->db, (int)$p['planet_id']);   // an independent planet sells nothing (issue #158)
+        if (!$announce) {
+            return;
+        }
         $name = (string)$p['planet_name'];
         $captain = (string)$p['character_name'];
         $this->db->execute(

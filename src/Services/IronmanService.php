@@ -131,30 +131,16 @@ class IronmanService
                 : ['success' => false, 'error' => 'You can start over at ' . substr((string)$state['respawn_at'], 0, 16), 'code' => 'COOLDOWN'];
         }
         $type = (string)($this->db->fetchOne('SELECT ship_type FROM ships WHERE ship_id = :id', ['id' => $shipId])['ship_type'] ?? 'balanced');
-        $game = $this->config['game'];
-        $bonus = \BNT\Models\Ship::startingBonuses($type, $game);
-        $fresh = [
-            'credits' => $bonus['credits'] ?? $game['start_credits'], 'turns' => $bonus['turns'] ?? $game['start_turns'],
-            'ship_energy' => $bonus['ship_energy'] ?? $game['start_energy'], 'ship_fighters' => $bonus['ship_fighters'] ?? $game['start_fighters'],
-            'ship_ore' => $bonus['ship_ore'] ?? 0, 'ship_organics' => $bonus['ship_organics'] ?? 0, 'ship_goods' => $bonus['ship_goods'] ?? 0,
-            'torps' => $bonus['torps'] ?? 0, 'armor_pts' => $game['start_armor'],
-        ];
+        // The same starting ship a new player gets (Ship::startOverFields), with the elimination cleared.
+        $fresh = (new \BNT\Models\Ship($this->db))->startOverFields($type, $this->config['game']);
         $sets = [];
         foreach (array_keys($fresh) as $col) {
             $sets[] = "$col = :$col";
         }
-        // dev_surveyprobe exists once the database update add_blind_navigation has been applied (#246)
-        $surveyProbes = $this->db->hasColumn('ships', 'dev_surveyprobe') ? 'dev_surveyprobe = 0, ' : '';
         $this->db->beginTransaction();
         try {
             $this->db->execute(
-                'UPDATE ships SET ' . implode(', ', $sets) . ',
-                    hull = 0, engines = 0, power = 0, computer = 0, sensors = 0, beams = 0, torp_launchers = 0, shields = 0,
-                    armor = 0, cloak = 0, ship_colonists = 0, ship_contraband = 0, seized_contraband = 0, ship_damage = 0, score = 0,
-                    dev_warpedit = 0, dev_genesis = 0, dev_beacon = 0, dev_emerwarp = 0, dev_minedeflector = 0,
-                    dev_escapepod = FALSE, dev_fuelscoop = FALSE, dev_lssd = FALSE, dev_shieldedholds = 0,
-                    skill_trading = 0, skill_combat = 0, skill_engineering = 0, skill_leadership = 0, skill_points = 0,
-                    ' . $surveyProbes . 'sector = 1, planet_id = 0, on_planet = FALSE, ship_destroyed = FALSE, eliminated_at = NULL, respawn_at = NULL
+                'UPDATE ships SET ' . implode(', ', $sets) . ', eliminated_at = NULL, respawn_at = NULL
                  WHERE ship_id = :id AND ship_destroyed = TRUE AND respawn_at <= now()',
                 $fresh + ['id' => $shipId]
             );

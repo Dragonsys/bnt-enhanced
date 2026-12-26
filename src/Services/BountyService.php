@@ -318,6 +318,26 @@ class BountyService
              RETURNING placed_by, refunded',
             ['pct' => $pct]
         );
+        $total = $this->refundPlacers($rows);
+        if ($own) {
+            $pdo->commit();
+        }
+        } catch (\Throwable $e) {
+            if ($own && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+        return ['expired' => count($rows), 'refunded' => $total];
+    }
+
+    /**
+     * Pay each placer the refund their bounty was closed with (to the IGB account, or to the ship's credits when it has
+     * none). Returns the credits paid back in all.
+     * @param list<array{placed_by: mixed, refunded: mixed}> $rows
+     */
+    private function refundPlacers(array $rows): int
+    {
         $total = 0;
         foreach ($rows as $r) {
             $refund = (int)$r['refunded'];
@@ -331,16 +351,42 @@ class BountyService
                 $this->db->execute('UPDATE ships SET credits = credits + :a WHERE ship_id = :id', ['a' => $refund, 'id' => (int)$r['placed_by']]);
             }
         }
+        return $total;
+    }
+
+    /**
+     * Cancel every open bounty on a ship whose captain scuttled it to start over: nobody collects anything. A player
+     * bounty is closed the way an expired one is, so its placer gets the same refund back (refundPct(), 50 percent by
+     * default) and nobody can make a bounty vanish for free; Federation and Pirate Havens bounties belong to the Wanted
+     * status and the infamy the restart wipes, so they are deleted. Runs in the caller's transaction, or its own.
+     * @return array{cancelled: int, refunded: int} the player bounties closed and the credits paid back to their placers
+     */
+    public function cancelOn(int $targetId): array
+    {
+        $pdo = $this->db->getConnection();
+        $own = !$pdo->inTransaction();
         if ($own) {
-            $pdo->commit();
+            $pdo->beginTransaction();
         }
+        try {
+            $rows = $this->db->fetchAll(
+                'UPDATE bounties SET expired_at = now(), refunded = FLOOR(amount * :pct / 100)
+                 WHERE target_id = :t AND placed_by IS NOT NULL AND claimed_by IS NULL AND expired_at IS NULL
+                 RETURNING placed_by, refunded',
+                ['pct' => $this->refundPct(), 't' => $targetId]
+            );
+            $refunded = $this->refundPlacers($rows);
+            $this->db->execute('DELETE FROM bounties WHERE target_id = :t AND placed_by IS NULL AND claimed_by IS NULL', ['t' => $targetId]);
+            if ($own) {
+                $pdo->commit();
+            }
         } catch (\Throwable $e) {
             if ($own && $pdo->inTransaction()) {
                 $pdo->rollBack();
             }
             throw $e;
         }
-        return ['expired' => count($rows), 'refunded' => $total];
+        return ['cancelled' => count($rows), 'refunded' => $refunded];
     }
 
     private function publicRow(array $r): array

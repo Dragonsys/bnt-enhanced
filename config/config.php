@@ -457,6 +457,17 @@ $config = [
         'colonist_penalty' => 10,        // alignment points dumping colonists costs (0-1000; 0 = none)
     ],
 
+    // Self-destruct (GitHub issue #273; database update add_self_destruct): a captain who has wrecked their game, with deep debt,
+    // a Wanted status or a ship that cannot move, can scuttle the ship and start over from a brand-new ship's start. They type the
+    // ship's name to confirm. It is refused soon after a fight, and an account can do it again only after a cooldown. Bounties on the
+    // ship are cancelled (nobody is paid), the captain's planets break away as in planet independence, and no free rebuild or
+    // respawn shield follows. Not in a Sudden Death / Ironman round. Switch it on and off on Admin -> Settings -> Self-destruct.
+    'self_destruct' => [
+        'enabled' => true,
+        'combat_lockout_hours' => 24,    // refused for this many hours after the ship attacked or was attacked (0-720; 0 = no lockout)
+        'cooldown_days' => 7,            // days before the same account can self-destruct again (0-365; 0 = no cooldown)
+    ],
+
     // Goal missions (GitHub issue #268): long-term goals with a credit reward the player claims on the Missions page.
     // Each line has three tiers; the first tier pays the reward below, the second 3 times it and the third 10 times it.
     // Progress is counted whether or not missions are on. Needs the database update add_missions.

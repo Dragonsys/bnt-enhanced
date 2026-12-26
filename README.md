@@ -41,7 +41,7 @@ Galactic events add plagues, storms, meteor swarms, pirate raids on very rich pl
 and turn surges, and the news covers every big trade, kill and team achievement, with filters. There are also six
 long-term goal missions (trades, credits traded, sectors explored, bases built, bounties collected and ships
 destroyed), each in three tiers, with a credit reward you claim on the Missions page. The admin switches each mission
-on or off and sets its goals, rewards, name and text on Admin -> Missions. A galaxy lottery adds a weekly and a monthly draw: captains buy tickets priced by their score, a quarter of every price leaves the economy, and one ticket takes the whole pot, unless nobody wins and it rolls over.
+on or off and sets its goals, rewards, name and text on Admin -> Missions. A galaxy lottery adds a weekly and a monthly draw: captains buy tickets priced by their score, a quarter of every price leaves the economy, and one ticket takes the whole pot, unless nobody wins and it rolls over. A captain whose game has gone badly wrong can scuttle their ship and start over on the same account, within limits.
 
 Players can reach each other and the admin. Messages come with a contact list, a block list and delete-many, a **Contact
 the admin** form feeds an admin inbox, and one search box finds captains, planets, sectors and your own messages. Bank

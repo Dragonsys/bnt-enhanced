@@ -218,6 +218,30 @@ rebuild. An admin can change the limit and the wait (Admin -> Settings) or switc
 Escape pods and emergency warp drives are not sold in Sudden Death / Ironman rounds, and warp editors are not sold on
 The Gauntlet map.
 
+### Self-destruct: starting over
+
+If a game has gone properly wrong, with a loan you cannot repay, a Wanted status you cannot shake, or a ship that cannot go
+anywhere useful, you do not have to make a new account. **Status -> Self-destruct** scuttles your ship and starts you over
+on the same account. You type the name of your ship to confirm (your own name, if the ship has none; capital letters do not
+matter), and it cannot be undone.
+
+You come out with a brand-new ship of your type, exactly as a new captain starts: the starting credits and turns, every
+part at level 0, no cargo, devices or skills, and sector 1. Your Intergalactic Bank account is emptied, so any loan
+disappears with the balance. Your alignment, Wanted status and infamy start from a new captain's. Bounties on you are
+cancelled and nobody collects them; whoever placed one gets part of the credits back, the same share as when a bounty runs
+out. Every planet you own breaks away and declares independence, as when a planet is left alone for too long: it keeps most
+of its defences, belongs to nobody, and anyone who beats its fighters can claim it. The fighters and mines you left in
+sectors are removed, your trade routes are deleted, and the news prints a line about it. A new ship gets no respawn shield,
+and the free rebuild counts as used, so being destroyed soon afterwards ends the ship as it normally would.
+
+You keep your account, name, team, messages, contacts, mission progress, the map you have explored and your Hall of Fame
+records.
+
+It is not always open. You cannot self-destruct within 24 hours of a fight, whether you attacked or were attacked, and
+after you do it you wait 7 days before the same account can do it again. It is not available in Sudden Death / Ironman
+rounds, where being knocked out has its own way back. The page tells you what is stopping you and for how long. An admin
+can change the two waits (Admin -> Settings) or switch it off.
+
 ## Skills
 
 Playing earns **skill points** into one pool, which you spend on any skill on the **Skills** page. Here is what earns

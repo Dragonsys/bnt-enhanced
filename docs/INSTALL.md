@@ -496,20 +496,21 @@ files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.
 ### Upgrading from 3.2.x to 3.3.0
 
 3.3.0 (in development) has no breaking changes: PHP 8.4 and PostgreSQL 16 stay the minimums, `config/local.php` keeps working
-as it is, and every new setting has a default. So far it needs **two database updates**. Copy the release over the old folder
+as it is, and every new setting has a default. So far it needs **three database updates**. Copy the release over the old folder
 as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply**:
 
 | Update | What it does |
 |---|---|
 | `add_lottery` | The galaxy lottery's draws and tickets (the tables `lottery_draws` and `lottery_tickets`) and the `lottery_draw` scheduler task |
 | `add_planet_markets` | Planet markets: which planets are open as markets and who may buy (the table `planet_markets`), and the price and reserve of each good (`planet_market_goods`) |
+| `add_self_destruct` | Self-destruct: when a captain last scuttled their ship (the column `ships.last_self_destruct_at`), for the cooldown before the next time |
 
-Both delete nothing and can be run again safely. Until `add_lottery` is applied nothing breaks, but the Lottery page says that
+None of them deletes anything, and each can be run again safely. Until `add_lottery` is applied nothing breaks, but the Lottery page says that
 the update is needed, the menu has no Lottery link and no draw runs. Until `add_planet_markets` is applied nothing breaks
-either: the Market box on a planet's Manage page says the update is needed and no planet shows a market. The lottery's nine
+either: the Market box on a planet's Manage page says the update is needed and no planet shows a market, and until `add_self_destruct` is applied the Self-destruct page says the same and nothing can be scuttled. The lottery's nine
 settings (`lottery.*`) are in the new **Lottery** group on **Admin -> Settings**, and the two for planet markets
-(`planet_market.enabled` and `planet_market.max_price`) are in the **Planets** group, which brings the page to 159 settings in
-19 groups. The draws run from the scheduler (see
+(`planet_market.enabled` and `planet_market.max_price`) are in the **Planets** group. The three for self-destruct (`self_destruct.*`) are in a new **Self-destruct** group, which brings the page to
+162 settings in 20 groups. The draws run from the scheduler (see
 [Run the scheduler from cron](#7-run-the-scheduler-from-cron)) and need nothing else set up; the weekly draw is on Mondays and
 the mega draw on the 1st of the month, both at 00:00 in the server's time zone.
 

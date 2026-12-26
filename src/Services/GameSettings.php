@@ -151,6 +151,11 @@ final class GameSettings
             'rebuild.max_average_level' => ['float', 'A destroyed ship qualifies when its average component level is at or below this', 0, 100],
             'rebuild.cooldown_days' => ['int', 'Cooldown: days before the same ship can have another free rebuild', 0, 365],
         ],
+        'Self-destruct' => [
+            'self_destruct.enabled' => ['bool', 'Self-destruct: a captain may scuttle their ship and start over (never in a Sudden Death / Ironman round)'],
+            'self_destruct.combat_lockout_hours' => ['int', 'Not allowed for this many hours after the ship attacked or was attacked (0 = no lockout)', 0, 720],
+            'self_destruct.cooldown_days' => ['int', 'Cooldown: days before the same account can self-destruct again (0 = none)', 0, 365],
+        ],
         'Repairs' => [
             'repairs.armor_price' => ['int', 'Starbase: price of one armour point', 0, 1000000000],
             'repairs.component_pct' => ['int', 'Starbase: what repairing a damaged component level costs, as a % of the price of that upgrade level', 0, 1000],

@@ -438,6 +438,7 @@ class ApiGameController
                 'torps' => $maxTorps
             ],
             'score' => $score,
+            'damage' => $this->damageRanking?->of((int)$ship['ship_id']),   // the round's damage totals and score; null while the ranking is hidden
             'turns' => ($this->turnCap?->status($ship) ?? []) + ['reminder' => (bool)($ship['turns_full_reminder'] ?? false)],
             'upgrade_target' => $this->upgradeTarget?->forShip($ship),
             'hazard_summary' => \BNT\Services\HazardSummary::enabled($ship),
@@ -496,6 +497,14 @@ class ApiGameController
             'scan' => $scan,
             'market' => $market,
         ]);
+    }
+
+    private ?\BNT\Services\DamageRanking $damageRanking = null;
+
+    /** The captain's own damage totals in GET /game/status (issue #319). */
+    public function setDamageRanking(\BNT\Services\DamageRanking $damageRanking): void
+    {
+        $this->damageRanking = $damageRanking;
     }
 
     private ?\BNT\Services\PlanetMarketService $planetMarket = null;

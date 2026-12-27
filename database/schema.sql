@@ -1390,3 +1390,13 @@ CREATE INDEX IF NOT EXISTS idx_messages_alert_email_due ON messages (to_id) WHER
 COMMENT ON COLUMN ships.alert_email IS 'The captain asked for player alerts by email while they are away';
 COMMENT ON COLUMN ships.alert_emailed_at IS 'When the last alert email was sent to this captain (NULL = never)';
 COMMENT ON COLUMN messages.alert_email_due IS 'A player alert that came in while its owner was away and is still to be emailed';
+-- Damage ranking (identical to database/migrations/add_damage_ranking.sql, issue #319).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS round_ships_destroyed    BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS round_fighters_destroyed BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS round_planet_damage      BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS round_planets_taken      BIGINT NOT NULL DEFAULT 0;
+
+COMMENT ON COLUMN ships.round_ships_destroyed IS 'Ships this ship destroyed this round (damage ranking); a new universe clears it';
+COMMENT ON COLUMN ships.round_fighters_destroyed IS 'Enemy fighters this ship destroyed in ship fights this round (damage ranking)';
+COMMENT ON COLUMN ships.round_planet_damage IS 'Planet fighters this ship destroyed this round, in attacks and bombing runs (damage ranking)';
+COMMENT ON COLUMN ships.round_planets_taken IS 'Planets this ship captured this round (damage ranking)';

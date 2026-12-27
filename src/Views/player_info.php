@@ -203,6 +203,30 @@
                 </td>
             </tr>
             <?php endif; ?>
+            <?php if (!empty($damage)): ?>
+            <tr>
+                <th scope="row" style="border: none; padding: 8px 0; color: #95a5a6;" title="Ships and fighters destroyed, planet fighters shot down and planets captured this round, added up with the weights set by the admin">Damage Score</th>
+                <td style="border: none; padding: 8px 0; text-align: right; color: #e74c3c; font-weight: bold;">
+                    <?= number_format($damage['score']) ?>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row" style="border: none; padding: 8px 0 8px 12px; color: #7f8c8d;">Ships destroyed</th>
+                <td style="border: none; padding: 8px 0; text-align: right; color: #e0e0e0;"><?= number_format($damage['ships_destroyed']) ?></td>
+            </tr>
+            <tr>
+                <th scope="row" style="border: none; padding: 8px 0 8px 12px; color: #7f8c8d;">Fighters destroyed</th>
+                <td style="border: none; padding: 8px 0; text-align: right; color: #e0e0e0;"><?= number_format($damage['fighters_destroyed']) ?></td>
+            </tr>
+            <tr>
+                <th scope="row" style="border: none; padding: 8px 0 8px 12px; color: #7f8c8d;">Planet damage</th>
+                <td style="border: none; padding: 8px 0; text-align: right; color: #e0e0e0;"><?= number_format($damage['planet_damage']) ?></td>
+            </tr>
+            <tr>
+                <th scope="row" style="border: none; padding: 8px 0 8px 12px; color: #7f8c8d;">Planets taken</th>
+                <td style="border: none; padding: 8px 0; text-align: right; color: #e0e0e0;"><?= number_format($damage['planets_taken']) ?></td>
+            </tr>
+            <?php endif; ?>
             <tr>
                 <th scope="row" style="border: none; padding: 8px 0; color: #95a5a6;">Planets Owned</th>
                 <td style="border: none; padding: 8px 0; text-align: right; color: #e67e22;">

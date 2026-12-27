@@ -748,8 +748,18 @@ Some of them settle free planets (see NPC-held planets above).
 alignment, team or efficiency, along with the top 20 teams by total score and the NPC factions. A captain's score grows
 with their net worth.
 
-**Profiles.** Click a name for a captain's team, alignment, statistics, milestones and whether they are online (active in
-the last 5 minutes). On another captain's profile, **Add contact** and **Block** save them as a contact or stop their
+**Damage.** Next to Score, the Rankings page has a **Damage** tab for the captains who fight rather than trade. Every ship
+keeps four totals for the round: ships it destroyed, enemy fighters it destroyed in ship fights, planet fighters it shot
+down (in planet attacks and bombing runs), and planets it captured. The damage score adds them up, by default 100 for each
+ship, 1 for each fighter, 1 for each planet fighter and 50 for each planet taken, and the tab lists the four totals beside it.
+You get credit for what you shoot when you are attacked too, and a ship your planet or your sector fighters and mines
+destroy counts for you. Your own ship being destroyed, scuttled or caught by someone else's defences counts for nothing, and
+neither do rogue defences. The totals belong to the round: they start over when the admin makes a new universe, but
+scuttling your ship or starting over after a knock-out in Sudden Death / Ironman does not clear them. Your damage score and
+totals are also on your profile. Some games switch the ranking off, and then the tab and the profile lines are not there.
+
+**Profiles.** Click a name for a captain's team, alignment, statistics (with the damage score and its four totals),
+milestones and whether they are online (active in the last 5 minutes). On another captain's profile, **Add contact** and **Block** save them as a contact or stop their
 messages (see Messages above).
 
 **Search.** The box in the menu (and the page it opens, `/player/search`) is one search for everything you may see. Type

@@ -17,6 +17,14 @@ class RankingController
         private ?\BNT\Services\AlignmentService $alignment = null
     ) {}
 
+    private ?\BNT\Services\DamageRanking $damage = null;
+
+    /** The damage ranking tab (issue #319). */
+    public function setDamageRanking(\BNT\Services\DamageRanking $damage): void
+    {
+        $this->damage = $damage;
+    }
+
     /**
      * The signed-in player's ship, or null for a visitor. The rankings are public, as in the original game; a
      * signed-in player also gets the game menu and their own row highlighted.
@@ -40,8 +48,13 @@ class RankingController
         // Get sort parameter from query string
         $sortBy = $_GET['sort'] ?? 'score';
         $validSorts = ['score', 'turns', 'login', 'good', 'bad', 'alignment', 'alliance', 'efficiency'];
+        // The damage ranking (issue #319) is there while it is switched on and its database update is applied.
+        $damage = $this->damage !== null && $this->damage->enabled() ? $this->damage : null;
+        if ($damage !== null) {
+            $validSorts[] = 'damage';
+        }
 
-        if (!in_array($sortBy, $validSorts)) {
+        if (!is_string($sortBy) || !in_array($sortBy, $validSorts, true)) {
             $sortBy = 'score';
         }
 
@@ -50,7 +63,7 @@ class RankingController
 
         // Fetch rankings
         $includeNpcs = (bool)($this->config['npc']['show_in_rankings'] ?? false);
-        $rankings = $this->rankingModel->getRankings($sortBy, $maxRank, $includeNpcs);
+        $rankings = $this->rankingModel->getRankings($sortBy, $maxRank, $includeNpcs, $damage);
         $playerCount = $this->rankingModel->getPlayerCount($includeNpcs);
         $currentPlayerRank = $playerId ? $this->rankingModel->getPlayerRank($playerId, $includeNpcs) : null;
 
@@ -68,6 +81,7 @@ class RankingController
             'playerCount' => $playerCount,
             'currentPlayerRank' => $currentPlayerRank,
             'sortBy' => $sortBy,
+            'damageRanking' => $damage,
             'maxRank' => $maxRank,
             'alignmentService' => $this->alignment,
             'session' => $this->session,

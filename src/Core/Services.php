@@ -79,6 +79,8 @@ class Services
         $s['combatModel'] = $combat = new Combat($db, $rules, $sectors, $bounty, $protRules);
         $s['componentDamage'] = $componentDamage = new \BNT\Services\ComponentDamage($db);   // damaged components (issue #140)
         $combat->setDamage($componentDamage);
+        $s['damageRanking'] = $damageRanking = new \BNT\Services\DamageRanking($db, $config);   // the damage ranking (issue #319)
+        $combat->setDamageRanking($damageRanking);
         $s['universeModifiers'] = $modifiers = new \BNT\Services\UniverseModifiers($db);
         $s['ironmanService'] = $ironman = new \BNT\Services\IronmanService($db, $modifiers, $config);
         $s['salvageService'] = $salvage = new \BNT\Services\SalvageService($db, $modifiers, $config);
@@ -167,6 +169,7 @@ class Services
         $s['infamyService'] = new \BNT\Services\InfamyService($db, $config);
         $combatService->setInfamy($s['infamyService']);
         $combatService->setCounters($counters);
+        $combatService->setDamageRanking($damageRanking);
         $combatService->setAlerts($alerts);
         $s['combatChance'] = $combatChance = new \BNT\Services\CombatChance($config);   // chance in combat, off by default (issue #142)
         $combatService->setChance($combatChance, $componentDamage);

@@ -7,6 +7,18 @@
     <?php if (!$ship): ?><a href="/" class="btn">Sign in or sign up</a><?php endif; ?>
 </div>
 
+<?php
+// The damage ranking (issue #319): a second tab beside Score while it is switched on and its database update is applied.
+$damageView = !empty($damageRanking) && $sortBy === 'damage';
+$tabStyle = 'border-color: #f39c12; color: #f39c12; font-weight: bold;';
+?>
+<?php if (!empty($damageRanking)): ?>
+<div style="margin-bottom: 20px;">
+    <a href="/ranking?sort=score" class="btn" style="<?= $damageView ? '' : $tabStyle ?>"<?= $damageView ? '' : ' aria-current="page"' ?>>Score</a>
+    <a href="/ranking?sort=damage" class="btn" style="<?= $damageView ? $tabStyle : '' ?>"<?= $damageView ? ' aria-current="page"' : '' ?>>Damage</a>
+</div>
+<?php endif; ?>
+
 <div class="stat-grid" style="margin-bottom: 25px;">
     <div class="stat-card">
         <div class="stat-label">Total Players</div>
@@ -15,7 +27,7 @@
 
     <?php if ($ship): ?>
     <div class="stat-card">
-        <div class="stat-label">Your Rank</div>
+        <div class="stat-label"><?= $damageView ? 'Your Score Rank' : 'Your Rank' ?></div>
         <div class="stat-value" style="color: #f39c12;">
             <?= $currentPlayerRank ? '#' . number_format($currentPlayerRank) : 'Unranked' ?>
         </div>
@@ -31,7 +43,7 @@
 <div style="margin-bottom: 20px;">
     <p style="color: #95a5a6; font-size: 14px;">
         Showing top <?= number_format($maxRank) ?> active players.
-        Excludes destroyed ships. Click column headers to sort.
+        Excludes destroyed ships.<?= $damageView ? ' Ranked by damage score for this round.' : ' Click column headers to sort.' ?>
     </p>
 </div>
 
@@ -40,6 +52,70 @@
         No active players found.
     </div>
 <?php else: ?>
+    <?php if ($damageView): $weights = $damageRanking->weights(); ?>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 60px;">Rank</th>
+                    <th style="width: 120px;">Damage score ▼</th>
+                    <th>Player</th>
+                    <th style="width: 110px;" title="Ships destroyed, <?= number_format($weights['weight_ship']) ?> points each">Ships</th>
+                    <th style="width: 110px;" title="Enemy fighters destroyed, <?= number_format($weights['weight_fighter']) ?> per fighter">Fighters</th>
+                    <th style="width: 130px;" title="Planet fighters destroyed, <?= number_format($weights['weight_planet_damage']) ?> per fighter">Planet damage</th>
+                    <th style="width: 110px;" title="Planets captured, <?= number_format($weights['weight_planet_taken']) ?> points each">Planets taken</th>
+                    <th style="width: 150px;">Team</th>
+                    <th style="width: 80px;">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($rankings as $player): ?>
+                <tr style="<?= $ship && $player['ship_id'] == $ship['ship_id'] ? 'background: rgba(52, 152, 219, 0.2); font-weight: bold;' : '' ?>">
+                    <td style="text-align: center;">
+                        <span style="color: <?= $player['rank'] <= 3 ? '#f39c12' : '#95a5a6' ?>;">#<?= number_format($player['rank']) ?></span>
+                    </td>
+                    <td style="text-align: right; color: #e74c3c; font-weight: bold;"><?= number_format((int)$player['damage_score']) ?></td>
+                    <td>
+                        <?php if ($ship): ?>
+                        <a href="/player/<?= (int)$player['ship_id'] ?>" style="color: #3498db; font-weight: bold; text-decoration: none;">
+                            <?= htmlspecialchars($player['character_name']) ?>
+                        </a><?php else: ?><span style="color: #3498db; font-weight: bold;"><?= htmlspecialchars($player['character_name']) ?></span><?php endif; ?><?= (!empty($alignmentService) && $alignmentService->isProtectedRow($player)) ? ' <span title="Under newbie protection">🛡️</span>' : '' ?>
+                    </td>
+                    <td style="text-align: right;"><?= number_format((int)$player['round_ships_destroyed']) ?></td>
+                    <td style="text-align: right;"><?= number_format((int)$player['round_fighters_destroyed']) ?></td>
+                    <td style="text-align: right;"><?= number_format((int)$player['round_planet_damage']) ?></td>
+                    <td style="text-align: right;"><?= number_format((int)$player['round_planets_taken']) ?></td>
+                    <td>
+                        <?php if ($player['team_name']): ?>
+                            <span style="color: #9b59b6;"><?= htmlspecialchars($player['team_name']) ?></span>
+                        <?php else: ?>
+                            <span style="color: #7f8c8d; font-style: italic;">None</span>
+                        <?php endif; ?>
+                    </td>
+                    <td style="text-align: center;">
+                        <?php if ($player['is_online']): ?>
+                            <span style="color: #2ecc71; font-weight: bold;" title="Online in last 5 minutes">● Online</span>
+                        <?php else: ?>
+                            <span style="color: #7f8c8d;">Offline</span>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+
+    <div style="margin-top: 20px; padding: 15px; background: rgba(15, 76, 117, 0.2); border-radius: 5px;">
+        <h3 style="color: #3498db; margin-bottom: 10px;">How the damage score adds up</h3>
+        <p style="color: #95a5a6; font-size: 14px;">
+            <?= number_format($weights['weight_ship']) ?> for every ship you destroy,
+            <?= number_format($weights['weight_fighter']) ?> for every enemy fighter,
+            <?= number_format($weights['weight_planet_damage']) ?> for every planet fighter you shoot down and
+            <?= number_format($weights['weight_planet_taken']) ?> for every planet you capture.
+            The totals start over when a new universe is created. Scuttling your ship does not clear them.
+        </p>
+    </div>
+    <?php else: ?>
     <div style="overflow-x: auto;">
         <table>
             <thead>
@@ -153,6 +229,7 @@
             <li style="margin-bottom: 5px;"><strong>Efficiency:</strong> Score per turn (only shown if turns > 150)</li>
         </ul>
     </div>
+    <?php endif; ?>
 <?php endif; ?>
 
 <div style="margin-top: 20px;">

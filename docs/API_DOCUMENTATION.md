@@ -380,6 +380,13 @@ Get ship status and statistics.
       "torps": 100
     },
     "score": 5000,
+    "damage": {
+      "ships_destroyed": 3,
+      "fighters_destroyed": 120,
+      "planet_damage": 45,
+      "planets_taken": 2,
+      "score": 565
+    },
     "turns": {
       "turns": 2300,
       "max": 2500,
@@ -397,6 +404,8 @@ Get ship status and statistics.
 }
 ```
 
+`damage` is this ship's damage ranking (see [`GET /api/v1/game/rankings`](#get-apiv1gamerankings)): the round's totals and the
+damage `score`, or `null` while the ranking is switched off or the database update `add_damage_ranking` is not applied.
 `turns.state` is `ok`, `near` (at or above `warning_pct` of the cap) or `full` (new turns are being lost);
 `minutes_to_full` is null when full. `reminder` is the opt-in inbox message when the bank fills, switched with
 `POST /api/v1/game/settings/turn-reminder` `{"on": true|false}`, which returns `{turns_full_reminder: true|false}`.
@@ -407,6 +416,67 @@ Get ship status and statistics.
 `POST /api/v1/game/settings/alert-email` `{"on": true|false}`, which returns `{alert_email: true|false}`. `alert_email.available` is false when the
 server cannot send them (the mail driver is `none`, `alerts.email_enabled` is off, or the `add_alert_email` update is not applied); turning the option
 on then answers 503 `UNAVAILABLE`, and turning it off always works once the update is applied.
+
+---
+
+#### GET `/api/v1/game/rankings`
+
+The player rankings, the same as the **Rankings** page on the web (issue #319). Any signed-in captain, read-only.
+
+**Query parameters (all optional):**
+- `sort`: `score` (the default), `damage`, `turns`, `login`, `good`, `bad`, `alignment`, `alliance` or `efficiency`. Anything else
+  is read as `score`, and so is `damage` while the damage ranking is switched off
+- `limit`: how many captains, from 1 to the game's top list size (100)
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "sort": "damage",
+    "damage_enabled": true,
+    "total_players": 214,
+    "players": [
+      {
+        "rank": 1,
+        "ship_id": 17,
+        "character_name": "Ace",
+        "score": 12800,
+        "turns_used": 3400,
+        "efficiency": 4,
+        "team": "Crew",
+        "is_npc": false,
+        "is_online": true,
+        "damage": {
+          "ships_destroyed": 3,
+          "fighters_destroyed": 120,
+          "planet_damage": 45,
+          "planets_taken": 2,
+          "score": 565
+        }
+      }
+    ]
+  }
+}
+```
+
+Destroyed ships and (unless `npc.show_in_rankings` is on) NPCs are left out, as on the web. `rank` is the position in the list
+you asked for. `damage` is the captain's damage ranking for this round, on every entry whatever the `sort`: `ships_destroyed`
+(ships the captain's ship, planets or sector defences destroyed), `fighters_destroyed` (enemy fighters destroyed in ship
+fights), `planet_damage` (planet fighters destroyed in planet attacks and bombing runs), `planets_taken` (planets captured) and
+the damage `score`, which is those four totals times the weights `rankings.damage.weight_ship`, `weight_fighter`,
+`weight_planet_damage` and `weight_planet_taken` (100, 1, 1 and 50 by default, set on Admin -> Settings -> Rankings). A new
+universe clears the totals; self-destruct and the Ironman restart keep them. `damage` is `null` and `damage_enabled` is false
+while `rankings.damage.enabled` is off or the database update `add_damage_ranking` is not applied.
+
+---
+
+#### GET `/api/v1/game/player/:id`
+
+A captain's public profile, the same figures as the **Player Info** page: `ship_id`, `character_name`, `score`, `rank` (by score),
+`turns_used`, `ship_level`, `planets` (how many they own), `team`, `is_npc`, `is_destroyed`, `is_online` and `damage` (the object
+described under [`GET /api/v1/game/rankings`](#get-apiv1gamerankings), or `null` while the ranking is hidden), all in
+`data.player`. Errors: `PLAYER_NOT_FOUND` (404).
 
 ---
 
@@ -1283,10 +1353,10 @@ curl -X POST https://yourdomain.com/api/v1/game/move/2 \
 
 ## Not in the API yet
 
-For now, a few things exist only on the web pages. The rankings and the IGB (bank) are web-only, apart from moving credits
+For now, a few things exist only on the web pages. The IGB (bank) is web-only, apart from moving credits
 between your planets (the bank's transfer limits against mule accounts, `ibank.transfer_*`, apply to bank transfers on the web
-as well as to team treasury deposits here). The same goes for the search box (players, planets, sectors and your own
-messages), player profile pages and the Contact the admin form. Also web-only are selling upgrade levels back (Downgrade),
+as well as to team treasury deposits here). The rankings and a captain's profile are read-only in the API (`game/rankings`, `game/player/:id`), but team and faction rankings and the profile's milestones and team list are web-only, and so is the search box (players, planets, sectors and your own
+messages) and the Contact the admin form. Also web-only are selling upgrade levels back (Downgrade),
 buying fighters and torpedoes at a starbase, and loading and unloading colonists at a port. Skills (including the exploration
 points) and the galaxy map (including what Blind Navigation hides on it) are not in the API yet either, nor are colonising
 planets, their production settings and base building, or creating a team and inviting and removing members.

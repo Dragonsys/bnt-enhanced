@@ -151,6 +151,13 @@ final class GameSettings
             'rebuild.max_average_level' => ['float', 'A destroyed ship qualifies when its average component level is at or below this', 0, 100],
             'rebuild.cooldown_days' => ['int', 'Cooldown: days before the same ship can have another free rebuild', 0, 365],
         ],
+        'Rankings' => [
+            'rankings.damage.enabled' => ['bool', 'Damage ranking: a Damage tab on the Rankings page, the damage score on a captain\'s profile and in the API (off hides all of it; the totals keep counting)'],
+            'rankings.damage.weight_ship' => ['int', 'Damage score: points for each ship destroyed', 0, 1000000],
+            'rankings.damage.weight_fighter' => ['int', 'Damage score: points for each enemy fighter destroyed in a ship fight', 0, 1000000],
+            'rankings.damage.weight_planet_damage' => ['int', 'Damage score: points for each planet fighter destroyed (attacks and bombing runs)', 0, 1000000],
+            'rankings.damage.weight_planet_taken' => ['int', 'Damage score: points for each planet captured', 0, 1000000],
+        ],
         'Self-destruct' => [
             'self_destruct.enabled' => ['bool', 'Self-destruct: a captain may scuttle their ship and start over (never in a Sudden Death / Ironman round)'],
             'self_destruct.combat_lockout_hours' => ['int', 'Not allowed for this many hours after the ship attacked or was attacked (0 = no lockout)', 0, 720],
@@ -249,8 +256,18 @@ final class GameSettings
     {
         $specs = self::specs();
         foreach (self::overrides($db) as $key => $row) {
-            [$section, $name] = explode('.', $key, 2);
-            $config[$section][$name] = self::parse($specs[$key]['type'], $row['value']);
+            // A key like rankings.damage.weight_ship is nested: config['rankings']['damage']['weight_ship'].
+            $path = explode('.', $key);
+            $leaf = array_pop($path);
+            $node = &$config;
+            foreach ($path as $part) {
+                if (!isset($node[$part]) || !is_array($node[$part])) {
+                    $node[$part] = [];
+                }
+                $node = &$node[$part];
+            }
+            $node[$leaf] = self::parse($specs[$key]['type'], $row['value']);
+            unset($node);
         }
         return $config;
     }
@@ -276,8 +293,14 @@ final class GameSettings
     /** The value in a config array (with or without overrides). */
     public static function get(array $config, string $key): mixed
     {
-        [$section, $name] = explode('.', $key, 2);
-        return $config[$section][$name] ?? null;
+        $value = $config;
+        foreach (explode('.', $key) as $part) {
+            if (!is_array($value) || !array_key_exists($part, $value)) {
+                return null;
+            }
+            $value = $value[$part];
+        }
+        return $value;
     }
 
     /**

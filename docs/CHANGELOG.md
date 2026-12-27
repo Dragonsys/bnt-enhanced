@@ -11,6 +11,18 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Added
 
+- **Alert emails (#317).** The Courier's alerts about attacks, planets and bounties (#276) used to reach only a captain who opened
+  the game. A captain can now tick **Email me alerts while I'm away** under Alert emails on the Status page (and use
+  `POST /api/v1/game/settings/alert-email`; `GET /api/v1/game/status` has `alert_email`) and get them by email. It is off by default and
+  shown only while the server can send mail, meaning the mail driver is not `none` and the admin switch is on. A captain is away after
+  15 minutes without a page load, and only alerts that arrive then are emailed; the rest stay in the inbox only, and the inbox
+  messages are unchanged. A new scheduler task, `alert_email` (every 2 minutes), sends one plain-text email per captain that lists
+  the unread alerts waiting for them, at most one an hour, with a link to the game and a line on where to turn the emails off.
+  Each alert is sent once. Captains with no address or a banned account get nothing. Three new settings in **Player alerts**:
+  `alerts.email_enabled` (on, and it does nothing while the mail driver is `none`), `alerts.email_away_minutes` (15, from 1 to
+  1,440) and `alerts.email_min_gap_minutes` (60, from 5 to 10,080), which brings Admin -> Settings to 165 settings in 20
+  groups. It needs one database update, `add_alert_email` (`ships.alert_email`, `ships.alert_emailed_at`,
+  `messages.alert_email_due`); until it is applied the option is hidden and nothing is sent.
 - **Self-destruct: start over (#273).** A captain whose game has gone badly wrong, with debt they cannot pay off, a Wanted status
   or a ship stuck where it is, used to have no clean way back except getting killed or making a new account. **Status ->
   Self-destruct** (and `POST /api/v1/game/self-destruct`, with `GET` to ask first) now scuttles the ship and starts the captain over

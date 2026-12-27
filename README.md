@@ -44,7 +44,7 @@ destroyed), each in three tiers, with a credit reward you claim on the Missions 
 on or off and sets its goals, rewards, name and text on Admin -> Missions. A galaxy lottery adds a weekly and a monthly draw: captains buy tickets priced by their score, a quarter of every price leaves the economy, and one ticket takes the whole pot, unless nobody wins and it rolls over. A captain whose game has gone badly wrong can scuttle their ship and start over on the same account, within limits.
 
 Players can reach each other and the admin. Messages come with a contact list, a block list and delete-many, a **Contact
-the admin** form feeds an admin inbox, and one search box finds captains, planets, sectors and your own messages. Bank
+the admin** form feeds an admin inbox, a captain who is away can have the alerts about attacks, bounties and scans emailed to them, and one search box finds captains, planets, sectors and your own messages. Bank
 transfer limits guard against throw-away accounts. A galaxy map places sectors at real positions in space, and a
 navigation computer offers autopilot. A REST API (`/api/v1`) covers every game action, with token login (tokens can be
 made and revoked on a web page) and rate limits, and was built for a mobile app; see the

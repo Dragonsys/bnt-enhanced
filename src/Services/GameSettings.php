@@ -214,6 +214,9 @@ final class GameSettings
             'alerts.planet_scanned' => ['bool', 'Message a player when one of their planets is scanned'],
             'alerts.market_sale' => ['bool', 'Message a player when a ship buys goods at the market of one of their planets'],
             'alerts.bundle_minutes' => ['int', 'Minutes a message stays open to repeats, which are added to it while it is unread (0 = every event gets its own message)', 0, 1440],
+            'alerts.email_enabled' => ['bool', 'Let players ask for their alerts by email while they are away (does nothing while the mail driver is none)'],
+            'alerts.email_away_minutes' => ['int', 'Alert emails: minutes without a page load before a player counts as away', 1, 1440],
+            'alerts.email_min_gap_minutes' => ['int', 'Alert emails: the least minutes between two emails to one player', 5, 10080],
         ],
         'Communication' => [
             'api.player_message_limit_per_hour' => ['int', 'Messages a player can send per hour', 0, 10000],

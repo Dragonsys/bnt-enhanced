@@ -690,6 +690,13 @@ the next event gets a new message. Planets are counted one by one, so an attack 
 two messages, and a ship that was destroyed always gets a message of its own. The admin can turn any of these off or
 change the hour. Mines and fighters left in a sector do not send one.
 
+**Alerts by email.** If you are not playing when something happens, you can have the alerts emailed to the address on your
+account. Tick **Email me alerts while I'm away** under Alert emails on the Status page (it is off until you do, and it is not
+there when the server cannot send mail). You count as away once you have not loaded a page for 15 minutes (the admin can
+change that). The alerts that come in while you are away are gathered into one email, sent at most once an hour (also the
+admin's choice), with a link back to the game. Alerts that come in while you are playing stay in your inbox, the inbox
+messages are the same either way, and an alert you have already read in the game is not emailed. Untick the box on the Status page to stop them.
+
 **News** (`/news`, open to everyone, signed in or not). The Galactic News is a daily newspaper, the *Galactic Courier*,
 and one page is one day's paper (today's by default). The masthead shows how many happenings the day had (no calendar
 date) and the edition. Under it a strip names the round and its day and tallies the day by kind ("2 ships destroyed · 1

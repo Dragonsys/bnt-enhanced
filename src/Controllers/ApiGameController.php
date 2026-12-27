@@ -119,6 +119,28 @@ class ApiGameController
         ApiResponse::success(['turns_full_reminder' => $on]);
     }
 
+    private ?\BNT\Services\AlertEmail $alertEmail = null;
+
+    public function setAlertEmail(\BNT\Services\AlertEmail $alertEmail): void
+    {
+        $this->alertEmail = $alertEmail;
+    }
+
+    /** POST /api/v1/game/settings/alert-email  {on: bool}: email me the alerts that come in while I am away (issue #317) */
+    public function alertEmail(): void
+    {
+        $ship = $this->requireAuth();
+        $input = json_decode((string)file_get_contents('php://input'), true) ?: $_POST;
+        $on = filter_var($input['on'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if ($on && !($this->alertEmail?->available() ?? false)) {
+            ApiResponse::error('This server does not send email, so alert emails are not available', 'UNAVAILABLE', 503);
+        }
+        if (!($this->alertEmail?->setWanted((int)$ship['ship_id'], $on) ?? false)) {
+            ApiResponse::error('The alert email setting is not available on this server yet', 'UNAVAILABLE', 503);
+        }
+        ApiResponse::success(['alert_email' => $on]);
+    }
+
     private ?\BNT\Services\SalvageService $salvage = null;
 
     public function setSalvage(\BNT\Services\SalvageService $salvage): void
@@ -419,6 +441,7 @@ class ApiGameController
             'turns' => ($this->turnCap?->status($ship) ?? []) + ['reminder' => (bool)($ship['turns_full_reminder'] ?? false)],
             'upgrade_target' => $this->upgradeTarget?->forShip($ship),
             'hazard_summary' => \BNT\Services\HazardSummary::enabled($ship),
+            'alert_email' => ['available' => ($this->alertEmail?->available() ?? false) && $this->alertEmail->ready(), 'enabled' => \BNT\Services\AlertEmail::wanted($ship)],
         ]);
     }
     

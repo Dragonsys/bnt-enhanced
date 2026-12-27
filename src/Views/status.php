@@ -294,6 +294,20 @@ $levelCell = static function (string $component) use ($ship, $damageSummary): st
     <small style="color:#7f8c8d;">One message each time your stored turns reach the most a ship can bank.</small>
 </div>
 
+<?php if (!empty($alertEmailOffered)): ?>
+<div style="margin-top: 30px;" id="alert-email">
+    <h3>Alert emails</h3>
+    <form method="POST" action="/settings/alert-email" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($session->getCsrfToken()) ?>">
+        <?php $alertEmailOn = \BNT\Services\AlertEmail::wanted($ship); ?>
+        <input type="hidden" name="on" value="0">
+        <label><input type="checkbox" name="on" value="1" <?= $alertEmailOn ? 'checked' : '' ?>> Email me alerts while I'm away</label>
+        <button class="btn" type="submit">Save</button>
+    </form>
+    <small style="color:#7f8c8d;">If your ship is attacked, a planet of yours is hit or scanned, or someone puts a bounty on you while you are away, the Courier's alerts are also emailed to the address on your account. You get one email that gathers what happened, not one per event. Alerts that come in while you are playing stay in your inbox only.</small>
+</div>
+<?php endif; ?>
+
 <div style="margin-top: 30px;" id="api-tokens">
     <h3>API tokens</h3>
     <p>Make a token for an app or script, see when each was last used, and revoke any of them.</p>

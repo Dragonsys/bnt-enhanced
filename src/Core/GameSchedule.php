@@ -44,6 +44,9 @@ final class GameSchedule
         if (isset($services['turnCap'])) {
             $scheduler->registerTask('turns_full_reminder', [$services['turnCap'], 'remind'], 2);
         }
+        if (isset($services['alertEmail'])) {
+            $scheduler->registerTask('alert_email', [$services['alertEmail'], 'send'], 2);   // emails the alerts a captain missed while away (issue #317)
+        }
         $scheduler->registerTask('port_production', [$tasks, 'portProduction'], 2);
         $scheduler->registerTask('planet_production', [$tasks, 'planetProduction'], $config['scheduler']['planets']);
         $scheduler->registerTask('igb_interest', [$tasks, 'igbInterest'], 2);

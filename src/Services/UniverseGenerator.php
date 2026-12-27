@@ -172,6 +172,7 @@ class UniverseGenerator
                 $this->db->execute('UPDATE zones SET owner = NULL');
             } else {
                 $this->db->execute('UPDATE ships SET sector = 1, on_planet = FALSE, planet_id = 0');
+                DamageRanking::clear($this->db);   // the damage ranking counts a round; the ships stay, so its totals start over (issue #319)
                 // Players knocked out of the last round (Ironman) may start over at once in the new one.
                 $this->db->execute('UPDATE ships SET respawn_at = now() WHERE eliminated_at IS NOT NULL AND ship_destroyed = TRUE');
             }

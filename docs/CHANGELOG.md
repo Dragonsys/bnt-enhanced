@@ -23,6 +23,22 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
   1,440) and `alerts.email_min_gap_minutes` (60, from 5 to 10,080), which brings Admin -> Settings to 165 settings in 20
   groups. It needs one database update, `add_alert_email` (`ships.alert_email`, `ships.alert_emailed_at`,
   `messages.alert_email_due`); until it is applied the option is hidden and nothing is sent.
+- **Damage ranking next to score (#319).** The Rankings page had one idea of who is winning, net worth, and a captain who spent the
+  round fighting could sit near the bottom of it. Every ship now keeps four totals for the round: ships it destroyed, enemy
+  fighters it destroyed in ship fights, planet fighters it destroyed (in planet attacks and bombing runs) and planets it
+  captured. The **Damage** tab beside Score adds them into a damage score, 100 for a ship, 1 for a fighter, 1 for a planet
+  fighter and 50 for a planet by default, and lists the four totals next to it. A captain's profile shows the same lines under
+  Statistics. A ship destroyed counts for whoever's ship, planet or sector defences destroyed it (NPCs included), the ship that
+  was attacked is credited with the fighters it shot down, and nothing counts for a ship that destroys itself or for rogue
+  defences. A new universe starts the totals over, because they belong to the round, while self-destruct and the Ironman restart
+  keep them. Five new settings in a new **Rankings** group on Admin -> Settings: `rankings.damage.weight_ship` (100),
+  `rankings.damage.weight_fighter` (1), `rankings.damage.weight_planet_damage` (1), `rankings.damage.weight_planet_taken` (50) and
+  `rankings.damage.enabled` (on), which hides the tab, the profile lines and the API field while the totals keep counting. That
+  brings Admin -> Settings to 170 settings in 21 groups (a setting key can now have three parts, as in
+  `rankings.damage.weight_ship`). The API gets two read-only calls, `GET /api/v1/game/rankings` (with `sort=damage` and a `limit`)
+  and `GET /api/v1/game/player/:id`, and a `damage` object (the four totals and the `score`, or `null` while the ranking is
+  hidden) on both and on `GET /api/v1/game/status`. It needs one database update, `add_damage_ranking` (four `round_*` columns
+  on `ships`); until it is applied nothing is counted, the tab and the profile lines are hidden, and the game plays on as before.
 - **Self-destruct: start over (#273).** A captain whose game has gone badly wrong, with debt they cannot pay off, a Wanted status
   or a ship stuck where it is, used to have no clean way back except getting killed or making a new account. **Status ->
   Self-destruct** (and `POST /api/v1/game/self-destruct`, with `GET` to ask first) now scuttles the ship and starts the captain over

@@ -62,7 +62,8 @@ and the current round.
 - **Reset the universe** (needs the admin password and `RESET` typed to confirm) builds a new universe and starts a new
   round. There are two ways to do it:
   - **New map, keep the players** keeps accounts, ships, credits, IGB balances, teams, bounties and the news, and moves
-    every ship to sector 1. Planets (owned ones too), sector defences, trade routes and known ports are deleted.
+    every ship to sector 1. Planets (owned ones too), sector defences, trade routes and known ports are deleted, and every
+    ship's damage ranking totals start over.
   - **Start a new game** also deletes every player and NPC account along with their teams, messages, logs, bounties and
     news. Admin settings, IP bans, announcements and the Hall of Fame stay.
 
@@ -83,8 +84,8 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 165 settings in 20 groups (features, look, new players, turns,
-   starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, self-destruct, repairs, chance in combat, travel, trade routes, events and combat, player alerts,
+5. **Admin -> Settings** (`/admin/settings`): 170 settings in 21 groups (features, look, new players, turns,
+   starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, rankings, self-destruct, repairs, chance in combat, travel, trade routes, events and combat, player alerts,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
    round starts.
@@ -272,6 +273,21 @@ damage** for the whole ship. Clearing is written to the admin log (`BNT admin ed
 no other change on the form. Components are only damaged by the chance-in-combat rolls (a damaging hit, or an escape that
 costs a level; both off by default, see [Chance in combat](#chance-in-combat)), so the box is where you undo that damage,
 or damage from a test. It needs the database update `add_component_damage`, and until it is applied the box says so.
+
+**Damage ranking (#319).** The Rankings page has a **Damage** tab beside Score, and a captain's profile and the API show the
+same figures. Every ship keeps four totals for the round, in columns of the `ships` table: `round_ships_destroyed`,
+`round_fighters_destroyed` (enemy fighters destroyed in ship fights, by both sides of a fight), `round_planet_damage` (planet
+fighters destroyed, in planet attacks and bombing runs) and `round_planets_taken`. A ship destroyed counts for whoever's ship,
+planet or sector defences destroyed it, NPCs included; a ship that destroys itself (self-destruct) and rogue defences count
+for nobody. The damage score is those four totals times four weights. All five settings are in the **Rankings** group on
+Admin -> Settings: `rankings.damage.weight_ship` (100), `rankings.damage.weight_fighter` (1),
+`rankings.damage.weight_planet_damage` (1) and `rankings.damage.weight_planet_taken` (50), each from 0 to 1,000,000, and
+`rankings.damage.enabled` (on), which hides the tab, the profile lines and the API field (`damage` becomes `null`) while the
+totals keep counting. A change to a weight reorders the ranking at once, because the score is worked out when the page is
+shown. A new universe, with either the keep-players or the wipe-everything reset, starts the totals over, since they belong
+to the round. Self-destruct and the Ironman restart leave them alone. The columns come with the database update
+`add_damage_ranking`; until it is applied nothing is counted, the tab and the profile lines are hidden and the API
+`damage` field is `null`, and the game plays on as before.
 
 **Self-destruct (#273).** A captain can scuttle their own ship and start over (Status -> Self-destruct on the web, `POST
 /api/v1/game/self-destruct` over the API; the player's side is in the Player Guide). Three settings in their own **Self-destruct**
@@ -776,6 +792,9 @@ updates are pending too). They delete nothing and can be run again safely. In or
 - `add_alert_email` adds `ships.alert_email` (the captain's choice), `ships.alert_emailed_at` (when the last alert email went
   out) and `messages.alert_email_due` (an alert that is waiting to be emailed). Until it is applied nothing breaks: the Status
   page does not offer alert emails, the alerts still arrive in the inbox and the `alert_email` task sends nothing.
+- `add_damage_ranking` adds four columns to `ships` (`round_ships_destroyed`, `round_fighters_destroyed`,
+  `round_planet_damage`, `round_planets_taken`), the round totals behind the damage ranking. Until it is applied nothing
+  breaks: no fight is counted, the Damage tab and the profile lines are hidden and the API's `damage` field is `null`.
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed. It
 gives up after 10 seconds (`database.migration_lock_timeout` in `config/local.php` changes that), and a migration that

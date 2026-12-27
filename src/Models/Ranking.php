@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace BNT\Models;
 
 use BNT\Core\Database;
+use BNT\Services\DamageRanking;
 
 class Ranking
 {
@@ -12,13 +13,17 @@ class Ranking
     /**
      * Get player rankings with optional sorting
      *
-     * @param string $sortBy Sort column (score, turns, login, good, bad, alliance, efficiency)
+     * @param string $sortBy Sort column (score, damage, turns, login, good, bad, alliance, efficiency)
      * @param int $limit Maximum number of results
+     * @param ?DamageRanking $damage when it is shown, every row also carries the round's damage totals and `damage_score`,
+     *        and 'damage' sorts by that score; without it (switched off, or the database update is not applied) 'damage' falls back to the score
      * @return array List of ranked players
      */
-    public function getRankings(string $sortBy = 'score', int $limit = 100, bool $includeNpcs = false): array
+    public function getRankings(string $sortBy = 'score', int $limit = 100, bool $includeNpcs = false, ?DamageRanking $damage = null): array
     {
+        $damage = $damage !== null && $damage->enabled() ? $damage : null;
         $orderBy = match($sortBy) {
+            'damage' => $damage !== null ? 'damage_score DESC, s.score DESC, s.character_name ASC' : 's.score DESC, s.character_name ASC',
             'turns' => 's.turns_used DESC, s.character_name ASC',
             'login' => 's.last_login DESC, s.character_name ASC',
             'good', 'alignment' => 's.alignment DESC, s.character_name ASC',
@@ -29,6 +34,7 @@ class Ranking
         };
 
         $npcFilter = $includeNpcs ? '' : 'AND s.is_npc = FALSE';
+        $damageColumns = $damage !== null ? $damage->selectSql('s') : '';
 
         $query = "
             SELECT
@@ -44,7 +50,7 @@ class Ranking
                 s.is_npc,
                 s.protection_state,
                 s.respawn_shield_until,
-                t.team_name,
+                t.team_name{$damageColumns},
                 CASE
                     WHEN s.turns_used < 150 THEN 0
                     ELSE ROUND(s.score::numeric / NULLIF(s.turns_used, 0))

@@ -21,6 +21,14 @@ class PlayerInfoController
         private ?\BNT\Services\ContactService $contacts = null
     ) {}
 
+    private ?\BNT\Services\DamageRanking $damage = null;
+
+    /** The damage score and totals on the profile (issue #319). */
+    public function setDamageRanking(\BNT\Services\DamageRanking $damage): void
+    {
+        $this->damage = $damage;
+    }
+
     /**
      * Display player information page
      */
@@ -89,6 +97,7 @@ class PlayerInfoController
             'contactsAvailable' => $this->contacts !== null && $this->contacts->available(),
             'isContact' => !$isOwnProfile && $this->contacts && $this->contacts->isContact($playerId, $targetPlayerId),
             'isBlocked' => !$isOwnProfile && $this->contacts && $this->contacts->isBlocked($playerId, $targetPlayerId),
+            'damage' => $this->damage?->of($targetPlayerId),   // null while the damage ranking is switched off or not installed
             'alignmentService' => $this->alignment,
             'openBounty' => $this->bounties ? $this->bounties->openTotal($targetPlayerId) : 0,
             'canMessage' => $this->playerInfoModel->canMessage($targetPlayerId),

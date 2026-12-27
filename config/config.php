@@ -457,6 +457,21 @@ $config = [
         'colonist_penalty' => 10,        // alignment points dumping colonists costs (0-1000; 0 = none)
     ],
 
+    // The damage ranking (GitHub issue #319; database update add_damage_ranking): every ship counts, for the round, the ships it
+    // destroyed, the enemy fighters it destroyed in ship fights, the planet fighters it destroyed and the planets it captured.
+    // The damage score is those four totals times the weights below. The Rankings page gets a Damage tab and a captain's profile
+    // and the API show the totals. A new universe clears them; self-destruct and the Ironman restart keep them. All of it is on
+    // Admin -> Settings -> Rankings; `enabled` off hides the ranking everywhere (the totals keep counting).
+    'rankings' => [
+        'damage' => [
+            'enabled' => true,
+            'weight_ship' => 100,            // points for each ship destroyed
+            'weight_fighter' => 1,           // points for each enemy fighter destroyed in a ship fight
+            'weight_planet_damage' => 1,     // points for each planet fighter destroyed (an attack or a bombing run)
+            'weight_planet_taken' => 50,     // points for each planet captured
+        ],
+    ],
+
     // Self-destruct (GitHub issue #273; database update add_self_destruct): a captain who has wrecked their game, with deep debt,
     // a Wanted status or a ship that cannot move, can scuttle the ship and start over from a brand-new ship's start. They type the
     // ship's name to confirm. It is refused soon after a fight, and an account can do it again only after a cooldown. Bounties on the

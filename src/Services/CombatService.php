@@ -153,6 +153,17 @@ class CombatService
         $this->counters = $counters;
     }
 
+    private ?DamageRanking $damageRanking = null;
+
+    /**
+     * Count fighters and planet damage for the damage ranking (issue #319). Ships destroyed are counted in
+     * Combat::destroyShip, so every kill is credited once, whichever fight or defence made it.
+     */
+    public function setDamageRanking(DamageRanking $damageRanking): void
+    {
+        $this->damageRanking = $damageRanking;
+    }
+
     public function attackShip(array $ship, int $targetId, bool $confirmEndProtection = false): array
     {
         $sectorId = (int)$ship['sector'];
@@ -280,6 +291,9 @@ class CombatService
         }
         $this->shipModel->update((int)$ship['ship_id'], ['ship_fighters' => $ship['ship_fighters'] - $result['fighters_lost_attacker']]);
         $this->shipModel->update($targetId, ['ship_fighters' => max(0, $target['ship_fighters'] - $result['fighters_lost_defender'])]);
+        // Each side is credited with the fighters it shot down, no more than the other ship actually carried.
+        $this->damageRanking?->fightersDestroyed((int)$ship['ship_id'], min((int)$result['fighters_lost_defender'], (int)$target['ship_fighters']));
+        $this->damageRanking?->fightersDestroyed($targetId, min((int)$result['fighters_lost_attacker'], (int)$ship['ship_fighters']));
         if ($result['attacker_damage'] > 0) {
             $this->combat->applyDamageToShip((int)$ship['ship_id'], $result['attacker_damage'], $targetId);
         }
@@ -370,6 +384,7 @@ class CombatService
         }
         if ($result['fighters_lost_planet'] > 0) {
             $this->planetModel->update($planetId, ['fighters' => max(0, $planet['fighters'] - $result['fighters_lost_planet'])]);
+            $this->damageRanking?->planetDamage((int)$ship['ship_id'], min((int)$result['fighters_lost_planet'], max(0, (int)$planet['fighters'])));
         }
         if ($result['ship_damage'] > 0) {
             $this->combat->applyDamageToShip((int)$ship['ship_id'], $result['ship_damage'], (int)($planet['owner'] ?? 0) ?: null);
@@ -378,6 +393,7 @@ class CombatService
         $captured = false;
         if ($result['planet_captured']) {
             $this->planetModel->capture($planetId, (int)$ship['ship_id']);
+            $this->damageRanking?->planetTaken((int)$ship['ship_id']);
             $this->skills->awardSkillPoints((int)$ship['ship_id'], self::CAPTURE_SKILL_POINTS);
             $text = 'Planet captured!';
             $flash = 'message';
@@ -498,6 +514,7 @@ class CombatService
             $this->db->execute('UPDATE planets SET fighters = fighters - :f, energy = energy - :e WHERE planet_id = :p',
                 ['f' => $destroyed, 'e' => $shotDown, 'p' => $planetId]);
             $this->db->execute('UPDATE ships SET ship_fighters = ship_fighters - :l WHERE ship_id = :id', ['l' => $lost, 'id' => $shipId]);
+            $this->damageRanking?->planetDamage($shipId, $destroyed);   // in the same transaction as the bombing run
             $this->shipModel->useTurns($shipId, $cost);
             $this->db->commit();
         } catch (\Throwable $e) {

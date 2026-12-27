@@ -103,9 +103,9 @@ final class CombatChanceTest extends DbTestCase
     /** A balanced pair that fights without anyone being destroyed or escaping; the fixed fight does 281 and takes 344 back. */
     private function pair(array $attacker = [], array $defender = [], string $attackerType = 'balanced'): array
     {
-        $a = $this->makePlayer('Gunner' . bin2hex(random_bytes(2)), $attacker + ['sector' => 6, 'beams' => 4, 'shields' => 2, 'armor' => 8, 'armor_pts' => 5000,
+        $a = $this->makePlayer('Gunner' . bin2hex(random_bytes(4)), $attacker + ['sector' => 6, 'beams' => 4, 'shields' => 2, 'armor' => 8, 'armor_pts' => 5000,
             'ship_fighters' => 0, 'torps' => 0, 'ship_type' => $attackerType]);
-        $d = $this->makePlayer('Target' . bin2hex(random_bytes(2)), $defender + ['sector' => 6, 'beams' => 6, 'shields' => 2, 'armor' => 6, 'armor_pts' => 5000,
+        $d = $this->makePlayer('Target' . bin2hex(random_bytes(4)), $defender + ['sector' => 6, 'beams' => 6, 'shields' => 2, 'armor' => 6, 'armor_pts' => 5000,
             'ship_fighters' => 0, 'torps' => 0]);
         return [$a, $d];
     }
@@ -185,8 +185,8 @@ final class CombatChanceTest extends DbTestCase
             $this->assertSame($default, GameSettings::get(self::$config, 'combat_chance.' . $key), "$key default in config.php");
         }
         $this->assertFalse(GameSettings::get(self::$config, 'combat_chance.enabled'), 'chance in combat is off by default');
-        $this->assertSame(165, count($specs));
-        $this->assertSame(20, count(GameSettings::GROUPS));
+        $this->assertSame(170, count($specs));
+        $this->assertSame(21, count(GameSettings::GROUPS));
         $this->assertFalse((new CombatChance(self::$config))->enabled());
         $this->assertFalse((new CombatChance([]))->enabled(), 'a config without the section is the shipped one');
         $this->assertSame(CombatChance::DEFAULTS, (new CombatChance([]))->settings());

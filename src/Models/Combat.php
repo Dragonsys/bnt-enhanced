@@ -814,10 +814,23 @@ class Combat
             'UPDATE ships SET ship_destroyed = TRUE WHERE ship_id = :id AND ship_destroyed = FALSE',
             ['id' => $shipId]
         );
+        if ($done && $killerId !== null && $killerId > 0) {
+            // The damage ranking: the killer is credited here, once, whichever way the ship died. A ship that destroys
+            // itself, and rogue defences (no killer), never get here with someone to credit.
+            $this->damageRanking?->shipDestroyed($killerId, $shipId);
+        }
         if ($done && $this->onDestroyed) {
             ($this->onDestroyed)($shipId, $killerId);
         }
         return $done;
+    }
+
+    private ?\BNT\Services\DamageRanking $damageRanking = null;
+
+    /** Count ships destroyed for the damage ranking (issue #319). */
+    public function setDamageRanking(\BNT\Services\DamageRanking $damageRanking): void
+    {
+        $this->damageRanking = $damageRanking;
     }
 
     /** @var ?callable(int, ?int): void called after a ship is destroyed (Ironman: elimination, derelict planets, salvage) */

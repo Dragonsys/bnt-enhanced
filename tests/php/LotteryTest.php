@@ -133,7 +133,7 @@ class LotteryTest extends DbTestCase
             $this->assertSame('Lottery', $specs[$key]['group']);
             $this->assertSame($default, GameSettings::get(self::$config, $key), "$key default");
         }
-        $this->assertSame(162, count($specs));
+        $this->assertSame(165, count($specs));
         $this->assertSame(20, count(GameSettings::GROUPS));
         $this->assertContains('/lottery', json_encode(\BNT\Services\PageStyle::MENU));
         // The admin can change them and a bad value is refused.

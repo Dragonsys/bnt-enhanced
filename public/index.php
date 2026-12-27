@@ -214,6 +214,7 @@ $gameController->setIronman($ironmanService);
 $gameController->setSalvage($salvageService);
 $gameController->setDumpCargo($dumpCargoService);
 $gameController->setTurnCap($turnCap);
+$gameController->setAlertEmail($alertEmail);
 $gameController->setHazards($hazardSummary, $exploredSectors);
 $gameController->setBlind($blindNavigation);
 $gameController->setUpgradeTarget($upgradeTarget);
@@ -281,6 +282,7 @@ $apiGameController = new ApiGameController($shipModel, $universeModel, $planetMo
 $apiGameController->setSalvage($salvageService);
 $apiGameController->setDumpCargo($dumpCargoService);
 $apiGameController->setTurnCap($turnCap);
+$apiGameController->setAlertEmail($alertEmail);
 $apiGameController->setHazards($hazardSummary, $exploredSectors);
 $apiGameController->setUpgradeTarget($upgradeTarget);
 $apiGameController->setContraband($contrabandService);
@@ -389,6 +391,7 @@ $router->get('/settings/self-destruct', fn() => $selfDestructController->index()
 $router->post('/settings/self-destruct', fn() => $selfDestructController->scuttle());
 $router->post('/settings/turn-reminder', fn() => $contentWebController->turnReminder($turnCap));
 $router->post('/settings/hazard-summary', fn() => $contentWebController->hazardSummary($hazardSummary));
+$router->post('/settings/alert-email', fn() => $contentWebController->alertEmail($alertEmail));
 $router->get('/settings/api-tokens', fn() => $apiTokenController->index());
 $router->post('/settings/api-tokens', fn() => $apiTokenController->create());
 $router->post('/settings/api-tokens/revoke-all', fn() => $apiTokenController->revokeAll());
@@ -683,6 +686,7 @@ if (!empty($config['api']['extended_enabled'])) {
     $router->post('/api/v1/game/settings/interviews', fn() => $apiContentController->interviews());
     $router->post('/api/v1/game/settings/turn-reminder', fn() => $apiGameController->turnReminder());
     $router->post('/api/v1/game/settings/hazard-summary', fn() => $apiGameController->hazardSummary());
+    $router->post('/api/v1/game/settings/alert-email', fn() => $apiGameController->alertEmail());
 
     // API Routes - NPC agent (NPC accounts only)
     $router->get('/api/v1/agent/observation', fn() => $apiAgentController->observation());

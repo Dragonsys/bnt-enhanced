@@ -138,7 +138,7 @@ final class SelfDestructTest extends DbTestCase
     public function testTheUpdateAndTheSettingsAreThere(): void
     {
         $root = dirname(__DIR__, 2);
-        $this->assertSame('add_self_destruct', Migrator::ORDER[count(Migrator::ORDER) - 1], 'the newest update');
+        $this->assertSame('add_self_destruct', Migrator::ORDER[array_search('add_alert_email', Migrator::ORDER, true) - 1], 'it comes right before the newest update');
         $this->assertTrue(is_file($root . '/database/migrations/add_self_destruct.sql'));
         $this->assertContains('ADD COLUMN IF NOT EXISTS last_self_destruct_at', (string)file_get_contents($root . '/database/migrations/add_self_destruct.sql'));
         $this->assertContains('last_self_destruct_at', (string)file_get_contents($root . '/database/schema.sql'));

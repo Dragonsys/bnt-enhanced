@@ -82,6 +82,7 @@ Page loads never call an LLM; see `docs/ALIGNMENT_AND_NPCS.md`.
 | Task | Interval | Work |
 | --- | --- | --- |
 | `turns_full_reminder` | 2 min | Sends one inbox message to each captain who asked for it when their stored turns reach `game.max_turns` |
+| `alert_email` | 2 min | Emails each captain who asked for it the unread player alerts that came in while they were away, in one message, at most one every `alerts.email_min_gap_minutes` (60); skipped while the mail driver is `none`, `alerts.email_enabled` is off, or until the database update `add_alert_email` is applied |
 | `tow_large_ships` | 2 min | Tows ships with a hull above `starbase.max_hull_level` (5), and, when `starbase.max_score` is above 0 (off by default), ships whose stored score is above it, out of sector 1 (not in Citadel Control rounds), and tells each towed captain where it went and why by inbox message |
 | `planet_repair` | 2 min | Repairs ships that are in a sector with one of their own planets: `repairs.planet_armor_pct` (0.5%) of the armour maximum, at least 1 point, per tick, and one level of each damaged component per `repairs.planet_component_hours` (6) hours; NPC and destroyed ships are skipped; off with `repairs.planet_enabled` (see [PLAYER_GUIDE.md](PLAYER_GUIDE.md)) |
 | `random_events` | 60 min | Random events (see [PLAYER_GUIDE.md](PLAYER_GUIDE.md)) |

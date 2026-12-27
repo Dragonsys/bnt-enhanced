@@ -170,6 +170,25 @@ class WebSmokeTest extends DbTestCase
         $this->assertPage($main, "main, few turns", ["of " . number_format($max) . ", full in"]);
         $this->assertNotContains("id=\"turn-cap-notice\"", $main["body"], "no notice below the warning share");
     }
+    /** Issue #317: the Status page offers the alert-email checkbox (this server has a mail driver) and saves it. */
+    public function testAlertEmailChoiceOnTheStatusPage(): void
+    {
+        $me = $this->makePlayer("Sleeper", ["sector" => 5]);
+        $this->login($me);
+        $status = $this->web("GET", "/status");
+        $this->assertPage($status, "status, alert emails", ["id=\"alert-email\"", "Email me alerts while I'm away"]);
+        $this->assertNotContains("checked", substr($status["body"], (int)strpos($status["body"], "id=\"alert-email\""), 700), "off by default");
+        $this->assertFalse((bool)$this->ship($me)["alert_email"]);
+
+        $r = $this->web("POST", "/settings/alert-email", ["csrf_token" => $this->csrf("/status"), "on" => "1"]);
+        $this->assertSame("/status#alert-email", $r["location"]);
+        $this->assertTrue((bool)$this->ship($me)["alert_email"]);
+        $after = $this->web("GET", "/status")["body"];
+        $this->assertContains("checked", substr($after, (int)strpos($after, "id=\"alert-email\""), 700), "ticked once saved");
+
+        $this->web("POST", "/settings/alert-email", ["csrf_token" => $this->csrf("/status"), "on" => "0"]);
+        $this->assertFalse((bool)$this->ship($me)["alert_email"]);
+    }
     /** The status code of GET /api/v1/auth/me with a bearer token, on the smoke-test server. */
     private function apiMe(string $token): int
     {

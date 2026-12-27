@@ -520,6 +520,12 @@ $config = [
         'planet_scanned' => true,        // a planet of yours was scanned
         'market_sale' => true,           // a ship bought goods at the market of one of your planets
         'bundle_minutes' => 60,          // minutes a message stays open to repeats (0-1440; 0 = every event gets its own message)
+        // Alerts by email (GitHub issue #317): a captain who ticks "Email me alerts while I'm away" on the Status page gets the
+        // alerts that came in while they were away in one email, at most one every email_min_gap_minutes. Needs a working
+        // 'mail' driver (not 'none') and the database update add_alert_email.
+        'email_enabled' => true,         // the server-wide switch; it does nothing while the mail driver is 'none'
+        'email_away_minutes' => 15,      // a captain counts as away after this many minutes without loading a page (1-1440)
+        'email_min_gap_minutes' => 60,   // the least time between two alert emails to one captain (5-10080)
     ],
 
     // NPC journalist (Galactic News stories written by an LLM around facts the game supplies)

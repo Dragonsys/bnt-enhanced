@@ -72,6 +72,22 @@ class ContentWebController
         exit;
     }
 
+    /** POST /settings/alert-email: email me the alerts that come in while I am away (issue #317). */
+    public function alertEmail(\BNT\Services\AlertEmail $alerts): void
+    {
+        $ship = $this->ship('/status');
+        $on = ($_POST['on'] ?? '') === '1';
+        if ($on && !$alerts->available()) {
+            $this->session->set('error', 'This server does not send email, so alert emails are not available.');
+        } elseif (!$alerts->setWanted((int)$ship['ship_id'], $on)) {
+            $this->session->set('error', 'That setting is not available yet: the server needs its database updated.');
+        } else {
+            $this->session->set('message', $on ? 'You will get an email with the alerts that come in while you are away.' : 'Alert emails are off.');
+        }
+        header('Location: /status#alert-email');
+        exit;
+    }
+
     /** POST /settings/hazard-summary: show or hide the hazard banner before a jump (issue #92). */
     public function hazardSummary(\BNT\Services\HazardSummary $hazards): void
     {

@@ -83,7 +83,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 162 settings in 20 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 165 settings in 20 groups (features, look, new players, turns,
    starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, self-destruct, repairs, chance in combat, travel, trade routes, events and combat, player alerts,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -507,6 +507,21 @@ stays open to repeats, and 0 turns bundling off so every event gets its own mess
 it found nothing, and a scan that was refused (wrong sector, no turns) sends nothing. Sector defences (mines and fighters
 left in a sector) do not send a message, and neither do the Federation's automatic bounties.
 
+**Alerts by email (#317).** A captain can tick **Email me alerts while I'm away** under Alert emails on their Status page (off by
+default, and shown only while the server can send mail). A captain counts as away when they have not loaded a page for
+`alerts.email_away_minutes` (default 15, from 1 to 1440). Alerts that come in while they are away are marked, and the scheduler task
+`alert_email` (every 2 minutes) sends each such captain one plain-text email that lists the unread marked alerts, at most one
+email per captain every `alerts.email_min_gap_minutes` (default 60, from 5 to 10080). Alerts that came in while the captain was
+active stay in the inbox only, a captain who reads an alert in the game before the email goes out is not mailed about it,
+and each alert is sent once. A repeat that is folded into an unread message after its email went out marks that message
+again, so the next email carries the new count. The inbox messages are the same as before. The email has a greeting with the
+ship's name, the alert lines, a link to the game, and a line saying where to turn the emails off. The link is left out
+when `app_url` is not set in `config/local.php`, because the address of a request that happens to run the scheduler cannot be
+trusted for a link in an email. Nobody is mailed without an address, with a banned account, or while the mail driver is
+`none` (the game does not check email addresses, so there is no verified state to wait for). The switch `alerts.email_enabled`
+(on by default) turns the feature off for everybody; with the mail driver set to `none` it does nothing anyway. It needs the
+database update `add_alert_email`; until it is applied the option is hidden and nothing is sent.
+
 ## NPCs, news and rumours
 
 The NPC factions, the optional LLM worker, the Galactic Courier, rumours and newbie protection have their own guide,
@@ -758,6 +773,9 @@ updates are pending too). They delete nothing and can be run again safely. In or
 - `add_self_destruct` adds the column `ships.last_self_destruct_at` (when a captain last scuttled their ship, for the cooldown).
   Until it is applied nothing breaks: the Self-destruct page says that the update is needed, nothing can be scuttled and the
   API answers `UPDATE_NEEDED`.
+- `add_alert_email` adds `ships.alert_email` (the captain's choice), `ships.alert_emailed_at` (when the last alert email went
+  out) and `messages.alert_email_due` (an alert that is waiting to be emailed). Until it is applied nothing breaks: the Status
+  page does not offer alert emails, the alerts still arrive in the inbox and the `alert_email` task sends nothing.
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed. It
 gives up after 10 seconds (`database.migration_lock_timeout` in `config/local.php` changes that), and a migration that

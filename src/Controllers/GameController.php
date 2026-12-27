@@ -65,6 +65,13 @@ class GameController
         $this->explored = $explored;
     }
 
+    private ?\BNT\Services\AlertEmail $alertEmail = null;
+
+    public function setAlertEmail(\BNT\Services\AlertEmail $alertEmail): void
+    {
+        $this->alertEmail = $alertEmail;
+    }
+
     private ?\BNT\Services\TurnCap $turnCap = null;
 
     public function setTurnCap(\BNT\Services\TurnCap $turnCap): void
@@ -599,7 +606,8 @@ class GameController
         $turnCap = $this->turnCap?->status($ship);
         $dump = $this->dumpCargo?->view($ship);   // the Dump cargo form (issue #264)
         $damageSummary = $this->componentDamage?->summary($ship) ?? [];   // damaged components (issue #140)
-        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session', 'turnCap', 'dump', 'damageSummary');
+        $alertEmailOffered = ($this->alertEmail?->available() ?? false) && $this->alertEmail->ready();   // the alert-email choice on the Status page (issue #317)
+        $data = compact('ship', 'planets', 'maxHolds', 'maxEnergy', 'maxFighters', 'maxTorps', 'score', 'protectionProgress', 'rumourLog', 'session', 'turnCap', 'dump', 'damageSummary', 'alertEmailOffered');
 
         ob_start();
         include __DIR__ . '/../Views/status.php';

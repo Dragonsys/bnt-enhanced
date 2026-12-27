@@ -1379,3 +1379,14 @@ COMMENT ON COLUMN planet_market_goods.reserve IS 'Units the owner keeps back: th
 ALTER TABLE ships ADD COLUMN IF NOT EXISTS last_self_destruct_at TIMESTAMPTZ NULL;
 
 COMMENT ON COLUMN ships.last_self_destruct_at IS 'When the captain last scuttled this ship to start over (the cooldown for the next self-destruct)';
+
+-- Alert emails (identical to database/migrations/add_alert_email.sql, issue #317).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS alert_email BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS alert_emailed_at TIMESTAMPTZ NULL;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS alert_email_due BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE INDEX IF NOT EXISTS idx_messages_alert_email_due ON messages (to_id) WHERE alert_email_due;
+
+COMMENT ON COLUMN ships.alert_email IS 'The captain asked for player alerts by email while they are away';
+COMMENT ON COLUMN ships.alert_emailed_at IS 'When the last alert email was sent to this captain (NULL = never)';
+COMMENT ON COLUMN messages.alert_email_due IS 'A player alert that came in while its owner was away and is still to be emailed';

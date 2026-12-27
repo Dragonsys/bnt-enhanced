@@ -106,6 +106,11 @@ class Services
         $npcs->setModifiers($modifiers);
         $s['pressService'] = $press = new PressService($db, $npcs, $config);
         $s['playerAlerts'] = $alerts = new \BNT\Services\PlayerAlerts($db, $config, $press);   // messages about attacks, bounties and scans (issue #276)
+        $s['mailer'] = $mailer = new Mailer($config);
+        $s['alertEmail'] = $alertEmail = new \BNT\Services\AlertEmail($db, $config, $mailer, function () use (&$s): string {
+            return $s['passwordResetService']->baseUrl();   // the game's public address, as for the reset links
+        });
+        $alerts->setEmail($alertEmail);   // alerts for a captain who is away are also emailed (issue #317)
         $bounty->setAlerts($alerts);
         $s['shipClassCaps'] = new \BNT\Services\ShipClassCaps($db, $config, $press);
         $s['protectionService'] = $protection = new ProtectionService($db, $protRules, $ship, $press, $config);
@@ -203,7 +208,6 @@ class Services
         $s['rumourService'] = $rumours = new RumourService($db, $graph, $protection, $validator, $config);
         $s['newsService'] = $news = new NewsService($db, $validator, $filter, $press, $protection, $config);
         $news->setNpcAnswerer([new \BNT\NpcAgent\NpcInterviewAnswerer($db, $config), 'answer']);
-        $s['mailer'] = $mailer = new Mailer($config);
         $s['passwordResetService'] = new PasswordResetService($db, $ship, $mailer, new RateLimiter($db), $config);
         $s['forcedPasswordReset'] = new \BNT\Services\ForcedPasswordReset($db, $apiAuth, $config);
         $s['contactRequestService'] = new \BNT\Services\ContactRequestService($db, $press, $mailer, $config);   // Contact the admin (issue #266)

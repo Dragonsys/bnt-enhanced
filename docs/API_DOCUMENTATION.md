@@ -391,7 +391,8 @@ Get ship status and statistics.
       "reminder": false
     },
     "upgrade_target": null,
-    "hazard_summary": true
+    "hazard_summary": true,
+    "alert_email": { "available": true, "enabled": false }
   }
 }
 ```
@@ -402,6 +403,10 @@ Get ship status and statistics.
 `hazard_summary` is whether this captain wants the hazard summary (see `hazards` under the navigation course; true by default), switched with
 `POST /api/v1/game/settings/hazard-summary` `{"on": true|false}`, which returns `{hazard_summary: true|false}` (503 `UNAVAILABLE` until the
 `add_explored_sectors` update is applied).
+`alert_email.enabled` is whether this captain wants the player alerts (attacks, bounties, scans) emailed while they are away (off by default), switched with
+`POST /api/v1/game/settings/alert-email` `{"on": true|false}`, which returns `{alert_email: true|false}`. `alert_email.available` is false when the
+server cannot send them (the mail driver is `none`, `alerts.email_enabled` is off, or the `add_alert_email` update is not applied); turning the option
+on then answers 503 `UNAVAILABLE`, and turning it off always works once the update is applied.
 
 ---
 
@@ -1151,6 +1156,7 @@ flagged `npc: true` with their faction; whether an LLM drives them is never expo
 | `POST /api/v1/game/settings/interviews` | `{"opt_out": true|false}` interview requests; returns `{interview_opt_out}` |
 | `POST /api/v1/game/settings/turn-reminder` | `{"on": true|false}` an inbox message when your stored turns are full |
 | `POST /api/v1/game/settings/hazard-summary` | `{"on": true|false}` show or hide the `hazards` field and the web hazard banner |
+| `POST /api/v1/game/settings/alert-email` | `{"on": true|false}` email the player alerts that come in while you are away; returns `{alert_email}`; 503 `UNAVAILABLE` when the server cannot send them |
 | `GET /api/v1/game/rumours` | Offers at the current port (tiers, prices, bought today) |
 | `POST /api/v1/game/rumours/buy` | `{"tier": "tavern"|"informant"}`; returns `data.rumour`; 429 `RUMOUR_LIMIT` at the daily port limit |
 | `GET /api/v1/game/rumours/log` | Your purchases (`data.rumours`, `?limit=50`), with truth revealed once expired |

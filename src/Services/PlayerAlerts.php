@@ -26,6 +26,9 @@ use BNT\Core\Database;
  * per name). The lookup and the rewrite run under an advisory lock on the player and the subject, so two events at once
  * cannot send two messages or lose a count, and the update only touches a row that is still unread.
  *
+ * A captain who is away and asked for alert emails (AlertEmail, issue #317) also gets the alert marked for the next email.
+ * Nothing else about the message changes.
+ *
  * Nobody is told about an NPC's own trouble: NPCs never get these messages. A failure here never stops the action that
  * caused it.
  */
@@ -47,7 +50,15 @@ final class PlayerAlerts
     /** Who an anonymous bounty's placer is called in the message. */
     public const ANONYMOUS = 'an anonymous captain';
 
+    private ?AlertEmail $email = null;
+
     public function __construct(private Database $db, private array $config, private ?PressService $press = null) {}
+
+    /** With this set, an alert for a captain who is away and wants alert emails is marked for the next one (issue #317). */
+    public function setEmail(AlertEmail $email): void
+    {
+        $this->email = $email;
+    }
 
     // ------------------------------------------------------------------ the events
 
@@ -133,8 +144,18 @@ final class PlayerAlerts
             }
             // One event at a time per player and subject: the check for an open message and the write that follows it.
             $this->db->fetchOne('SELECT pg_advisory_xact_lock(:a, hashtext(:b)) AS l', ['a' => $toId, 'b' => $subject]);
-            if (!$this->bundle($kind, $toId, $from, $subject, $who, $d)) {
+            $away = $this->email?->wantsAlert($toId) ?? false;
+            if (!$this->bundle($kind, $toId, $from, $subject, $who, $d, $away)) {
                 $this->press->notify($toId, $subject, $this->single($kind, $who, $d));
+                if ($away) {
+                    $new = $this->db->fetchOne(
+                        'SELECT message_id FROM messages WHERE to_id = :to AND from_id = :from AND subject = :subject ORDER BY message_id DESC LIMIT 1',
+                        ['to' => $toId, 'from' => $from, 'subject' => $subject]
+                    );
+                    if ($new) {
+                        $this->email->mark((int)$new['message_id']);
+                    }
+                }
             }
             if ($own) {
                 $pdo->commit();
@@ -147,8 +168,11 @@ final class PlayerAlerts
         }
     }
 
-    /** Add the event to the unread message of this kind that is still inside the window. False when there is none. */
-    private function bundle(string $kind, int $toId, int $from, string $subject, string $who, array $d): bool
+    /**
+     * Add the event to the unread message of this kind that is still inside the window. False when there is none.
+     * $away: the captain is away and wants alert emails, so the rewritten message is marked for the next email again.
+     */
+    private function bundle(string $kind, int $toId, int $from, string $subject, string $who, array $d, bool $away = false): bool
     {
         $window = $this->bundleMinutes();
         if ($window <= 0 || !empty($d['destroyed'])) {
@@ -173,6 +197,9 @@ final class PlayerAlerts
             'UPDATE messages SET message = :body WHERE message_id = :id AND read = FALSE',
             ['body' => $this->bundled($kind, $tally, $window, $d), 'id' => (int)$row['message_id']]
         );
+        if ($done && $away) {
+            $this->email->mark((int)$row['message_id']);
+        }
         return (bool)$done;
     }
 

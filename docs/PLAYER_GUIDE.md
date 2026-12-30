@@ -367,8 +367,8 @@ full, and buys nothing. Your Trading skill improves every price.
 the port buys and fills your empty holds with what it sells, as much as your holds, the port's stock and your credits
 allow. It shows the sales, the purchase and the profit first, and it happens all at once or not at all. If something
 changes before you confirm (another captain trades there, say), it is refused and shows the new numbers. Under **What to
-keep** you set how much of each commodity to leave aboard, and by default all your energy is kept, since it powers your
-shields and beams. Colonists are never sold. At a Super-Port, you pick what to refill with.
+keep** you set how much of each commodity to leave aboard, and by default all your energy is kept, since you may want it
+later for your planets or as fuel in a Fuel-Starved round. Colonists are never sold. At a Super-Port, you pick what to refill with.
 
 **Scarcity rounds.** With the Scarcity modifier, ports restock more slowly, and each port can trade only so many units
 this round, counting what you buy and what you sell together. The port page shows how much it has left, and a port at

@@ -6,7 +6,7 @@ The BlackNova Traders API is a RESTful interface for reading game data and takin
 
 **Base URL:** `https://yourdomain.com/api/v1`
 
-**Version:** this document describes BlackNova Traders 3.2.0.
+**Version:** this document describes BlackNova Traders 3.3.0.
 
 ## Authentication
 

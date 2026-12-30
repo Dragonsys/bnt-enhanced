@@ -181,6 +181,10 @@ class AuthController
 
     public function logout(): void
     {
+        $shipId = $this->session->getUserId();
+        if ($shipId !== null) {
+            \BNT\Services\Docking::undock($this->shipModel->getDb(), $shipId);   // a captain who logs out is no longer docked
+        }
         $this->session->logout();
         header('Location: /');
         exit;

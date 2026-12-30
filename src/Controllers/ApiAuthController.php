@@ -184,9 +184,13 @@ class ApiAuthController
         $token = $this->apiAuth->getTokenFromRequest();
         
         if ($token) {
+            $owner = $this->shipModel->getDb()->fetchOne('SELECT ship_id FROM api_tokens WHERE token_hash = :hash', ['hash' => hash('sha256', $token)]);
+            if ($owner) {
+                \BNT\Services\Docking::undock($this->shipModel->getDb(), (int)$owner['ship_id']);   // logged out: no longer docked
+            }
             $this->apiAuth->revokeToken($token);
         }
-        
+
         ApiResponse::success(null, 'Logged out successfully');
     }
     

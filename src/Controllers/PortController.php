@@ -12,6 +12,7 @@ use BNT\Models\ShipCapacity;
 use BNT\Models\ShipType;
 use BNT\Models\Upgrade;
 use BNT\Services\AlignmentService;
+use BNT\Services\Docking;
 use BNT\Services\TradeService;
 
 class PortController
@@ -109,6 +110,7 @@ class PortController
 
         if (!$this->hasPort($sector)) {
             $this->session->remove(self::DOCKED_KEY);   // or Main would send the player straight back here
+            Docking::undock($this->universeModel->getDb(), (int)$ship['ship_id']);
             $this->session->set('error', 'No port in this sector');
             header('Location: /main');
             exit;
@@ -118,6 +120,10 @@ class PortController
         $portType = $sector['port_type'];
         $tradingConfig = $this->config['trading'];
         $isStarbase = $this->universeModel->isStarbase((int)$ship['sector']);
+        if ($isStarbase) {
+            // Docked: the Federation tow waits for this ship while it is here (issue #297)
+            Docking::dock($this->universeModel->getDb(), (int)$ship['ship_id'], (int)$ship['sector']);
+        }
 
         // Trading skill bonus, plus a teammate's Leadership in this sector (the same rule TradeService uses)
         $tradingBonus = $this->skillModel->tradeBonusFor($ship);
@@ -564,13 +570,14 @@ class PortController
     /** "Exit Port": undock, back to the sector screen. */
     public function exitPort(): void
     {
-        $this->requireAuth();
+        $ship = $this->requireAuth();
         if (!$this->session->validateCsrfToken($_POST['csrf_token'] ?? '')) {
             $this->session->set('error', 'That page had expired. Reload it and try again.');
             header('Location: /port');
             exit;
         }
         $this->session->remove(self::DOCKED_KEY);
+        Docking::undock($this->universeModel->getDb(), (int)$ship['ship_id']);   // the tow no longer waits for this ship
         header('Location: /main');
         exit;
     }

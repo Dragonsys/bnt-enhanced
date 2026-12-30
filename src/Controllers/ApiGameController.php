@@ -576,7 +576,8 @@ class ApiGameController
             'UPDATE ships SET on_planet = TRUE, planet_id = :planet_id WHERE ship_id = :id',
             ['planet_id' => $planetId, 'id' => (int)$ship['ship_id']]
         );
-        
+        \BNT\Services\Docking::undock($this->shipModel->getDb(), (int)$ship['ship_id']);   // landing undocks (issue #297)
+
         if ((int)$planet['owner'] === (int)$ship['ship_id']) {
             $this->planetModel->tend($planetId);   // landing on your own planet tends it (issue #149)
         }

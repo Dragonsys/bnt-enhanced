@@ -338,7 +338,10 @@ sets is towed too, even with a small hull. The score is the one on the Rankings 
 bank balance and your credits as well as the ship, so a rich captain can pass the limit without building a big hull. The
 Starbase Sector notice on the main page states the hull level and, when the score rule is on, the score limit, so you can
 compare your own score on **Rankings** with it. A message from the Galactic Courier in your inbox says where your ship
-went and which rule it broke. Sector 1 never holds a planet, and in Citadel Control rounds nobody is towed.
+went and which rule it broke. The tugs do not cut you off while you are shopping: a ship that is docked at the starbase
+(you opened its port page and have not pressed **Exit Port**, or moved on) is left alone for up to 15 minutes, or the time
+your server sets, and is towed on the first run after you leave or after that time is up. Sector 1 never holds a planet,
+and in Citadel Control rounds nobody is towed.
 
 ## Trading
 

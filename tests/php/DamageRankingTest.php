@@ -640,7 +640,7 @@ final class DamageRankingTest extends DbTestCase
     public function testTheMigrationIsRegisteredLast(): void
     {
         $root = dirname(__DIR__, 2);
-        $this->assertSame('add_damage_ranking', Migrator::ORDER[count(Migrator::ORDER) - 1], 'the newest update comes last');
+        $this->assertSame('add_damage_ranking', Migrator::ORDER[array_search('add_ship_docked', Migrator::ORDER, true) - 1], 'it comes right before the newest update');
         $this->assertTrue(is_file($root . '/database/migrations/add_damage_ranking.sql'));
         $sql = (string)file_get_contents($root . '/database/migrations/add_damage_ranking.sql');
         foreach (DamageRanking::COLUMNS as $column) {

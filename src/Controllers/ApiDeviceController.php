@@ -41,6 +41,7 @@ class ApiDeviceController extends ApiBaseController
     public function buy(): void
     {
         $ship = $this->requireAuth();
+        $this->dockAtStarbase($this->shipModel->getDb(), $ship);
         $result = $this->devices->purchase($ship, (string)($this->body()['device'] ?? ''));
         $this->respondWithShip($result, (int)$ship['ship_id']);
     }

@@ -163,6 +163,19 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
   again." instead of a bare "Invalid request", and a few admin messages now say "saved" the way the ship and planet
   editors already did. The API keeps its messages exactly as before.
 
+### Fixed
+
+- **The tow no longer cuts off a captain who is shopping at the starbase (#297).** The Federation tow took every oversized ship
+  out of sector 1 every two minutes, even one that was docked at the starbase in the middle of buying upgrades or devices. A
+  ship is now marked as docked while it has the starbase's port page open, and the tow skips it until it leaves (Exit Port,
+  moving, landing or logging out) and takes it on the first run after that. Over the API, a call that uses the starbase
+  (trade, refill, upgrade, repair, refit, devices/buy) counts as docking. So that nobody can stay for ever by leaving the page
+  open, there is one new setting in **Starbase prices**, `starbase.tow_wait_minutes` (15, from 1 to 1,440), which counts from
+  the first dock; once it has run out the tow takes the ship anyway. The notice in the Starbase Sector box on the main page and
+  port page, the tow message in the inbox and the Player Guide now say so. That brings Admin -> Settings to 171 settings in 21
+  groups. It needs one database update, `add_ship_docked` (`ships.docked_sector`, `ships.docked_at`); until it is applied the
+  tow waits for nobody, as before.
+
 ## [3.2.0] - 2026-12-20
 
 A feature release: repairs for armour and damaged components, optional chance in combat with replayable fights, goal missions

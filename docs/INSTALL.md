@@ -507,13 +507,14 @@ as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply
 | `add_self_destruct` | Self-destruct: when a captain last scuttled their ship (the column `ships.last_self_destruct_at`), for the cooldown before the next time |
 | `add_alert_email` | Alert emails: a captain's choice (`ships.alert_email`), when the last email went out (`ships.alert_emailed_at`) and which alerts still wait for one (`messages.alert_email_due`) |
 | `add_damage_ranking` | The damage ranking: each ship's round totals of ships and fighters destroyed, planet fighters destroyed and planets taken (four `round_*` columns on `ships`) |
+| `add_ship_docked` | Docked ships: which starbase a ship is docked at and since when (`ships.docked_sector`, `ships.docked_at`), so the Federation tow in sector 1 can wait for it |
 
 None of them deletes anything, and each can be run again safely. Until `add_lottery` is applied nothing breaks, but the Lottery page says that
 the update is needed, the menu has no Lottery link and no draw runs. Until `add_planet_markets` is applied nothing breaks
-either: the Market box on a planet's Manage page says the update is needed and no planet shows a market, and until `add_self_destruct` is applied the Self-destruct page says the same and nothing can be scuttled. Until `add_alert_email` is applied the Status page does not offer alert emails and none are sent, and until `add_damage_ranking` is applied no fight is counted and the Rankings page has no Damage tab. The lottery's nine
+either: the Market box on a planet's Manage page says the update is needed and no planet shows a market, and until `add_self_destruct` is applied the Self-destruct page says the same and nothing can be scuttled. Until `add_alert_email` is applied the Status page does not offer alert emails and none are sent, and until `add_damage_ranking` is applied no fight is counted and the Rankings page has no Damage tab. Until `add_ship_docked` is applied the Federation tow does not wait for ships docked at the starbase. The lottery's nine
 settings (`lottery.*`) are in the new **Lottery** group on **Admin -> Settings**, and the two for planet markets
-(`planet_market.enabled` and `planet_market.max_price`) are in the **Planets** group. The three for self-destruct (`self_destruct.*`) are in a new **Self-destruct** group, the three alert-email settings (`alerts.email_enabled`, `alerts.email_away_minutes` and `alerts.email_min_gap_minutes`) are in **Player alerts**, and the five for the damage ranking (`rankings.damage.*`: its switch and four weights) are in a new **Rankings** group, which brings the page to
-170 settings in 21 groups. The draws run from the scheduler (see
+(`planet_market.enabled` and `planet_market.max_price`) are in the **Planets** group. The three for self-destruct (`self_destruct.*`) are in a new **Self-destruct** group, the three alert-email settings (`alerts.email_enabled`, `alerts.email_away_minutes` and `alerts.email_min_gap_minutes`) are in **Player alerts**, and the five for the damage ranking (`rankings.damage.*`: its switch and four weights) are in a new **Rankings** group, and the tow's waiting time for a docked ship (`starbase.tow_wait_minutes`) is in **Starbase prices**, which brings the page to
+171 settings in 21 groups. The draws run from the scheduler (see
 [Run the scheduler from cron](#7-run-the-scheduler-from-cron)) and need nothing else set up; the weekly draw is on Mondays and
 the mega draw on the 1st of the month, both at 00:00 in the server's time zone.
 

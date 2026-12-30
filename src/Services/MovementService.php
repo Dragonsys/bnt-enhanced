@@ -144,6 +144,7 @@ class MovementService
             'UPDATE ships SET sector = :s, on_planet = FALSE, planet_id = 0 WHERE ship_id = :id',
             ['s' => $destination, 'id' => $shipId]
         );
+        Docking::undock($this->db, $shipId);   // moving on leaves the starbase (issue #297)
         $this->db->execute('INSERT INTO movement_log (ship_id, sector_id, time) VALUES (:id, :s, NOW())', ['id' => $shipId, 's' => $destination]);
         $this->sectors->forget();
 

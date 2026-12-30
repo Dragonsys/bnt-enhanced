@@ -341,6 +341,13 @@ class Ship extends Model
             return 0;
         }
 
+        // A destroyed ship keeps the score it had when it was destroyed (the rankings list it with that score).
+        // Starting over clears the flag, and the score is worked out again from then on.
+        $destroyed = $ship['ship_destroyed'] ?? false;
+        if ($destroyed === true || $destroyed === 't' || $destroyed === 1 || $destroyed === '1') {
+            return (int)$ship['score'];
+        }
+
         $score = 0;
 
         // Ship upgrades value: each component's own 2^level (as in BlackNova). Raising 2 to the components' total

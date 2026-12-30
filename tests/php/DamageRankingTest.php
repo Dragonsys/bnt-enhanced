@@ -606,7 +606,7 @@ final class DamageRankingTest extends DbTestCase
         $rows = (new Ranking($this->db()))->getRankings('damage', 100, false, $dr);
         $this->assertTrue(count($rows) >= 1);
         $this->assertTrue(!array_key_exists('damage_score', $rows[0]), 'no damage columns before the update');
-        $this->assertSame($this->db()->fetchAll('SELECT character_name FROM ships WHERE ship_destroyed = FALSE ORDER BY score DESC, character_name ASC')[0]['character_name'], $rows[0]['character_name']);
+        $this->assertSame($this->db()->fetchAll('SELECT character_name FROM ships ORDER BY score DESC, character_name ASC')[0]['character_name'], $rows[0]['character_name'], 'destroyed ships are ranked too');
     }
 
     public function testWithoutTheColumnsThePagesAndTheApiHideTheRanking(): void

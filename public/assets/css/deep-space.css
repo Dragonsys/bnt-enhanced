@@ -235,3 +235,4 @@ body.ds {
 .ds .map-legend .legend-scanned { color: #8fa4bd; }.ds .map-legend .legend-unknown { color: #5f6b7c; }
 .ds .map-blind-note, .ds .scan-blind-note { color: #ffb04a; }
 .ds .modifier-note { color: var(--ds-muted); }
+.ds .rank-destroyed { border-color: #5a2a36; background: rgba(224, 85, 108, .12); color: #ff9aa8; border-radius: 999px; padding: 1px 8px; letter-spacing: .06em; }

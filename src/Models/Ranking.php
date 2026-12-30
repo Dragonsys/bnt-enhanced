@@ -11,7 +11,9 @@ class Ranking
     public function __construct(private Database $db) {}
 
     /**
-     * Get player rankings with optional sorting
+     * Get player rankings with optional sorting. A destroyed ship stays on the list with the score it had when it was
+     * destroyed (the score is frozen while the ship is destroyed); only destroyed NPCs are left out, because they are
+     * stood down or waiting to respawn rather than lost.
      *
      * @param string $sortBy Sort column (score, damage, turns, login, good, bad, alliance, efficiency)
      * @param int $limit Maximum number of results
@@ -48,6 +50,7 @@ class Ranking
                 s.alignment,
                 s.wanted_until,
                 s.is_npc,
+                s.ship_destroyed,
                 s.protection_state,
                 s.respawn_shield_until,
                 t.team_name{$damageColumns},
@@ -61,7 +64,7 @@ class Ranking
                 END as is_online
             FROM ships s
             LEFT JOIN teams t ON s.team = t.id
-            WHERE s.ship_destroyed = FALSE
+            WHERE (s.ship_destroyed = FALSE OR s.is_npc = FALSE)
             {$npcFilter}
             ORDER BY {$orderBy}
             LIMIT " . (int)$limit;
@@ -70,14 +73,14 @@ class Ranking
     }
 
     /**
-     * Get total count of active players
+     * Get total count of ranked players, destroyed ships included
      *
-     * @return int Total number of active players
+     * @return int Total number of ranked players
      */
     public function getPlayerCount(bool $includeNpcs = false): int
     {
         $result = $this->db->fetchOne(
-            'SELECT COUNT(*) as count FROM ships WHERE ship_destroyed = FALSE' . ($includeNpcs ? '' : ' AND is_npc = FALSE')
+            'SELECT COUNT(*) as count FROM ships WHERE (ship_destroyed = FALSE OR is_npc = FALSE)' . ($includeNpcs ? '' : ' AND is_npc = FALSE')
         );
 
         return (int)($result['count'] ?? 0);
@@ -98,7 +101,7 @@ class Ranking
                     ship_id,
                     ROW_NUMBER() OVER (ORDER BY score DESC, character_name ASC) as rank
                 FROM ships
-                WHERE ship_destroyed = FALSE $npc
+                WHERE (ship_destroyed = FALSE OR is_npc = FALSE) $npc
             ) ranked
             WHERE ship_id = :player_id
         ";
@@ -109,7 +112,7 @@ class Ranking
     }
 
     /**
-     * Get top players by team
+     * Get top players by team. A destroyed member still counts, with the score the ship had when it was destroyed.
      *
      * @param int $limit Maximum number of teams to return
      * @return array List of top teams with total score
@@ -126,7 +129,6 @@ class Ranking
                 MAX(s.score) as top_player_score
             FROM teams t
             INNER JOIN ships s ON t.id = s.team
-            WHERE s.ship_destroyed = FALSE
             GROUP BY t.id, t.team_name
             HAVING COUNT(s.ship_id) > 0
             ORDER BY total_score DESC

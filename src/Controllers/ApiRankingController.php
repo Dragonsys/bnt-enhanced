@@ -30,11 +30,12 @@ class ApiRankingController extends ApiBaseController
     }
 
     /**
-     * GET /game/rankings?sort=score&limit=100: the active captains in rank order. `sort` is score (the default), damage,
+     * GET /game/rankings?sort=score&limit=100: the captains in rank order, destroyed ships included (`is_destroyed`; a
+     * destroyed ship keeps the score it had when it was destroyed). `sort` is score (the default), damage,
      * turns, login, good, bad, alignment, alliance or efficiency; an unknown sort is read as score, and so is damage
      * while the damage ranking is switched off (`damage_enabled` says which). `limit` is 1 to the game's max_rank
      * (100). Every entry has `rank`, `ship_id`, `character_name`, `score`, `turns_used`, `efficiency`, `team`,
-     * `is_npc` and `is_online`, and `damage`: the round's totals (`ships_destroyed`, `fighters_destroyed`,
+     * `is_npc`, `is_destroyed` and `is_online`, and `damage`: the round's totals (`ships_destroyed`, `fighters_destroyed`,
      * `planet_damage`, `planets_taken`) and the damage `score`, or null when the damage ranking is hidden.
      */
     public function rankings(): void
@@ -61,6 +62,7 @@ class ApiRankingController extends ApiBaseController
                 'efficiency' => (int)$row['efficiency'],
                 'team' => $row['team_name'],
                 'is_npc' => (bool)$row['is_npc'],
+                'is_destroyed' => (bool)$row['ship_destroyed'],
                 'is_online' => (bool)$row['is_online'],
                 'damage' => $damage !== null ? $damage->fromRow($row) : null,
             ];

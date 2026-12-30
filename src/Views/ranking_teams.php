@@ -9,14 +9,14 @@
 
 <div style="margin-bottom: 20px;">
     <p style="color: #95a5a6; font-size: 14px;">
-        Teams are ranked by the combined score of all their members.
-        Only teams with active members appear.
+        Teams are ranked by the combined score of all their members. A member whose ship was destroyed still counts,
+        with the score the ship had when it was lost.
     </p>
 </div>
 
 <?php if (empty($teamRankings)): ?>
     <div class="alert alert-info">
-        No active teams found.
+        No teams found.
     </div>
 <?php else: ?>
     <div style="overflow-x: auto;">
@@ -66,7 +66,7 @@
     <div style="margin-top: 20px; padding: 15px; background: rgba(15, 76, 117, 0.2); border-radius: 5px;">
         <h3 style="color: #3498db; margin-bottom: 10px;">Legend:</h3>
         <ul style="list-style: none; padding: 0; color: #95a5a6; font-size: 14px;">
-            <li style="margin-bottom: 5px;"><strong>Members:</strong> Number of active players in the team</li>
+            <li style="margin-bottom: 5px;"><strong>Members:</strong> Number of players in the team, destroyed ships included</li>
             <li style="margin-bottom: 5px;"><strong>Total Score:</strong> Sum of all team members' scores</li>
             <li style="margin-bottom: 5px;"><strong>Average Score:</strong> Mean score across all team members</li>
             <li style="margin-bottom: 5px;"><strong>Top Player:</strong> Highest individual score in the team</li>

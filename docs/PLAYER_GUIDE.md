@@ -751,6 +751,11 @@ Some of them settle free planets (see NPC-held planets above).
 alignment, team or efficiency, along with the top 20 teams by total score and the NPC factions. A captain's score grows
 with their net worth.
 
+A ship that has been destroyed stays on the list, marked **Destroyed**, and keeps the score it had at that moment. The score
+does not change while the ship is destroyed, so it slowly slips down the board as other captains grow. Once you start over
+(escape pod, free rebuild or the Ironman restart), your new ship is scored the usual way again. A destroyed
+captain's score still counts toward their team's total.
+
 **Damage.** Next to Score, the Rankings page has a **Damage** tab for the captains who fight rather than trade. Every ship
 keeps four totals for the round: ships it destroyed, enemy fighters it destroyed in ship fights, planet fighters it shot
 down (in planet attacks and bombing runs), and planets it captured. The damage score adds them up, by default 100 for each

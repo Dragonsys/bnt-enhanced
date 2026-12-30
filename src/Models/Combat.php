@@ -810,6 +810,8 @@ class Combat
      */
     public function destroyShip(int $shipId, ?int $killerId = null): bool
     {
+        // The rankings keep a destroyed ship with the score it has now, so work that out before the flag freezes it.
+        (new Ship($this->db))->calculateScore($shipId);
         $done = $this->db->execute(
             'UPDATE ships SET ship_destroyed = TRUE WHERE ship_id = :id AND ship_destroyed = FALSE',
             ['id' => $shipId]

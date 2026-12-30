@@ -42,14 +42,13 @@ $tabStyle = 'border-color: #f39c12; color: #f39c12; font-weight: bold;';
 
 <div style="margin-bottom: 20px;">
     <p style="color: #95a5a6; font-size: 14px;">
-        Showing top <?= number_format($maxRank) ?> active players.
-        Excludes destroyed ships.<?= $damageView ? ' Ranked by damage score for this round.' : ' Click column headers to sort.' ?>
+        Showing the top <?= number_format($maxRank) ?> ships. A destroyed ship stays on the list, marked Destroyed, with the score it had when it was lost.<?= $damageView ? ' Ranked by damage score for this round.' : ' Click column headers to sort.' ?>
     </p>
 </div>
 
 <?php if (empty($rankings)): ?>
     <div class="alert alert-info">
-        No active players found.
+        No players found.
     </div>
 <?php else: ?>
     <?php if ($damageView): $weights = $damageRanking->weights(); ?>
@@ -79,7 +78,7 @@ $tabStyle = 'border-color: #f39c12; color: #f39c12; font-weight: bold;';
                         <?php if ($ship): ?>
                         <a href="/player/<?= (int)$player['ship_id'] ?>" style="color: #3498db; font-weight: bold; text-decoration: none;">
                             <?= htmlspecialchars($player['character_name']) ?>
-                        </a><?php else: ?><span style="color: #3498db; font-weight: bold;"><?= htmlspecialchars($player['character_name']) ?></span><?php endif; ?><?= (!empty($alignmentService) && $alignmentService->isProtectedRow($player)) ? ' <span title="Under newbie protection">🛡️</span>' : '' ?>
+                        </a><?php else: ?><span style="color: #3498db; font-weight: bold;"><?= htmlspecialchars($player['character_name']) ?></span><?php endif; ?><?= (!empty($alignmentService) && $alignmentService->isProtectedRow($player)) ? ' <span title="Under newbie protection">🛡️</span>' : '' ?><?= !empty($player['ship_destroyed']) ? ' <span class="rank-destroyed" title="This ship was destroyed. Its score stays as it was.">Destroyed</span>' : '' ?>
                     </td>
                     <td style="text-align: right;"><?= number_format((int)$player['round_ships_destroyed']) ?></td>
                     <td style="text-align: right;"><?= number_format((int)$player['round_fighters_destroyed']) ?></td>
@@ -170,7 +169,7 @@ $tabStyle = 'border-color: #f39c12; color: #f39c12; font-weight: bold;';
                         <?php if ($ship): ?>
                         <a href="/player/<?= (int)$player['ship_id'] ?>" style="color: #3498db; font-weight: bold; text-decoration: none;">
                             <?= htmlspecialchars($player['character_name']) ?>
-                        </a><?php else: ?><span style="color: #3498db; font-weight: bold;"><?= htmlspecialchars($player['character_name']) ?></span><?php endif; ?><?= (!empty($alignmentService) && $alignmentService->isProtectedRow($player)) ? ' <span title="Under newbie protection">🛡️</span>' : '' ?>
+                        </a><?php else: ?><span style="color: #3498db; font-weight: bold;"><?= htmlspecialchars($player['character_name']) ?></span><?php endif; ?><?= (!empty($alignmentService) && $alignmentService->isProtectedRow($player)) ? ' <span title="Under newbie protection">🛡️</span>' : '' ?><?= !empty($player['ship_destroyed']) ? ' <span class="rank-destroyed" title="This ship was destroyed. Its score stays as it was.">Destroyed</span>' : '' ?>
                     </td>
                     <td style="text-align: right;">
                         <?= number_format((int)$player['turns_used']) ?>
@@ -226,6 +225,7 @@ $tabStyle = 'border-color: #f39c12; color: #f39c12; font-weight: bold;';
             <li style="margin-bottom: 5px;"><strong>Turns:</strong> Total number of turns used</li>
             <li style="margin-bottom: 5px;"><strong>Alignment:</strong> Paragon, Lawful, Neutral, Outlaw or Pirate, based on how a captain treats lawful traders</li>
             <li style="margin-bottom: 5px;"><strong>Status:</strong> Online if active within last 5 minutes</li>
+            <li style="margin-bottom: 5px;"><strong>Destroyed:</strong> The ship was lost. Its score stays as it was until the captain starts over with a new ship</li>
             <li style="margin-bottom: 5px;"><strong>Efficiency:</strong> Score per turn (only shown if turns > 150)</li>
         </ul>
     </div>

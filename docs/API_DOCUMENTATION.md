@@ -449,6 +449,7 @@ The player rankings, the same as the **Rankings** page on the web (issue #319). 
         "efficiency": 4,
         "team": "Crew",
         "is_npc": false,
+        "is_destroyed": false,
         "is_online": true,
         "damage": {
           "ships_destroyed": 3,
@@ -463,7 +464,9 @@ The player rankings, the same as the **Rankings** page on the web (issue #319). 
 }
 ```
 
-Destroyed ships and (unless `npc.show_in_rankings` is on) NPCs are left out, as on the web. `rank` is the position in the list
+NPCs are left out unless `npc.show_in_rankings` is on. Destroyed ships stay in the list, as on the web: `is_destroyed` is true
+for them, and their `score` is the one they had when they were destroyed (it does not change until the captain starts over;
+destroyed NPCs are never listed). `total_players` counts them too. `rank` is the position in the list
 you asked for. `damage` is the captain's damage ranking for this round, on every entry whatever the `sort`: `ships_destroyed`
 (ships the captain's ship, planets or sector defences destroyed), `fighters_destroyed` (enemy fighters destroyed in ship
 fights), `planet_damage` (planet fighters destroyed in planet attacks and bombing runs), `planets_taken` (planets captured) and

@@ -400,7 +400,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 ### Player Rankings
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Score rankings | ✅ | Top 100 leaderboard |
+| Score rankings | ✅ | Top 100 leaderboard. A destroyed ship stays on it, tagged Destroyed, with the score it had when it was destroyed (issue #329) |
 | Multiple sort options | ✅ | Now includes an alignment sort |
 | Turn count ranking | ✅ | Activity tracking |
 | Efficiency rating | ✅ | Performance metric |

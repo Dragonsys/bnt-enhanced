@@ -157,6 +157,15 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Changed
 
+- **Destroyed ships stay in the rankings (#329).** The player ranking used to drop a ship the moment it was destroyed, so a
+  captain who lost their ship vanished from the list. Destroyed ships now stay on the Rankings page with a **Destroyed**
+  tag beside the name (in the classic and the Deep Space style), and they keep the score they had when they were destroyed.
+  The score is worked out once more at the moment of destruction and then left alone: the Rankings update, the Status page
+  and the API skip a destroyed ship, until the captain starts over (escape pod, free rebuild or the Ironman restart)
+  and the new ship is scored as usual. The player count and the captain's own rank include destroyed ships, a destroyed
+  member's frozen score counts toward the team totals on Team Rankings, and `GET /api/v1/game/rankings` lists destroyed ships
+  with a new `is_destroyed` field. Destroyed NPCs are still left out, since they are stood down or waiting to respawn. No
+  database update is needed.
 - **Smoother wording (#306).** I read through the README, the guides in `docs/`, CONTRIBUTING, this changelog and the
   text players and admins see in the game, and rewrote the parts that read like a checklist or repeated themselves. Nothing
   about how the game works changed. A form that has sat open too long now says "That page had expired. Reload it and try

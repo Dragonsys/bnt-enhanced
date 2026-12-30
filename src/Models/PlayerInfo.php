@@ -77,7 +77,6 @@ class PlayerInfo
                     ship_id,
                     ROW_NUMBER() OVER (ORDER BY score DESC, character_name ASC) as rank
                 FROM ships
-                WHERE ship_destroyed = FALSE
             ) ranked
             WHERE ship_id = :player_id
         ";

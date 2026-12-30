@@ -93,9 +93,10 @@ NPC holder blocks everyone without gaining time.
 
 ### Xenobe Swarm
 
-Co-op: all captains play together against the Xenobe. In both variants Living Galaxy is always on, with three times the
-Xenobe Raiders (`swarm.raider_multiplier`), and captains cannot attack each other or each other's planets, nor are they
-hit by each other's sector defences (`coop.no_pvp`; `403 PVP_OFF` on the API).
+Co-op: all captains play together against the Xenobe. In both variants Living Galaxy is always on, and captains cannot
+attack each other or each other's planets, nor are they hit by each other's sector defences (`coop.no_pvp`; `403 PVP_OFF`
+on the API). Extermination also brings three times the usual Xenobe Raiders (`swarm.raider_multiplier`); Last Stand
+keeps the normal number and sends its own waves instead.
 
 **Extermination** (14 days). When the round starts, `hives` (5) Xenobe hive planets with `hive_fighters` (20,000)
 fighters each are placed outside sector 1 and FedSpace. They are owned by a hive mind that never moves. Every
@@ -139,6 +140,7 @@ and the Round page shows every team's.
 ### Pirate Havens
 
 A pirate economy, 14 days. In both variants only `port_percent` (10%) of sectors get a port, and production is tripled.
+On the Concentric Rings layout the rings' own port shares apply instead of `port_percent`.
 Trading earns nothing towards winning. **Infamy** comes from these actions:
 
 - destroying a captain's ship: 100 plus a tenth of their score (an NPC ship gives 25);

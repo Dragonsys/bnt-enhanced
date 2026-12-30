@@ -39,7 +39,7 @@ never block the admin pages, and a signed-in admin can still play to check the g
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
 | **Game list** | List the game on the public game list, with its description, player counts and addresses ([Game list](#game-list)) |
-| **Settings** | 159 game settings, including the page style and width |
+| **Settings** | 170 game settings in 21 groups, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 | **Replays** | Fights that used chance in combat, each played again roll for roll ([Chance in combat](#chance-in-combat)) |
 

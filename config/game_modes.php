@@ -34,7 +34,7 @@
  *   ascension_target      Ascension: the team's ship upgrade levels (every component of every member's ship) that win
  *
  * 'rules' sets config values for the whole round (dotted paths), e.g. Citadel Control's citadel.sector, which opens
- * sector 1 to combat, sector defences and genesis torpedoes and stops the towing of large ships out of it.
+ * sector 1 to combat and sector defences and stops the towing of large ships out of it. Planets still cannot be made there.
  *
  * 'available' => false lists a mode as coming later: it is shown but cannot be chosen yet.
  *
@@ -134,7 +134,7 @@ return [
         'variant' => 'Infamy',
         'mode_tagline' => 'The no-port economy',
         'tagline' => 'Infamy',
-        'description' => 'Ports in only one sector in ten and three times the production. Infamy comes only from destroying ships, raiding planets and claiming bounties; trading earns none. Every captain carries a bounty that grows with their score. Recommended modifiers: Living Galaxy, Alignment & Bounties, Smuggling.',
+        'description' => 'Ports in only one sector in ten and three times the production. Infamy comes only from destroying ships, raiding planets and claiming bounties; trading earns none. Every captain carries a bounty that grows with their score. Recommended: the Living Galaxy and Smuggling modifiers, with alignment left on.',
         'win' => 'The first team to the target Infamy; if nobody gets there, the most infamous team when time runs out.',
         'win_condition' => 'infamy_target',
         'available' => true,
@@ -146,7 +146,7 @@ return [
         'variant_of' => 'pirate_havens',
         'variant' => 'Bounty Target',
         'tagline' => 'Most wanted',
-        'description' => 'Ports in only one sector in ten and three times the production. Every act of piracy (destroying ships, raiding planets, claiming bounties) earns Infamy, and the Havens put a price on each captain\'s head that grows with it. A captain who is destroyed loses their price: the killer collects it. Bounties placed by a captain\'s own team do not count. Recommended modifiers: Living Galaxy, Alignment & Bounties, Smuggling.',
+        'description' => 'Ports in only one sector in ten and three times the production. Every act of piracy (destroying ships, raiding planets, claiming bounties) earns Infamy, and the Havens put a price on each captain\'s head that grows with it. A captain who is destroyed loses their price: the killer collects it. Bounties placed by a captain\'s own team do not count. Recommended: the Living Galaxy and Smuggling modifiers, with alignment left on.',
         'win' => 'The first team whose combined bounty reaches the target; if nobody gets there, the most wanted team when time runs out.',
         'win_condition' => 'bounty_target',
         'available' => true,

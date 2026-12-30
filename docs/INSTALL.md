@@ -336,8 +336,9 @@ types) and start in sector 1. The admin panel is at `/admin`.
 
 ## Outgoing email
 
-Email is only used for password reset links. Each link lasts 60 minutes, an account gets at most 3 emails an hour, and
-one address may ask 5 times a minute (`password_reset.*`). Without email, an admin can make a reset link instead:
+Email is used for password reset links and, for captains who opt in, for player alerts while they are away (see the
+Admin Guide). Each reset link lasts 60 minutes, an account gets at most 3 reset emails an hour, and one address may ask
+5 times a minute (`password_reset.*`). Without email, an admin can make a reset link instead:
 Admin -> Players -> Edit -> **Create reset link**.
 
 Settings go in `config/local.php`:

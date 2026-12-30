@@ -46,7 +46,7 @@ on or off and sets its goals, rewards, name and text on Admin -> Missions. A gal
 Players can reach each other and the admin. Messages come with a contact list, a block list and delete-many, a **Contact
 the admin** form feeds an admin inbox, a captain who is away can have the alerts about attacks, bounties and scans emailed to them, and one search box finds captains, planets, sectors and your own messages. Bank
 transfer limits guard against throw-away accounts. A galaxy map places sectors at real positions in space, and a
-navigation computer offers autopilot. A REST API (`/api/v1`) covers every game action, with token login (tokens can be
+navigation computer offers autopilot. A REST API (`/api/v1`) covers most game actions, with token login (tokens can be
 made and revoked on a web page) and rate limits, and was built for a mobile app; see the
 [API documentation](docs/API_DOCUMENTATION.md).
 
@@ -56,7 +56,7 @@ dates, and player counts the admin may hide), registers itself with the list and
 [Admin Guide](docs/ADMIN_GUIDE.md#game-list) has the details.
 
 Running a server needs no terminal. The admin panel has a web installer, database migrations, universe creation and
-reset, 167 game settings (the page style among them), a planet editor, mission and contact-request pages, forced
+reset, 170 game settings (the page style among them), a planet editor, mission and contact-request pages, forced
 password resets, bans, announcements, maintenance mode, performance metrics and backup/restore; see the
 [Admin Guide](docs/ADMIN_GUIDE.md). Underneath, it is PHP 8.4 with strict types and PostgreSQL with foreign keys and
 transactions, with bcrypt passwords, prepared statements everywhere, CSRF and XSS protection, a responsive layout and a

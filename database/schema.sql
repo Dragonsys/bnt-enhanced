@@ -1400,3 +1400,10 @@ COMMENT ON COLUMN ships.round_ships_destroyed IS 'Ships this ship destroyed this
 COMMENT ON COLUMN ships.round_fighters_destroyed IS 'Enemy fighters this ship destroyed in ship fights this round (damage ranking)';
 COMMENT ON COLUMN ships.round_planet_damage IS 'Planet fighters this ship destroyed this round, in attacks and bombing runs (damage ranking)';
 COMMENT ON COLUMN ships.round_planets_taken IS 'Planets this ship captured this round (damage ranking)';
+
+-- Docked at the starbase (identical to database/migrations/add_ship_docked.sql, issue #297).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS docked_sector INTEGER NULL;
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS docked_at TIMESTAMPTZ NULL;
+
+COMMENT ON COLUMN ships.docked_sector IS 'The sector whose starbase this ship is docked at (NULL = not docked); the Federation tow waits for it';
+COMMENT ON COLUMN ships.docked_at IS 'When this ship docked; the tow stops waiting once starbase.tow_wait_minutes have passed';

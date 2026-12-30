@@ -115,6 +115,7 @@ class ApiActionController extends ApiBaseController
     public function refill(): void
     {
         $ship = $this->requireAuth();
+        $this->dockAtStarbase($this->db, $ship);
         $b = $this->body();
         $keep = \BNT\Services\QuickTradeService::keepFrom($ship, $b['keep'] ?? null);
         $result = $this->quickTrade->execute((int)$ship['ship_id'], $keep, isset($b['buy']) ? (string)$b['buy'] : null,
@@ -136,6 +137,7 @@ class ApiActionController extends ApiBaseController
     public function trade(): void
     {
         $ship = $this->requireAuth();
+        $this->dockAtStarbase($this->db, $ship);
         $b = $this->body();
         $result = $this->trade->trade((int)$ship['ship_id'], (string)($b['commodity'] ?? ''), (string)($b['action'] ?? ''), $this->intParam($b, 'amount'));
         if ($result['success']) {
@@ -269,6 +271,7 @@ class ApiActionController extends ApiBaseController
     public function upgrade(string $component): void
     {
         $ship = $this->requireAuth();
+        $this->dockAtStarbase($this->db, $ship);
         $levels = $this->body()['levels'] ?? 1;
         $result = $this->trade->buyUpgrade($ship, $component, true, is_numeric($levels) ? (int)$levels : 0);
         if ($result['success']) {
@@ -296,6 +299,7 @@ class ApiActionController extends ApiBaseController
     public function repairArmour(): void
     {
         $ship = $this->requireAuth();
+        $this->dockAtStarbase($this->db, $ship);
         $this->repairResult($ship, $this->repairs?->buyArmour($ship, (int)($this->body()['points'] ?? 0)));
     }
 
@@ -303,6 +307,7 @@ class ApiActionController extends ApiBaseController
     public function repairComponent(): void
     {
         $ship = $this->requireAuth();
+        $this->dockAtStarbase($this->db, $ship);
         $b = $this->body();
         $this->repairResult($ship, $this->repairs?->repairComponent($ship, (string)($b['component'] ?? ''), (int)($b['levels'] ?? 0)));
     }
@@ -329,6 +334,7 @@ class ApiActionController extends ApiBaseController
     public function refit(): void
     {
         $ship = $this->requireAuth();
+        $this->dockAtStarbase($this->db, $ship);
         $result = $this->trade->refit($ship, (string)($this->body()['ship_type'] ?? ''));
         if ($result['success']) {
             $result['data'] = ['refit' => $result['refit'], 'ship' => $this->cleanShip($this->shipModel->find((int)$ship['ship_id']))];

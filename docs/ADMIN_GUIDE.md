@@ -39,7 +39,7 @@ never block the admin pages, and a signed-in admin can still play to check the g
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
 | **Game list** | List the game on the public game list, with its description, player counts and addresses ([Game list](#game-list)) |
-| **Settings** | 170 game settings in 21 groups, including the page style and width |
+| **Settings** | 171 game settings in 21 groups, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 | **Replays** | Fights that used chance in combat, each played again roll for roll ([Chance in combat](#chance-in-combat)) |
 
@@ -84,7 +84,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 170 settings in 21 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 171 settings in 21 groups (features, look, new players, turns,
    starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, rankings, self-destruct, repairs, chance in combat, travel, trade routes, events and combat, player alerts,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -162,6 +162,15 @@ small hull passes a low limit, and a captain's score also rises when their plane
 The tow uses the stored score, the same number Rankings shows. The `ranking_update` task refreshes it every 30 minutes,
 and a captain's own status page refreshes it too. Players see the limit in the Starbase Sector notice on the main page
 and in the Player Guide.
+
+**Docked ships wait for the tow** (#297). A captain who is docked at the sector 1 starbase is not towed in the middle of a
+purchase. A ship counts as docked from the moment it opens the starbase's port page (or, over the API, uses a starbase
+call such as trade, upgrade, repair, refit or buying a device) until it leaves: pressing **Exit Port**, moving, landing on a
+planet or logging out ends it. The tow skips a docked ship and takes it on the first run after it has left. So that nobody
+stays in sector 1 for ever by leaving the port page open, the wait has a limit: **Minutes the tow waits for a docked ship**
+(**Starbase prices**, `starbase.tow_wait_minutes`, 15, from 1 to 1,440) counts from the first dock, and once it has run out the
+next tow run takes the ship whether it is docked or not. The wait needs the database update `add_ship_docked`; until it is
+applied the tow waits for nobody, as before.
 
 **API tokens a player can hold at once** (**Communication**, `api.max_tokens_per_player`, 10, from 1 to 100) is the most
 unexpired API tokens one player can have. The player's API Tokens page (`/settings/api-tokens`) refuses to make another
@@ -795,6 +804,8 @@ updates are pending too). They delete nothing and can be run again safely. In or
 - `add_damage_ranking` adds four columns to `ships` (`round_ships_destroyed`, `round_fighters_destroyed`,
   `round_planet_damage`, `round_planets_taken`), the round totals behind the damage ranking. Until it is applied nothing
   breaks: no fight is counted, the Damage tab and the profile lines are hidden and the API's `damage` field is `null`.
+- `add_ship_docked` adds `ships.docked_sector` and `ships.docked_at`, which mark a ship that is docked at a starbase so the
+  Federation tow can wait for it (`starbase.tow_wait_minutes`). Until it is applied nothing breaks: the tow waits for nobody.
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed. It
 gives up after 10 seconds (`database.migration_lock_timeout` in `config/local.php` changes that), and a migration that

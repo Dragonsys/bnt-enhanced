@@ -388,13 +388,17 @@ class SchedulerTasks
         if ($score > 0) {
             $text .= ' and a score of ' . number_format($score) . ' or less (the score on the Rankings page, which counts planets and credits)';
         }
-        return $text . '; the Federation tows bigger ships out every few minutes.';
+        $wait = \BNT\Services\Docking::minutes($config);
+        return $text . '; the Federation tows bigger ships out every few minutes, though it waits while you are docked at the starbase, for up to '
+            . $wait . ' minute' . ($wait === 1 ? '' : 's') . '.';
     }
 
     /**
      * Tow large ships out of sector 1 (starbase)
      * Ships above the configured hull level are automatically towed to a random connected sector. A second, optional
-     * rule (starbase.max_score, 0 = off) tows ships whose score (the Rankings score) is above that limit as well.
+     * rule (starbase.max_score, 0 = off) tows ships whose score (the Rankings score) is above that limit as well. A ship
+     * that is docked at the starbase is left alone until it leaves, or until it has been docked for starbase.tow_wait_minutes
+     * (issue #297); then the first run after that tows it.
      */
     public function towLargeShips(): string
     {
@@ -411,11 +415,14 @@ class SchedulerTasks
             $tooBig .= ' OR score > :max_score';
             $params['max_score'] = $maxScore;
         }
+        // A ship docked at the starbase is left alone until it leaves, or until it has been docked for starbase.tow_wait_minutes
+        $docked = \BNT\Services\Docking::waitingSql($this->db, 1, \BNT\Services\Docking::minutes($this->config));
         $ships = $this->db->fetchAll(
             "SELECT ship_id, character_name, hull, score, sector
              FROM ships
              WHERE sector = 1
              AND ($tooBig)
+             AND NOT ($docked)
              AND ship_destroyed = FALSE",
             $params
         );
@@ -452,6 +459,7 @@ class SchedulerTasks
                 "UPDATE ships SET sector = :sector WHERE ship_id = :ship_id",
                 ['sector' => $targetSector, 'ship_id' => $ship['ship_id']]
             );
+            \BNT\Services\Docking::undock($this->db, (int)$ship['ship_id']);
 
             $overHull = (int)$ship['hull'] > $maxHullLevel;
             $overScore = $maxScore > 0 && (int)$ship['score'] > $maxScore;
@@ -485,8 +493,8 @@ class SchedulerTasks
                 $body = sprintf(
                     "Federation tugs towed your ship out of Sector 1 to sector %d. Sector 1's starbase only berths ships "
                     . "with a hull of level %d or less, and yours is level %d. Ships with a bigger hull are towed out "
-                    . "every few minutes. You can still buy upgrades and devices at Sector 1 between tows; to stay "
-                    . "there, sell hull levels on the Upgrades page.",
+                    . "every few minutes, though not while you are docked at the starbase. You can still buy upgrades and "
+                    . "devices at Sector 1 between tows; to stay there, sell hull levels on the Upgrades page.",
                     $targetSector, $maxHullLevel, (int)$ship['hull']
                 );
                 if ($overScore) {
@@ -499,8 +507,8 @@ class SchedulerTasks
                 $body = sprintf(
                     "Federation tugs towed your ship out of Sector 1 to sector %d. Sector 1's starbase only berths ships "
                     . "with a score of %s or less (the score on the Rankings page, which counts your planets and credits), "
-                    . "and yours is %s. Ships with a higher score are towed out every few minutes. You can still buy "
-                    . "upgrades and devices at Sector 1 between tows.",
+                    . "and yours is %s. Ships with a higher score are towed out every few minutes, though not while you "
+                    . "are docked at the starbase. You can still buy upgrades and devices at Sector 1 between tows.",
                     $targetSector, number_format($maxScore), number_format((int)$ship['score'])
                 );
             }

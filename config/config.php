@@ -105,6 +105,7 @@ $config = [
         'torpedo_price' => 100,     // Price per torpedo
         'max_hull_level' => 5,      // Ships with hull above this level are towed out of sector 1
         'max_score' => 0,           // Ships with a score above this are towed out too (0 = off; the Rankings score counts planets and credits)
+        'tow_wait_minutes' => 15,   // The tow waits this many minutes for a ship docked at the sector 1 starbase to leave, then tows it anyway
         'emergency_warp_price' => 50000, // Price for Emergency Warp Drive device
         'mine_deflector_price' => 25000, // Price for Mine Deflector device
         'escape_pod_price' => 100000,       // Escape pod: respawn in sector 1 on the next login after your ship is destroyed

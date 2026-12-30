@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace BNT\Tests;
 
+use BNT\Core\Database;
 use BNT\Core\GameSchedule;
 use BNT\Core\Services;
+use BNT\Services\Docking;
 use BNT\Services\GameSettings;
+use BNT\Services\Migrator;
 
-/** Ships with a hull above starbase.max_hull_level are towed out of sector 1, and told so. */
+/** Ships with a hull above starbase.max_hull_level are towed out of sector 1, and told so; a ship docked at the starbase is waited for. */
 class TowTest extends DbTestCase
 {
     public function setUp(): void
@@ -184,5 +187,207 @@ class TowTest extends DbTestCase
         $this->assertSame(false, GameSettings::validate('starbase.max_score', '-1')['ok'], 'a negative limit is refused');
         $this->assertSame(true, GameSettings::validate('starbase.max_score', '0')['ok'], '0 switches the rule off');
         $this->assertSame(1, array_search('starbase.max_score', array_keys($specs)) - array_search('starbase.max_hull_level', array_keys($specs)));
+    }
+
+    // ------------------------------------------------------------------ docked ships (issue #297)
+
+    /** Mark a ship as docked at the starbase of $sector since $minutesAgo minutes. */
+    private function dockedFor(int $id, int $minutesAgo = 0, int $sector = 1): void
+    {
+        $this->db()->execute(
+            "UPDATE ships SET docked_sector = :s, docked_at = now() - (CAST(:m AS INTEGER) * interval '1 minute') WHERE ship_id = :id",
+            ['s' => $sector, 'm' => $minutesAgo, 'id' => $id]
+        );
+    }
+
+    private function runTow(): void
+    {
+        $svc = Services::create(self::$config, self::$db);
+        GameSchedule::build($this->db(), self::$config, $svc)->forceRun('tow_large_ships');
+    }
+
+    private function docking(int $id): array
+    {
+        $row = $this->ship($id);
+        return [$row['docked_sector'] === null ? null : (int)$row['docked_sector'], $row['docked_at']];
+    }
+
+    public function testADockedShipIsNotTowedUntilItLeaves(): void
+    {
+        $max = (int)self::$config['starbase']['max_hull_level'];
+        $big = $this->makePlayer('Shopping', ['sector' => 1, 'hull' => $max + 2]);
+        $other = $this->makePlayer('Idle', ['sector' => 1, 'hull' => $max + 2]);
+        $this->dockedFor($big, 3);
+
+        $this->runTow();
+
+        $this->assertSame(1, (int)$this->ship($big)['sector'], 'a docked ship stays while it shops');
+        $this->assertNull($this->inbox($big), 'and is told nothing');
+        $this->assertTrue((int)$this->ship($other)['sector'] !== 1, 'a ship that is not docked is towed as before');
+
+        // It leaves the port without leaving the sector (Exit Port): the next tow takes it.
+        Docking::undock($this->db(), $big);
+        $this->runTow();
+
+        $to = (int)$this->ship($big)['sector'];
+        $this->assertTrue($to !== 1, 'towed on the first run after it left');
+        $this->assertSame("Your ship was towed to sector $to", $this->inbox($big)['subject']);
+    }
+
+    public function testTheTowStopsWaitingWhenTheDockedTimeHasRunOut(): void
+    {
+        $max = (int)self::$config['starbase']['max_hull_level'];
+        $this->assertSame(15, self::$config['starbase']['tow_wait_minutes'], 'the default wait is 15 minutes');
+        $fresh = $this->makePlayer('Fresh', ['sector' => 1, 'hull' => $max + 1]);
+        $stale = $this->makePlayer('Stale', ['sector' => 1, 'hull' => $max + 1]);
+        $this->dockedFor($fresh, 14);
+        $this->dockedFor($stale, 16);
+
+        $this->runTow();
+
+        $this->assertSame(1, (int)$this->ship($fresh)['sector'], 'docked for 14 of 15 minutes: still waiting');
+        $this->assertTrue((int)$this->ship($stale)['sector'] !== 1, 'docked for 16 minutes: the tow stops waiting');
+        $this->assertSame([null, null], $this->docking($stale), 'the tow takes the mark off');
+    }
+
+    public function testTheWaitIsAnAdminSetting(): void
+    {
+        $specs = GameSettings::specs();
+        $this->assertSame('int', $specs['starbase.tow_wait_minutes']['type']);
+        $this->assertSame('Starbase prices', $specs['starbase.tow_wait_minutes']['group']);
+        $this->assertSame(1, array_search('starbase.tow_wait_minutes', array_keys($specs)) - array_search('starbase.max_score', array_keys($specs)));
+        $this->assertSame(false, GameSettings::validate('starbase.tow_wait_minutes', '0')['ok'], 'at least one minute');
+        $this->assertSame(true, GameSettings::validate('starbase.tow_wait_minutes', '1')['ok']);
+        $this->assertSame(false, GameSettings::validate('starbase.tow_wait_minutes', '1441')['ok'], 'at most a day');
+
+        $max = (int)self::$config['starbase']['max_hull_level'];
+        $a = $this->makePlayer('Five', ['sector' => 1, 'hull' => $max + 1]);
+        $b = $this->makePlayer('Eight', ['sector' => 1, 'hull' => $max + 1]);
+        $this->dockedFor($a, 4);
+        $this->dockedFor($b, 8);
+        GameSettings::set($this->db(), 'starbase.tow_wait_minutes', 6);
+
+        $this->runTow();
+
+        $this->assertSame(1, (int)$this->ship($a)['sector'], 'docked 4 of 6 minutes: waits');
+        $this->assertTrue((int)$this->ship($b)['sector'] !== 1, 'docked 8 of 6 minutes: towed');
+    }
+
+    public function testAShipDockedAtAnotherSectorGetsNoWaitInSectorOne(): void
+    {
+        $max = (int)self::$config['starbase']['max_hull_level'];
+        $big = $this->makePlayer('Stale mark', ['sector' => 1, 'hull' => $max + 1]);
+        $this->dockedFor($big, 1, 7);   // docked at sector 7 earlier and arrived in sector 1 some other way
+
+        $this->runTow();
+
+        $this->assertTrue((int)$this->ship($big)['sector'] !== 1);
+    }
+
+    public function testDockingKeepsTheFirstDockTimeAndUndockingClearsIt(): void
+    {
+        $id = $this->makePlayer('Docker', ['sector' => 1]);
+        $this->assertSame([null, null], $this->docking($id), 'a new ship is not docked');
+
+        Docking::dock($this->db(), $id, 1);
+        [$sector, $first] = $this->docking($id);
+        $this->assertSame(1, $sector);
+        $this->assertNotNull($first);
+
+        // Opening the port page again later does not start the wait over.
+        $this->dockedFor($id, 10);
+        [, $earlier] = $this->docking($id);
+        Docking::dock($this->db(), $id, 1);
+        $this->assertSame($earlier, $this->docking($id)[1], 'docking again at the same starbase keeps the first time');
+
+        Docking::undock($this->db(), $id);
+        $this->assertSame([null, null], $this->docking($id));
+        Docking::undock($this->db(), $id);   // harmless when not docked
+        $this->assertSame([null, null], $this->docking($id));
+    }
+
+    public function testTheApiStyleDockOnlyCountsAtAStarbase(): void
+    {
+        $at = $this->makePlayer('At base', ['sector' => 1]);
+        $away = $this->makePlayer('Away', ['sector' => 4]);
+
+        Docking::dockAtStarbase($this->db(), $at, 1);
+        Docking::dockAtStarbase($this->db(), $away, 4);
+
+        $this->assertSame(1, $this->docking($at)[0]);
+        $this->assertSame([null, null], $this->docking($away), 'sector 4 has no starbase');
+    }
+
+    public function testMovingOnClearsTheDockedMark(): void
+    {
+        $id = $this->makePlayer('Mover', ['sector' => 1, 'turns' => 50]);
+        $this->dockedFor($id, 1);
+
+        $r = $this->svc('movementService')->move($this->ship($id), 2);
+
+        $this->assertTrue($r['success'], json_encode($r));
+        $this->assertSame(2, (int)$this->ship($id)['sector']);
+        $this->assertSame([null, null], $this->docking($id), 'a move leaves the starbase');
+    }
+
+    public function testTheTowItselfClearsTheMarkOfAShipThatWasWaitedFor(): void
+    {
+        $max = (int)self::$config['starbase']['max_hull_level'];
+        $id = $this->makePlayer('Late', ['sector' => 1, 'hull' => $max + 1]);
+        $this->dockedFor($id, 30);
+
+        $this->runTow();
+
+        $this->assertTrue((int)$this->ship($id)['sector'] !== 1);
+        $this->assertSame([null, null], $this->docking($id));
+    }
+
+    public function testTheRuleTextMentionsTheWait(): void
+    {
+        $text = \BNT\Core\SchedulerTasks::towRuleText(self::$config);
+        $this->assertContains('waits while you are docked at the starbase, for up to 15 minutes', $text);
+        $config = self::$config;
+        $config['starbase']['tow_wait_minutes'] = 1;
+        $this->assertContains('for up to 1 minute.', \BNT\Core\SchedulerTasks::towRuleText($config));
+        $max = (int)self::$config['starbase']['max_hull_level'];
+        $big = $this->makePlayer('Told', ['sector' => 1, 'hull' => $max + 1]);
+        $this->runTow();
+        $this->assertContains('though not while you are docked at the starbase', $this->inbox($big)['message']);
+    }
+
+    public function testBeforeTheDatabaseUpdateTheTowWaitsForNobody(): void
+    {
+        $max = (int)self::$config['starbase']['max_hull_level'];
+        $id = $this->makePlayer('Old database', ['sector' => 1, 'hull' => $max + 1]);
+        $this->dockedFor($id, 0);
+        $this->db()->execute('ALTER TABLE ships DROP COLUMN docked_at');
+        $this->db()->execute('ALTER TABLE ships DROP COLUMN docked_sector');
+        Database::forgetColumns();
+        try {
+            $this->assertFalse(Docking::available($this->db()));
+            Docking::dock($this->db(), $id, 1);      // does nothing, and does not fail
+            Docking::undock($this->db(), $id);
+            $this->runTow();
+            $this->assertTrue((int)$this->ship($id)['sector'] !== 1, 'towed as before the update');
+        } finally {
+            $this->db()->execute('ALTER TABLE ships ADD COLUMN IF NOT EXISTS docked_sector INTEGER NULL');
+            $this->db()->execute('ALTER TABLE ships ADD COLUMN IF NOT EXISTS docked_at TIMESTAMPTZ NULL');
+            Database::forgetColumns();
+        }
+        $this->assertTrue(Docking::available($this->db()));
+    }
+
+    public function testTheMigrationIsRegisteredLastAndRunsTwice(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $this->assertSame('add_ship_docked', Migrator::ORDER[count(Migrator::ORDER) - 1], 'the newest update comes last');
+        $this->assertSame('add_damage_ranking', Migrator::ORDER[count(Migrator::ORDER) - 2]);
+        $sql = (string)file_get_contents($root . '/database/migrations/add_ship_docked.sql');
+        $this->assertContains('ADD COLUMN IF NOT EXISTS docked_sector', $sql);
+        $this->assertContains('ADD COLUMN IF NOT EXISTS docked_at', $sql);
+        $this->assertTrue(isset((new Migrator($this->db()))->files()['add_ship_docked']), 'the migrator finds the file');
+        $this->db()->getConnection()->exec($sql);
+        $this->db()->getConnection()->exec($sql);
+        $this->assertTrue(Docking::available($this->db()));
     }
 }

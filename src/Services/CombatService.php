@@ -244,6 +244,7 @@ class CombatService
                     'sector' => $randomSector,
                     'dev_emerwarp' => max(0, ($target['dev_emerwarp'] ?? 0) - 1),
                 ]);
+                Docking::undock($this->db, $targetId);   // the warp takes the ship away from any starbase (issue #297)
                 $this->db->execute(
                     'INSERT INTO logs (ship_id, log_type, log_data, logged_at) VALUES (:ship_id, 100, :log_data, NOW())',
                     ['ship_id' => $targetId, 'log_data' => json_encode([

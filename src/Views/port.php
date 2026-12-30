@@ -18,6 +18,7 @@ ob_start();
 <div class="alert alert-success" style="background: rgba(46, 204, 113, 0.2); border-color: #2ecc71; margin-bottom: 20px;">
     <strong>🛡️ Starbase Services</strong><br>
     This is a protected starbase sector. Combat is prohibited here, and you can buy ship upgrades and equipment.
+    <?php if ((int)$ship['sector'] === 1 && ($towNote = \BNT\Core\SchedulerTasks::towRuleText($config)) !== ''): ?><br><?= htmlspecialchars($towNote) ?><?php endif; ?>
 </div>
 <?php endif; ?>
 

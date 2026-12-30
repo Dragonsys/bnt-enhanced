@@ -66,6 +66,7 @@ final class GameSettings
             'starbase.survey_probe_price' => ['int', 'Survey probe', 0, 1000000000000],
             'starbase.max_hull_level' => ['int', 'Ships with hull above this level are towed out of sector 1', 0, 100],
             'starbase.max_score' => ['int', 'Ships with a score above this are towed out of sector 1 too (0 = off; the score counts planets and credits: compare with Rankings)', 0, 2147483647],
+            'starbase.tow_wait_minutes' => ['int', 'Minutes the tow waits for a ship docked at the sector 1 starbase to leave before it tows the ship anyway', 1, 1440],
             'starbase.refit_price' => ['int', 'Ship refit (change of ship type): base price', 0, 1000000000000],
             'starbase.refit_price_per_level' => ['int', 'Ship refit: price per total ship level', 0, 1000000000],
             'starbase.refit_cooldown_hours' => ['int', 'Ship refit: hours before the next one (0 = none)', 0, 8760],

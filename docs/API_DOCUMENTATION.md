@@ -206,7 +206,10 @@ planet of another player is shown masked until you scan it (see `GET /api/v1/gam
 with a hull level of `starbase.max_hull_level` (5) or less and, when `starbase.max_score` is above 0 (the default, 0, is off), a
 score of that or less (the Rankings score, which counts planets and credits). A scheduled task tows bigger ships out to a
 random linked sector every few minutes and sends the captain an inbox message about it. There is no API call for it: a ship
-that was towed simply has a new `sector`. Citadel Control rounds tow nobody.
+that was towed simply has a new `sector`. The tow waits for a ship that is docked at the starbase: a call that uses the
+starbase (`port/trade`, `port/refill`, `upgrade/:component`, `repair/*`, `refit` and `devices/buy`) counts as docking, and
+the ship is towed after it moves on or after `starbase.tow_wait_minutes` (15) minutes, counted from the first such call.
+Citadel Control rounds tow nobody.
 
 **Headers:**
 - `Authorization: Bearer <token>`

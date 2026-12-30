@@ -32,6 +32,16 @@ abstract class ApiBaseController
         return $ship;
     }
 
+    /**
+     * A call that uses the starbase counts as docking there, so the Federation tow waits for the ship (up to
+     * starbase.tow_wait_minutes) instead of cutting an API client off mid-purchase (issue #297). Nothing happens
+     * outside a starbase.
+     */
+    protected function dockAtStarbase(\BNT\Core\Database $db, array $ship): void
+    {
+        \BNT\Services\Docking::dockAtStarbase($db, (int)$ship['ship_id'], (int)$ship['sector']);
+    }
+
     /** JSON body, falling back to form fields. */
     protected function body(): array
     {

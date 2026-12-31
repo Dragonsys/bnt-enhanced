@@ -14,6 +14,8 @@ use BNT\Core\ApiAuth;
 use BNT\Services\ForcedPasswordReset;
 use BNT\Services\PlanetEditor;
 use BNT\Services\ShipEditor;
+use BNT\Services\ShipAccount;
+use BNT\Services\BanService;
 
 class AdminController
 {
@@ -183,7 +185,22 @@ class AdminController
 
         $sql .= ' ORDER BY last_login DESC LIMIT 100';
 
-        $players = $this->shipModel->getDb()->fetchAll($sql, $params);
+        $db = $this->shipModel->getDb();
+        $players = $db->fetchAll($sql, $params);
+
+        // A ban belongs to the account, so a retired ship (its captain started over, issue #328) shows who it moved to, and
+        // the live row counts as banned when a ban sits on any row of the account.
+        if (ShipAccount::available($db)) {
+            $bannedIds = array_flip((new BanService($db))->bannedShipIds());
+            foreach ($players as &$p) {
+                $moved = ShipAccount::replacement($db, (int)$p['ship_id']);
+                $p['moved_to'] = $moved;
+                if (empty($p['banned']) && $bannedIds && array_intersect_key($bannedIds, array_flip(ShipAccount::chainIds($db, (int)$p['ship_id'])))) {
+                    $p['banned'] = true;
+                }
+            }
+            unset($p);
+        }
 
         $session = $this->session;
         $config = $this->config;
@@ -211,6 +228,7 @@ class AdminController
         }
 
         $shipHints = (new ShipEditor($this->shipModel->getDb(), $this->config))->hints($player);
+        $movedTo = ShipAccount::replacement($this->shipModel->getDb(), $shipId);   // set when this captain started over on a new ship (issue #328)
         $damageTool = new \BNT\Services\ComponentDamage($this->shipModel->getDb());   // damaged components (issue #140)
         $damageAvailable = $damageTool->available();
         $damageRows = array_filter($damageTool->summary($player), static fn(array $d): bool => $d['damage'] > 0);

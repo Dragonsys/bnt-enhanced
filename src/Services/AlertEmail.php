@@ -128,8 +128,12 @@ final class AlertEmail
     /** @return list<array<string, mixed>> */
     private function candidates(): array
     {
+        // A ban on a retired ship (its captain started over, issue #328) covers the account's live ship too.
+        $account = ShipAccount::available($this->db)
+            ? 'b.ship_id IN (WITH RECURSIVE a(ship_id) AS (SELECT s.ship_id UNION SELECT r.ship_id FROM ships r JOIN a ON r.replaced_by = a.ship_id) SELECT ship_id FROM a)'
+            : 'b.ship_id = s.ship_id';
         $banned = $this->db->hasTable('bans')
-            ? ' AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.ship_id = s.ship_id AND b.lifted_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > now()))'
+            ? ' AND NOT EXISTS (SELECT 1 FROM bans b WHERE ' . $account . ' AND b.lifted_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > now()))'
             : '';
         return $this->db->fetchAll(
             'SELECT s.ship_id FROM ships s

@@ -230,6 +230,7 @@ $tradeRouteController->setRanking($routeRanking);
 $missionController = new MissionController($shipModel, $missionService, $session, $config);
 $lotteryController = new \BNT\Controllers\LotteryController($shipModel, $lotteryService, $session, $config);
 $selfDestructController = new \BNT\Controllers\SelfDestructController($shipModel, $selfDestructService, $session, $config);
+$startOverController = new \BNT\Controllers\StartOverController($shipModel, $startOverService, $session, $config);
 $contactRequestController = new \BNT\Controllers\ContactRequestController($shipModel, $contactRequestService, $session, $config);
 $contactAdminController = new \BNT\Controllers\ContactAdminController($contactRequestService, $session, $adminAuth, $config);
 $missionAdminController = new \BNT\Controllers\MissionAdminController($missionService, $db, $session, $adminAuth, $config);
@@ -279,6 +280,7 @@ $apiAuthController = new ApiAuthController($shipModel, $apiAuth, $session, $conf
 $apiAuthController->setBans($banService);
 $apiAuthController->setMiddleware($apiMiddleware);
 $apiAuthController->setFactions($asymmetricFactions);
+$apiAuthController->setStartOver($startOverService);
 $apiGameController = new ApiGameController($shipModel, $universeModel, $planetModel, $combatModel, $apiAuth, $apiMiddleware, $config,
     $movementService, $alignmentService, $tradeService, $deviceService);
 $apiGameController->setSalvage($salvageService);
@@ -346,6 +348,8 @@ $router->get('/news', fn() => $newsController->index());
 $router->get('/main', fn() => $gameController->main());
 $router->get('/fallen', fn() => $gameController->fallen());
 $router->post('/fallen/restart', fn() => $gameController->restartAfterFall());
+$router->get('/start-over', fn() => $startOverController->index());   // a destroyed ship that cannot be rebuilt (issue #328)
+$router->post('/start-over', fn() => $startOverController->start());
 $router->post('/move/:sector', fn($sector) => $gameController->move((int)$sector));
 $router->get('/galaxy', fn() => $gameController->galaxy());
 $router->get('/scan', fn() => $gameController->scan());
@@ -595,6 +599,7 @@ $router->addMiddleware(function() use ($apiMiddleware) {
 // API Routes - Authentication
 $router->post('/api/v1/auth/login', fn() => $apiAuthController->login());
 $router->post('/api/v1/auth/register', fn() => $apiAuthController->register());
+$router->post('/api/v1/auth/start-over', fn() => $apiAuthController->startOver());   // a destroyed ship that cannot be rebuilt (issue #328)
 $router->post('/api/v1/auth/forgot-password', fn() => $apiPasswordController->forgot());
 $router->post('/api/v1/auth/reset-password', fn() => $apiPasswordController->reset());
 $router->post('/api/v1/auth/logout', fn() => $apiAuthController->logout());

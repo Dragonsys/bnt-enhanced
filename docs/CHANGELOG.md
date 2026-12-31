@@ -161,7 +161,7 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
   captain who lost their ship vanished from the list. Destroyed ships now stay on the Rankings page with a **Destroyed**
   tag beside the name (in the classic and the Deep Space style), and they keep the score they had when they were destroyed.
   The score is worked out once more at the moment of destruction and then left alone: the Rankings update, the Status page
-  and the API skip a destroyed ship, until the captain starts over (escape pod, free rebuild or the Ironman restart)
+  and the API skip a destroyed ship, until the captain starts over (escape pod, free rebuild, a new captain from the start-over page or the Ironman restart)
   and the new ship is scored as usual. The player count and the captain's own rank include destroyed ships, a destroyed
   member's frozen score counts toward the team totals on Team Rankings, and `GET /api/v1/game/rankings` lists destroyed ships
   with a new `is_destroyed` field. Destroyed NPCs are still left out, since they are stood down or waiting to respawn. No
@@ -174,6 +174,28 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Fixed
 
+- **A ship that is destroyed for good no longer locks the captain out (#328).** A ship destroyed with no escape pod and no free
+  rebuild due was "gone": signing in said "Please create a new account", yet registering with the same email answered "Email
+  already registered", so the player had no way back. Signing in now leads to a new page, `/start-over`, which says the ship is
+  gone, shows the note about when the next free rebuild would be possible, and lets the captain choose a **new name** and a ship
+  type and start again as a brand-new player. Until they do, the start-over page, logout, the news, the rankings and the help
+  are the only pages that open (also for a captain who was signed in when the ship died), and the page applies an escape pod or
+  a due free rebuild first if there is one. Starting over creates a new ship through the registration code, with the account's
+  email and password hash: the starting credits and turns, every part at level 0, and nothing carried over (team, messages,
+  contacts, missions, explored map, damage totals, bank, alignment). The old ship is not touched except to retire it: its row, name
+  and frozen score stay in the rankings with the Destroyed tag, its email becomes a `retired-<id>@retired.invalid` placeholder and
+  its password hash is blanked so nobody can sign in to it, its API tokens are deleted, its planets break away, its sector defences
+  and trade routes are removed, its bounties are cancelled (with the usual refund) and its bank account is emptied. The free
+  rebuild, respawn shield and self-destruct clocks carry over, a banned account cannot start over, and the new name must be free.
+  The API gets `POST /api/v1/auth/start-over` (email, password, `character_name` and `ship_type`, answering like login with a token
+  for the new ship and a `restart` object of type `new_ship`); login for such a ship still answers `403` `SHIP_DESTROYED`, now with
+  `error.details.start_over` pointing at it. Every "create a new account" message for this case is gone. Sudden Death / Ironman
+  eliminations still go to the Fallen Commander page. A ban belongs to the account, so the retired ship now points at the ship that
+  replaced it (`ships.replaced_by`, the new database update `add_ship_replaced_by`; starting over works without it, just with no link).
+  Admin -> Players shows a retired ship as moved to the new captain, with a link; a ban made from a retired ship (or by name or id on the
+  Bans page) goes on the live ship and says which captain it landed on; lifting it lifts it for the whole account; and an active ban on
+  any earlier ship of the chain, also one placed before the captain started over, still blocks the new ship (and stops its alert emails).
+  This works through any number of restarts.
 - **The tow no longer cuts off a captain who is shopping at the starbase (#297).** The Federation tow took every oversized ship
   out of sector 1 every two minutes, even one that was docked at the starbase in the middle of buying upgrades or devices. A
   ship is now marked as docked while it has the starbase's port page open, and the tow skips it until it leaves (Exit Port,

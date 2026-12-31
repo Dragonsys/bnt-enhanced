@@ -156,6 +156,7 @@ class Services
         $s['missionService'] = new \BNT\Services\MissionService($db, $config, $counters);
         $s['lotteryService'] = new \BNT\Services\LotteryService($db, $config, $modifiers);   // the galaxy lottery (issue #137)
         $s['selfDestructService'] = new \BNT\Services\SelfDestructService($db, $config, $ship, $bounty, $s['planetIndependence'], $componentDamage, $modifiers);   // scuttle the ship and start over (issue #273)
+        $s['startOverService'] = new \BNT\Services\StartOverService($db, $config, $ship, $bounty, $s['planetIndependence'], $s['banService'], $factions);   // a new captain after a lost ship (issue #328)
         $explored->setCounters($counters);
         $trade->setCounters($counters);
         $s['hazardSummary'] = $hazards = new \BNT\Services\HazardSummary($db, $explored, $sectors);

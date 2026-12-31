@@ -188,7 +188,7 @@ final class FreeRebuildTest extends DbTestCase
         $id = $this->destroyed(['sensors' => 1]);   // 81 over ten components: 8.1
         $r = $this->restart($id);
         $this->assertSame('gone', $r['outcome']);
-        $this->assertContains('create a new account', $r['message']);
+        $this->assertContains('start over on this account', $r['message']);
         $this->assertSame('', $r['note'], 'no cooldown note for a ship that was too big');
         $s = $this->ship($id);
         $this->assertTrue((bool)$s['ship_destroyed'], 'still destroyed');
@@ -245,7 +245,7 @@ final class FreeRebuildTest extends DbTestCase
         $this->db()->execute("UPDATE ships SET ship_destroyed = TRUE, last_free_rebuild_at = now() - interval '1 day' WHERE ship_id = :id", ['id' => $id]);
         $r = $this->restart($id);
         $this->assertSame('gone', $r['outcome']);
-        $this->assertContains('create a new account', $r['message']);
+        $this->assertContains('start over on this account', $r['message']);
         $this->assertContains('free rebuild', $r['note']);
         $this->assertContains('6 days', $r['note'], 'six days are left');
         $this->assertTrue((bool)$this->ship($id)['ship_destroyed']);
@@ -288,7 +288,7 @@ final class FreeRebuildTest extends DbTestCase
         $this->dropColumn();
         $r = $this->restart($id);
         $this->assertSame('gone', $r['outcome']);
-        $this->assertContains('create a new account', $r['message']);
+        $this->assertContains('start over on this account', $r['message']);
         $this->assertTrue((bool)$this->ship($id)['ship_destroyed']);
         // The escape pod path does not need the column.
         $pod = $this->destroyed(['dev_escapepod' => true]);
@@ -339,17 +339,18 @@ final class FreeRebuildTest extends DbTestCase
     {
         $big = $this->destroyed(['sensors' => 5]);
         $r = $this->webLogin($big);
-        $this->assertSame('/', $r['location']);
-        $page = $this->web('GET', '/')['body'];
-        $this->assertContains('create a new account', $page);
-        $this->assertNotContains('free rebuild', $page);
+        $this->assertSame('/start-over', $r['location'], 'the captain starts over on the same account');
+        $page = $this->web('GET', '/start-over')['body'];
+        $this->assertContains('Your ship was destroyed', $page);
+        $this->assertNotContains('create a new account', $page);
+        $this->assertNotContains('small enough for a free rebuild', $page);
         $this->assertTrue((bool)$this->ship($big)['ship_destroyed']);
 
         $small = $this->destroyed();
         $this->db()->execute("UPDATE ships SET last_free_rebuild_at = now() - interval '1 day' WHERE ship_id = :id", ['id' => $small]);
-        $this->assertSame('/', $this->webLogin($small)['location']);
-        $page = $this->web('GET', '/')['body'];
-        $this->assertContains('create a new account', $page);
+        $this->assertSame('/start-over', $this->webLogin($small)['location']);
+        $page = $this->web('GET', '/start-over')['body'];
+        $this->assertNotContains('create a new account', $page);
         $this->assertContains('small enough for a free rebuild', $page);
         $this->assertTrue((bool)$this->ship($small)['ship_destroyed']);
     }
@@ -371,8 +372,8 @@ final class FreeRebuildTest extends DbTestCase
     {
         $id = $this->destroyed();
         $this->dropColumn();
-        $this->assertSame('/', $this->webLogin($id)['location']);
-        $this->assertContains('create a new account', $this->web('GET', '/')['body']);
+        $this->assertSame('/start-over', $this->webLogin($id)['location']);
+        $this->assertContains('Your ship was destroyed', $this->web('GET', '/start-over')['body']);
         $this->assertTrue((bool)$this->ship($id)['ship_destroyed']);
     }
 
@@ -399,14 +400,16 @@ final class FreeRebuildTest extends DbTestCase
         $r = $this->apiLogin($big);
         $this->assertSame(403, $r['status']);
         $this->assertSame('SHIP_DESTROYED', $r['json']['error']['code']);
-        $this->assertSame('Ship destroyed. Please create a new account.', $r['json']['error']['message']);
+        $this->assertContains('start over on this account', $r['json']['error']['message']);
+        $this->assertNotContains('create a new account', $r['json']['error']['message']);
+        $this->assertSame('/api/v1/auth/start-over', $r['json']['error']['details']['start_over']);
 
         $small = $this->destroyed();
         $this->db()->execute("UPDATE ships SET last_free_rebuild_at = now() - interval '2 days' + interval '30 minutes' WHERE ship_id = :id", ['id' => $small]); // the margin keeps "5 days" when the sign-in is slow
         $r = $this->apiLogin($small);
         $this->assertSame(403, $r['status']);
         $this->assertSame('SHIP_DESTROYED', $r['json']['error']['code']);
-        $this->assertContains('Please create a new account.', $r['json']['error']['message']);
+        $this->assertContains('start over on this account', $r['json']['error']['message']);
         $this->assertContains('the next is in 5 days', $r['json']['error']['message']);
     }
 

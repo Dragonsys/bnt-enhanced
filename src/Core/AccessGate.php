@@ -9,7 +9,7 @@ use BNT\Services\ForcedPasswordReset;
 use BNT\Services\MaintenanceMode;
 
 /**
- * Runs before routing: maintenance mode, bans, eliminated Ironman players and the round lock (a finished round).
+ * Runs before routing: maintenance mode, bans, eliminated Ironman players, destroyed ships and the round lock (a finished round).
  * Admin pages always pass, and a signed-in admin may play during maintenance. Account bans for API tokens are checked in ApiMiddleware, where the token's ship is known.
  */
 class AccessGate
@@ -33,6 +33,9 @@ class AccessGate
 
     /** Pages an eliminated Ironman player may still open. */
     private const SPECTATOR_PATHS = ['/', '/fallen', '/fallen/restart', '/logout', '/news', '/ranking', '/ranking/teams', '/ranking/factions', '/help'];
+
+    /** Pages a captain with a destroyed ship may open until they have started over (issue #328): the start-over page, logout, news, rankings and help. */
+    private const DESTROYED_PATHS = ['/start-over', '/logout', '/news', '/ranking', '/ranking/teams', '/ranking/factions', '/help'];
 
     public function check(string $uri): void
     {
@@ -89,6 +92,14 @@ class AccessGate
         if ($shipId && $this->ironman && !in_array($path, self::SPECTATOR_PATHS, true) && !str_starts_with($path, '/player/') && !str_starts_with($path, '/help/')
             && $this->ironman->state($shipId) !== null) {
             header('Location: /fallen');
+            exit;
+        }
+
+        // A destroyed ship (an Ironman elimination is handled above) only sees the start-over page, where an escape pod or a
+        // free rebuild is applied and anything else lets the captain pick a new ship (issue #328).
+        if ($shipId && $this->db && !in_array($path, self::DESTROYED_PATHS, true) && !str_starts_with($path, '/player/') && !str_starts_with($path, '/help/')
+            && $this->db->fetchOne('SELECT 1 AS d FROM ships WHERE ship_id = :id AND ship_destroyed = TRUE AND eliminated_at IS NULL AND is_npc = FALSE', ['id' => $shipId]) !== null) {
+            header('Location: /start-over');
             exit;
         }
     }

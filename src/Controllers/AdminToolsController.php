@@ -35,7 +35,9 @@ class AdminToolsController
         $this->adminAuth->requireAuth();
         $prefill = null;
         if (!empty($_GET['ship'])) {
-            $prefill = $this->db->fetchOne('SELECT ship_id, character_name, signup_ip FROM ships WHERE ship_id = :id', ['id' => (int)$_GET['ship']]) ?: null;
+            // A retired ship (its captain started over, issue #328) hands the ban page its live ship: the ban belongs to the account.
+            $prefill = $this->db->fetchOne('SELECT ship_id, character_name, signup_ip FROM ships WHERE ship_id = :id',
+                ['id' => \BNT\Services\ShipAccount::liveId($this->db, (int)$_GET['ship'])]) ?: null;
         }
         $this->render('admin_bans', [
             'active' => $this->bans->active(), 'history' => $this->bans->history(), 'prefill' => $prefill,

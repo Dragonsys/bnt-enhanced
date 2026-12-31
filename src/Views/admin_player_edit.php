@@ -5,6 +5,14 @@ ob_start();
 ?>
 
 <?php $heading = 'Edit Player: ' . $player['character_name']; include __DIR__ . '/admin_npc_nav.php'; ?>
+<?php if (!empty($movedTo)): ?>
+<div class="pe-box pe-gap">
+    <p class="pe-note"><strong>Retired ship.</strong> This captain's account moved to
+        <a href="/admin/players/<?= (int)$movedTo['ship_id'] ?>/edit"><?= htmlspecialchars($movedTo['character_name']) ?></a>
+        when they started over after losing this ship. The old ship stays in the rankings as it was, but nobody can sign in to it.
+        Bans, and anything else about the account, belong on the new ship.</p>
+</div>
+<?php endif; ?>
 <?php
 // After a refused save the form shows what was typed, not the saved values (issue #215).
 $oldPlayer = $oldPlayer ?? [];
@@ -308,8 +316,8 @@ $numberField = function (string $name, string $label, $value, int $min, ?int $ma
 
 <div class="pe-box pe-box-danger pe-gap">
     <h3>Ban</h3>
-    <p class="pe-note">Suspend this player's account, or their sign-up address, for a set time or permanently.</p>
-    <a href="/admin/bans?ship=<?= (int)$player['ship_id'] ?>" class="btn pe-ban">Ban this player...</a>
+    <p class="pe-note">Suspend this player's account, or their sign-up address, for a set time or permanently.<?= !empty($movedTo) ? ' The ban goes on ' . htmlspecialchars($movedTo['character_name']) . ', this captain\'s live ship.' : '' ?></p>
+    <a href="/admin/bans?ship=<?= (int)($movedTo['ship_id'] ?? $player['ship_id']) ?>" class="btn pe-ban">Ban this player...</a>
 </div>
 
 <div class="pe-gap">

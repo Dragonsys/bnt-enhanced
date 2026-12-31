@@ -69,6 +69,9 @@ ob_start();
             <td>
                 <?php if (!empty($player['banned'])): ?>
                     <span style="color: #e74c3c;">Banned</span>
+                <?php elseif (!empty($player['moved_to'])): ?>
+                    <span style="color: #95a5a6;">Retired</span>, moved to
+                    <a href="/admin/players/<?= (int)$player['moved_to']['ship_id'] ?>/edit"><?= htmlspecialchars($player['moved_to']['character_name']) ?></a>
                 <?php elseif ($player['ship_destroyed']): ?>
                     <span style="color: #e74c3c;">Destroyed</span>
                 <?php else: ?>

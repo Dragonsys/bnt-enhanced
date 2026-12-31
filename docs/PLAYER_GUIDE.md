@@ -185,8 +185,8 @@ Devices are bought at a starbase and used under **Devices** or automatically.
 
 - **Escape pod**: if your ship is destroyed, a basic ship is rebuilt in sector 1 at your next login (other devices are
   lost with the ship). The pod is used up, every ship level goes back to 0, and you get a short respawn shield.
-  Without a pod, a destroyed ship is gone and you have to sign up again, unless it was small enough for the **free
-  rebuild** below.
+  Without a pod, a destroyed ship is gone, but you keep your login: you pick a new name and ship and
+  [start over](#starting-over-after-a-lost-ship), unless it was small enough for the **free rebuild** below.
 - **Emergency warp drive**: fires when you are attacked and throws you to a random sector.
 - **Mine deflector**: absorbs a minefield hit (hull 8 or more).
 - **Fuel scoop**: gathers energy into free holds on every jump (not on trade-route runs), and 1 energy per light-year
@@ -211,12 +211,27 @@ less, it is rebuilt for free at your next login, and you keep your account. You 
 component at the level it had. It is repaired and reloaded as after an escape pod (100 fighters, 100 armour points, 1,000
 energy, no torpedoes), but its cargo and all its devices are lost, and it starts again in sector 1. Your credits, bank
 account and planets stay as they were. Unlike an escape pod it gives no respawn shield, and it works once every 7 days
-for the same ship. If it is destroyed again sooner, you sign up again, and the sign-in message tells you when the next
-free rebuild is possible. An escape pod always comes first when you have one. Sudden Death / Ironman rounds have no free
-rebuild. An admin can change the limit and the wait (Admin -> Settings) or switch it off.
+for the same ship. If it is destroyed again sooner, you start over with a new captain instead, and the start-over page tells
+you when the next free rebuild is possible. An escape pod always comes first when you have one. Sudden Death / Ironman
+rounds have no free rebuild. An admin can change the limit and the wait (Admin -> Settings) or switch it off.
 
-Escape pods and emergency warp drives are not sold in Sudden Death / Ironman rounds, and warp editors are not sold on
-The Gauntlet map.
+### Starting over after a lost ship
+
+If your ship is destroyed and you have no escape pod, and it is not due a free rebuild, your captain is finished, but you
+do not need a new account or a new email. Sign in as usual and the game takes you to a page that says your ship is gone. It
+is the only page that opens (plus the news, the rankings and the help) until you choose a **new name** and a ship type and
+press **Start over**. If you stay signed in when your ship is destroyed, the next page you open does the same.
+
+You come out as a completely new player, with your login but nothing else. The new captain gets the starting credits and
+turns, a ship of the type you chose with every part at level 0, no cargo, devices or skills, and sector 1, and has no team,
+messages, contacts, missions, explored map or bank account. The new name has to be at least 3 characters and not used by
+anyone, your old name included. The old captain stays as they were: they keep their name and their score in the Rankings with
+the **Destroyed** tag, and nobody can sign in as them again. Their planets break away and declare independence, their
+sector fighters and mines and trade routes are removed, bounties on them are cancelled (whoever placed one gets part of
+the credits back), and their bank account is emptied. The free rebuild and respawn shield waiting times carry over to the
+new captain, so starting over does not reset them. A banned account cannot start over. If you have an escape pod or a free
+rebuild is due, you get that instead, as the same ship, and keep your planets and bank account. Sudden Death / Ironman
+rounds have the Fallen Commander page instead. An app can do the same with `POST /api/v1/auth/start-over`.
 
 ### Self-destruct: starting over
 
@@ -753,7 +768,7 @@ with their net worth.
 
 A ship that has been destroyed stays on the list, marked **Destroyed**, and keeps the score it had at that moment. The score
 does not change while the ship is destroyed, so it slowly slips down the board as other captains grow. Once you start over
-(escape pod, free rebuild or the Ironman restart), your new ship is scored the usual way again. A destroyed
+(escape pod, free rebuild or the Ironman restart), your new ship is scored the usual way again. A captain who starts over from the start-over page is a new captain with a new name, and the old one stays on the list with their frozen score. A destroyed
 captain's score still counts toward their team's total.
 
 **Damage.** Next to Score, the Rankings page has a **Damage** tab for the captains who fight rather than trade. Every ship

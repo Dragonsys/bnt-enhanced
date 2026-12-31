@@ -40,27 +40,34 @@ class ApiAuthController
     {
         $this->bans = $bans;
     }
-    
+
+    /** POST /auth/start-over: a captain whose ship is gone starts over as a new captain on the same login (issue #328). */
+    private ?\BNT\Services\StartOverService $startOver = null;
+
+    public function setStartOver(\BNT\Services\StartOverService $startOver): void
+    {
+        $this->startOver = $startOver;
+    }
+
     /**
-     * POST /api/v1/auth/login
-     * Login and get API token
+     * The checks login and start-over share: email and password in the JSON body, the account not banned, no forced
+     * password change. Answers the error itself (and stops) when one fails.
      */
-    public function login(): void
+    private function signedInShip(): array
     {
         $data = json_decode(file_get_contents('php://input'), true);
-        
         $email = $data['email'] ?? null;
         $password = $data['password'] ?? null;
-        
+
         if (!$email || !$password) {
             ApiResponse::validationError([
                 'email' => 'Email is required',
                 'password' => 'Password is required'
             ]);
         }
-        
+
         $ship = $this->shipModel->authenticate($email, $password);
-        
+
         if (!$ship) {
             ApiResponse::error('Invalid email or password', 'INVALID_CREDENTIALS', 401);
         }
@@ -68,18 +75,33 @@ class ApiAuthController
         if ($this->bans && ($ban = $this->bans->activeFor((int)$ship['ship_id'], $_SERVER['REMOTE_ADDR'] ?? null))) {
             ApiResponse::error(\BNT\Services\BanService::describe($ban), 'BANNED', 403);
         }
-        
+
         // An admin made this player choose a new password (issue #269): no token is issued until it has been changed.
         if (!empty($ship['must_change_password'])) {
             ApiResponse::error('The game administrator requires a new password for this account. Change it on the website first.', 'PASSWORD_CHANGE_REQUIRED', 403);
         }
+        return $ship;
+    }
+
+    /**
+     * POST /api/v1/auth/login
+     * Login and get API token
+     */
+    public function login(): void
+    {
+        $ship = $this->signedInShip();
 
         $restart = null;
         if ($ship['ship_destroyed']) {
             // Escape pod, free rebuild for a small ship, or gone: Ship::restartAfterDestruction decides.
             $restart = $this->shipModel->restartAfterDestruction($ship, $this->config);
             if ($restart['outcome'] === 'gone') {
-                ApiResponse::error(trim('Ship destroyed. Please create a new account. ' . $restart['note']), 'SHIP_DESTROYED', 403);
+                if (!empty($ship['eliminated_at'])) {
+                    // Sudden Death / Ironman: the website's Fallen Commander page has the cooldown and the restart.
+                    ApiResponse::error('Your ship was destroyed in a Sudden Death round. Sign in on the website to see when you can start over.', 'SHIP_DESTROYED', 403);
+                }
+                // No escape pod and no free rebuild: the captain starts over on this account with POST /auth/start-over (issue #328).
+                ApiResponse::error(trim($restart['message'] . ' ' . $restart['note']), 'SHIP_DESTROYED', 403, ['start_over' => '/api/v1/auth/start-over']);
             }
 
             // Reload ship after respawn
@@ -104,6 +126,46 @@ class ApiAuthController
         ApiResponse::success($response);
     }
     
+    /**
+     * POST /api/v1/auth/start-over
+     * Start over as a brand-new captain after the ship was destroyed with no escape pod and no free rebuild (login answers
+     * SHIP_DESTROYED with this path). Takes the sign-in credentials, a new character_name and a ship_type, and answers like
+     * login, with a token for the new ship. A destroyed ship has no token, so the credentials are what proves who is asking.
+     */
+    public function startOver(): void
+    {
+        $ship = $this->signedInShip();
+        $data = json_decode(file_get_contents('php://input'), true);
+        $shipType = is_string($data['ship_type'] ?? null) ? $data['ship_type'] : ShipType::BALANCED;
+        $characterName = is_string($data['character_name'] ?? null) ? $data['character_name'] : null;
+        if ($this->startOver === null) {
+            ApiResponse::error('Starting over is not available', 'NOT_AVAILABLE', 503);
+        }
+        if (!$characterName || strlen($characterName) < 3) {
+            ApiResponse::validationError(['character_name' => 'Character name must be at least 3 characters']);
+        }
+
+        $result = $this->startOver->startOver((int)$ship['ship_id'], $characterName, $shipType, $_SERVER['REMOTE_ADDR'] ?? null,
+            $_SERVER['HTTP_X_DEVICE_ID'] ?? null);
+        if (!$result['success']) {
+            $code = $result['code'] ?? 'START_OVER_REFUSED';
+            if ($code === 'INVALID_NAME') {
+                ApiResponse::validationError(['character_name' => $result['error']]);
+            }
+            ApiResponse::error($result['error'], $code, $code === 'BANNED' ? 403 : 409);
+        }
+
+        $ship = $this->shipModel->find((int)$result['ship_id']);
+        $tokenData = $this->apiAuth->generateToken((int)$ship['ship_id'], 'iPhone App');
+        unset($ship['password_hash']);
+        ApiResponse::success([
+            'token' => $tokenData['token'],
+            'expires_at' => $tokenData['expires_at'],
+            'ship' => $ship,
+            'restart' => ['type' => $result['outcome'], 'message' => $result['message']],
+        ]);
+    }
+
     /**
      * POST /api/v1/auth/register
      * Register new account and get API token

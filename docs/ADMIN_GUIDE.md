@@ -121,8 +121,21 @@ captain's next sign-in as the same ship if its average component level is at or 
 the ten levels: hull, engines, power, computer, sensors, beams, torpedo launchers, shields, armour and cloak. The ship
 keeps its levels, comes back repaired with 100 fighters, 100 armour points and 1,000 energy, and sits in sector 1 with no
 respawn shield. It has no torpedoes, and its cargo and devices are lost. Credits, bank and planets are kept. A ship gets
-one free rebuild per cooldown, and after that a destroyed ship without a pod is gone as before. The sign-in message says
-when the next free rebuild would be possible. An escape pod always comes first and works as before. There is no free
+one free rebuild per cooldown. After that a destroyed ship without a pod is gone, but the captain keeps the account: the
+sign-in leads to a start-over page (`/start-over`, or `POST /api/v1/auth/start-over` over the API, issue #328) where they choose
+a new name and ship type. That creates a brand-new ship, through the same code as registration, with the account's email and
+password hash; nothing else carries over (no team, messages, contacts, missions, map, bank or alignment). The old ship row is
+kept as it was, so its name, frozen score and Destroyed tag stay in the rankings, but it is retired: its email becomes
+`retired-<id>@retired.invalid` (`ships.email` is NOT NULL UNIQUE), its password hash no longer matches anything, its API tokens
+are deleted, its planets break away, its sector defences and trade routes are removed, its bounties are cancelled and its bank
+account is emptied. The new ship copies `last_free_rebuild_at`, `last_respawn_shield_at` and `last_self_destruct_at` from the old
+one, records the signup IP like any registration, and joins an Asymmetric Factions side as a new player does. A banned account cannot
+start over, and the new name must be free. The old row points at its replacement (`ships.replaced_by`, from the update
+`add_ship_replaced_by`; without it there is no link). Bans belong to the account, so they follow that link: a retired row in
+Admin -> Players says that the captain moved to the new ship and links to it, a ban made from a retired row goes on the live ship
+(the confirmation names the captain it landed on), lifting it lifts the ban for the whole account, and an active ban on any
+earlier row of the chain still blocks the live ship. The page says when the next free rebuild would be possible. An escape pod always comes
+first and works as before. There is no free
 rebuild in Sudden Death / Ironman rounds, and NPCs respawn by their own rules. It needs the database update
 `add_free_rebuild` (see below).
 
@@ -806,6 +819,9 @@ updates are pending too). They delete nothing and can be run again safely. In or
   breaks: no fight is counted, the Damage tab and the profile lines are hidden and the API's `damage` field is `null`.
 - `add_ship_docked` adds `ships.docked_sector` and `ships.docked_at`, which mark a ship that is docked at a starbase so the
   Federation tow can wait for it (`starbase.tow_wait_minutes`). Until it is applied nothing breaks: the tow waits for nobody.
+- `add_ship_replaced_by` adds `ships.replaced_by`, which links a retired ship to the ship that replaced it when its captain started
+  over after a lost ship (issue #328). Until it is applied starting over still works, but the link is missing: a ban made from the
+  retired ship stays on that ship and does not reach the captain's new one.
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed. It
 gives up after 10 seconds (`database.migration_lock_timeout` in `config/local.php` changes that), and a migration that

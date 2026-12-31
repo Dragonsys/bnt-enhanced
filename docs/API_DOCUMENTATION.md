@@ -94,7 +94,46 @@ shield. That can happen at most once per `rebuild.cooldown_days` (7) and never i
 ship restarts, the response has an extra `restart` object next to `token` and `ship`:
 `{"type": "pod" | "rebuild", "message": "..."}` (it is absent otherwise). A ship that is too big, or was rebuilt too
 recently, answers `403` `SHIP_DESTROYED`; in the second case the message ends with when the next free rebuild is
-possible.
+possible. That answer is not the end of the account: it carries `error.details.start_over`, the path
+`/api/v1/auth/start-over`, where the captain starts over with a new name and ship (below). In a Sudden Death / Ironman round a
+knocked-out captain gets `SHIP_DESTROYED` without that detail, because the restart (and its cooldown) is on the
+website's Fallen Commander page.
+
+---
+
+#### POST `/api/v1/auth/start-over`
+
+Start over as a brand-new captain after the ship was destroyed and cannot be rebuilt (no escape pod, and no free rebuild
+due). A destroyed ship has no usable token, so the call takes the same credentials as login, plus a new name and the ship type.
+
+**Request Body:**
+```json
+{
+  "email": "player@example.com",
+  "password": "your_password",
+  "character_name": "New Captain",
+  "ship_type": "warship"
+}
+```
+
+`character_name` is required, as in `auth/register` (at least 3 and at most 50 characters), and must not be used by anyone,
+including the old captain. `ship_type` is one of the types listed under `auth/register`; an unknown or missing one means `balanced`.
+
+**Response (200 OK):** the same as login: `token`, `expires_at` and the `ship`, but for a **new ship** (a new `ship_id`), with
+`restart` set to `{"type": "new_ship", "message": "..."}`. Use the new token from here on. The new ship is a new player's, with
+the account's email and password: the starting credits, turns and equipment for its type, every component at 0, no cargo,
+devices or skills, sector 1, and no team, messages, contacts, missions, map, bank or alignment carried over. The old ship stays
+in the rankings with its name and score and the `is_destroyed` flag, but can no longer sign in; its planets break away, its
+sector defences and trade routes are removed and its bounties are cancelled. The free rebuild and respawn shield waiting times
+carry over. If an escape pod or a free rebuild turns out to be available, that restarts the old ship instead (`type` is `pod` or
+`rebuild`, the `ship_id` is the old one, and no name is used).
+
+**Error Responses:**
+- `401` `INVALID_CREDENTIALS`, `403` `BANNED`, `403` `PASSWORD_CHANGE_REQUIRED`: as for login (a banned account cannot start over)
+- `422` - Validation error: `character_name` missing, shorter than 3 or longer than 50 characters
+- `409` `NAME_EXISTS` - The character name is taken
+- `409` `NOT_DESTROYED` - The ship is not destroyed, so there is nothing to start over from (log in instead)
+- `409` `ELIMINATED` - The ship was knocked out of a Sudden Death / Ironman round; use the website's Fallen Commander page
 
 ---
 

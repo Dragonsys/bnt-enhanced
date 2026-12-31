@@ -1407,3 +1407,10 @@ ALTER TABLE ships ADD COLUMN IF NOT EXISTS docked_at TIMESTAMPTZ NULL;
 
 COMMENT ON COLUMN ships.docked_sector IS 'The sector whose starbase this ship is docked at (NULL = not docked); the Federation tow waits for it';
 COMMENT ON COLUMN ships.docked_at IS 'When this ship docked; the tow stops waiting once starbase.tow_wait_minutes have passed';
+
+-- Start over after a lost ship (identical to database/migrations/add_ship_replaced_by.sql, issue #328).
+ALTER TABLE ships ADD COLUMN IF NOT EXISTS replaced_by INTEGER NULL REFERENCES ships(ship_id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS idx_ships_replaced_by ON ships (replaced_by) WHERE replaced_by IS NOT NULL;
+
+COMMENT ON COLUMN ships.replaced_by IS 'The ship that replaced this one when its captain started over after a lost ship (NULL = not replaced)';

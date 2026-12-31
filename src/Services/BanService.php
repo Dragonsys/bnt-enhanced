@@ -22,6 +22,12 @@ class BanService
      */
     public function ban(?int $shipId, ?string $ip, string $reason, ?int $hours): array
     {
+        // A ban belongs to the account, and the account's live row is the newest one: a ship that its captain replaced
+        // (StartOverService) hands the ban to the row that replaced it.
+        $requested = $shipId ?: null;
+        if ($requested !== null) {
+            $shipId = ShipAccount::liveId($this->db, $requested);
+        }
         $reason = trim($reason);
         $ip = $ip !== null ? trim($ip) : null;
         $ip = $ip === '' ? null : $ip;
@@ -48,6 +54,10 @@ class BanService
                 return ['success' => false, 'error' => 'NPCs are managed from the NPC pages, not banned', 'code' => 'NPC_NOT_BANNABLE'];
             }
             $name = $ship['character_name'];
+            if ($shipId !== $requested) {
+                $was = $this->db->fetchOne('SELECT character_name FROM ships WHERE ship_id = :id', ['id' => $requested]);
+                $name .= ' (the account of ' . ($was['character_name'] ?? 'a retired ship') . ', who started over)';
+            }
         }
         if ($ip !== null && !self::validIp($ip)) {
             return ['success' => false, 'error' => 'Not a valid IP address or CIDR range', 'code' => 'INVALID_IP'];
@@ -78,8 +88,26 @@ class BanService
             "UPDATE bans SET lifted_at = now(), lift_reason = :note WHERE id = :id AND lifted_at IS NULL",
             ['id' => $banId, 'note' => trim($note) !== '' ? mb_substr(trim($note), 0, 500) : 'Lifted by an admin']
         );
-        return $ok ? ['success' => true, 'message' => 'Ban lifted']
-            : ['success' => false, 'error' => 'No such active ban', 'code' => 'NOT_FOUND'];
+        if (!$ok) {
+            return ['success' => false, 'error' => 'No such active ban', 'code' => 'NOT_FOUND'];
+        }
+        // An account ban is lifted for the whole account: a ban on an earlier row of the chain would go on blocking it.
+        $ban = $this->db->fetchOne('SELECT ship_id FROM bans WHERE id = :id', ['id' => $banId]);
+        $message = 'Ban lifted';
+        if ($ban && $ban['ship_id'] !== null) {
+            $shipId = (int)$ban['ship_id'];
+            $ids = ShipAccount::chainIds($this->db, $shipId);
+            if (count($ids) > 1) {
+                $this->db->execute(
+                    "UPDATE bans SET lifted_at = now(), lift_reason = 'Lifted with the ban on the same account'
+                     WHERE lifted_at IS NULL AND (expires_at IS NULL OR expires_at > now()) AND ship_id = ANY(CAST(:ids AS INT[]))",
+                    ['ids' => '{' . implode(',', $ids) . '}']
+                );
+                $live = $this->db->fetchOne('SELECT character_name FROM ships WHERE ship_id = :id', ['id' => ShipAccount::liveId($this->db, $shipId)]);
+                $message = 'Ban lifted for the account of ' . ($live['character_name'] ?? 'this captain');
+            }
+        }
+        return ['success' => true, 'message' => $message];
     }
 
     /** The active ban covering this player or address, if any (the longest one first). */
@@ -87,8 +115,15 @@ class BanService
     {
         $where = [];
         $params = [];
+        $with = '';
         if ($shipId) {
-            $where[] = 'b.ship_id = :sid';
+            // Any ban on a row of the account counts, the live row's own and those on the rows it replaced.
+            if (ShipAccount::available($this->db)) {
+                $with = ShipAccount::ACCOUNT_CTE . ' ';
+                $where[] = 'b.ship_id IN (SELECT ship_id FROM acct)';
+            } else {
+                $where[] = 'b.ship_id = :sid';
+            }
             $params['sid'] = $shipId;
         }
         if ($ip !== null && $ip !== '' && filter_var($ip, FILTER_VALIDATE_IP)) {
@@ -100,7 +135,7 @@ class BanService
         }
         try {
             $row = $this->db->fetchOne(
-                'SELECT b.*, s.character_name FROM bans b LEFT JOIN ships s ON s.ship_id = b.ship_id
+                $with . 'SELECT b.*, s.character_name FROM bans b LEFT JOIN ships s ON s.ship_id = b.ship_id
                  WHERE b.lifted_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > now()) AND (' . implode(' OR ', $where) . ')
                  ORDER BY b.expires_at DESC NULLS FIRST LIMIT 1',
                 $params

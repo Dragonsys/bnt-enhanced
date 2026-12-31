@@ -94,8 +94,10 @@ class AuthController
             // Escape pod, free rebuild for a small ship, or gone: Ship::restartAfterDestruction decides.
             $restart = $this->shipModel->restartAfterDestruction($ship, $this->config);
             if ($restart['outcome'] === 'gone') {
-                $this->session->set('error', trim($restart['message'] . ' ' . $restart['note']));
-                header('Location: /');
+                // No pod and no free rebuild: the ship is gone, but the captain starts over on this account (issue #328).
+                // The start-over page shows the message and the note about the free rebuild wait.
+                $this->session->setUserId((int)$ship['ship_id']);
+                header('Location: /start-over');
                 exit;
             }
             $this->session->set('message', $restart['message']);

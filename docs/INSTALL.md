@@ -508,6 +508,7 @@ as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply
 | `add_alert_email` | Alert emails: a captain's choice (`ships.alert_email`), when the last email went out (`ships.alert_emailed_at`) and which alerts still wait for one (`messages.alert_email_due`) |
 | `add_damage_ranking` | The damage ranking: each ship's round totals of ships and fighters destroyed, planet fighters destroyed and planets taken (four `round_*` columns on `ships`) |
 | `add_ship_docked` | Docked ships: which starbase a ship is docked at and since when (`ships.docked_sector`, `ships.docked_at`), so the Federation tow in sector 1 can wait for it |
+| `add_ship_replaced_by` | Starting over after a lost ship: links a retired ship to the ship that replaced it (`ships.replaced_by`), so a ban goes on the captain's live ship |
 
 None of them deletes anything, and each can be run again safely. Until `add_lottery` is applied nothing breaks, but the Lottery page says that
 the update is needed, the menu has no Lottery link and no draw runs. Until `add_planet_markets` is applied nothing breaks

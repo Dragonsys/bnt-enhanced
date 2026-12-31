@@ -61,8 +61,15 @@ class Ship extends Model
 
     public function register(string $email, string $password, string $characterName, array $config, string $shipType = 'balanced'): int
     {
-        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+        return $this->registerWithHash($email, password_hash($password, PASSWORD_DEFAULT), $characterName, $config, $shipType);
+    }
 
+    /**
+     * The new player's ship and IGB account, for a password that is already hashed. register() uses it, and so does the
+     * start-over after a lost ship (StartOverService), which gives the account's existing hash to a brand-new ship.
+     */
+    public function registerWithHash(string $email, string $passwordHash, string $characterName, array $config, string $shipType = 'balanced'): int
+    {
         // Get ship type specific starting bonuses (scaled to the round's starting turns and credits)
         $startingBonuses = self::startingBonuses($shipType, $config);
 
@@ -249,8 +256,9 @@ class Ship extends Model
      * What signing in does for a destroyed ship (web and API). With an escape pod the ship starts over: every component
      * back to 0, the pod used up, and a respawn shield (protection.respawn_shield_*). Without one, a small ship gets a
      * free rebuild (freeRebuildState): the same ship, components kept, repaired and reloaded to the pod's basic load,
-     * with no respawn shield; otherwise the ship is gone. Ironman eliminations never get here changed (see
-     * freeRebuildState); NPCs respawn through NpcService.
+     * with no respawn shield; otherwise the ship is gone, and the captain starts over on the same account with a new ship
+     * (the start-over page and POST /api/v1/auth/start-over, StartOverService; issue #328).
+     * Ironman eliminations never get here changed (see freeRebuildState); NPCs respawn through NpcService.
      *
      * @return array{outcome: string, message: string, note?: string} outcome: 'pod', 'rebuild' or 'gone'; the message is what to show
      *         (for 'gone', note says when a free rebuild would be possible again, when the ship was small enough for one)
@@ -282,7 +290,7 @@ class Ship extends Model
             $note = 'It was small enough for a free rebuild, but you had one lately: the next is in '
                 . \BNT\Services\GameRules::timeLeft($rebuild['wait']) . '.';
         }
-        return ['outcome' => 'gone', 'message' => 'Your ship has been destroyed. Please create a new account.', 'note' => $note];
+        return ['outcome' => 'gone', 'message' => 'Your ship has been destroyed and cannot be rebuilt. You can start over on this account with a new ship.', 'note' => $note];
     }
 
     /** Respawn shield for a ship rebuilt from an escape pod; at most once per cooldown. */

@@ -1414,3 +1414,14 @@ ALTER TABLE ships ADD COLUMN IF NOT EXISTS replaced_by INTEGER NULL REFERENCES s
 CREATE INDEX IF NOT EXISTS idx_ships_replaced_by ON ships (replaced_by) WHERE replaced_by IS NOT NULL;
 
 COMMENT ON COLUMN ships.replaced_by IS 'The ship that replaced this one when its captain started over after a lost ship (NULL = not replaced)';
+
+-- Achievement badges (identical to database/migrations/add_player_badges.sql, issue #267).
+CREATE TABLE IF NOT EXISTS player_badges (
+  ship_id   INTEGER NOT NULL REFERENCES ships(ship_id) ON DELETE CASCADE,
+  badge     TEXT NOT NULL,
+  tier      SMALLINT NOT NULL DEFAULT 1 CHECK (tier >= 1),
+  earned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (ship_id, badge, tier)
+);
+
+COMMENT ON TABLE player_badges IS 'Achievement badges a player has earned, one row per badge and tier; NPC ships never get one';

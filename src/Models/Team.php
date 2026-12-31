@@ -33,6 +33,14 @@ class Team
         $this->factions = $factions;
     }
 
+    private ?\BNT\Services\BadgeService $badges = null;
+
+    /** The captain who founds a team earns the Team Founder badge (issue #267). */
+    public function setBadges(\BNT\Services\BadgeService $badges): void
+    {
+        $this->badges = $badges;
+    }
+
     /** Teams cannot be created, joined or left this round (Asymmetric Factions). */
     public function locked(): bool
     {
@@ -129,6 +137,7 @@ class Team
             'UPDATE ships SET team = :team WHERE ship_id = :ship',
             ['team' => $teamId, 'ship' => $founderId]
         );
+        $this->badges?->award($founderId, 'team_founder');
 
         return $teamId;
     }

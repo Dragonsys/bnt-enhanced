@@ -30,6 +30,7 @@ final class GameSettings
             'trade_routes.team_planets' => ['bool', 'Team planets as trade route ends'],
             'trade_routes.ranking' => ['bool', 'Rank trade routes from the prices players saw (always off in Sudden Death / Ironman)'],
             'milestones.enabled' => ['bool', 'Milestone news'],
+            'badges.enabled' => ['bool', 'Achievement badges on profiles and in the API (they are still earned while this is off)'],
             'rumours.enabled' => ['bool', 'Rumours at ports'],
             'rumours.require_line_approval' => ['bool', 'New rumour lines wait for an admin'],
             'news.journalist_enabled' => ['bool', 'News journalist (LLM stories)'],

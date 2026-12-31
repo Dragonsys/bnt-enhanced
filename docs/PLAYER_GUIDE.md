@@ -8,6 +8,7 @@ you are in. The numbers are the defaults. An admin can change many of them (Admi
 - [Your ship](#your-ship)
 - [Skills](#skills)
 - [Missions](#missions)
+- [Badges](#badges)
 - [Getting around](#getting-around)
 - [Trading](#trading)
 - [The Intergalactic Bank](#the-intergalactic-bank)
@@ -314,6 +315,41 @@ and raising a goal never takes back a tier you have already claimed. The admin c
 server, and the page then says so. Computer players (NPCs) take no part. Progress is counted from the moment the server
 has the database update for missions, and it keeps counting while missions are switched off. The same list and claiming
 are in the API (`GET /api/v1/game/missions`).
+
+## Badges
+
+Badges are small awards that sit on your profile. They are for show: they pay no credits, give no skill points and change
+nothing about how your ship plays, so there is nothing to farm. Each one is saved the moment you earn it, and you keep it for
+good. A new universe does not take them away, and a ship that was destroyed keeps the badges it earned, though a captain who
+starts over after losing their ship begins again with none. Computer players (NPCs) do not earn badges.
+
+Five badges have tiers. Each tier is a ring around the badge, **Bronze**, **Silver**, **Gold** and **Platinum**, and they use
+the same levels as the milestone news, so reaching a level that makes the news also earns you the next tier. The game checks
+those levels every half hour, so a new tier can take a little while to show. The one-time badges below are saved the moment they happen.
+
+| Badge | Counts | Default tiers (Bronze / Silver / Gold / Platinum) |
+|-------|--------|------------|
+| **Trader** | credits traded | 1 million / 10 million / 100 million / 1 billion |
+| **Commander** | your score | 2,500 / 10,000 / 25,000 / 100,000 |
+| **Colonist** | planets you own | 1 / 5 / 10 / 25 |
+| **Warrior** | ships you destroyed in combat | 1 / 10 / 50 / 100 |
+| **Veteran** | turns used | 1,000 / 10,000 / 100,000 (Bronze, Silver, Gold) |
+
+The other five are earned once:
+
+| Badge | How to earn it |
+|-------|----------------|
+| **Explorer** | Visit 100 different sectors. A sector counts once however often you return, and one you only scanned or surveyed counts when you go there. |
+| **Bounty Hunter** | Collect a bounty by destroying a ship that carried one. |
+| **Raid Survivor** | Survive an attack on your ship by a Xenobe raider (a pirate NPC). Getting away, outlasting it or winning all count, but not being destroyed. An attack by another captain or by the police does not. |
+| **Lottery Winner** | Win a draw of the [galaxy lottery](#the-galaxy-lottery). |
+| **Team Founder** | Found a team. Joining one does not count. |
+
+Your own profile shows the whole badge case, with the badges you have earned lit and the others dimmed, and what each one asks
+for. Another captain's profile shows only the badges they have earned, with the tier and the date. The admin can change the
+milestone levels, and the tiers follow them, and a server can hide badges altogether. Badges are also in the API, on
+`GET /api/v1/game/player/:id`. Badges you had already earned before the server added them are picked up the first time the
+server shows badges after adding them, and show the date you really reached them where the game still has a record of it.
 
 ## Getting around
 
@@ -782,7 +818,7 @@ scuttling your ship or starting over after a knock-out in Sudden Death / Ironman
 totals are also on your profile. Some games switch the ranking off, and then the tab and the profile lines are not there.
 
 **Profiles.** Click a name for a captain's team, alignment, statistics (with the damage score and its four totals),
-milestones and whether they are online (active in the last 5 minutes). On another captain's profile, **Add contact** and **Block** save them as a contact or stop their
+milestones, badges and whether they are online (active in the last 5 minutes). On another captain's profile, **Add contact** and **Block** save them as a contact or stop their
 messages (see Messages above).
 
 **Search.** The box in the menu (and the page it opens, `/player/search`) is one search for everything you may see. Type

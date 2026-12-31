@@ -29,6 +29,14 @@ class PlayerInfoController
         $this->damage = $damage;
     }
 
+    private ?\BNT\Services\BadgeService $badges = null;
+
+    /** The badge case on the profile (issue #267). */
+    public function setBadges(\BNT\Services\BadgeService $badges): void
+    {
+        $this->badges = $badges;
+    }
+
     /**
      * Display player information page
      */
@@ -98,6 +106,7 @@ class PlayerInfoController
             'isContact' => !$isOwnProfile && $this->contacts && $this->contacts->isContact($playerId, $targetPlayerId),
             'isBlocked' => !$isOwnProfile && $this->contacts && $this->contacts->isBlocked($playerId, $targetPlayerId),
             'damage' => $this->damage?->of($targetPlayerId),   // null while the damage ranking is switched off or not installed
+            'badges' => $this->badges !== null && $this->badges->visible() && empty($targetPlayer['is_npc']) ? $this->badges->caseOf($targetPlayerId) : null,   // null while badges are off or not installed
             'alignmentService' => $this->alignment,
             'openBounty' => $this->bounties ? $this->bounties->openTotal($targetPlayerId) : 0,
             'canMessage' => $this->playerInfoModel->canMessage($targetPlayerId),

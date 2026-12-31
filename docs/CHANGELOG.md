@@ -11,6 +11,23 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Added
 
+- **Achievement badges (#267).** The milestones only ever posted a news line, and a captain kept nothing of them. Now a captain
+  keeps badges, shown in a badge case on their profile and in the API. Five badges have tiers, shown as a Bronze, Silver, Gold
+  or Platinum ring: **Trader** (credits traded), **Commander** (score), **Colonist** (planets), **Warrior** (ships destroyed)
+  and **Veteran** (turns used). They use the milestone levels, so the admin's `milestones.levels` settings change them, and the
+  `milestone_news` task saves a tier when it records a level. Five more are earned once, at the moment it happens: **Explorer**
+  (100 different sectors visited, read from the explored-sector record), **Bounty Hunter** (the first bounty collected),
+  **Raid Survivor** (a Xenobe raider attacked your ship and it was not destroyed), **Lottery Winner** and **Team Founder**. They
+  are for show: they pay no credits and no skill points. NPCs never earn badges, a universe reset keeps them, a destroyed ship
+  keeps its own, and a captain who starts over after losing their ship begins with none. Your own profile shows every badge,
+  the ones you have not earned dimmed with what they ask for; another captain's profile shows only the earned ones, with the
+  tier and the date. A badge picture is `public/assets/art/badges/<key>.webp`, and a badge without one shows a plain circle with
+  its first letter, in both page styles. `GET /api/v1/game/player/:id` gets a `badges` list. The first use of badges after the
+  update (a profile view, an API call or the milestone task) turns the levels players had already reached, and the one-time badges the game's records still show, into badges, with
+  their real dates. One new setting, `badges.enabled` (on) in the **Features** group, hides the badge case and the API field
+  while badges keep being earned, which brings Admin -> Settings to 172 settings in 21 groups. It needs one database update,
+  `add_player_badges` (the table `player_badges`); until it is applied nothing is earned or shown and the game plays on as before.
+  The Player Guide has a new Badges section that lists every badge and how to earn it.
 - **Alert emails (#317).** The Courier's alerts about attacks, planets and bounties (#276) used to reach only a captain who opened
   the game. A captain can now tick **Email me alerts while I'm away** under Alert emails on the Status page (and use
   `POST /api/v1/game/settings/alert-email`; `GET /api/v1/game/status` has `alert_email`) and get them by email. It is off by default and

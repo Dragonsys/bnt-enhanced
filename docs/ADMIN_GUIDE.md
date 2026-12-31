@@ -39,7 +39,7 @@ never block the admin pages, and a signed-in admin can still play to check the g
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
 | **Game list** | List the game on the public game list, with its description, player counts and addresses ([Game list](#game-list)) |
-| **Settings** | 171 game settings in 21 groups, including the page style and width |
+| **Settings** | 172 game settings in 21 groups, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 | **Replays** | Fights that used chance in combat, each played again roll for roll ([Chance in combat](#chance-in-combat)) |
 
@@ -84,7 +84,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 171 settings in 21 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 172 settings in 21 groups (features, look, new players, turns,
    starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, rankings, self-destruct, repairs, chance in combat, travel, trade routes, events and combat, player alerts,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the
@@ -498,6 +498,34 @@ mission <key> by admin from <address>: ...` line with the old and new values. Th
 Missions need the database update `add_mission_settings` (Admin -> Database). Until it is applied every mission plays on its
 defaults, the page says so, and the missions cannot be saved (the Trader minimum can).
 
+## Badges
+
+Version 3.3.0 added achievement badges (#267). They sit on a captain's profile and in the API, they are for show, and they
+pay nothing: no credits, no skill points. There is no admin page for them. The switch `badges.enabled` (on by default) is in
+**Admin -> Settings -> Features**, and it only hides the badge case and the API's `badges` field: badges keep being earned
+while it is off, so switching it on again shows them all.
+
+Five badges (Trader, Commander, Colonist, Warrior and Veteran) are tiered and follow the milestone levels
+(`milestones.levels.<kind>` in `config/local.php`: `trade_volume`, `score`, `planets`, `kills` and `turns_used`). The tier
+a captain gets is how many of those levels they have reached, shown as a Bronze, Silver, Gold and Platinum ring, so a kind
+with three levels stops at Gold, and a kind whose levels you set to an empty list has no badge. They are saved by the same
+`milestone_news` task (every 30 minutes) that posts the milestone news, so they need `milestones.enabled` to be on; a tier can
+take up to half an hour to show. The first use of badges after the database update (a profile or API view, or the next run of that task) also turns the levels already recorded into badges,
+and looks through the game's records for the one-time badges (100 explored sectors, a collected bounty, a lottery win, a
+founded team and a Xenobe attack survived), with the original dates where the records have them.
+
+Five badges are earned once, and are saved at the moment it happens: **Explorer** (the 100th different sector visited,
+counted in the explored-sector record, so a sector only scanned or surveyed does not count), **Bounty Hunter** (the first bounty
+a captain collects), **Raid Survivor** (a Xenobe raider attacked the captain's ship and the ship was not destroyed when the fight
+ended; the police, other captains, mines and planets do not count), **Lottery Winner** and **Team Founder** (the captain who
+creates a team, not those who join it). NPCs never earn a badge. Badges belong to the ship: a universe reset keeps them, a
+destroyed ship keeps its own, and a captain who starts over after losing a ship gets a new ship with none. They come with the
+database update `add_player_badges`.
+
+The pictures are `public/assets/art/badges/<key>.webp` (square, transparent), one per badge key. A badge without its picture
+shows as a plain circle with its first letter, so a server works without them. They are shipped files, not
+**Admin -> Images** slots; to use your own, replace the file with one of the same name (see [ARTWORK.md](ARTWORK.md)).
+
 ## Contact requests
 
 Version 3.2.0 added this feature (#266). Signed-in players can write to you from **Contact the admin** (`/contact-admin`,
@@ -822,6 +850,9 @@ updates are pending too). They delete nothing and can be run again safely. In or
 - `add_ship_replaced_by` adds `ships.replaced_by`, which links a retired ship to the ship that replaced it when its captain started
   over after a lost ship (issue #328). Until it is applied starting over still works, but the link is missing: a ban made from the
   retired ship stays on that ship and does not reach the captain's new one.
+- `add_player_badges` adds the table `player_badges`, which holds the achievement badges each ship has earned (issue #267). Until it
+  is applied nothing breaks: no badge is earned, the profile has no badge case and the API's `badges` is `null`. The first time
+  badges are used after it is applied (a profile or API view, or the milestone task), it turns what players had already reached into badges.
 
 If a migration reports that it waited for a table another connection is using, it was rolled back and nothing changed. It
 gives up after 10 seconds (`database.migration_lock_timeout` in `config/local.php` changes that), and a migration that

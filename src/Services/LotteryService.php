@@ -57,6 +57,14 @@ class LotteryService
         return (bool)($this->config['lottery']['enabled'] ?? true);
     }
 
+    private ?BadgeService $badges = null;
+
+    /** A captain who wins a draw earns the Lottery Winner badge (issue #267). */
+    public function setBadges(BadgeService $badges): void
+    {
+        $this->badges = $badges;
+    }
+
     /** Whether the database update add_lottery has been applied. */
     public function available(): bool
     {
@@ -466,6 +474,7 @@ class LotteryService
             ['n' => $now, 't' => $total, 'w' => $shipId, 'wn' => $name, 'p' => $pot, 'd' => $drawId]
         );
         $this->openNext($kind, 0);
+        $this->badges?->award($shipId, 'lottery_winner');
         $this->news($kind === self::MEGA ? 'Mega lottery winner' : 'Lottery winner',
             $name . ' won the ' . ($kind === self::MEGA ? 'mega ' : '') . 'galaxy lottery and takes home ' . number_format($pot) . ' credits.');
         return ['kind' => $kind, 'status' => 'won', 'draw_id' => $drawId, 'pot' => $pot, 'prize' => $pot, 'winner_ship_id' => $shipId, 'winner_name' => $name];

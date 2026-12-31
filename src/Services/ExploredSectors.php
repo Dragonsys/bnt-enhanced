@@ -30,6 +30,13 @@ final class ExploredSectors
     public function __construct(private Database $db, private ?Skill $skills = null) {}
 
     private ?PlayerCounters $counters = null;
+    private ?BadgeService $badges = null;
+
+    /** The 100th sector a captain visits earns the Explorer badge (issue #267). */
+    public function setBadges(BadgeService $badges): void
+    {
+        $this->badges = $badges;
+    }
 
     /** Count each newly visited sector for the goal missions (issue #268). */
     public function setCounters(PlayerCounters $counters): void
@@ -88,16 +95,22 @@ final class ExploredSectors
         }
     }
 
-    /** One skill point each time the ship's count of visited sectors reaches a multiple of SECTORS_PER_SKILL_POINT. */
+    /**
+     * One skill point each time the ship's count of visited sectors reaches a multiple of SECTORS_PER_SKILL_POINT, and the
+     * Explorer badge (no reward) when it reaches BadgeService::EXPLORER_SECTORS.
+     */
     private function awardExploration(int $shipId): void
     {
-        if ($this->skills === null) {
+        if ($this->skills === null && $this->badges === null) {
             return;
         }
         $visited = (int)($this->db->fetchOne("SELECT COUNT(*) AS c FROM ship_explored_sectors WHERE ship_id = :ship AND how = 'visit'",
             ['ship' => $shipId])['c'] ?? 0);
         if ($visited > 0 && $visited % self::SECTORS_PER_SKILL_POINT === 0) {
-            $this->skills->awardSkillPoints($shipId, 1);
+            $this->skills?->awardSkillPoints($shipId, 1);
+        }
+        if ($visited === BadgeService::EXPLORER_SECTORS) {
+            $this->badges?->award($shipId, 'explorer');
         }
     }
 

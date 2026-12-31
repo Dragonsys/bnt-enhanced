@@ -828,6 +828,13 @@ $config = [
         'levels' => [],              // e.g. 'trade_volume' => [5000000, 50000000], 'turns_used' => []
     ],
 
+    // Achievement badges (BadgeService, GitHub issue #267): the badge case on the player profile and the `badges` field of
+    // GET /api/v1/game/player/:id. Badges are for show only. Tiers follow the milestone levels above; switching this off
+    // only hides them, they keep being earned.
+    'badges' => [
+        'enabled' => true,
+    ],
+
     // Random and server-wide events (EventService, hourly random_events task). Admins can also start them.
     'events' => [
         'enabled' => filter_var($env('EVENTS_ENABLED', 'events.enabled') ?: 'true', FILTER_VALIDATE_BOOLEAN),

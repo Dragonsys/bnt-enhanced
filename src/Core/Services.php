@@ -72,7 +72,9 @@ class Services
         $s['skillModel'] = $skill = new Skill($db);
 
         $s['alignmentRules'] = $rules = new AlignmentRules($config);
+        $s['badgeService'] = $badges = new \BNT\Services\BadgeService($db, $config);   // achievement badges (issue #267)
         $s['bountyService'] = $bounty = new BountyService($db, $rules);
+        $bounty->setBadges($badges);
         $s['alignmentService'] = $alignment = new AlignmentService($db, $rules, $bounty, $config);
         $s['sectorRules'] = $sectors = new SectorRules($db, $config);
         $s['protectionRules'] = $protRules = new ProtectionRules($config);
@@ -119,6 +121,7 @@ class Services
         $s['eventService'] = $gameEvents = new EventService($db, $config, $press);
         $s['turnCap'] = new \BNT\Services\TurnCap($db, $config, $gameEvents, $press);
         $s['milestoneService'] = new MilestoneService($db, $config);
+        $s['milestoneService']->setBadges($badges);
         $s['planetIndependence'] = new \BNT\Services\PlanetIndependenceService($db, $config, $press);
         $s['teamTreasuryService'] = new TeamTreasuryService($db, $config);
         $s['banService'] = new \BNT\Services\BanService($db);
@@ -155,9 +158,11 @@ class Services
         $s['playerCounters'] = $counters = new \BNT\Services\PlayerCounters($db);
         $s['missionService'] = new \BNT\Services\MissionService($db, $config, $counters);
         $s['lotteryService'] = new \BNT\Services\LotteryService($db, $config, $modifiers);   // the galaxy lottery (issue #137)
+        $s['lotteryService']->setBadges($badges);
         $s['selfDestructService'] = new \BNT\Services\SelfDestructService($db, $config, $ship, $bounty, $s['planetIndependence'], $componentDamage, $modifiers);   // scuttle the ship and start over (issue #273)
         $s['startOverService'] = new \BNT\Services\StartOverService($db, $config, $ship, $bounty, $s['planetIndependence'], $s['banService'], $factions);   // a new captain after a lost ship (issue #328)
         $explored->setCounters($counters);
+        $explored->setBadges($badges);
         $trade->setCounters($counters);
         $s['hazardSummary'] = $hazards = new \BNT\Services\HazardSummary($db, $explored, $sectors);
         $s['blindNavigation'] = $blind = new \BNT\Services\BlindNavigation($db, $modifiers, $explored, $config);
@@ -170,6 +175,7 @@ class Services
         $s['infamyService'] = new \BNT\Services\InfamyService($db, $config);
         $combatService->setInfamy($s['infamyService']);
         $combatService->setCounters($counters);
+        $combatService->setBadges($badges);
         $combatService->setDamageRanking($damageRanking);
         $combatService->setAlerts($alerts);
         $s['combatChance'] = $combatChance = new \BNT\Services\CombatChance($config);   // chance in combat, off by default (issue #142)

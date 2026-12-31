@@ -164,7 +164,37 @@ class CombatService
         $this->damageRanking = $damageRanking;
     }
 
+    private ?BadgeService $badges = null;
+
+    /** A captain who lives through a Xenobe attack on their ship earns the Raid Survivor badge (issue #267). */
+    public function setBadges(BadgeService $badges): void
+    {
+        $this->badges = $badges;
+    }
+
     public function attackShip(array $ship, int $targetId, bool $confirmEndProtection = false): array
+    {
+        $result = $this->fightShip($ship, $targetId, $confirmEndProtection);
+        if ($this->badges !== null && $result['success'] && !empty($ship['is_npc']) && ($result['data']['outcome'] ?? '') !== 'destroyed') {
+            $this->raidSurvived((int)$ship['ship_id'], $targetId);
+        }
+        return $result;
+    }
+
+    /**
+     * An NPC attacked a ship and the fight is over: when the attacker is a Xenobe raider and the ship it attacked is still
+     * flying (it won, got away, was missed, or was damaged and lived), its captain survived a raid.
+     */
+    private function raidSurvived(int $attackerId, int $targetId): void
+    {
+        $raider = $this->db->fetchOne("SELECT 1 AS x FROM npc_profiles WHERE ship_id = :id AND faction = 'xenobe'", ['id' => $attackerId]);
+        $alive = $this->db->fetchOne('SELECT 1 AS x FROM ships WHERE ship_id = :id AND ship_destroyed = FALSE', ['id' => $targetId]);
+        if ($raider && $alive) {
+            $this->badges?->award($targetId, 'raid_survivor');
+        }
+    }
+
+    private function fightShip(array $ship, int $targetId, bool $confirmEndProtection): array
     {
         $sectorId = (int)$ship['sector'];
         $flags = $this->sectors->flags($sectorId);

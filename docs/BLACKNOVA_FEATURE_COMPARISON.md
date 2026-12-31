@@ -80,7 +80,7 @@ This document compares the features of the original [BlackNova Traders](https://
 | Realspace navigation | ❌ | ✅ jump straight to any sector by distance and engine level, galaxy map drawn at real positions, realspace trade routes (PR #35) |
 | Scheduler without visitors | page loads only | ✅ `bin/scheduler.php` runs the timed tasks from cron so a quiet galaxy keeps moving; page loads can step aside and take over if cron stops (PR #36) |
 | Bank settings | missing (blank rates, no loan ceiling) | ✅ `ibank` config block; loans capped at 25% of net worth in total, loan interest charged, the bank page opens again (PR #37) |
-| Game settings editor | read-only page | ✅ `/admin/settings` edits 171 settings in 21 groups, checked against a range, with defaults and reset (PR #38) |
+| Game settings editor | read-only page | ✅ `/admin/settings` edits 172 settings in 21 groups, checked against a range, with defaults and reset (PR #38) |
 | Admin panel | basic | ✅ sector/link/planet editor, NPC controls, news and rumour review, feature toggles, account and IP bans, announcements and maintenance mode (PR #31), universe creation and reset from the browser (PR #32), database install and migrations from the browser (PR #34), a game settings editor (PR #38), server performance metrics and backup/restore (PR #62); the player list and the dashboard's player counts leave NPC ships out, which have their own page (PR #89); the dashboard says when a newer release is published on GitHub (daily check, PR #91); releases come as a downloadable zip of the game with an `INSTALL.txt` (`scripts/build_release.php`, PR #93) |
 
 New systems with no counterpart in the first comparison: alignment and FedSpace law, starbases, contraband, newbie protection, rumours, port colonists, port and planet economies, the galaxy map, the REST API and mobile layout. See [New BNT Systems](#new-bnt-systems-not-in-the-original-comparison).
@@ -446,7 +446,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 | NPC attack news | ✅ 🆕 | Combat news covers NPC raiders and police (the Xenobe role) |
 | Trade milestone news | ✅ 🆕 | `milestone_news` task (every 30 min): lifetime trade of 1M / 10M / 100M / 1B credits, counted in `ships.trade_volume` (PR #27) |
 | Team achievement news | ✅ 🆕 | Team members, combined score, planets, trade and kills (PR #27) |
-| Player milestone news | ✅ 🆕 | Score, planets owned, ships destroyed and turns used, alongside rank changes; listed on player profiles. Each level is reported once, only the highest of a jump, and a server's first scan is silent (PR #27) |
+| Player milestone news | ✅ 🆕 | Score, planets owned, ships destroyed and turns used, alongside rank changes; listed on player profiles. Each level is reported once, only the highest of a jump, and a server's first scan is silent (PR #27). Each level reached also saves a tier of a profile badge (issue #267) |
 | News filters | ✅ 🆕 | Combat, Milestones, Events and Federation filters on the news page and `GET /api/v1/game/news?type=` (PR #27) |
 | Public news | ✅ 🆕 | `/news` can be read without signing in, like the rankings, and the front page links to it; published stories only, with the same filters (PR #97). The front page also has a small "From the Courier" box with the latest three Courier headlines (issue #184) |
 | Daily newspaper | ✅ 🆕 | Issue #184: `/news` is one day's paper in both page styles: the *Galactic Courier* masthead with the day's happenings count, the round and its day and a tally of the day by kind, a lead story, then the sections in three columns (Front Page, Obituaries and the rest; a long section carries on in the next column, issue #228), with links to the previous and next day that has news and the filters under the paper. Dates are Galactic Standard Dates, the game's own calendar, also shown as "Universe Time" in the page header (issue #226; `UniverseClock`, `NewsFront`) |
@@ -527,7 +527,7 @@ All devices go through `DeviceService`, so the web shop, the Devices page and th
 ### Advanced Admin Panel
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Game settings editor | ✅ 🆕 | `/admin/settings` edits 171 settings in 21 groups (features, look, new players, turns, starbase prices, bank, lottery, planets, missions, law and bounties, protection, free rebuild, rankings, self-destruct, repairs, chance in combat, travel, trade routes, events and combat, player alerts, communication). Values are range-checked, take effect on the next page load and are stored in the database over `config/config.php`; each shows its default and can be reset. NPC settings stay on NPC Controls, start-up settings (database, mail, universe size) in the config file (PR #38) |
+| Game settings editor | ✅ 🆕 | `/admin/settings` edits 172 settings in 21 groups (features, look, new players, turns, starbase prices, bank, lottery, planets, missions, law and bounties, protection, free rebuild, rankings, self-destruct, repairs, chance in combat, travel, trade routes, events and combat, player alerts, communication). Values are range-checked, take effect on the next page load and are stored in the database over `config/config.php`; each shows its default and can be reset. NPC settings stay on NPC Controls, start-up settings (database, mail, universe size) in the config file (PR #38) |
 | Ban management | ✅ 🆕 | Account, IP and CIDR-range bans for 1-30 days or permanently, with a reason shown to the player; enforced on every page, at web and API login and on API tokens; lift early, history kept (PR #31). The old unused `ip_bans` table is superseded by `bans` |
 | Announcement system | ✅ 🆕 | Banner on every game page for a set time or until ended, notice or "Important", optionally in the news; show-for choices from 1 hour (2, 6 and 12 hours, 1, 3 and 7 days, or until ended; issue #187); `GET /api/v1/announcements` (PR #31) |
 | Maintenance mode | ✅ 🆕 | Game pages answer 503 with the admin's message and expected return, the API answers `MAINTENANCE`, the scheduler pauses; a signed-in admin can still play (PR #31) |
@@ -612,6 +612,7 @@ These go beyond the original BlackNova feature set.
 | Contraband | Void Relics at black-market sectors |
 | Newbie protection | Shields new players; admin overrides and opt-out |
 | Rumours | Paid tips with designed truthfulness |
+| Achievement badges | Issue #267: a badge case on the player profile and a `badges` list from `GET /api/v1/game/player/:id`. Five tiered badges (Trader, Commander, Colonist, Warrior, Veteran) follow the milestone levels as Bronze to Platinum rings, and five are earned once (Explorer at 100 sectors visited, Bounty Hunter, Raid Survivor, Lottery Winner, Team Founder). For show only: no credits, no skill points. NPCs earn none, a retired ship keeps its own and a new captain starts empty; the first use of badges after the update backfills what players had already done. Needs the update `add_player_badges`; `badges.enabled` hides them |
 | Goal missions | Issue #268: a **Missions** page with six long-term goals (Trader, Merchant, Explorer, Builder, Bounty Hunter, Warrior), three tiers each, a progress bar and a **Claim** button that pays credits once (a tier pays 1, 3 and 10 times its line's reward setting unless the admin changes it on Admin -> Missions); `missions.*` settings, `GET /api/v1/game/missions` and `POST .../missions/:key/claim`. Totals are kept in `player_counters`, claims in `mission_claims`; needs the update `add_missions`. Reset with the universe; NPCs never count |
 | NPC framework + LLM agents | Scripted factions, optional LLM control with prompt-injection defences and spend budgets |
 | REST API | `/api/v1/*` for game state, trading, combat, planets, messaging, bounties; built for an iPhone app |
@@ -664,7 +665,7 @@ of them had little we lack. Every idea worth doing now has its own issue, or was
 | Dump cargo: jettison commodities or colonists | Xenobe Rage | ✅ #264 |
 | Bank transfer limits against mule accounts | Xenobe Rage | ✅ #265 |
 | Contact the admin: a player form and an admin inbox | Xenobe Rage | ✅ #266 (`/contact-admin`, Admin -> Contact) |
-| Achievement badges on the player profile | xplosivoctopus/BlackNovaTraders | 📋 #267 |
+| Achievement badges on the player profile | xplosivoctopus/BlackNovaTraders | ✅ #267 |
 | Goal missions with claimable rewards | xplosivoctopus/BlackNovaTraders | ✅ #268 (and the Admin -> Missions page, #292) |
 | Admin-forced password reset | xplosivoctopus/BlackNovaTraders | ✅ #269 |
 | Player API token page | xplosivoctopus/BlackNovaTraders | ✅ #270 |

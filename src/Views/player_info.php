@@ -268,6 +268,58 @@
 </div>
 <?php endif; ?>
 
+<?php
+// The badge case (issue #267): the captain sees every badge, lit when earned and dimmed when not; anyone else sees the earned ones only.
+$badgeList = $badges ?? null;
+if ($badgeList !== null && !$isOwnProfile) {
+    $badgeList = array_values(array_filter($badgeList, fn($b) => $b['earned']));
+}
+?>
+<?php if (!empty($badgeList)): ?>
+<div class="badge-panel">
+    <h3 class="badge-title">Badges</h3>
+    <ul class="badge-case">
+        <?php foreach ($badgeList as $b): ?>
+            <?php
+            $ring = !$b['earned'] ? 'locked' : ($b['tiered'] ? (string)min(4, $b['tier']) : 'once');
+            $tip = $b['name'] . ': ' . $b['description'];
+            if ($b['earned'] && $b['earned_at']) {
+                $tip .= ' Earned ' . date('M j, Y', strtotime($b['earned_at'])) . '.';
+            }
+            if ($b['goal'] && $isOwnProfile) {
+                $tip .= ($b['earned'] ? ' Next: ' : ' ') . $b['goal'];
+            }
+            ?>
+            <li class="badge-item badge-ring-<?= htmlspecialchars($ring) ?> <?= $b['earned'] ? 'is-earned' : 'is-locked' ?>" title="<?= htmlspecialchars($tip) ?>">
+                <?php if ($b['image']): ?>
+                    <img class="badge-art" src="<?= htmlspecialchars($b['image']) ?>" alt="" width="72" height="72" loading="lazy">
+                <?php else: ?>
+                    <span class="badge-art badge-fallback" aria-hidden="true"><?= htmlspecialchars(mb_substr($b['name'], 0, 1)) ?></span>
+                <?php endif; ?>
+                <span class="badge-name"><?= htmlspecialchars($b['name']) ?></span>
+                <span class="badge-tier"><?php
+                    if (!$b['earned']) {
+                        echo 'Not earned yet';
+                    } elseif ($b['tiered']) {
+                        echo htmlspecialchars($b['tier_name']), $b['max_tier'] > 1 ? ' (' . (int)$b['tier'] . ' of ' . (int)$b['max_tier'] . ')' : '';
+                    } else {
+                        echo 'Earned';
+                    }
+                ?></span>
+                <?php if ($b['earned'] && $b['earned_at']): ?>
+                    <span class="badge-date"><?= htmlspecialchars(date('M j, Y', strtotime($b['earned_at']))) ?></span>
+                <?php elseif ($isOwnProfile && $b['goal']): ?>
+                    <span class="badge-goal"><?= htmlspecialchars($b['goal']) ?></span>
+                <?php endif; ?>
+                <?php if ($b['earned'] && $isOwnProfile && $b['tiered'] && $b['goal']): ?>
+                    <span class="badge-goal">Next: <?= htmlspecialchars($b['goal']) ?></span>
+                <?php endif; ?>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+</div>
+<?php endif; ?>
+
 <!-- Team Information -->
 <?php if ($targetPlayer['team_id']): ?>
 <div style="background: rgba(15, 76, 117, 0.2); padding: 20px; border-radius: 8px; border: 1px solid rgba(52, 152, 219, 0.3); margin-bottom: 30px;">

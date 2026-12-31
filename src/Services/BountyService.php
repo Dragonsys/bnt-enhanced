@@ -19,6 +19,14 @@ class BountyService
 
     public function __construct(private Database $db, private AlignmentRules $rules) {}
 
+    private ?BadgeService $badges = null;
+
+    /** The first bounty a captain collects earns the Bounty Hunter badge (issue #267). */
+    public function setBadges(BadgeService $badges): void
+    {
+        $this->badges = $badges;
+    }
+
     /** Tell a player when a bounty is placed on them (issue #276). */
     public function setAlerts(PlayerAlerts $alerts): void
     {
@@ -203,6 +211,7 @@ class BountyService
             ['k' => $killerId, 't' => $targetId]
         );
         $this->db->execute('UPDATE ships SET credits = credits + :a WHERE ship_id = :id', ['a' => $paid, 'id' => $killerId]);
+        $this->badges?->award($killerId, 'bounty_hunter');
         return $paid;
     }
 

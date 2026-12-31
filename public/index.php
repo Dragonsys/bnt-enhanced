@@ -160,6 +160,7 @@ $ibankModel->setTransferLimits(new TransferLimits($db, $config));
 $teamModel->setProtection($protectionService);
 $teamModel->setTreasury($teamTreasuryService);
 $teamModel->setFactions($asymmetricFactions);
+$teamModel->setBadges($badgeService);
 
 // Admin -> Performance: add this request to its route's hourly total once it has finished (also after an exit or error).
 register_shutdown_function(static function () use ($performanceMetrics, $requestStarted): void {
@@ -260,6 +261,7 @@ $upgradeController->setRepairs($repairService);
 $gameController->setComponentDamage($componentDamage);
 $playerInfoController = new PlayerInfoController($shipModel, $playerInfoModel, $session, $config, $alignmentService, $bountyService, $milestoneService, $searchService, $contactService);
 $playerInfoController->setDamageRanking($damageRanking);
+$playerInfoController->setBadges($badgeService);
 $ibankController = new IBankController($shipModel, $ibankModel, $session, $config);
 $ibankController->setPlanetCredits($planetCreditTransfer);
 $attackLogController = new AttackLogController($shipModel, $attackLogModel, $session, $config);
@@ -320,6 +322,7 @@ $apiMissionController = new ApiMissionController($missionService, $playerCounter
 $apiLotteryController = new \BNT\Controllers\ApiLotteryController($lotteryService, $apiMiddleware);
 $apiSelfDestructController = new \BNT\Controllers\ApiSelfDestructController($selfDestructService, $apiMiddleware);
 $apiRankingController = new \BNT\Controllers\ApiRankingController($rankingModel, $playerInfoModel, $damageRanking, $config, $apiMiddleware);
+$apiRankingController->setBadges($badgeService);
 $apiDeviceController = new ApiDeviceController($shipModel, $deviceService, $apiMiddleware);
 $eventController = new EventController($shipModel, $eventService, $session, $adminAuth, $config);
 $apiEventController = new ApiEventController($eventService, $apiMiddleware);

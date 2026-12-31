@@ -497,7 +497,7 @@ files back. A database updated for 3.0.0 is not meant to be used with 2.2.0.
 ### Upgrading from 3.2.x to 3.3.0
 
 3.3.0 (in development) has no breaking changes: PHP 8.4 and PostgreSQL 16 stay the minimums, `config/local.php` keeps working
-as it is, and every new setting has a default. So far it needs **four database updates**. Copy the release over the old folder
+as it is, and every new setting has a default. So far it needs **eight database updates**. Copy the release over the old folder
 as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply**:
 
 | Update | What it does |
@@ -509,15 +509,20 @@ as in [Upgrading](#upgrading) above, then open **Admin -> Database** and **Apply
 | `add_damage_ranking` | The damage ranking: each ship's round totals of ships and fighters destroyed, planet fighters destroyed and planets taken (four `round_*` columns on `ships`) |
 | `add_ship_docked` | Docked ships: which starbase a ship is docked at and since when (`ships.docked_sector`, `ships.docked_at`), so the Federation tow in sector 1 can wait for it |
 | `add_ship_replaced_by` | Starting over after a lost ship: links a retired ship to the ship that replaced it (`ships.replaced_by`), so a ban goes on the captain's live ship |
+| `add_player_badges` | Achievement badges: the badges each ship has earned and the tier of each (the table `player_badges`) |
 
 None of them deletes anything, and each can be run again safely. Until `add_lottery` is applied nothing breaks, but the Lottery page says that
 the update is needed, the menu has no Lottery link and no draw runs. Until `add_planet_markets` is applied nothing breaks
 either: the Market box on a planet's Manage page says the update is needed and no planet shows a market, and until `add_self_destruct` is applied the Self-destruct page says the same and nothing can be scuttled. Until `add_alert_email` is applied the Status page does not offer alert emails and none are sent, and until `add_damage_ranking` is applied no fight is counted and the Rankings page has no Damage tab. Until `add_ship_docked` is applied the Federation tow does not wait for ships docked at the starbase. The lottery's nine
 settings (`lottery.*`) are in the new **Lottery** group on **Admin -> Settings**, and the two for planet markets
-(`planet_market.enabled` and `planet_market.max_price`) are in the **Planets** group. The three for self-destruct (`self_destruct.*`) are in a new **Self-destruct** group, the three alert-email settings (`alerts.email_enabled`, `alerts.email_away_minutes` and `alerts.email_min_gap_minutes`) are in **Player alerts**, and the five for the damage ranking (`rankings.damage.*`: its switch and four weights) are in a new **Rankings** group, and the tow's waiting time for a docked ship (`starbase.tow_wait_minutes`) is in **Starbase prices**, which brings the page to
-171 settings in 21 groups. The draws run from the scheduler (see
+(`planet_market.enabled` and `planet_market.max_price`) are in the **Planets** group. The three for self-destruct (`self_destruct.*`) are in a new **Self-destruct** group, the three alert-email settings (`alerts.email_enabled`, `alerts.email_away_minutes` and `alerts.email_min_gap_minutes`) are in **Player alerts**, and the five for the damage ranking (`rankings.damage.*`: its switch and four weights) are in a new **Rankings** group, and the tow's waiting time for a docked ship (`starbase.tow_wait_minutes`) is in **Starbase prices**, and the switch for badges (`badges.enabled`) is in **Features**, which brings the page to
+172 settings in 21 groups. The draws run from the scheduler (see
 [Run the scheduler from cron](#7-run-the-scheduler-from-cron)) and need nothing else set up; the weekly draw is on Mondays and
 the mega draw on the 1st of the month, both at 00:00 in the server's time zone.
+
+Until `add_player_badges` is applied nothing breaks: no badges are earned, the profile has no badge case and the API's `badges`
+is `null`. Once it is applied, the first time a profile or the API shows badges (or the milestone check runs, every 30 minutes) turns what
+players had already reached into badges, so nobody starts from zero.
 
 ### Upgrading from 3.1.x to 3.2.0
 

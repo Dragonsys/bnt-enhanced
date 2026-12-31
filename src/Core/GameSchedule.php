@@ -88,9 +88,12 @@ final class GameSchedule
         if (isset($services['lotteryService'])) {
             $scheduler->registerTask('lottery_draw', [$services['lotteryService'], 'drawTask'], 10);   // weekly and mega lottery draws (issue #137)
         }
-        $scheduler->registerTask('milestone_news', function () use ($milestones) {
+        $badges = $services['badgeService'] ?? null;
+        $scheduler->registerTask('milestone_news', function () use ($milestones, $badges) {
+            $backfilled = $badges !== null ? $badges->backfill() : 0;   // badges for what captains had done before the update (issue #267), once
             $r = $milestones->scan();
-            return $milestones->enabled() ? "Milestones reached {$r['reached']}, announced {$r['announced']}" . ($r['baseline'] ? ' (baseline)' : '') : 'milestones disabled';
+            $text = $milestones->enabled() ? "Milestones reached {$r['reached']}, announced {$r['announced']}" . ($r['baseline'] ? ' (baseline)' : '') : 'milestones disabled';
+            return $text . ($backfilled > 0 ? ", badges backfilled $backfilled" : '');
         }, 30);
 
         // Game modes: after everything else, see whether the round is won. Once it is over the galaxy stands still:

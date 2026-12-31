@@ -29,6 +29,14 @@ class ApiRankingController extends ApiBaseController
         $this->middleware = $middleware;
     }
 
+    private ?\BNT\Services\BadgeService $badges = null;
+
+    /** The badges on a captain's profile (issue #267). */
+    public function setBadges(\BNT\Services\BadgeService $badges): void
+    {
+        $this->badges = $badges;
+    }
+
     /**
      * GET /game/rankings?sort=score&limit=100: the captains in rank order, destroyed ships included (`is_destroyed`; a
      * destroyed ship keeps the score it had when it was destroyed). `sort` is score (the default), damage,
@@ -77,7 +85,8 @@ class ApiRankingController extends ApiBaseController
 
     /**
      * GET /game/player/:id: the public profile of a captain. `damage` holds the round's totals and the damage `score`
-     * (null while the damage ranking is hidden). 404 PLAYER_NOT_FOUND for an unknown ship.
+     * (null while the damage ranking is hidden), and `badges` the achievement badges the captain has earned (an empty list
+     * for an NPC, null while badges are switched off or not installed). 404 PLAYER_NOT_FOUND for an unknown ship.
      */
     public function player(int $id): void
     {
@@ -89,6 +98,16 @@ class ApiRankingController extends ApiBaseController
         $damage = null;
         if ($this->damage !== null && $this->damage->enabled()) {
             $damage = $this->damage->of($id);
+        }
+        $badges = null;
+        if ($this->badges !== null && $this->badges->visible()) {
+            $badges = [];
+            foreach ($p['is_npc'] ? [] : $this->badges->caseOf($id) as $b) {
+                if ($b['earned']) {
+                    $badges[] = ['key' => $b['key'], 'name' => $b['name'], 'tier' => $b['tier'], 'tier_name' => $b['tiered'] ? $b['tier_name'] : null,
+                        'max_tier' => $b['max_tier'], 'earned_at' => $b['earned_at'], 'image' => $b['image']];
+                }
+            }
         }
         ApiResponse::success([
             'player' => [
@@ -104,6 +123,7 @@ class ApiRankingController extends ApiBaseController
                 'is_destroyed' => (bool)$p['ship_destroyed'],
                 'is_online' => (bool)$p['is_online'],
                 'damage' => $damage,
+                'badges' => $badges,
             ],
         ]);
     }

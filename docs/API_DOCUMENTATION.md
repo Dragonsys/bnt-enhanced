@@ -520,8 +520,33 @@ while `rankings.damage.enabled` is off or the database update `add_damage_rankin
 
 A captain's public profile, the same figures as the **Player Info** page: `ship_id`, `character_name`, `score`, `rank` (by score),
 `turns_used`, `ship_level`, `planets` (how many they own), `team`, `is_npc`, `is_destroyed`, `is_online` and `damage` (the object
-described under [`GET /api/v1/game/rankings`](#get-apiv1gamerankings), or `null` while the ranking is hidden), all in
+described under [`GET /api/v1/game/rankings`](#get-apiv1gamerankings), or `null` while the ranking is hidden) and `badges`, all in
 `data.player`. Errors: `PLAYER_NOT_FOUND` (404).
+
+`badges` (since 3.3.0) lists the achievement badges the captain has earned, in the order the profile shows them (the tiered ones
+first). It is an empty list for a captain with none and for an NPC, and `null` while badges are switched off
+(`badges.enabled`) or the database update `add_player_badges` is not applied. Each entry has `key`, `name`, `tier`, `tier_name`,
+`max_tier`, `earned_at` and `image`:
+
+| Field | Meaning |
+|---|---|
+| `key` | `trader`, `commander`, `colonist`, `warrior`, `veteran` (tiered) or `explorer`, `bounty_hunter`, `raid_survivor`, `lottery_winner`, `team_founder` (earned once) |
+| `name` | The badge's name as the profile shows it, for example `Bounty Hunter` |
+| `tier` | The highest tier earned, from 1; always 1 for a badge that is earned once |
+| `tier_name` | `Bronze`, `Silver`, `Gold` or `Platinum` for a tiered badge (a tier past the fourth stays `Platinum`), `null` for a badge that is earned once |
+| `max_tier` | How many tiers the badge has on this server (the number of milestone levels for its kind), 1 for a badge that is earned once |
+| `earned_at` | When that tier was earned, ISO 8601 |
+| `image` | The badge picture's path on the game's address (`/assets/art/badges/<key>.webp?v=...`), or `null` when the server has no picture for it; a client then draws its own |
+
+```json
+"badges": [
+  {"key": "trader", "name": "Trader", "tier": 2, "tier_name": "Silver", "max_tier": 4, "earned_at": "2026-12-30T18:04:12+00:00", "image": "/assets/art/badges/trader.webp?v=1798700000"},
+  {"key": "team_founder", "name": "Team Founder", "tier": 1, "tier_name": null, "max_tier": 1, "earned_at": "2026-12-02T09:30:00+00:00", "image": null}
+]
+```
+
+Only earned badges are listed; the unearned ones (and what they ask for) are in the [Player Guide](PLAYER_GUIDE.md#badges). A
+tiered badge follows the server's milestone levels, so `max_tier` can differ between servers.
 
 ---
 
@@ -1400,7 +1425,7 @@ curl -X POST https://yourdomain.com/api/v1/game/move/2 \
 
 For now, a few things exist only on the web pages. The IGB (bank) is web-only, apart from moving credits
 between your planets (the bank's transfer limits against mule accounts, `ibank.transfer_*`, apply to bank transfers on the web
-as well as to team treasury deposits here). The rankings and a captain's profile are read-only in the API (`game/rankings`, `game/player/:id`), but team and faction rankings and the profile's milestones and team list are web-only, and so is the search box (players, planets, sectors and your own
+as well as to team treasury deposits here). The rankings and a captain's profile are read-only in the API (`game/rankings`, `game/player/:id`), but team and faction rankings and the profile's milestones and team list are web-only (the profile's badges are in the API), and so is the search box (players, planets, sectors and your own
 messages) and the Contact the admin form. Also web-only are selling upgrade levels back (Downgrade),
 buying fighters and torpedoes at a starbase, and loading and unloading colonists at a port. Skills (including the exploration
 points) and the galaxy map (including what Blind Navigation hides on it) are not in the API yet either, nor are colonising

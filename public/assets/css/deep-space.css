@@ -236,3 +236,13 @@ body.ds {
 .ds .map-blind-note, .ds .scan-blind-note { color: #ffb04a; }
 .ds .modifier-note { color: var(--ds-muted); }
 .ds .rank-destroyed { border-color: #5a2a36; background: rgba(224, 85, 108, .12); color: #ff9aa8; border-radius: 999px; padding: 1px 8px; letter-spacing: .06em; }
+
+/* Achievement badges (issue #267): the badge case in the Deep Space look. */
+.ds .badge-panel { background: rgba(14, 24, 48, .6); border: 1px solid var(--ds-line); border-radius: 12px; }
+.ds .badge-title { margin: 0 0 14px; color: var(--ds-text); }
+.ds .badge-item { background: rgba(6, 12, 28, .6); border-color: var(--ds-line); border-radius: 12px; }
+.ds .badge-name { color: var(--ds-text); }
+.ds .badge-date, .ds .badge-goal { color: var(--ds-muted); }
+.ds .badge-fallback { background: var(--ds-accent-soft); color: var(--ds-text); }
+.ds .badge-ring-once { --badge-ring: var(--ds-accent); }
+.ds .badge-item.is-locked { border-color: var(--ds-line-strong); }

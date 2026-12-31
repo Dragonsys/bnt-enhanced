@@ -32,6 +32,14 @@ class MilestoneService
 
     public function __construct(private Database $db, private array $config) {}
 
+    private ?BadgeService $badges = null;
+
+    /** Save the matching badge tier (issue #267) whenever a level is recorded for a ship. */
+    public function setBadges(BadgeService $badges): void
+    {
+        $this->badges = $badges;
+    }
+
     public function enabled(): bool
     {
         return (bool)($this->config['milestones']['enabled'] ?? true);
@@ -125,6 +133,9 @@ class MilestoneService
                         continue;
                     }
                     $out['reached']++;
+                    if ($subjectType === 'ship') {
+                        $this->badges?->awardMilestone($id, $kind, $level, $levels);
+                    }
                     if ($announce) {
                         [$headline, $text] = $this->story($kind, $m['name'], $level, $levels);
                         $this->db->execute(

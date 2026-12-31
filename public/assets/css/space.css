@@ -345,3 +345,24 @@ a.btn, button.btn { box-sizing: border-box; font-family: inherit; line-height: i
 .nav-unexplored { color: #95a5a6; font-style: italic; }
 .modifier-note { color: #95a5a6; font-size: 13px; margin: 4px 0 12px 22px; }
 .rank-destroyed { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid #c0392b; border-radius: 3px; background: rgba(192, 57, 43, .18); color: #ff8a7a; font-size: 11px; font-weight: bold; letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
+
+/* Achievement badges (issue #267): the badge case on a captain's profile. A tiered badge has a ring that goes bronze, silver, gold and
+   platinum; a one-time badge has a blue ring; a badge not earned yet is dimmed. Without its picture a badge shows a plain circle with its initial. */
+.badge-panel { margin-bottom: 30px; padding: 20px; border: 1px solid rgba(52, 152, 219, .3); border-radius: 8px; background: rgba(15, 76, 117, .2); }
+.badge-title { margin: 0 0 15px; color: #f1c40f; }
+.badge-case { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.badge-item { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; width: 132px; padding: 10px 6px 8px; border: 1px solid rgba(149, 165, 166, .25); border-radius: 8px; background: rgba(0, 0, 0, .18); text-align: center; font-size: 12px; line-height: 1.35; cursor: help; }
+.badge-art { box-sizing: border-box; display: block; width: 72px; height: 72px; margin-bottom: 6px; border-radius: 50%; object-fit: contain; }
+.badge-fallback { display: flex; align-items: center; justify-content: center; border: 4px solid var(--badge-ring, #5d6d7e); background: rgba(255, 255, 255, .06); color: #ecf0f1; font-size: 30px; font-weight: bold; }
+img.badge-art { border: 4px solid var(--badge-ring, #5d6d7e); background: rgba(255, 255, 255, .04); padding: 2px; }
+.badge-name { color: #ecf0f1; font-size: 13px; font-weight: bold; }
+.badge-tier { color: var(--badge-ring, #95a5a6); font-weight: bold; }
+.badge-date, .badge-goal { color: #95a5a6; }
+.badge-goal { margin-top: 2px; font-size: 11px; }
+.badge-ring-1 { --badge-ring: #cd7f32; }
+.badge-ring-2 { --badge-ring: #c0c7cc; }
+.badge-ring-3 { --badge-ring: #f1c40f; }
+.badge-ring-4 { --badge-ring: #8ee3f5; }
+.badge-ring-once { --badge-ring: #5dade2; }
+.badge-item.is-locked { opacity: .5; border-style: dashed; }
+.badge-item.is-locked .badge-art { filter: grayscale(1); }

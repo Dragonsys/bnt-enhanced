@@ -494,6 +494,11 @@ routes page show the same ages, and the port in your own sector is always live. 
 in the same words as the port page: **Selling** (you can buy it, at "costs N cr each") or **Buying** (you can sell it, at
 "pays N cr each"), with the port's stock under a Selling price.
 
+Click a column heading to sort the table by it, and click again to reverse it; an arrow beside the heading shows the column
+and the direction. Ages sort by how old they are, and a price sorts by the price shown (in a commodity column the ports that
+sell come first, cheapest first, and the ports that buy follow, so the best payers head the list when you sort downwards).
+Ports with no price for that commodity always end up last.
+
 **Trade routes** (Routes in the menu). You can save up to 10 routes between two ports that sell different products, and
 run one up to 10 times per click. Each run buys this port's product, flies to the other port and sells it, and the next
 run carries the other product back. Runs stop for sector defences, hostile ships, too few turns, or a load that would
@@ -685,7 +690,7 @@ be attacked (Federation Police may attack Wanted ships), and a captain who is no
 With the alignment rules off, Federation space protects nobody. Attacks shift your alignment.
 
 **Attack logs** (Logs in the menu) list every attack you made and received, with the outcome (success, failure,
-destroyed or escaped), damage, sector and time, and totals. You also get a message from the Galactic Courier when someone
+destroyed or escaped), damage, sector and time, and totals. The Recent Activity table sorts when you click a column heading, and on Attacks Made and Attacks Received the headings sort the whole list, not just the page you are on; Previous and Next keep the order you picked. You also get a message from the Galactic Courier when someone
 attacks you, so you do not have to look there to find out (see Messages, news and events).
 
 ## The law: alignment, Wanted and bounties
@@ -699,7 +704,7 @@ starbases charge you, and whether Federation Police NPCs hunt you. Breaking the 
 **Bounties** (`/bounties`, for signed-in players). The board lists every captain with an open bounty, the Federation's
 and players' shares, who placed them, and where a Wanted captain was last seen (within 48 hours). You can place a bounty
 there or from a profile, paid from your IGB balance, for at least 10,000 credits. "Anonymous" hides your name from
-everyone for a 10% fee. The captain it is placed on gets a message with the amount and, unless it is anonymous, your name.
+everyone for a 10% fee. The captain it is placed on gets a message with the amount and, unless it is anonymous, your name. Click a heading on the board or in your own bounties to sort it.
 Player bounties expire after 30 days with half paid back, while Federation bounties last as long
 as the target is Wanted. The killer collects them if they are lawful.
 

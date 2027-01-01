@@ -31,14 +31,15 @@ ob_start();
 <table>
     <thead>
         <tr>
-            <th>ID</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Score</th>
-            <th>Credits</th>
-            <th>Turns</th>
-            <th>Team</th>
-            <th>Last Login</th>
+            <?php $keep = $search !== '' ? ['search' => $search] : []; ?>
+            <?= $sort->header('ID', 'id', '/admin/players', $keep) ?>
+            <?= $sort->header('Name', 'name', '/admin/players', $keep) ?>
+            <?= $sort->header('Email', 'email', '/admin/players', $keep) ?>
+            <?= $sort->header('Score', 'score', '/admin/players', $keep) ?>
+            <?= $sort->header('Credits', 'credits', '/admin/players', $keep) ?>
+            <?= $sort->header('Turns', 'turns', '/admin/players', $keep) ?>
+            <?= $sort->header('Team', 'team', '/admin/players', $keep) ?>
+            <?= $sort->header('Last Login', 'login', '/admin/players', $keep) ?>
             <th>Status</th>
             <th>Actions</th>
         </tr>

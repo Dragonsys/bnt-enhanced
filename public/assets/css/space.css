@@ -366,3 +366,13 @@ img.badge-art { border: 4px solid var(--badge-ring, #5d6d7e); background: rgba(2
 .badge-ring-once { --badge-ring: #5dade2; }
 .badge-item.is-locked { opacity: .5; border-style: dashed; }
 .badge-item.is-locked .badge-art { filter: grayscale(1); }
+
+/* Sortable table headers (issue #283). The header text is a button (tables sorted in the browser, sortable.js) or a link
+   (lists sorted on the server); both look like the header, with an arrow that follows the th's aria-sort. */
+.sort-btn, .sort-link { display: inline-flex; align-items: baseline; gap: .4em; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; text-decoration: none; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+.sort-btn::after, .sort-link::after { content: "\2195"; font-size: .85em; opacity: .4; }
+th[aria-sort="ascending"] > :is(.sort-btn, .sort-link)::after { content: "\25B2"; opacity: 1; }
+th[aria-sort="descending"] > :is(.sort-btn, .sort-link)::after { content: "\25BC"; opacity: 1; }
+.sort-btn:hover, .sort-link:hover { text-decoration: underline; }
+.sort-btn:focus-visible, .sort-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 2px; }
+.sort-status { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

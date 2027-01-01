@@ -6,6 +6,7 @@ namespace BNT\Controllers;
 
 use BNT\Core\Session;
 use BNT\Core\AdminAuth;
+use BNT\Core\TableSort;
 use BNT\Models\Ship;
 use BNT\Models\Universe;
 use BNT\Models\Planet;
@@ -183,7 +184,12 @@ class AdminController
             $params['search'] = "%$search%";
         }
 
-        $sql .= ' ORDER BY last_login DESC LIMIT 100';
+        // Sorted by a clicked column header (issue #283); the sort covers every player, then the first 100 are shown.
+        $sort = TableSort::fromQuery($_GET, [
+            'id' => 'ship_id', 'name' => 'lower(character_name)', 'email' => 'lower(email)', 'score' => 'score', 'credits' => 'credits',
+            'turns' => 'turns', 'team' => 'team', 'login' => 'last_login',
+        ], 'login', 'desc', 'ship_id');
+        $sql .= ' ' . $sort->orderBy() . ' LIMIT 100';
 
         $db = $this->shipModel->getDb();
         $players = $db->fetchAll($sql, $params);
@@ -570,6 +576,11 @@ class AdminController
             }
             $where .= ')';
         }
+        // Sorted by a clicked column header (issue #283), across every page.
+        $sort = TableSort::fromQuery($_GET, [
+            'id' => 'p.planet_id', 'name' => 'lower(p.planet_name)', 'sector' => 'p.sector_id', 'owner' => 'lower(s.character_name)',
+            'colonists' => 'p.colonists', 'base' => 'p.base',
+        ], 'id', 'asc', 'p.planet_id');
         $db = $this->planetModel->getDb();
         $from = ' FROM planets p LEFT JOIN ships s ON s.ship_id = p.owner' . $where;
         $total = (int)($db->fetchOne('SELECT COUNT(*) AS c' . $from, $params)['c'] ?? 0);
@@ -577,7 +588,7 @@ class AdminController
         $page = min($pages, max(1, (int)($_GET['page'] ?? 1)));
         $planets = $db->fetchAll(
             'SELECT p.planet_id, p.planet_name, p.sector_id, p.owner, p.colonists, p.base, s.character_name AS owner_name, s.is_npc AS owner_is_npc'
-            . $from . ' ORDER BY p.planet_id LIMIT ' . self::PLANETS_PER_PAGE . ' OFFSET ' . (($page - 1) * self::PLANETS_PER_PAGE),
+            . $from . ' ' . $sort->orderBy() . ' LIMIT ' . self::PLANETS_PER_PAGE . ' OFFSET ' . (($page - 1) * self::PLANETS_PER_PAGE),
             $params
         );
 

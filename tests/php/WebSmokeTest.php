@@ -3317,4 +3317,145 @@ class WebSmokeTest extends DbTestCase
             @unlink($local);
         }
     }
+    /** The position of each needle in the page, in the order given: the order of rows a sort produced. */
+    private function order(string $body, array $needles): array
+    {
+        $at = [];
+        foreach ($needles as $n) {
+            $p = strpos($body, $n);
+            $this->assertTrue($p !== false, "$n is on the page");
+            $at[$n] = (int)$p;
+        }
+        asort($at);
+        return array_keys($at);
+    }
+
+    /** Issue #283: the shared script sorts the short tables in the browser, so each page loads it and marks its table. */
+    public function testClientSortedTablesLoadTheSharedScript(): void
+    {
+        $script = $this->web('GET', '/assets/js/sortable.js');
+        $this->assertSame(200, $script['status'], 'the script is served');
+        $this->assertContains('aria-sort', $script['body']);
+        $this->assertContains("createElement('button')", $script['body'], 'the headers become buttons');
+
+        $this->db()->execute("UPDATE universe SET port_type = 'energy' WHERE sector_id = 1");
+        $me = $this->makePlayer('Sorter', ['sector' => 1, 'credits' => 500000, 'hull' => 5]);
+        $this->login($me);
+        $this->web('GET', '/port');
+        $ports = $this->web('GET', '/known-ports');
+        $this->assertPage($ports, 'known ports', ['<table class="sortable">', '/assets/js/sortable.js', 'data-sort-value="1"', 'data-sort-value="0"']);
+        $this->assertSame(1, substr_count($ports['body'], '/assets/js/sortable.js'), 'the script is loaded once');
+
+        $target = $this->makePlayer('Bounty Target', ['sector' => 5]);
+        $this->db()->execute('UPDATE ibank_accounts SET balance = 90000 WHERE ship_id = :id', ['id' => $me]);
+        $this->web('POST', '/bounties', ['csrf_token' => $this->csrf('/bounties'), 'target' => 'Bounty Target', 'amount' => '25000']);
+        $this->assertPage($this->web('GET', '/bounties'), 'bounty board', ['class="sortable"', '/assets/js/sortable.js', 'Bounty Target', 'data-sort-value="']);
+
+        $this->svc('attackLogModel')->logAttack($me, 'Sorter', $target, 'Bounty Target', 'ship', 'success', 40, 5);
+        $this->assertPage($this->web('GET', '/logs'), 'recent activity', ['<table class="sortable">', '/assets/js/sortable.js', 'data-sort-value="attacked"']);
+    }
+
+    /** Issue #283: Attacks Made and Received sort on the server, so a sort covers every page and paging keeps it. */
+    public function testAttackLogsSortOnTheServerAcrossPages(): void
+    {
+        $me = $this->makePlayer('Logger', ['sector' => 5]);
+        $foe = $this->makePlayer('Foe', ['sector' => 5]);
+        $log = $this->svc('attackLogModel');
+        for ($i = 1; $i <= 30; $i++) {
+            $id = $log->logAttack($me, 'Logger', $foe, 'Foe', 'ship', 'success', 1000 + $i * 11, 5);
+            $this->db()->execute("UPDATE attack_logs SET timestamp = now() - (:s * interval '1 minute') WHERE log_id = :id", ['s' => 100 - $i, 'id' => $id]);
+            $log->logAttack($foe, 'Foe', $me, 'Logger', 'ship', $i === 1 ? 'destroyed' : 'failure', $i * 7, 5);
+        }
+        $this->login($me);
+        $dmg = static fn(int $i): string => number_format(1000 + $i * 11);
+
+        // The newest attack comes first until a header is clicked; 25 to a page.
+        $def = $this->web('GET', '/logs/made');
+        $this->assertPage($def, 'made, default', ['aria-sort="descending"', 'Page 1 of 2', 'href="/logs/made?sort=time&amp;dir=asc"']);
+        $this->assertContains('href="/logs/made?page=2"', $def['body'], 'plain paging links while the default order is kept');
+
+        // Damage, largest first: the top of page 1 is the biggest hit and page 2 ends on the smallest, not just the first 25 re-sorted.
+        $p1 = $this->web('GET', '/logs/made?sort=damage&dir=desc');
+        $this->assertPage($p1, 'made by damage', ['Page 1 of 2', '<th scope="col" style="width: 120px;" aria-sort="descending">', 'page=2&amp;sort=damage&amp;dir=desc']);
+        $this->assertContains($dmg(30), $p1['body']);
+        $this->assertNotContains($dmg(1), $p1['body'], 'the smallest hit is not on the first page');
+        $this->assertSame([$dmg(30), $dmg(29), $dmg(6)], $this->order($p1['body'], [$dmg(6), $dmg(29), $dmg(30)]));
+        $p2 = $this->web('GET', '/logs/made?sort=damage&dir=desc&page=2');
+        $this->assertPage($p2, 'made by damage, page 2', ['Page 2 of 2', 'page=1&amp;sort=damage&amp;dir=desc']);
+        $this->assertContains($dmg(1), $p2['body']);
+        $this->assertNotContains($dmg(30), $p2['body']);
+
+        // Ascending, and the header now offers the reverse.
+        $asc = $this->web('GET', '/logs/made?sort=damage&dir=asc');
+        $this->assertPage($asc, 'made ascending', ['aria-sort="ascending"', 'sort=damage&amp;dir=desc']);
+        $this->assertContains($dmg(1), $asc['body']);
+        $this->assertNotContains($dmg(30), $asc['body']);
+
+        // Received sorts too, by its own wording: Defended (failure) before Destroyed, Hit last.
+        $rec = $this->web('GET', '/logs/received?sort=result&dir=asc');
+        $this->assertPage($rec, 'received by result', ['aria-sort="ascending"', 'Defended', 'Page 1 of 2']);
+        $this->assertNotContains('💀', $rec['body'], 'the one destroyed entry sorts after 29 Defended ones, off page 1');
+        $this->assertContains('💀', $this->web('GET', '/logs/received?sort=result&dir=asc&page=2')['body']);
+        $this->assertContains('💀', $this->web('GET', '/logs/received?sort=result&dir=desc')['body'], 'and first when reversed');
+
+        // A bad key or direction falls back to the newest first and is never put into the query.
+        foreach (['sort=bogus', 'sort=damage%3BDROP%20TABLE%20ships', 'sort=damage&dir=sideways', 'sort[]=damage', 'dir=desc&sort='] as $q) {
+            $r = $this->web('GET', '/logs/made?' . $q);
+            $this->assertPage($r, "made with $q");
+            $this->assertContains('Page 1 of 2', $r['body'], $q);
+        }
+        $this->assertContains('aria-sort="descending"', $this->web('GET', '/logs/made?sort=bogus')['body']);
+        $this->assertContains('sort=time&amp;dir=asc', $this->web('GET', '/logs/made?sort=bogus')['body'], 'the fallback is the Time column');
+        $this->assertSame(60, (int)$this->db()->fetchOne('SELECT COUNT(*) AS c FROM attack_logs')['c'], 'nothing typed reached the database');
+    }
+
+    /** Issue #283: Admin Players sorts on the server (before the 100 are cut), and the search stays in the header links. */
+    public function testAdminPlayersSortOnTheServer(): void
+    {
+        $this->makePlayer('Poor Pilot', ['credits' => 10]);
+        $this->makePlayer('Rich Pilot', ['credits' => 9000000]);
+        $this->makePlayer('Mid Pilot', ['credits' => 5000]);
+        $this->makePlayer('Someone Else', ['credits' => 99]);
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        $names = ['Poor Pilot', 'Rich Pilot', 'Mid Pilot'];
+
+        $desc = $this->web('GET', '/admin/players?sort=credits&dir=desc');
+        $this->assertPage($desc, 'players by credits', ['<th scope="col" aria-sort="descending">', 'sort=credits&amp;dir=asc']);
+        $this->assertSame(['Rich Pilot', 'Mid Pilot', 'Poor Pilot'], $this->order($desc['body'], $names));
+        $this->assertSame(['Poor Pilot', 'Mid Pilot', 'Rich Pilot'], $this->order($this->web('GET', '/admin/players?sort=credits&dir=asc')['body'], $names));
+        $this->assertSame(['Mid Pilot', 'Poor Pilot', 'Rich Pilot'], $this->order($this->web('GET', '/admin/players?sort=name&dir=asc')['body'], $names));
+
+        $found = $this->web('GET', '/admin/players?search=pilot&sort=credits&dir=desc');
+        $this->assertPage($found, 'sorted search', ['search=pilot&amp;sort=name&amp;dir=asc']);
+        $this->assertNotContains('Someone Else', $found['body']);
+        $this->assertSame(['Rich Pilot', 'Mid Pilot', 'Poor Pilot'], $this->order($found['body'], $names));
+
+        foreach (['sort=nope', 'sort=credits%3B--', 'dir=desc', 'sort=credits&dir=up'] as $q) {
+            $this->assertPage($this->web('GET', '/admin/players?' . $q), "players with $q", ['Rich Pilot']);
+        }
+        $this->assertContains('aria-sort="descending"', $this->web('GET', '/admin/players?sort=nope')['body'], 'the fallback is the last login, newest first');
+    }
+
+    /** Issue #283: Admin Planets sorts every page, and Next / Previous keep the sort and the search. */
+    public function testAdminPlanetsSortAcrossPages(): void
+    {
+        $this->web('POST', '/admin/login', ['csrf_token' => $this->csrf('/admin/login'), 'password' => 'secret']);
+        for ($i = 1; $i <= 55; $i++) {
+            $this->webPlanet(sprintf('Rock %02d', $i), 9, null, ['colonists' => $i * 1000]);
+        }
+        $p1 = $this->web('GET', '/admin/planets?sort=colonists&dir=desc');
+        $this->assertPage($p1, 'planets by colonists', ['page 1 of 2', '<th scope="col" aria-sort="descending">', 'page=2&amp;sort=colonists&amp;dir=desc']);
+        $this->assertContains('Rock 55', $p1['body']);
+        $this->assertNotContains('Rock 01<', $p1['body']);
+        $this->assertSame(['Rock 55', 'Rock 54', 'Rock 30'], $this->order($p1['body'], ['Rock 30', 'Rock 54', 'Rock 55']));
+        $p2 = $this->web('GET', '/admin/planets?sort=colonists&dir=desc&page=2');
+        $this->assertPage($p2, 'page 2', ['page 2 of 2', 'Rock 01', 'sort=colonists&amp;dir=desc']);
+        $this->assertNotContains('Rock 55', $p2['body']);
+
+        $name = $this->web('GET', '/admin/planets?search=rock&sort=name&dir=desc');
+        $this->assertPage($name, 'by name', ['55 planet(s) matching "rock"', 'search=rock&amp;page=2&amp;sort=name&amp;dir=desc', 'search=rock&amp;sort=name&amp;dir=asc']);
+        $this->assertSame(['Rock 55', 'Rock 06'], $this->order($name['body'], ['Rock 06', 'Rock 55']), 'Z to A puts the last name first');
+        $this->assertPage($this->web('GET', '/admin/planets?sort=owner;drop&dir=desc'), 'a bad key', ['page 1 of 2', 'Rock 01']);
+        $this->assertContains('aria-sort="ascending"', $this->web('GET', '/admin/planets?sort=zzz')['body'], 'the fallback is the ID, lowest first');
+    }
 }

@@ -4,10 +4,33 @@ declare(strict_types=1);
 namespace BNT\Models;
 
 use BNT\Core\Database;
+use BNT\Core\TableSort;
 use BNT\Services\AlignmentRules;
 
 class AttackLog
 {
+    /**
+     * The columns of the Attacks Made and Attacks Received pages that can be sorted (issue #283): key => SQL. The results
+     * sort by the wording the page shows, which differs a little between the two pages.
+     *
+     * @return array<string, string>
+     */
+    public static function sortColumns(string $side): array
+    {
+        $made = $side === 'made';
+        $other = $made ? 'defender_name' : 'attacker_name';
+        return [
+            ($made ? 'target' : 'attacker') => "lower($other)",
+            'type' => 'attack_type',
+            'result' => $made
+                ? "CASE result WHEN 'success' THEN 'Success' WHEN 'failure' THEN 'Failed' ELSE initcap(result) END"
+                : "CASE result WHEN 'success' THEN 'Hit' WHEN 'failure' THEN 'Defended' ELSE initcap(result) END",
+            'damage' => 'damage_dealt',
+            'sector' => 'sector',
+            'time' => 'timestamp',
+        ];
+    }
+
     public function __construct(private Database $db, private ?AlignmentRules $rules = null) {}
 
     private function tierOf(?int $shipId): ?string
@@ -110,12 +133,12 @@ class AttackLog
      * @param int $offset Offset for pagination
      * @return array List of attack logs
      */
-    public function getAttacksMadeBy(int $playerId, int $limit = 50, int $offset = 0): array
+    public function getAttacksMadeBy(int $playerId, int $limit = 50, int $offset = 0, ?TableSort $sort = null): array
     {
         // PDO requires LIMIT/OFFSET to be integers, so we cast them in the query
         $sql = 'SELECT * FROM attack_logs
             WHERE attacker_id = :player_id
-            ORDER BY timestamp DESC
+            ' . ($sort?->orderBy() ?? 'ORDER BY timestamp DESC') . '
             LIMIT ' . (int)$limit . ' OFFSET ' . (int)$offset;
         
         return $this->db->fetchAll($sql, ['player_id' => $playerId]);
@@ -129,12 +152,12 @@ class AttackLog
      * @param int $offset Offset for pagination
      * @return array List of attack logs
      */
-    public function getAttacksReceivedBy(int $playerId, int $limit = 50, int $offset = 0): array
+    public function getAttacksReceivedBy(int $playerId, int $limit = 50, int $offset = 0, ?TableSort $sort = null): array
     {
         // PDO requires LIMIT/OFFSET to be integers, so we cast them in the query
         $sql = 'SELECT * FROM attack_logs
             WHERE defender_id = :player_id
-            ORDER BY timestamp DESC
+            ' . ($sort?->orderBy() ?? 'ORDER BY timestamp DESC') . '
             LIMIT ' . (int)$limit . ' OFFSET ' . (int)$offset;
         
         return $this->db->fetchAll($sql, ['player_id' => $playerId]);

@@ -23,6 +23,23 @@ shell, `php scripts/set_admin_password.php` does the same, and a server that set
 [INSTALL.md](INSTALL.md#3-set-the-configuration)) changes it there instead. Bans, maintenance mode and a finished round
 never block the admin pages, and a signed-in admin can still play to check the game.
 
+**Wrong passwords are limited.** The admin login, the players' web login and `POST /api/v1/auth/login` all count wrong
+passwords, and only wrong ones: a correct sign-in never uses any of the allowance. Once an address (or, for players, an
+account) has used up its tries, the login is refused without looking at the password, even the right one, with "Too many
+failed logins. Please try again in N minutes." (the API answers `429` with a `Retry-After` header). Players are counted per
+address and per account (the email, whatever address it comes from), and the website and the app share the same counts. The
+admin login is counted per address, with a tighter limit, because there is only one password. The four numbers are under
+Admin -> Settings -> **Sign-in limits**: `security.login_ip_failures` (10), `security.login_account_failures` (5),
+`security.admin_login_failures` (5) and `security.login_window_minutes` (15). Each of the first three is how many wrong
+passwords get through in a row; after that one more try comes back every window divided by that number (with the defaults,
+one every 3 minutes for an account or for the admin login), and a quiet address or account is back to its full allowance
+after the window. Setting a limit to 0 turns it off. A correct sign-in clears the account's own count (and the admin
+address's), but never an address's player count, so one good account cannot wash away another's guesses. The address is the
+one the web server reports (`REMOTE_ADDR`), as for the password-reset limits: behind a proxy that does not pass the visitor's
+address on, everyone shares the proxy's, so the address limits are then worth raising or switching off. Someone who keeps
+guessing at an account can keep its owner out for the few minutes that count covers; a reset link or the admin's player
+editor still works, since neither uses the login.
+
 | Page | What it is for |
 |------|----------------|
 | **Dashboard** (`/admin`) | Game statistics and reminders (no universe yet, migrations pending, a newer release on GitHub) |
@@ -39,7 +56,7 @@ never block the admin pages, and a signed-in admin can still play to check the g
 | **Performance**, **Backups** | Server health and backups (below) |
 | **Images** | Replace the game's pictures with your own, or restore the shipped ones (below) |
 | **Game list** | List the game on the public game list, with its description, player counts and addresses ([Game list](#game-list)) |
-| **Settings** | 172 game settings in 21 groups, including the page style and width |
+| **Settings** | 176 game settings in 22 groups, including the page style and width |
 | **Logs**, **Statistics** | Admin and game logs; game statistics |
 | **Replays** | Fights that used chance in combat, each played again roll for roll ([Chance in combat](#chance-in-combat)) |
 
@@ -84,7 +101,7 @@ Settings come from these places, each overriding the one before:
    upgrades ([INSTALL.md](INSTALL.md#3-set-the-configuration));
 3. environment variables, optional, which win over `config/local.php` when set;
 4. `config/game_modes.php`: each game mode's preset;
-5. **Admin -> Settings** (`/admin/settings`): 172 settings in 21 groups (features, look, new players, turns,
+5. **Admin -> Settings** (`/admin/settings`): 176 settings in 22 groups (features, look, new players, turns,
    starbase prices, bank, lottery, planets, missions, law and bounties, newbie protection, free rebuild, rankings, self-destruct, repairs, chance in combat, travel, trade routes, events and combat, player alerts,
    communication), each checked against a range and taking effect on the next page load;
 6. the current **round's** settings (mode, length, starting turns and credits, production and so on), fixed when the

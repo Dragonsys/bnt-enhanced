@@ -207,6 +207,20 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
 
 ### Fixed
 
+- **Failed logins are throttled (#336).** Password reset and change-password were rate limited, but logging in was not: the web
+  login, `POST /api/v1/auth/login` and the admin login took as many guesses as anyone cared to send. Now wrong passwords are
+  counted, using the same rate limiter as the other limited calls. Players are limited per address and per account (the email,
+  lower-cased), and the website and the API share the same counts, so switching between them gains nothing. The admin login has
+  its own, tighter count per address, since there is only one password. Only wrong passwords count, a correct sign-in costs
+  nothing (and clears that account's own count), and the limit is checked before the password is, so a locked-out guesser can't keep
+  trying and even the right password is refused until the wait is over. The web pages say "Too many failed logins. Please try
+  again in N minutes." and the API answers `429` with `Retry-After`, like the other limited calls; `auth/start-over`, which takes
+  the same credentials, is limited the same way. Four new settings in a new **Sign-in limits** group on Admin -> Settings:
+  `security.login_ip_failures` (10), `security.login_account_failures` (5), `security.admin_login_failures` (5) and
+  `security.login_window_minutes` (15). A limit is how many wrong passwords get through in a row; after that one more try
+  comes back every window divided by the limit, which is every 3 minutes for an account or the admin login by default. A limit of 0
+  turns it off. That brings Admin -> Settings to 176 settings in 22 groups. No database update is needed, as the counts live in the
+  existing `api_rate_buckets` table. The Admin Guide, API documentation and Player Guide describe it.
 - **A ship that is destroyed for good no longer locks the captain out (#328).** A ship destroyed with no escape pod and no free
   rebuild due was "gone": signing in said "Please create a new account", yet registering with the same email answered "Email
   already registered", so the player had no way back. Signing in now leads to a new page, `/start-over`, which says the ship is

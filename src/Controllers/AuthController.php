@@ -39,6 +39,14 @@ class AuthController
         $this->bans = $bans;
     }
 
+    /** Wrong passwords are counted per address and per account (issue #336); without it sign-in is not limited. */
+    private ?\BNT\Services\LoginThrottle $throttle = null;
+
+    public function setLoginThrottle(\BNT\Services\LoginThrottle $throttle): void
+    {
+        $this->throttle = $throttle;
+    }
+
     public function showLogin(): string
     {
         if ($this->session->isLoggedIn()) {
@@ -69,13 +77,24 @@ class AuthController
             exit;
         }
 
+        // Used-up limit: refuse before the password is looked at, so more guessing gets nothing.
+        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+        $retry = $this->throttle ? $this->throttle->playerRetryAfter((string)$email, $ip) : 0;
+        if ($retry > 0) {
+            $this->session->set('error', \BNT\Services\LoginThrottle::message($retry));
+            header('Location: /');
+            exit;
+        }
+
         $ship = $this->shipModel->authenticate($email, $password);
 
         if (!$ship) {
+            $this->throttle?->playerFailed((string)$email, $ip);
             $this->session->set('error', 'Invalid email or password');
             header('Location: /');
             exit;
         }
+        $this->throttle?->playerSucceeded((string)$email);
 
         if ($this->bans && ($ban = $this->bans->activeFor((int)$ship['ship_id'], $_SERVER['REMOTE_ADDR'] ?? null))) {
             $this->session->set('error', \BNT\Services\BanService::describe($ban));

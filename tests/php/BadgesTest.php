@@ -790,7 +790,7 @@ final class BadgesTest extends DbTestCase
         $this->assertTrue(isset($specs['badges.enabled']), 'badges.enabled is on Admin -> Settings');
         $this->assertSame('Features', $specs['badges.enabled']['group']);
         $this->assertTrue(GameSettings::get(self::$config, 'badges.enabled'), 'on by default');
-        $this->assertSame(172, count($specs));
+        $this->assertSame(176, count($specs));
         $this->assertSame('add_player_badges', Migrator::ORDER[count(Migrator::ORDER) - 1], 'registered as the newest update');
         $this->assertSame('add_ship_replaced_by', Migrator::ORDER[count(Migrator::ORDER) - 2]);
         $this->assertTrue(isset((new Migrator($this->db()))->files()['add_player_badges']), 'the migrator finds the file');

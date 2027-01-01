@@ -516,7 +516,7 @@ the update is needed, the menu has no Lottery link and no draw runs. Until `add_
 either: the Market box on a planet's Manage page says the update is needed and no planet shows a market, and until `add_self_destruct` is applied the Self-destruct page says the same and nothing can be scuttled. Until `add_alert_email` is applied the Status page does not offer alert emails and none are sent, and until `add_damage_ranking` is applied no fight is counted and the Rankings page has no Damage tab. Until `add_ship_docked` is applied the Federation tow does not wait for ships docked at the starbase. The lottery's nine
 settings (`lottery.*`) are in the new **Lottery** group on **Admin -> Settings**, and the two for planet markets
 (`planet_market.enabled` and `planet_market.max_price`) are in the **Planets** group. The three for self-destruct (`self_destruct.*`) are in a new **Self-destruct** group, the three alert-email settings (`alerts.email_enabled`, `alerts.email_away_minutes` and `alerts.email_min_gap_minutes`) are in **Player alerts**, and the five for the damage ranking (`rankings.damage.*`: its switch and four weights) are in a new **Rankings** group, and the tow's waiting time for a docked ship (`starbase.tow_wait_minutes`) is in **Starbase prices**, and the switch for badges (`badges.enabled`) is in **Features**, which brings the page to
-172 settings in 21 groups. The draws run from the scheduler (see
+176 settings in 22 groups. The draws run from the scheduler (see
 [Run the scheduler from cron](#7-run-the-scheduler-from-cron)) and need nothing else set up; the weekly draw is on Mondays and
 the mega draw on the 1st of the month, both at 00:00 in the server's time zone.
 

@@ -219,6 +219,7 @@ class Services
         $s['newsService'] = $news = new NewsService($db, $validator, $filter, $press, $protection, $config);
         $news->setNpcAnswerer([new \BNT\NpcAgent\NpcInterviewAnswerer($db, $config), 'answer']);
         $s['passwordResetService'] = new PasswordResetService($db, $ship, $mailer, new RateLimiter($db), $config);
+        $s['loginThrottle'] = new \BNT\Services\LoginThrottle(new RateLimiter($db), $config);   // failed sign-ins (issue #336)
         $s['forcedPasswordReset'] = new \BNT\Services\ForcedPasswordReset($db, $apiAuth, $config);
         $s['contactRequestService'] = new \BNT\Services\ContactRequestService($db, $press, $mailer, $config);   // Contact the admin (issue #266)
         $s['contentTasks'] = new ContentSchedulerTasks($protection, $news, $rumours);

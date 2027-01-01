@@ -42,6 +42,11 @@ only once) and put it in the app. The page lists each token's name, when it was 
 revoke one token or all of them at once, which signs that app out straight away. You can hold a limited number of tokens
 at a time (10 by default).
 
+**Signing in.** If you give the wrong password a few times in a row, the game stops accepting sign-ins for a while, and it says
+"Too many failed logins. Please try again in a few minutes." The wait applies to your account and to your address, on the
+website and in apps alike, and it also refuses the right password until it is over, so wait it out and try again. A
+correct sign-in never counts against you.
+
 **Changing your password.** **Change password** on the Status page (`/settings/password`) asks for your current password
 and a new one (twice). Changing it signs out every app that uses one of your API tokens, so make a new token afterwards.
 If the game administrator makes you change your password (after a leak, for example), the next page you open is this

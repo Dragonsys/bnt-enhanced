@@ -234,6 +234,12 @@ final class GameSettings
             'contact.daily_limit' => ['int', 'Contact the admin: requests a player may send in 24 hours (0 = the page is closed)', 0, 100],
             'contact.email_admin' => ['bool', 'Contact the admin: also email each new request to the admin address (set in config/local.php; needs working mail)'],
         ],
+        'Sign-in limits' => [
+            'security.login_ip_failures' => ['int', 'Player sign-in (website and API): wrong passwords one address may give in a burst (0 = no limit)', 0, 1000],
+            'security.login_account_failures' => ['int', 'Player sign-in: wrong passwords one account may get in a burst, from any address (0 = no limit)', 0, 1000],
+            'security.admin_login_failures' => ['int', 'Admin sign-in: wrong passwords one address may give in a burst (0 = no limit)', 0, 1000],
+            'security.login_window_minutes' => ['int', 'Minutes a full burst of wrong passwords takes to be earned back, for all three limits; after a burst, one more try comes back every window / burst minutes', 1, 1440],
+        ],
     ];
 
     private const TRUE = ['1', 't', 'true', 'yes', 'on'];

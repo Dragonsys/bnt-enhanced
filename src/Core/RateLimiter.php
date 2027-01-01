@@ -21,7 +21,19 @@ class RateLimiter
     public function consume(string $key, int $perMinute): array
     {
         $perMinute = max(1, $perMinute);
-        $ratePerSecond = $perMinute / 60.0;
+        return $this->take($key, $perMinute, $perMinute / 60.0);
+    }
+
+    /**
+     * Take one token from a bucket of $capacity tokens that refills $ratePerSecond tokens a second. consume() is the
+     * per-minute case; a slower refill (capacity 5, one token every 3 minutes) gives "5 failures, then one every 3 minutes".
+     *
+     * @return array{allowed: bool, retry_after: int, remaining: int, limit: int}
+     */
+    public function take(string $key, int $capacity, float $ratePerSecond): array
+    {
+        $perMinute = max(1, $capacity);
+        $ratePerSecond = max(0.000001, $ratePerSecond);
         $row = $this->db->fetchOne(
             'INSERT INTO api_rate_buckets (bucket_key, tokens, updated_at)
              VALUES (:k, CAST(:cap AS DOUBLE PRECISION) - 1, clock_timestamp())
@@ -46,5 +58,34 @@ class RateLimiter
         $have = (float)($bucket['tokens'] ?? 0.0);
         $retry = (int)max(1, ceil((1.0 - $have) / $ratePerSecond));
         return ['allowed' => false, 'retry_after' => $retry, 'remaining' => 0, 'limit' => $perMinute];
+    }
+
+    /**
+     * Look at a bucket without taking anything: is at least one token there? The sign-in limits count failures only
+     * (take() after a wrong password), so a correct password never costs anything.
+     *
+     * @return array{allowed: bool, retry_after: int}
+     */
+    public function peek(string $key, int $capacity, float $ratePerSecond): array
+    {
+        $capacity = max(1, $capacity);
+        $ratePerSecond = max(0.000001, $ratePerSecond);
+        $row = $this->db->fetchOne(
+            'SELECT LEAST(CAST(:cap AS DOUBLE PRECISION),
+                          tokens + EXTRACT(EPOCH FROM (clock_timestamp() - updated_at)) * CAST(:rate AS DOUBLE PRECISION)) AS tokens
+             FROM api_rate_buckets WHERE bucket_key = :k',
+            ['k' => $key, 'cap' => $capacity, 'rate' => $ratePerSecond]
+        );
+        $have = $row ? (float)$row['tokens'] : (float)$capacity;
+        if ($have >= 1.0) {
+            return ['allowed' => true, 'retry_after' => 0];
+        }
+        return ['allowed' => false, 'retry_after' => (int)max(1, ceil((1.0 - $have) / $ratePerSecond))];
+    }
+
+    /** Start a bucket over (full again), e.g. after a correct sign-in. */
+    public function forget(string $key): void
+    {
+        $this->db->execute('DELETE FROM api_rate_buckets WHERE bucket_key = :k', ['k' => $key]);
     }
 }

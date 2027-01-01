@@ -126,6 +126,12 @@ $config = [
         'session_lifetime' => 3600, // 1 hour
         'password_min_length' => 8,
         'password_max_length' => 72, // bcrypt limit
+        // Failed sign-ins (issue #336): wrong passwords only, a correct one never counts. Each is the number of failures let
+        // through in a burst; after that one more is allowed every login_window_minutes / N minutes. 0 switches a limit off.
+        'login_ip_failures' => 10,      // players: per address (website and API share it)
+        'login_account_failures' => 5,  // players: per account, whatever the address
+        'admin_login_failures' => 5,    // the admin login: per address (there is only one password)
+        'login_window_minutes' => 15,   // the time N failures take to count as used up and to be earned back
         // bcrypt hash of the admin password: chosen in the web installer (/setup/) or with scripts/set_admin_password.php
         // and saved in config/local.php, or given as ADMIN_PASSWORD_HASH. There is no default: admin sign-in stays off
         // until one is set.

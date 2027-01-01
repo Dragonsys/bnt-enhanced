@@ -207,6 +207,7 @@ if ($session->isLoggedIn() && $session->getUserId()) {
 // Initialize controllers
 $authController = new AuthController($shipModel, $session, $config);
 $authController->setBans($banService);
+$authController->setLoginThrottle($loginThrottle);
 $authController->setFactions($asymmetricFactions);
 $serverAdminController = new \BNT\Controllers\ServerAdminController($session, $adminAuth, $performanceMetrics, $backupService, $config);
 $adminToolsController = new \BNT\Controllers\AdminToolsController($db, $session, $adminAuth, $banService, $announcementService, $maintenanceMode, $config);
@@ -270,6 +271,7 @@ $newsController->setGameRules($gameRules);
 $authController->setNews(new News($db));
 $skillController = new SkillController($shipModel, $skillModel, $session, $config);
 $adminController = new AdminController($shipModel, $universeModel, $planetModel, $teamModel, $session, $adminAuth, $config, $planetIndependence);
+$adminController->setLoginThrottle($loginThrottle);
 $adminController->setUniverseGenerator($universeGenerator);
 $artAdminController = new ArtAdminController($session, $adminAuth, $config);
 
@@ -280,6 +282,7 @@ $apiMiddleware->setBans($banService);
 // Initialize API controllers
 $apiAuthController = new ApiAuthController($shipModel, $apiAuth, $session, $config);
 $apiAuthController->setBans($banService);
+$apiAuthController->setLoginThrottle($loginThrottle);
 $apiAuthController->setMiddleware($apiMiddleware);
 $apiAuthController->setFactions($asymmetricFactions);
 $apiAuthController->setStartOver($startOverService);

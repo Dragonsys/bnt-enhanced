@@ -41,6 +41,14 @@ class ApiAuthController
         $this->bans = $bans;
     }
 
+    /** Wrong passwords are counted per address and per account, as on the website (issue #336). */
+    private ?\BNT\Services\LoginThrottle $throttle = null;
+
+    public function setLoginThrottle(\BNT\Services\LoginThrottle $throttle): void
+    {
+        $this->throttle = $throttle;
+    }
+
     /** POST /auth/start-over: a captain whose ship is gone starts over as a new captain on the same login (issue #328). */
     private ?\BNT\Services\StartOverService $startOver = null;
 
@@ -66,11 +74,20 @@ class ApiAuthController
             ]);
         }
 
+        // Used-up limit: answer 429 before the password is looked at, so more guessing gets nothing.
+        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+        $who = is_string($email) ? $email : '';
+        if ($this->throttle && ($retry = $this->throttle->playerRetryAfter($who, $ip)) > 0) {
+            ApiResponse::tooManyRequests($retry, $this->throttle->playerLimit());
+        }
+
         $ship = $this->shipModel->authenticate($email, $password);
 
         if (!$ship) {
+            $this->throttle?->playerFailed($who, $ip);
             ApiResponse::error('Invalid email or password', 'INVALID_CREDENTIALS', 401);
         }
+        $this->throttle?->playerSucceeded($who);
 
         if ($this->bans && ($ban = $this->bans->activeFor((int)$ship['ship_id'], $_SERVER['REMOTE_ADDR'] ?? null))) {
             ApiResponse::error(\BNT\Services\BanService::describe($ban), 'BANNED', 403);

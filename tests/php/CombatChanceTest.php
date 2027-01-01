@@ -185,8 +185,8 @@ final class CombatChanceTest extends DbTestCase
             $this->assertSame($default, GameSettings::get(self::$config, 'combat_chance.' . $key), "$key default in config.php");
         }
         $this->assertFalse(GameSettings::get(self::$config, 'combat_chance.enabled'), 'chance in combat is off by default');
-        $this->assertSame(172, count($specs));
-        $this->assertSame(21, count(GameSettings::GROUPS));
+        $this->assertSame(176, count($specs));
+        $this->assertSame(22, count(GameSettings::GROUPS));
         $this->assertFalse((new CombatChance(self::$config))->enabled());
         $this->assertFalse((new CombatChance([]))->enabled(), 'a config without the section is the shipped one');
         $this->assertSame(CombatChance::DEFAULTS, (new CombatChance([]))->settings());

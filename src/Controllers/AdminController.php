@@ -31,6 +31,14 @@ class AdminController
         private ?\BNT\Services\PlanetIndependenceService $independence = null
     ) {}
 
+    /** Wrong admin passwords are counted per address (issue #336); without it the login is not limited. */
+    private ?\BNT\Services\LoginThrottle $throttle = null;
+
+    public function setLoginThrottle(\BNT\Services\LoginThrottle $throttle): void
+    {
+        $this->throttle = $throttle;
+    }
+
     /**
      * Show admin login form
      */
@@ -65,11 +73,22 @@ class AdminController
 
         $password = $_POST['password'] ?? '';
 
+        // Used-up limit: refuse before the password is looked at (issue #336).
+        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+        $retry = $this->throttle ? $this->throttle->adminRetryAfter($ip) : 0;
+        if ($retry > 0) {
+            $this->session->set('error', \BNT\Services\LoginThrottle::message($retry));
+            header('Location: /admin/login');
+            exit;
+        }
+
         if ($this->adminAuth->authenticate($password)) {
+            $this->throttle?->adminSucceeded($ip);
             header('Location: /admin');
             exit;
         }
 
+        $this->throttle?->adminFailed($ip);
         $this->session->set('error', 'Invalid admin password');
         header('Location: /admin/login');
         exit;

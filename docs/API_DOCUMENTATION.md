@@ -86,6 +86,11 @@ Login and receive an API token.
 - `403` `PASSWORD_CHANGE_REQUIRED` - The game administrator made this player choose a new password. No token is given
   until it has been changed on the website (or with `auth/forgot-password` and `auth/reset-password`)
 - `422` - Validation error
+- `429` `RATE_LIMITED` - Too many wrong passwords from this address or for this account (by default 10 per address and 5 per
+  account, earned back over 15 minutes; Admin -> Settings -> **Sign-in limits**). The answer carries a `Retry-After` header in
+  seconds and is given without checking the password, so a correct one is refused too until the wait is over. Only wrong
+  passwords count; a successful login never does. The website's login shares the same counts, and `auth/start-over`, which
+  takes the same credentials, is limited in the same way
 
 Signing in with a destroyed ship starts it over. With an escape pod, the ship restarts in sector 1 with every component at 0
 and a respawn shield. Without one, a small ship (average component level at or below `rebuild.max_average_level`, 8 by
@@ -129,7 +134,7 @@ carry over. If an escape pod or a free rebuild turns out to be available, that r
 `rebuild`, the `ship_id` is the old one, and no name is used).
 
 **Error Responses:**
-- `401` `INVALID_CREDENTIALS`, `403` `BANNED`, `403` `PASSWORD_CHANGE_REQUIRED`: as for login (a banned account cannot start over)
+- `401` `INVALID_CREDENTIALS`, `403` `BANNED`, `403` `PASSWORD_CHANGE_REQUIRED`, `429` `RATE_LIMITED`: as for login (a banned account cannot start over)
 - `422` - Validation error: `character_name` missing, shorter than 3 or longer than 50 characters
 - `409` `NAME_EXISTS` - The character name is taken
 - `409` `NOT_DESTROYED` - The ship is not destroyed, so there is nothing to start over from (log in instead)
@@ -1342,6 +1347,9 @@ with a `Retry-After` header (in seconds):
 ```json
 { "success": false, "error": { "message": "Rate limit exceeded. Retry in 2 seconds.", "code": "RATE_LIMITED", "details": { "retry_after": 2 } } }
 ```
+
+`auth/login` and `auth/start-over` have no token yet, so they have their own limit on wrong passwords (see `auth/login`
+above). It answers the same way, and `X-RateLimit-Limit` is the smaller of the two failure limits.
 
 ---
 

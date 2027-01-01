@@ -501,7 +501,7 @@ class PlayerAlertsTest extends DbTestCase
         $this->assertSame(['ok' => true, 'value' => 0], GameSettings::validate('alerts.bundle_minutes', '0'));
         $this->assertFalse(GameSettings::validate('alerts.bundle_minutes', '1441')['ok']);
         $this->assertFalse(GameSettings::validate('alerts.bundle_minutes', '-1')['ok']);
-        $this->assertSame(172, count($specs));
+        $this->assertSame(176, count($specs));
     }
 
     public function testTheBundleWindowIsKeptInRange(): void

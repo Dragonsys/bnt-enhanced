@@ -23,12 +23,12 @@
         <table>
             <thead>
                 <tr>
-                    <?= $sort->header('Target', 'target', '/logs/made', [], ['style' => 'width: 150px;']) ?>
-                    <?= $sort->header('Attack Type', 'type', '/logs/made', [], ['style' => 'width: 100px;']) ?>
-                    <?= $sort->header('Result', 'result', '/logs/made', [], ['style' => 'width: 100px;']) ?>
-                    <?= $sort->header('Damage Dealt', 'damage', '/logs/made', [], ['style' => 'width: 120px;']) ?>
-                    <?= $sort->header('Sector', 'sector', '/logs/made', [], ['style' => 'width: 80px;']) ?>
-                    <?= $sort->header('Time', 'time', '/logs/made', [], ['style' => 'width: 180px;']) ?>
+                    <th scope="col" style="width: 150px;"<?= $sort->ariaSort('target') ?>><?= $sort->link('Target', 'target', '/logs/made') ?></th>
+                    <th scope="col" style="width: 100px;"<?= $sort->ariaSort('type') ?>><?= $sort->link('Attack Type', 'type', '/logs/made') ?></th>
+                    <th scope="col" style="width: 100px;"<?= $sort->ariaSort('result') ?>><?= $sort->link('Result', 'result', '/logs/made') ?></th>
+                    <th scope="col" style="width: 120px;"<?= $sort->ariaSort('damage') ?>><?= $sort->link('Damage Dealt', 'damage', '/logs/made') ?></th>
+                    <th scope="col" style="width: 80px;"<?= $sort->ariaSort('sector') ?>><?= $sort->link('Sector', 'sector', '/logs/made') ?></th>
+                    <th scope="col" style="width: 180px;"<?= $sort->ariaSort('time') ?>><?= $sort->link('Time', 'time', '/logs/made') ?></th>
                 </tr>
             </thead>
             <tbody>

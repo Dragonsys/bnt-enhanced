@@ -85,6 +85,16 @@ final class TableSortTest extends TestCase
         $this->assertContains('&lt;b&gt;', $s->header('<b>', 'name', '/list'), 'the label is escaped');
     }
 
+    public function testViewsCanWriteTheirOwnHeaderCells(): void
+    {
+        $s = $this->sort(['sort' => 'name', 'dir' => 'desc']);
+        $this->assertSame(' aria-sort="descending"', $s->ariaSort('name'));
+        $this->assertSame('', $s->ariaSort('credits'));
+        $this->assertSame('', $s->ariaSort('unlisted'));
+        $this->assertSame('<a class="sort-link" href="/list?sort=name&amp;dir=asc">Name</a>', $s->link('Name', 'name', '/list'));
+        $this->assertSame('Plain &amp; simple', $s->link('Plain & simple', 'unlisted', '/list'));
+    }
+
     public function testTheSortScriptTagIsWrittenOncePerPage(): void
     {
         $first = Html::sortableScript();

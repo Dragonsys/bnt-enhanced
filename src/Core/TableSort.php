@@ -99,15 +99,32 @@ final class TableSort
         foreach ($attributes as $name => $value) {
             $extra .= ' ' . htmlspecialchars($name, ENT_QUOTES) . '="' . htmlspecialchars($value, ENT_QUOTES) . '"';
         }
+        return '<th scope="col"' . $this->ariaSort($key) . $extra . '>' . $this->link($label, $key, $path, $params) . '</th>';
+    }
+
+    /** The aria-sort attribute (with a leading space) for the column now sorted by, or '' for any other column. */
+    public function ariaSort(string $key): string
+    {
+        if ($key !== $this->key || !array_key_exists($key, $this->columns)) {
+            return '';
+        }
+        return ' aria-sort="' . ($this->dir === 'asc' ? 'ascending' : 'descending') . '"';
+    }
+
+    /**
+     * What goes inside a sortable column's <th>, for views that write the <th> themselves: the sort link, or just the
+     * label when the key is not in the whitelist.
+     * @param array<string, mixed> $params the page's parameters to keep (search ...), without page
+     */
+    public function link(string $label, string $key, string $path, array $params = []): string
+    {
         $text = htmlspecialchars($label, ENT_QUOTES);
         if (!array_key_exists($key, $this->columns)) {
-            return '<th scope="col"' . $extra . '>' . $text . '</th>';
+            return $text;
         }
-        $active = $key === $this->key;
-        $next = $active && $this->dir === 'asc' ? 'desc' : 'asc';
+        $next = $key === $this->key && $this->dir === 'asc' ? 'desc' : 'asc';
         $href = self::build($path, $params + ['sort' => $key, 'dir' => $next]);
-        return '<th scope="col"' . ($active ? ' aria-sort="' . ($this->dir === 'asc' ? 'ascending' : 'descending') . '"' : '') . $extra . '>'
-            . '<a class="sort-link" href="' . htmlspecialchars($href, ENT_QUOTES) . '">' . $text . '</a></th>';
+        return '<a class="sort-link" href="' . htmlspecialchars($href, ENT_QUOTES) . '">' . $text . '</a>';
     }
 
     /** @param array<string, mixed> $params */

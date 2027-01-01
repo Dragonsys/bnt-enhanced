@@ -3376,7 +3376,7 @@ class WebSmokeTest extends DbTestCase
 
         // Damage, largest first: the top of page 1 is the biggest hit and page 2 ends on the smallest, not just the first 25 re-sorted.
         $p1 = $this->web('GET', '/logs/made?sort=damage&dir=desc');
-        $this->assertPage($p1, 'made by damage', ['Page 1 of 2', '<th scope="col" aria-sort="descending" style="width: 120px;">', 'page=2&amp;sort=damage&amp;dir=desc']);
+        $this->assertPage($p1, 'made by damage', ['Page 1 of 2', '<th scope="col" style="width: 120px;" aria-sort="descending">', 'page=2&amp;sort=damage&amp;dir=desc']);
         $this->assertContains($dmg(30), $p1['body']);
         $this->assertNotContains($dmg(1), $p1['body'], 'the smallest hit is not on the first page');
         $this->assertSame([$dmg(30), $dmg(29), $dmg(6)], $this->order($p1['body'], [$dmg(6), $dmg(29), $dmg(30)]));

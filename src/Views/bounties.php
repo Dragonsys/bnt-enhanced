@@ -32,7 +32,7 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, Y', strtotime($t))) :
     <p style="color:#95a5a6; margin-bottom: 25px;">No open bounties. The galaxy is quiet, for now.</p>
 <?php else: ?>
 <div class="table-wrapper">
-<table style="margin-bottom: 25px;">
+<table class="sortable" style="margin-bottom: 25px;">
     <thead><tr><th>Captain</th><th>Tier</th><th>Total</th><th>Federation</th><th>Players</th><th>Placed by</th><th>Last seen</th><th>Next expiry</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($board as $row): ?>
@@ -55,8 +55,8 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, Y', strtotime($t))) :
                 echo implode(', ', $who);
                 ?>
             </td>
-            <td style="font-size: 13px;"><?php if ($row['last_seen_sector'] !== null): ?>Sector <?= (int)$row['last_seen_sector'] ?>, <?= htmlspecialchars(date('M j H:i', strtotime((string)$row['last_seen_at']))) ?><?php else: ?>-<?php endif; ?></td>
-            <td><?= $row['expires_at'] ? $when($row['expires_at']) : '-' ?></td>
+            <td style="font-size: 13px;" data-sort-value="<?= $row['last_seen_at'] ? (int)strtotime((string)$row['last_seen_at']) : '' ?>"><?php if ($row['last_seen_sector'] !== null): ?>Sector <?= (int)$row['last_seen_sector'] ?>, <?= htmlspecialchars(date('M j H:i', strtotime((string)$row['last_seen_at']))) ?><?php else: ?>-<?php endif; ?></td>
+            <td data-sort-value="<?= $row['expires_at'] ? (int)strtotime((string)$row['expires_at']) : '' ?>"><?= $row['expires_at'] ? $when($row['expires_at']) : '-' ?></td>
             <td><?php if ((int)$row['target_id'] !== (int)$ship['ship_id']): ?><a href="/bounties?target=<?= urlencode($row['character_name']) ?>#place">Add</a><?php endif; ?></td>
         </tr>
     <?php endforeach; ?>
@@ -89,14 +89,14 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, Y', strtotime($t))) :
     <p style="color:#95a5a6; margin-bottom: 25px;">You have not placed any bounties.</p>
 <?php else: ?>
 <div class="table-wrapper">
-<table style="margin-bottom: 25px;">
+<table class="sortable" style="margin-bottom: 25px;">
     <thead><tr><th>Target</th><th>Amount</th><th>Placed</th><th>Status</th></tr></thead>
     <tbody>
     <?php foreach ($mine as $b): ?>
         <tr>
             <td><?= htmlspecialchars((string)$b['target_name']) ?><?= $b['anonymous'] ? ' <small style="opacity:.7">(anonymous)</small>' : '' ?></td>
             <td><?= number_format($b['amount']) ?></td>
-            <td><?= $when($b['created_at']) ?></td>
+            <td data-sort-value="<?= (int)strtotime((string)$b['created_at']) ?>"><?= $when($b['created_at']) ?></td>
             <td>
                 <?php if ($b['state'] === 'claimed'): ?>
                     <span style="color:#2ecc71;">Claimed</span> by <?= htmlspecialchars((string)$b['claimed_by_name']) ?> on <?= $when($b['claimed_at']) ?>
@@ -113,4 +113,5 @@ $when = fn(?string $t) => $t ? htmlspecialchars(date('M j, Y', strtotime($t))) :
 </div>
 <?php endif; ?>
 
+<?= \BNT\Core\Html::sortableScript() ?>
 <div style="margin-top: 20px;"><a href="/alignment" class="btn">← Alignment</a></div>

@@ -171,6 +171,22 @@ Work toward 3.3.0 on the `dev` branch (`src/Version.php`: `3.3.0-dev`).
   the list ("Find other games") while the game is listed. The shipped `.htaccess` files send exactly
   `/.well-known/game-listing.json` to the game, and the nginx lines and the checks are in the Admin Guide. No database update
   is needed: the settings and the last result are two rows of `npc_settings`, which the Settings page's reset leaves alone.
+- **Click a column heading to sort a table (#283).** Only the Planets table and Rankings could be sorted, and the long lists
+  elsewhere stayed in whatever order the page chose. Now the headings of Known Ports, the bounty board and the bounties you
+  placed, the Recent Activity table on the attack logs, and Admin -> NPCs are buttons: one click sorts by that column, another
+  reverses it, and an arrow beside the heading shows which column and which way. Numbers, credits, dates and ages ("14m ago")
+  sort by their value rather than as text, and empty cells ("-", "Never") always go last. A small shared script,
+  `public/assets/js/sortable.js`, does it for any table that has class `sortable`, so a page needs no code of its own; the
+  headings are real buttons with `aria-sort` on the active one, it is announced to screen readers, and without JavaScript the
+  table is simply left as it was. The choice is remembered for the browser tab, so a reload or the Back button keeps the order.
+  Lists that are paged or capped on the server sort on the server instead, so a sort covers every row and not only the page on
+  screen: Attacks Made and Attacks Received (by target or attacker, type, result, damage, sector or time), Admin -> Players
+  (by ID, name, email, score, credits, turns, team or last login, before the first 100 are taken) and Admin -> Planets (by ID,
+  name, sector, owner, colonists or base). Their headings are links that carry `?sort=<column>&dir=asc|desc`, Next and
+  Previous keep the sort and the search, and an unknown column or direction falls back to the page's usual order. A new
+  `TableSort` helper holds each page's whitelist of columns, so nothing from the address goes into the query. On Admin ->
+  Players, people who have never signed in now come last in the default order instead of first. No setting and no database
+  update; the new `tests/sortable.test.js` runs with the other JavaScript tests in CI.
 
 ### Changed
 

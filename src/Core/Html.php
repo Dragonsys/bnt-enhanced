@@ -17,4 +17,18 @@ final class Html
     {
         return 'f-' . preg_replace('/[^a-z0-9-]+/', '-', strtolower($base)) . '-' . ++self::$fieldSeq;
     }
+
+    /**
+     * The script tag for click-to-sort tables (issue #283), for the foot of a view that has a table with class="sortable".
+     * It is written once per page, however many tables ask for it.
+     */
+    public static function sortableScript(): string
+    {
+        static $written = false;
+        if ($written) {
+            return '';
+        }
+        $written = true;
+        return '<script src="' . \BNT\Services\PageStyle::asset('/assets/js/sortable.js') . '" defer></script>';
+    }
 }

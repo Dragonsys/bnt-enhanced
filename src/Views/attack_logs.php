@@ -49,7 +49,7 @@
     </div>
 <?php else: ?>
     <div style="overflow-x: auto;">
-        <table>
+        <table class="sortable">
             <thead>
                 <tr>
                     <th style="width: 50px;">Type</th>
@@ -69,7 +69,7 @@
                 $rowColor = $isAttacker ? 'rgba(230, 126, 34, 0.1)' : 'rgba(231, 76, 60, 0.1)';
                 ?>
                 <tr style="background: <?= $rowColor ?>;">
-                    <td style="text-align: center;">
+                    <td style="text-align: center;" data-sort-value="<?= $isAttacker ? 'attacked' : 'defended' ?>">
                         <?php if ($isAttacker): ?>
                             <span style="color: #e67e22; font-size: 18px;" title="You attacked">⚔️</span>
                         <?php else: ?>
@@ -134,7 +134,7 @@
                     <td style="text-align: center; color: #95a5a6;">
                         <?= number_format((int)$log['sector']) ?>
                     </td>
-                    <td style="font-size: 12px; color: #95a5a6;">
+                    <td style="font-size: 12px; color: #95a5a6;" data-sort-value="<?= (int)strtotime($log['timestamp']) ?>">
                         <?= date('M j, g:i A', strtotime($log['timestamp'])) ?>
                     </td>
                 </tr>
@@ -142,6 +142,8 @@
             </tbody>
         </table>
     </div>
+
+    <?= \BNT\Core\Html::sortableScript() ?>
 
     <div style="margin-top: 20px; text-align: center;">
         <a href="/logs/made" class="btn">View All Attacks Made →</a>

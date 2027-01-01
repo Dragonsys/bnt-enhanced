@@ -246,3 +246,8 @@ body.ds {
 .ds .badge-fallback { background: var(--ds-accent-soft); color: var(--ds-text); }
 .ds .badge-ring-once { --badge-ring: var(--ds-accent); }
 .ds .badge-item.is-locked { border-color: var(--ds-line-strong); }
+
+/* Sortable table headers (issue #283): the header text keeps the theme's muted look; the arrow and the focus ring take the accent. */
+.ds th[aria-sort] > :is(.sort-btn, .sort-link) { color: var(--ds-text); }
+.ds th[aria-sort] > :is(.sort-btn, .sort-link)::after { color: var(--ds-accent); }
+.ds :is(.sort-btn, .sort-link):focus-visible { outline-color: var(--ds-accent); }

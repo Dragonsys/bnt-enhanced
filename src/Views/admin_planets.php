@@ -2,7 +2,7 @@
 $title = 'Manage Planets - Admin - BlackNova Traders';
 $showHeader = false;
 ob_start();
-$pageUrl = static fn(int $n): string => '/admin/planets?' . http_build_query(array_filter(['search' => $search, 'page' => $n > 1 ? $n : null], static fn($v) => $v !== null && $v !== ''));
+$pageUrl = static fn(int $n): string => $sort->url('/admin/planets', ['search' => $search, 'page' => $n > 1 ? $n : null]);
 ?>
 
 <?php $heading = 'Planet Management'; include __DIR__ . '/admin_npc_nav.php'; ?>
@@ -26,12 +26,13 @@ $pageUrl = static fn(int $n): string => '/admin/planets?' . http_build_query(arr
 <table>
     <thead>
         <tr>
-            <th>ID</th>
-            <th>Name</th>
-            <th>Sector</th>
-            <th>Owner</th>
-            <th>Colonists</th>
-            <th>Base</th>
+            <?php $keep = $search !== '' ? ['search' => $search] : []; ?>
+            <?= $sort->header('ID', 'id', '/admin/planets', $keep) ?>
+            <?= $sort->header('Name', 'name', '/admin/planets', $keep) ?>
+            <?= $sort->header('Sector', 'sector', '/admin/planets', $keep) ?>
+            <?= $sort->header('Owner', 'owner', '/admin/planets', $keep) ?>
+            <?= $sort->header('Colonists', 'colonists', '/admin/planets', $keep) ?>
+            <?= $sort->header('Base', 'base', '/admin/planets', $keep) ?>
             <th>Actions</th>
         </tr>
     </thead>

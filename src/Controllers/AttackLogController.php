@@ -6,6 +6,7 @@ namespace BNT\Controllers;
 use BNT\Models\Ship;
 use BNT\Models\AttackLog;
 use BNT\Core\Session;
+use BNT\Core\TableSort;
 
 class AttackLogController
 {
@@ -87,7 +88,8 @@ class AttackLogController
         $offset = ($page - 1) * $perPage;
 
         // Get attacks made
-        $attacks = $this->attackLogModel->getAttacksMadeBy($playerId, $perPage, $offset);
+        $sort = TableSort::fromQuery($_GET, AttackLog::sortColumns('made'), 'time', 'desc', 'log_id DESC');
+        $attacks = $this->attackLogModel->getAttacksMadeBy($playerId, $perPage, $offset, $sort);
         $totalCount = $this->attackLogModel->getLogCount($playerId, 'made');
         $totalPages = max(1, (int)ceil($totalCount / $perPage));
 
@@ -98,6 +100,7 @@ class AttackLogController
             'currentPage' => $page,
             'totalPages' => $totalPages,
             'totalCount' => $totalCount,
+            'sort' => $sort,
             'session' => $this->session,
             'title' => 'Attacks Made',
             'showHeader' => true
@@ -135,7 +138,8 @@ class AttackLogController
         $offset = ($page - 1) * $perPage;
 
         // Get attacks received
-        $attacks = $this->attackLogModel->getAttacksReceivedBy($playerId, $perPage, $offset);
+        $sort = TableSort::fromQuery($_GET, AttackLog::sortColumns('received'), 'time', 'desc', 'log_id DESC');
+        $attacks = $this->attackLogModel->getAttacksReceivedBy($playerId, $perPage, $offset, $sort);
         $totalCount = $this->attackLogModel->getLogCount($playerId, 'received');
         $totalPages = max(1, (int)ceil($totalCount / $perPage));
 
@@ -146,6 +150,7 @@ class AttackLogController
             'currentPage' => $page,
             'totalPages' => $totalPages,
             'totalCount' => $totalCount,
+            'sort' => $sort,
             'session' => $this->session,
             'title' => 'Attacks Received',
             'showHeader' => true

@@ -55,7 +55,7 @@ include __DIR__ . '/admin_npc_nav.php';
     <div class="alert alert-info">No NPCs yet. The scheduler (<code>npc_population</code>) spawns them, or use the form above.</div>
 <?php else: ?>
 <div style="overflow-x:auto;">
-<table>
+<table class="sortable">
     <thead>
         <tr><th>Name</th><th>Faction</th><th>Controller</th><th>State</th><th>Sector</th><th>Alignment</th><th>Turns</th><th>Spend today</th><th>Last wake</th></tr>
     </thead>
@@ -80,16 +80,17 @@ include __DIR__ . '/admin_npc_nav.php';
                 <?php endif; ?>
             </td>
             <td><?= (int)$n['sector'] ?></td>
-            <td style="color: <?= $rules->color((int)$n['alignment']) ?>;"><?= htmlspecialchars($rules->label((int)$n['alignment'])) ?> (<?= number_format((int)$n['alignment']) ?>)</td>
+            <td style="color: <?= $rules->color((int)$n['alignment']) ?>;" data-sort-value="<?= (int)$n['alignment'] ?>"><?= htmlspecialchars($rules->label((int)$n['alignment'])) ?> (<?= number_format((int)$n['alignment']) ?>)</td>
             <td><?= number_format((int)$n['turns']) ?></td>
             <td>$<?= number_format((float)$n['spend_today'], 4) ?></td>
-            <td><?= $n['last_wake_at'] ? htmlspecialchars(date('M j H:i', strtotime((string)$n['last_wake_at']))) : '—' ?></td>
+            <td data-sort-value="<?= $n['last_wake_at'] ? (int)strtotime((string)$n['last_wake_at']) : '' ?>"><?= $n['last_wake_at'] ? htmlspecialchars(date('M j H:i', strtotime((string)$n['last_wake_at']))) : '—' ?></td>
         </tr>
     <?php endforeach; ?>
     </tbody>
 </table>
 </div>
 <?php endif; ?>
+<?= \BNT\Core\Html::sortableScript() ?>
 <?php
 $content = ob_get_clean();
 include __DIR__ . '/layout.php';

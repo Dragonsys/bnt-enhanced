@@ -252,7 +252,7 @@ Some settings are only in `config/local.php`:
 ## Players and teams
 
 **Players** lists every player account, with banned ones marked. NPC ships are left out and are managed under
-**NPCs**, and the dashboard's player counts and recent activity leave them out too. A player's **Edit** page changes their
+**NPCs**, and the dashboard's player counts and recent activity leave them out too. Click a column heading to sort the list by it and again to reverse it (ID, name, email, score, credits, turns, team or last login); the sort applies before the first 100 players are taken, so it finds the richest or the longest-idle player, not just the best of 100 already chosen, and it is kept while you search. A player's **Edit** page changes their
 ship and account and links to the ban form (**Ban this player...**). **Create reset link** makes a password-reset link you
 can send by hand when the server has no email. The **Alignment** button beside each player opens their alignment page,
 where you adjust their alignment or clear Wanted (a reason is required and goes into the alignment log). **Teams** lists
@@ -350,7 +350,7 @@ left alone. The scheduler is held between rounds, so the change waits for the ne
 
 **Planets** (`/admin/planets`, in the Universe group of the menu) lists every planet, 50 to a page, with its name, sector,
 owner ("nobody" when it has none, "NPC" marked), colonists and whether it has a base. The search box matches the planet's
-name, its owner's name or a sector number. **Edit**, which also sits beside each planet on a sector's page under
+name, its owner's name or a sector number. Its headings sort the whole list, across every page: click one to sort by ID, name, sector, owner, colonists or base, and again to reverse it. Next and Previous keep the sort and the search. **Edit**, which also sits beside each planet on a sector's page under
 **Universe**, opens the planet editor. Planets are still created and deleted on the sector's page.
 
 The editor lets you change:
@@ -592,7 +592,7 @@ database update `add_alert_email`; until it is applied the option is hidden and 
 
 The NPC factions, the optional LLM worker, the Galactic Courier, rumours and newbie protection have their own guide,
 [ALIGNMENT_AND_NPCS.md](ALIGNMENT_AND_NPCS.md). In short, **NPCs** lists every NPC with its actions and the LLM's decisions,
-and it has a **Spawn NPCs** form. **NPC Controls** holds the global switches, budgets and alerts, along with the LLM
+and it has a **Spawn NPCs** form. The NPC table sorts in the browser when you click a column heading (a second click reverses it). **NPC Controls** holds the global switches, budgets and alerts, along with the LLM
 worker's OpenRouter key, API address and token status (with **Issue tokens now**). **News** and **Rumours** are where the
 Courier's articles and rumour lines wait for review when review mode is on. Rumour lines can be ticked and approved or
 retired together, or approved all at once with **Approve all pending**. **Protection** overrides newbie protection for a

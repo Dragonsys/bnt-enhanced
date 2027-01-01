@@ -10,7 +10,7 @@
 
 <div style="margin-bottom: 20px;">
     <p style="color: #95a5a6;">
-        Showing the attacks you have made (<?= number_format($totalCount) ?> in total)
+        Showing the attacks you have made (<?= number_format($totalCount) ?> in total). Click a column heading to sort them all.
     </p>
 </div>
 
@@ -23,12 +23,12 @@
         <table>
             <thead>
                 <tr>
-                    <th style="width: 150px;">Target</th>
-                    <th style="width: 100px;">Attack Type</th>
-                    <th style="width: 100px;">Result</th>
-                    <th style="width: 120px;">Damage Dealt</th>
-                    <th style="width: 80px;">Sector</th>
-                    <th style="width: 180px;">Time</th>
+                    <?= $sort->header('Target', 'target', '/logs/made', [], ['style' => 'width: 150px;']) ?>
+                    <?= $sort->header('Attack Type', 'type', '/logs/made', [], ['style' => 'width: 100px;']) ?>
+                    <?= $sort->header('Result', 'result', '/logs/made', [], ['style' => 'width: 100px;']) ?>
+                    <?= $sort->header('Damage Dealt', 'damage', '/logs/made', [], ['style' => 'width: 120px;']) ?>
+                    <?= $sort->header('Sector', 'sector', '/logs/made', [], ['style' => 'width: 80px;']) ?>
+                    <?= $sort->header('Time', 'time', '/logs/made', [], ['style' => 'width: 180px;']) ?>
                 </tr>
             </thead>
             <tbody>
@@ -112,7 +112,7 @@
     <div style="margin-top: 20px; text-align: center;">
         <div style="display: inline-flex; gap: 5px; align-items: center;">
             <?php if ($currentPage > 1): ?>
-                <a href="/logs/made?page=<?= $currentPage - 1 ?>" class="btn" style="padding: 8px 15px; margin: 0;">← Previous</a>
+                <a href="<?= htmlspecialchars($sort->url('/logs/made', ['page' => $currentPage - 1])) ?>" class="btn" style="padding: 8px 15px; margin: 0;">← Previous</a>
             <?php endif; ?>
 
             <span style="color: #95a5a6; margin: 0 15px;">
@@ -120,7 +120,7 @@
             </span>
 
             <?php if ($currentPage < $totalPages): ?>
-                <a href="/logs/made?page=<?= $currentPage + 1 ?>" class="btn" style="padding: 8px 15px; margin: 0;">Next →</a>
+                <a href="<?= htmlspecialchars($sort->url('/logs/made', ['page' => $currentPage + 1])) ?>" class="btn" style="padding: 8px 15px; margin: 0;">Next →</a>
             <?php endif; ?>
         </div>
     </div>

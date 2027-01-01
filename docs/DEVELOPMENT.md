@@ -62,6 +62,7 @@ bnt/
     ├── fixtures/            # hostile strings for the prompt-injection tests; schema-2.2.0.sql and
     │                        #   migrations-2.2.0.txt for the upgrade test (never edit them)
     ├── galaxy.test.js       # the galaxy map's JavaScript (node --test, run in CI)
+    ├── sortable.test.js     # the click-to-sort table script (node --test, run in CI)
     ├── test_*.py            # older Python integration tests (python3 -m unittest discover -s tests); not run in CI
     └── mock_openrouter.php, mock_smtp.php
 ```

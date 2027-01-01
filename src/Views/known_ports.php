@@ -23,7 +23,7 @@ $commodities = \BNT\Services\TradeService::COMMODITIES;
     <p>You have not seen any ports yet. Fly around or run a long-range scan.</p>
 <?php else: ?>
 <div class="table-wrapper">
-<table>
+<table class="sortable">
     <thead>
         <tr>
             <th>Sector</th><th>Port</th>
@@ -35,14 +35,19 @@ $commodities = \BNT\Services\TradeService::COMMODITIES;
     <?php foreach ($ports as $k): ?>
         <?php $live = !empty($k['live']); $dim = !$live && ($k['stale'] || $k['prices'] === null); ?>
         <tr id="port-<?= (int)$k['sector_id'] ?>"<?= $dim ? ' style="opacity:.55;"' : '' ?>>
-            <td>
+            <td data-sort-value="<?= (int)$k['sector_id'] ?>">
                 <a href="/galaxy?sector=<?= (int)$k['sector_id'] ?>"><?= (int)$k['sector_id'] ?></a>
                 <?php if ($k['name'] !== ''): ?><small style="opacity:.7"><?= htmlspecialchars($k['name']) ?></small><?php endif; ?>
             </td>
-            <td><?= $k['starbase'] ? '<span style="color:#2ecc71;">Starbase</span> ' : '' ?><?= htmlspecialchars(ucfirst($k['port_type'])) ?></td>
+            <td data-sort-value="<?= htmlspecialchars($k['port_type']) ?>"><?= $k['starbase'] ? '<span style="color:#2ecc71;">Starbase</span> ' : '' ?><?= htmlspecialchars(ucfirst($k['port_type'])) ?></td>
             <?php foreach ($commodities as $c): ?>
-                <td>
-                    <?php $pr = $k['prices'][$c] ?? null; ?>
+                <?php
+                $pr = $k['prices'][$c] ?? null;
+                // Sorts by the price shown: what the port charges (cheapest first), then what it pays (lowest first), so the
+                // highest payers head the list when it runs downwards. A commodity the port does not trade has no value.
+                $priceKey = $pr === null ? '' : ((int)$pr['buy'] > 0 ? (string)(int)$pr['buy'] : ((int)$pr['sell'] > 0 ? (string)(1000000000 + (int)$pr['sell']) : ''));
+                ?>
+                <td data-sort-value="<?= $priceKey ?>">
                     <?php if ($pr === null): ?>
                         <span style="color:#7f8c8d;">?</span>
                     <?php elseif ((int)$pr['buy'] > 0): ?>
@@ -57,7 +62,7 @@ $commodities = \BNT\Services\TradeService::COMMODITIES;
                     <?php endif; ?>
                 </td>
             <?php endforeach; ?>
-            <td>
+            <td data-sort-value="<?= $live ? 0 : ($k['priced_at'] !== null ? max(0, time() - (int)strtotime($k['priced_at'])) : '') ?>">
                 <?php if ($live): ?>
                     <strong style="color:#2ecc71;">You are here</strong><br><small style="color:#95a5a6;">live prices</small>
                 <?php elseif ($k['priced_at'] !== null): ?>
@@ -75,6 +80,7 @@ $commodities = \BNT\Services\TradeService::COMMODITIES;
 </div>
 <?php endif; ?>
 
+<?= \BNT\Core\Html::sortableScript() ?>
 <div style="margin-top: 20px; display:flex; gap:10px; flex-wrap:wrap;">
     <a href="/scan/long-range" class="btn">Long-range scan</a>
     <a href="/traderoutes" class="btn">Trade routes</a>
